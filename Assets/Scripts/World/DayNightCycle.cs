@@ -32,6 +32,11 @@ public class DayNightCycle : MonoBehaviour
     [SerializeField] [Min(0.1f)] private float timeScaleMultiplier = 1f;
     [SerializeField] private bool loopAfterFinalDayIfEndless = true;
 
+    [Header("Debug / Testing Hotkeys")]
+    [SerializeField] private bool enableDebugHotkeys = true;
+    [SerializeField] private KeyCode forceNightKey = KeyCode.N;
+    [SerializeField] private KeyCode forceNextDayKey = KeyCode.M;
+
     [Header("Directional Light")]
     [SerializeField] private Light directionalLight;
     [SerializeField] private float sunYaw = -35f;
@@ -65,10 +70,12 @@ public class DayNightCycle : MonoBehaviour
     private bool isPaused = false;
     private bool isCycleFinished = false;
     private bool isEndlessMode = false;
+    private bool isPermanentNight = false;
 
     public int CurrentDay => currentDay;
     public int TotalDays => daySchedules != null && daySchedules.Length > 0 ? daySchedules.Length : 6;
     public bool IsNight => isNight;
+    public bool IsPermanentNight => isPermanentNight;
     public bool IsPaused => isPaused;
     public bool IsCycleFinished => isCycleFinished;
     public float CurrentPhaseDuration => currentPhaseDuration;
@@ -97,7 +104,9 @@ public class DayNightCycle : MonoBehaviour
 
     private void Update()
     {
-        if (isPaused || isCycleFinished)
+        HandleDebugHotkeys();
+
+        if (isPaused || isCycleFinished || isPermanentNight)
             return;
 
         phaseElapsed += Time.deltaTime * timeScaleMultiplier;
@@ -105,6 +114,35 @@ public class DayNightCycle : MonoBehaviour
 
         if (phaseElapsed >= currentPhaseDuration)
             AdvancePhase();
+    }
+
+    private void HandleDebugHotkeys()
+    {
+        if (!enableDebugHotkeys)
+            return;
+
+        if (forceNightKey != KeyCode.None && Input.GetKeyDown(forceNightKey))
+            ForceStartNight();
+        else if (forceNextDayKey != KeyCode.None && Input.GetKeyDown(forceNextDayKey))
+            ForceStartNextDay();
+    }
+
+    [ContextMenu("Force Start Night")]
+    public void ForceStartNight()
+    {
+        isCycleFinished = false;
+        isPaused = false;
+        BeginNight();
+        Debug.Log($"[DayNightCycle][Debug] Примусово викликано Ніч {currentDay}!", this);
+    }
+
+    [ContextMenu("Force Next Day")]
+    public void ForceStartNextDay()
+    {
+        isCycleFinished = false;
+        isPaused = false;
+        BeginDay(currentDay + 1);
+        Debug.Log($"[DayNightCycle][Debug] Примусово викликано День {currentDay}!", this);
     }
 
     public void SetPaused(bool paused)
@@ -119,8 +157,29 @@ public class DayNightCycle : MonoBehaviour
         isPaused = false;
     }
 
+    public void EnterPermanentNight()
+    {
+        isEndlessMode = true;
+        isCycleFinished = false;
+        isPaused = false;
+        isPermanentNight = true;
+
+        bool wasNight = isNight;
+        isNight = true;
+        phaseElapsed = currentPhaseDuration * 0.5f;
+        UpdateLighting(0.5f);
+
+        Debug.LogWarning("[DayNightCycle] Увімкнено ПОСТІЙНУ НІЧ для фінального полювання!", this);
+
+        if (!wasNight)
+            OnNightStarted?.Invoke(currentDay);
+    }
+
     public string GetFormattedTimeRemaining()
     {
+        if (isPermanentNight)
+            return "ПОСТІЙНА НІЧ";
+
         int totalSeconds = Mathf.CeilToInt(PhaseTimeRemaining);
         int minutes = totalSeconds / 60;
         int seconds = totalSeconds % 60;

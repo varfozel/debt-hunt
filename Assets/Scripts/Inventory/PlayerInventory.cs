@@ -108,6 +108,15 @@ public class PlayerInventory : MonoBehaviour
         inputEnabled = enabled;
     }
 
+    public void ClearSelectedSlot()
+    {
+        if (slots[selectedSlotIndex] == null)
+            return;
+
+        slots[selectedSlotIndex] = null;
+        OnInventoryChanged?.Invoke();
+    }
+
     public LootItem GetSlot(int index)
     {
         if (index < 0 || index >= SlotCount)

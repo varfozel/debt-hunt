@@ -6,9 +6,18 @@ public class DeathBackpack : MonoBehaviour, IInteractable
     [SerializeField] private string ownerName = "Гравець";
 
     private readonly List<LootItem> storedItems = new List<LootItem>();
+    private PlayerHealth ownerHealth;
 
     public string OwnerName => ownerName;
+    public PlayerHealth OwnerHealth => ownerHealth;
+    public bool CanFieldRevive => ownerHealth != null && ownerHealth.IsDead;
     public int StoredItemCount => storedItems.Count;
+
+    public void Initialize(PlayerHealth owner, List<LootItem> items)
+    {
+        ownerHealth = owner;
+        Initialize(owner != null ? owner.name : "Гравець", items);
+    }
 
     public void Initialize(string deadPlayerName, List<LootItem> items)
     {
@@ -33,10 +42,13 @@ public class DeathBackpack : MonoBehaviour, IInteractable
     {
         CleanupNulls();
 
+        PlayerInventory localInv = PlayerInventory.LocalInventory;
+        if (localInv != null && localInv.SelectedItem is DefibrillatorItem && CanFieldRevive)
+            return $"[E / ЛКМ] Воскресити {ownerName} дефібрилятором (1 серце, гучний розряд!)";
+
         if (storedItems.Count == 0)
             return $"Рюкзак {ownerName} порожній";
 
-        PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && localInv.IsFull)
             return $"Рюкзак {ownerName} ({storedItems.Count} шт.) — інвентар заповнений";
 
@@ -49,11 +61,6 @@ public class DeathBackpack : MonoBehaviour, IInteractable
             return;
 
         CleanupNulls();
-        if (storedItems.Count == 0)
-        {
-            Destroy(gameObject);
-            return;
-        }
 
         PlayerInventory inventory = interactor.GetComponent<PlayerInventory>();
         if (inventory == null)
@@ -65,7 +72,31 @@ public class DeathBackpack : MonoBehaviour, IInteractable
             return;
         }
 
+        // Stage 5: If holding a Defibrillator and owner is dead, revive immediately on [E]
+        if (inventory.SelectedItem is DefibrillatorItem defib && CanFieldRevive)
+        {
+            if (defib.TryReviveBackpack(this, interactor))
+                inventory.ClearSelectedSlot();
+            return;
+        }
+
+        if (storedItems.Count == 0)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        TransferItemsTo(inventory);
+    }
+
+    public int TransferItemsTo(PlayerInventory targetInventory)
+    {
+        if (targetInventory == null)
+            return 0;
+
+        CleanupNulls();
         int transferred = 0;
+
         for (int i = storedItems.Count - 1; i >= 0; i--)
         {
             LootItem item = storedItems[i];
@@ -75,7 +106,7 @@ public class DeathBackpack : MonoBehaviour, IInteractable
                 continue;
             }
 
-            if (inventory.TryAddItem(item))
+            if (targetInventory.TryAddItem(item))
             {
                 storedItems.RemoveAt(i);
                 transferred++;
@@ -92,13 +123,15 @@ public class DeathBackpack : MonoBehaviour, IInteractable
                 $"[DeathBackpack] Забрано {transferred} предметів із рюкзака '{ownerName}'. Залишилось у рюкзаку: {storedItems.Count}.",
                 this);
         }
-        else
+        else if (storedItems.Count > 0)
         {
             Debug.Log($"[DeathBackpack] Інвентар заповнений — не вдалося забрати речі з рюкзака '{ownerName}'.", this);
         }
 
-        if (storedItems.Count == 0)
+        if (storedItems.Count == 0 && !CanFieldRevive)
             Destroy(gameObject);
+
+        return transferred;
     }
 
     private void CleanupNulls()

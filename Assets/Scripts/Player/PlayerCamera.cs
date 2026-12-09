@@ -10,6 +10,9 @@ public class PlayerCamera : MonoBehaviour
 
     private void Update()
     {
+        if (Cursor.lockState != CursorLockMode.Locked)
+            return;
+
         float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
         verticalRotation -= mouseY;
         verticalRotation = Mathf.Clamp(verticalRotation, minVerticalAngle, maxVerticalAngle);

@@ -1,0 +1,486 @@
+using System.Collections.Generic;
+using Unity.AI.Navigation;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+
+public static class Stage4SetupBuilder
+{
+    private const string PrefabsFolder = "Assets/Prefabs";
+    private const string MaterialsFolder = "Assets/Materials/Stage4";
+    private const string WerewolfPrefabPath = "Assets/Prefabs/Werewolf.prefab";
+    private const string NavSurfaceObjectName = "Navigation_NavMesh";
+    private const string WerewolfRootName = "Werewolf_System";
+
+    private static readonly Vector3 LairPosition = new Vector3(-142f, 0f, 142f);
+
+    [MenuItem("DebtHunt/Setup Stage 4 (Werewolf AI & NavMesh)")]
+    public static void SetupStage4()
+    {
+        // Ensure Stage 2 & 3 components exist if not yet configured
+        if (Object.FindFirstObjectByType<DayNightCycle>() == null)
+            Stage2SetupBuilder.SetupStage2();
+
+        if (Object.FindFirstObjectByType<PlayerHealth>() == null)
+            Stage3SetupBuilder.SetupStage3();
+
+        Undo.IncrementCurrentGroup();
+        Undo.SetCurrentGroupName("Setup Stage 4 (Werewolf AI & NavMesh)");
+        int undoGroup = Undo.GetCurrentGroup();
+
+        // 1. Create or load Werewolf prefab (~2.4m dark silhouette with glowing red eyes)
+        WerewolfAI werewolfPrefab = EnsureWerewolfPrefab();
+
+        // 2. Configure NavMeshObstacle (Carving = true) on all ElectricFence segments
+        ElectricFence[] fences = Object.FindObjectsByType<ElectricFence>(FindObjectsSortMode.None);
+        ConfigureElectricFenceObstacles(fences);
+
+        // 3. Setup and bake NavMeshSurface across Forest_Prototype & Base_Prototype
+        NavMeshSurface navSurface = BuildAndBakeNavMesh(fences);
+
+        // 4. Spawn Werewolf & Patrol/Perimeter Waypoints and wire all references
+        DayNightCycle dayNightCycle = Object.FindFirstObjectByType<DayNightCycle>();
+        BaseGenerator baseGenerator = Object.FindFirstObjectByType<BaseGenerator>();
+        PlayerHealth playerHealth = Object.FindFirstObjectByType<PlayerHealth>();
+        PlayerFlashlight playerFlashlight = Object.FindFirstObjectByType<PlayerFlashlight>();
+        PlayerController playerController = Object.FindFirstObjectByType<PlayerController>();
+
+        WerewolfAI sceneWerewolf = BuildWerewolfSystem(
+            werewolfPrefab,
+            dayNightCycle,
+            baseGenerator,
+            playerHealth,
+            playerFlashlight,
+            playerController);
+
+        // 5. Wire BaseGenerator -> WerewolfAI & enable DayNightCycle debug hotkeys (N = Night, M = Next Day)
+        if (baseGenerator != null && sceneWerewolf != null)
+        {
+            SerializedObject genSo = new SerializedObject(baseGenerator);
+            genSo.FindProperty("werewolf").objectReferenceValue = sceneWerewolf;
+            genSo.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(baseGenerator);
+        }
+
+        if (dayNightCycle != null)
+        {
+            SerializedObject cycleSo = new SerializedObject(dayNightCycle);
+            cycleSo.FindProperty("enableDebugHotkeys").boolValue = true;
+            cycleSo.FindProperty("forceNightKey").intValue = (int)KeyCode.N;
+            cycleSo.FindProperty("forceNextDayKey").intValue = (int)KeyCode.M;
+            cycleSo.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(dayNightCycle);
+        }
+
+        Undo.CollapseUndoOperations(undoGroup);
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+
+        if (sceneWerewolf != null)
+            Selection.activeGameObject = sceneWerewolf.gameObject;
+
+        Debug.Log(
+            $"[Stage4SetupBuilder] Етап 4 успішно налаштовано: NavMesh запечено ({navSurface.name}), " +
+            $"{fences.Length} секцій електропаркана оснащено NavMeshObstacle (Carving=true), створено {WerewolfPrefabPath} " +
+            "і зв'язано BaseGenerator ↔ WerewolfAI. У Play Mode натисніть [N] для примусової ночі або [M] для наступного дня!",
+            sceneWerewolf);
+    }
+
+    [MenuItem("DebtHunt/Debug/Force Night (Play Mode)")]
+    public static void DebugForceNight()
+    {
+        if (!Application.isPlaying)
+        {
+            Debug.LogWarning("[Stage4SetupBuilder] Запустіть Play Mode, щоб примусово викликати ніч (або натисніть [N] у грі).");
+            return;
+        }
+
+        DayNightCycle cycle = DayNightCycle.Active != null ? DayNightCycle.Active : Object.FindFirstObjectByType<DayNightCycle>();
+        if (cycle != null)
+            cycle.ForceStartNight();
+        else
+            Debug.LogWarning("[Stage4SetupBuilder] DayNightCycle не знайдено у сцені!");
+    }
+
+    [MenuItem("DebtHunt/Debug/Force Next Day (Play Mode)")]
+    public static void DebugForceNextDay()
+    {
+        if (!Application.isPlaying)
+        {
+            Debug.LogWarning("[Stage4SetupBuilder] Запустіть Play Mode, щоб примусово викликати наступний день (або натисніть [M] у грі).");
+            return;
+        }
+
+        DayNightCycle cycle = DayNightCycle.Active != null ? DayNightCycle.Active : Object.FindFirstObjectByType<DayNightCycle>();
+        if (cycle != null)
+            cycle.ForceStartNextDay();
+        else
+            Debug.LogWarning("[Stage4SetupBuilder] DayNightCycle не знайдено у сцені!");
+    }
+
+    private static void ConfigureElectricFenceObstacles(ElectricFence[] fences)
+    {
+        for (int i = 0; i < fences.Length; i++)
+        {
+            ElectricFence fence = fences[i];
+            if (fence == null)
+                continue;
+
+            NavMeshObstacle obstacle = fence.GetComponent<NavMeshObstacle>();
+            if (obstacle == null)
+                obstacle = Undo.AddComponent<NavMeshObstacle>(fence.gameObject);
+
+            obstacle.shape = NavMeshObstacleShape.Box;
+            obstacle.carving = true;
+            obstacle.carveOnlyStationary = false;
+            obstacle.carvingMoveThreshold = 0.1f;
+
+            BoxCollider box = fence.GetComponent<BoxCollider>();
+            if (box != null)
+            {
+                obstacle.center = box.center;
+                // Slightly widen thickness to ensure NavMesh cleanly carves across the entire fence strip
+                obstacle.size = new Vector3(box.size.x, box.size.y, Mathf.Max(box.size.z, 0.65f));
+            }
+
+            SerializedObject fenceSo = new SerializedObject(fence);
+            fenceSo.FindProperty("navMeshObstacle").objectReferenceValue = obstacle;
+            fenceSo.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(fence);
+            EditorUtility.SetDirty(obstacle);
+        }
+    }
+
+    private static NavMeshSurface BuildAndBakeNavMesh(ElectricFence[] fences)
+    {
+        NavMeshSurface navSurface = Object.FindFirstObjectByType<NavMeshSurface>();
+        if (navSurface == null)
+        {
+            GameObject navObj = GameObject.Find(NavSurfaceObjectName);
+            if (navObj == null)
+            {
+                navObj = new GameObject(NavSurfaceObjectName);
+                Undo.RegisterCreatedObjectUndo(navObj, "Create Navigation NavMeshSurface");
+            }
+
+            navSurface = Undo.AddComponent<NavMeshSurface>(navObj);
+        }
+
+        navSurface.collectObjects = CollectObjects.All;
+        navSurface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+        navSurface.overrideVoxelSize = true;
+        navSurface.voxelSize = 0.16f; // Crisp detail for 1.8m house doorways & bunker ramp
+
+        // Temporarily disable ElectricFence colliders & NavMeshObstacles during baking
+        // so the baked NavMesh stays continuous through the base gate when power is OFF.
+        bool[] prevColliderStates = new bool[fences.Length];
+        bool[] prevObstacleStates = new bool[fences.Length];
+
+        for (int i = 0; i < fences.Length; i++)
+        {
+            Collider col = fences[i].GetComponent<Collider>();
+            if (col != null)
+            {
+                prevColliderStates[i] = col.enabled;
+                col.enabled = false;
+            }
+
+            NavMeshObstacle obs = fences[i].GetComponent<NavMeshObstacle>();
+            if (obs != null)
+            {
+                prevObstacleStates[i] = obs.enabled;
+                obs.enabled = false;
+            }
+        }
+
+        try
+        {
+            navSurface.BuildNavMesh();
+        }
+        finally
+        {
+            for (int i = 0; i < fences.Length; i++)
+            {
+                Collider col = fences[i].GetComponent<Collider>();
+                if (col != null)
+                    col.enabled = prevColliderStates[i];
+
+                NavMeshObstacle obs = fences[i].GetComponent<NavMeshObstacle>();
+                if (obs != null)
+                    obs.enabled = prevObstacleStates[i];
+            }
+
+            BaseGenerator gen = Object.FindFirstObjectByType<BaseGenerator>();
+            if (gen != null)
+                gen.ApplyPowerState();
+        }
+
+        EditorUtility.SetDirty(navSurface);
+        return navSurface;
+    }
+
+    private static WerewolfAI EnsureWerewolfPrefab()
+    {
+        WerewolfAI existing = AssetDatabase.LoadAssetAtPath<WerewolfAI>(WerewolfPrefabPath);
+        if (existing != null)
+            return existing;
+
+        EnsureFolderExists(PrefabsFolder);
+        EnsureFolderExists("Assets/Materials");
+        EnsureFolderExists(MaterialsFolder);
+
+        Material bodyMat = GetOrCreateMaterial("Mat_WerewolfBody", new Color(0.07f, 0.07f, 0.09f), smoothness: 0.12f);
+        Material furAccentMat = GetOrCreateMaterial("Mat_WerewolfMane", new Color(0.12f, 0.11f, 0.13f), smoothness: 0.08f);
+        Material eyeGlowMat = GetOrCreateMaterial("Mat_WerewolfEyes", new Color(1.0f, 0.12f, 0.10f), emissionColor: new Color(4.5f, 0.25f, 0.2f));
+
+        GameObject root = new GameObject("Werewolf");
+
+        // Root CapsuleCollider (single collider on Werewolf; visual limbs have colliders removed)
+        CapsuleCollider col = root.AddComponent<CapsuleCollider>();
+        col.center = new Vector3(0f, 1.18f, 0f);
+        col.radius = 0.45f;
+        col.height = 2.35f;
+
+        // NavMeshAgent sized to pass cleanly through 1.8m house doorways & bunker corridor
+        NavMeshAgent agent = root.AddComponent<NavMeshAgent>();
+        agent.radius = 0.5f;
+        agent.height = 2.0f;
+        agent.speed = 4.2f;
+        agent.angularSpeed = 360f;
+        agent.acceleration = 14f;
+        agent.stoppingDistance = 0.4f;
+        agent.autoBraking = true;
+
+        // 3D Spatial AudioSource for growls & footsteps
+        AudioSource audio = root.AddComponent<AudioSource>();
+        audio.playOnAwake = false;
+        audio.spatialBlend = 1f;
+        audio.minDistance = 4f;
+        audio.maxDistance = 36f;
+        audio.rolloffMode = AudioRolloffMode.Linear;
+
+        // Tall ~2.4m hunched dark silhouette under VisualRoot
+        GameObject visualRoot = new GameObject("VisualRoot");
+        visualRoot.transform.SetParent(root.transform, false);
+
+        // Legs
+        CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Leg_Left", new Vector3(-0.24f, 0.55f, -0.04f), new Vector3(0.24f, 0.58f, 0.26f), Vector3.zero, bodyMat);
+        CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Leg_Right", new Vector3(0.24f, 0.55f, -0.04f), new Vector3(0.24f, 0.58f, 0.26f), Vector3.zero, bodyMat);
+
+        // Torso & broad hunched shoulders
+        CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Torso", new Vector3(0f, 1.42f, 0.04f), new Vector3(0.68f, 0.58f, 0.48f), new Vector3(12f, 0f, 0f), bodyMat);
+        CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "HunchedShoulders", new Vector3(0f, 1.88f, 0.06f), new Vector3(0.95f, 0.56f, 0.62f), Vector3.zero, furAccentMat);
+
+        // Long clawed arms reaching slightly forward
+        CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Arm_Left", new Vector3(-0.56f, 1.30f, 0.20f), new Vector3(0.20f, 0.64f, 0.20f), new Vector3(18f, 0f, 6f), bodyMat);
+        CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Arm_Right", new Vector3(0.56f, 1.30f, 0.20f), new Vector3(0.20f, 0.64f, 0.20f), new Vector3(18f, 0f, -6f), bodyMat);
+
+        // Wolf Head, Snout, and Pointed Ears (~2.4m total height)
+        CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Head", new Vector3(0f, 2.12f, 0.24f), new Vector3(0.46f, 0.42f, 0.50f), Vector3.zero, bodyMat);
+        CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Snout", new Vector3(0f, 2.04f, 0.54f), new Vector3(0.22f, 0.20f, 0.34f), new Vector3(8f, 0f, 0f), bodyMat);
+        CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Ear_Left", new Vector3(-0.16f, 2.36f, 0.20f), new Vector3(0.09f, 0.24f, 0.10f), new Vector3(-10f, 0f, 14f), furAccentMat);
+        CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Ear_Right", new Vector3(0.16f, 2.36f, 0.20f), new Vector3(0.09f, 0.24f, 0.10f), new Vector3(-10f, 0f, -14f), furAccentMat);
+
+        // Two glowing red eyes visible in pitch darkness
+        CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Eye_Left", new Vector3(-0.11f, 2.17f, 0.46f), new Vector3(0.075f, 0.065f, 0.065f), Vector3.zero, eyeGlowMat);
+        CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Eye_Right", new Vector3(0.11f, 2.17f, 0.46f), new Vector3(0.075f, 0.065f, 0.065f), Vector3.zero, eyeGlowMat);
+
+        // Subtle red glow light near the eyes
+        GameObject eyeLightObj = new GameObject("Eyes_RedGlow");
+        eyeLightObj.transform.SetParent(visualRoot.transform, false);
+        eyeLightObj.transform.localPosition = new Vector3(0f, 2.17f, 0.58f);
+        Light eyeLight = eyeLightObj.AddComponent<Light>();
+        eyeLight.type = LightType.Point;
+        eyeLight.range = 2.6f;
+        eyeLight.intensity = 1.4f;
+        eyeLight.color = new Color(1.0f, 0.12f, 0.10f);
+        eyeLight.shadows = LightShadows.None;
+
+        WerewolfAI ai = root.AddComponent<WerewolfAI>();
+        SerializedObject aiSo = new SerializedObject(ai);
+        aiSo.FindProperty("visualRoot").objectReferenceValue = visualRoot;
+        aiSo.FindProperty("lairPosition").vector3Value = LairPosition;
+        aiSo.FindProperty("audioSource").objectReferenceValue = audio;
+        aiSo.ApplyModifiedPropertiesWithoutUndo();
+
+        GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, WerewolfPrefabPath);
+        Object.DestroyImmediate(root);
+        AssetDatabase.SaveAssets();
+
+        return savedPrefab != null ? savedPrefab.GetComponent<WerewolfAI>() : null;
+    }
+
+    private static WerewolfAI BuildWerewolfSystem(
+        WerewolfAI werewolfPrefab,
+        DayNightCycle dayNightCycle,
+        BaseGenerator baseGenerator,
+        PlayerHealth playerHealth,
+        PlayerFlashlight playerFlashlight,
+        PlayerController playerController)
+    {
+        GameObject existingRoot = GameObject.Find(WerewolfRootName);
+        if (existingRoot != null)
+            Undo.DestroyObjectImmediate(existingRoot);
+
+        GameObject systemRoot = new GameObject(WerewolfRootName);
+        Undo.RegisterCreatedObjectUndo(systemRoot, "Create Werewolf System");
+
+        // Build Patrol & Base Perimeter Waypoints
+        Transform waypointsRoot = new GameObject("WerewolfWaypoints").transform;
+        waypointsRoot.SetParent(systemRoot.transform, false);
+
+        List<Transform> patrolList = new List<Transform>();
+        List<Transform> perimeterList = new List<Transform>();
+
+        // 4 outer Base perimeter points (outside 25x25m fence line at +-17.5m)
+        Vector3[] basePerimeterCoords =
+        {
+            new Vector3(0f, 0f, -17.5f),
+            new Vector3(0f, 0f, 17.5f),
+            new Vector3(-17.5f, 0f, 0f),
+            new Vector3(17.5f, 0f, 0f)
+        };
+
+        for (int i = 0; i < basePerimeterCoords.Length; i++)
+        {
+            Transform pt = CreateWaypoint($"BasePerimeter_{i + 1:00}", waypointsRoot, basePerimeterCoords[i]);
+            perimeterList.Add(pt);
+            patrolList.Add(pt);
+        }
+
+        // 5 Forest Location patrol waypoints (auto-matched to scene locations if built, else default coordinates)
+        (string name, Vector3 fallbackPos)[] locationSpecs =
+        {
+            ("Location_Sawmill", new Vector3(-72f, 0f, -54f)),
+            ("Location_Village", new Vector3(82f, 0f, -48f)),
+            ("Location_RangerStation", new Vector3(-68f, 0f, 74f)),
+            ("Location_Swamp", new Vector3(6f, 0f, -104f)),
+            ("Location_Bunker", new Vector3(74f, 0f, 76f)) // Approach outside Bunker entrance
+        };
+
+        for (int i = 0; i < locationSpecs.Length; i++)
+        {
+            GameObject foundLoc = GameObject.Find(locationSpecs[i].name);
+            Vector3 pos = foundLoc != null ? foundLoc.transform.position : locationSpecs[i].fallbackPos;
+            // Offset Bunker waypoint slightly to entrance approach so patrolling stays smooth
+            if (locationSpecs[i].name == "Location_Bunker" && foundLoc != null)
+                pos += new Vector3(0f, 0f, -6f);
+
+            Transform pt = CreateWaypoint($"Patrol_{locationSpecs[i].name}", waypointsRoot, pos);
+            patrolList.Add(pt);
+        }
+
+        // Instantiate Werewolf prefab
+        GameObject werewolfObj = (GameObject)PrefabUtility.InstantiatePrefab(werewolfPrefab.gameObject, systemRoot.transform);
+        werewolfObj.name = "Werewolf";
+        werewolfObj.transform.position = LairPosition;
+
+        WerewolfAI ai = werewolfObj.GetComponent<WerewolfAI>();
+        SerializedObject aiSo = new SerializedObject(ai);
+        aiSo.FindProperty("dayNightCycle").objectReferenceValue = dayNightCycle;
+        aiSo.FindProperty("baseGenerator").objectReferenceValue = baseGenerator;
+        aiSo.FindProperty("targetPlayerHealth").objectReferenceValue = playerHealth;
+        aiSo.FindProperty("targetFlashlight").objectReferenceValue = playerFlashlight;
+        aiSo.FindProperty("targetPlayerController").objectReferenceValue = playerController;
+        aiSo.FindProperty("lairPosition").vector3Value = LairPosition;
+
+        AssignTransformList(aiSo.FindProperty("patrolPoints"), patrolList);
+        AssignTransformList(aiSo.FindProperty("basePerimeterPoints"), perimeterList);
+
+        aiSo.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(ai);
+
+        return ai;
+    }
+
+    private static Transform CreateWaypoint(string name, Transform parent, Vector3 worldPos)
+    {
+        GameObject obj = new GameObject(name);
+        obj.transform.SetParent(parent, false);
+        obj.transform.position = worldPos;
+
+        Texture2D icon = EditorGUIUtility.IconContent("sv_label_6").image as Texture2D;
+        if (icon != null)
+            EditorGUIUtility.SetIconForObject(obj, icon);
+
+        return obj.transform;
+    }
+
+    private static void CreateLimb(
+        Transform parent,
+        PrimitiveType type,
+        string name,
+        Vector3 localPos,
+        Vector3 localScale,
+        Vector3 localEuler,
+        Material mat)
+    {
+        GameObject obj = GameObject.CreatePrimitive(type);
+        obj.name = name;
+        obj.transform.SetParent(parent, false);
+        obj.transform.localPosition = localPos;
+        obj.transform.localScale = localScale;
+        obj.transform.localRotation = Quaternion.Euler(localEuler);
+
+        Collider col = obj.GetComponent<Collider>();
+        if (col != null)
+            Object.DestroyImmediate(col);
+
+        Renderer rend = obj.GetComponent<Renderer>();
+        if (rend != null)
+            rend.sharedMaterial = mat;
+    }
+
+    private static Material GetOrCreateMaterial(
+        string name,
+        Color baseColor,
+        Color? emissionColor = null,
+        float smoothness = 0.2f)
+    {
+        string path = $"{MaterialsFolder}/{name}.mat";
+        Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (existing != null)
+            return existing;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null)
+            shader = Shader.Find("Standard");
+
+        Material mat = new Material(shader) { name = name };
+        if (mat.HasProperty("_BaseColor"))
+            mat.SetColor("_BaseColor", baseColor);
+        if (mat.HasProperty("_Color"))
+            mat.SetColor("_Color", baseColor);
+        if (mat.HasProperty("_Smoothness"))
+            mat.SetFloat("_Smoothness", smoothness);
+
+        if (emissionColor.HasValue)
+        {
+            mat.EnableKeyword("_EMISSION");
+            if (mat.HasProperty("_EmissionColor"))
+                mat.SetColor("_EmissionColor", emissionColor.Value);
+        }
+
+        AssetDatabase.CreateAsset(mat, path);
+        return mat;
+    }
+
+    private static void AssignTransformList(SerializedProperty prop, List<Transform> list)
+    {
+        prop.arraySize = list.Count;
+        for (int i = 0; i < list.Count; i++)
+            prop.GetArrayElementAtIndex(i).objectReferenceValue = list[i];
+    }
+
+    private static void EnsureFolderExists(string folderPath)
+    {
+        if (AssetDatabase.IsValidFolder(folderPath))
+            return;
+
+        int slashIndex = folderPath.LastIndexOf('/');
+        string parentFolder = folderPath.Substring(0, slashIndex);
+        string newFolderName = folderPath.Substring(slashIndex + 1);
+        AssetDatabase.CreateFolder(parentFolder, newFolderName);
+    }
+}

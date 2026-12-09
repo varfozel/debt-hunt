@@ -122,6 +122,36 @@ public class DebtOutcomeUI : MonoBehaviour
         SetCursorUnlocked(true);
     }
 
+    public void ShowCompleteVictoryBanner()
+    {
+        isShowingChoice = false;
+
+        if (panelRoot != null)
+            panelRoot.SetActive(true);
+
+        if (titleText != null)
+        {
+            titleText.text = "ПОВНА ПЕРЕМОГА!";
+            titleText.color = new Color(1.0f, 0.86f, 0.25f);
+        }
+
+        if (descriptionText != null)
+        {
+            int money = gameManager != null ? gameManager.CurrentMoney : 0;
+            descriptionText.text =
+                "Борг сплачено, монстра знищено!\n" +
+                $"Ліс очищено від Вовкулаки. Залишок команди: ${money}";
+        }
+
+        if (evacuateButton != null)
+            evacuateButton.gameObject.SetActive(false);
+
+        if (stayButton != null)
+            stayButton.gameObject.SetActive(false);
+
+        SetCursorUnlocked(true);
+    }
+
     public void ShowDefeatBanner()
     {
         isShowingChoice = false;
@@ -185,6 +215,8 @@ public class DebtOutcomeUI : MonoBehaviour
             ShowDefeatBanner();
         else if (state == GameManager.RunState.Extracted)
             ShowExtractedBanner();
+        else if (state == GameManager.RunState.CompleteVictory)
+            ShowCompleteVictoryBanner();
     }
 
     private void SetCursorUnlocked(bool unlocked)

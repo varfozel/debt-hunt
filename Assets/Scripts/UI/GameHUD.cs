@@ -28,6 +28,11 @@ public class GameHUD : MonoBehaviour
     [SerializeField] private Image noiseBarFill;
     [SerializeField] private float maxDisplayNoiseRadius = 16f;
 
+    [Header("Top-Center: Stage 5 Final Hunt Boss Bar (Optional)")]
+    [SerializeField] private GameObject werewolfBossPanel;
+    [SerializeField] private TextMeshProUGUI werewolfBossText;
+    [SerializeField] private Image werewolfHealthFill;
+
     [Header("Bottom-Center: 4 Inventory Slots")]
     [SerializeField] private Image[] slotBackgrounds = new Image[PlayerInventory.SlotCount];
     [SerializeField] private TextMeshProUGUI[] slotItemTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
@@ -69,6 +74,7 @@ public class GameHUD : MonoBehaviour
         UpdateDayAndTimerUI();
         UpdateHealthStatusDynamic();
         UpdateNoiseAndStealthUI();
+        UpdateWerewolfBossBarUI();
     }
 
     public void RefreshAll()
@@ -79,6 +85,7 @@ public class GameHUD : MonoBehaviour
         UpdateHealthUI();
         UpdateFlashlightUI();
         UpdateNoiseAndStealthUI();
+        UpdateWerewolfBossBarUI();
     }
 
     private void ResolveReferences()
@@ -231,8 +238,12 @@ public class GameHUD : MonoBehaviour
                     statusText.color = new Color(0.35f, 0.95f, 0.45f);
                     break;
                 case GameManager.RunState.EndlessHunt:
-                    statusText.text = "РЕЖИМ ПОЛЮВАННЯ (БОРГ СПЛАЧЕНО)";
-                    statusText.color = new Color(1.0f, 0.82f, 0.30f);
+                    statusText.text = "ФІНАЛЬНЕ ПОЛЮВАННЯ — ЗНИЩІТЬ ВОВКУЛАКУ!";
+                    statusText.color = new Color(1.0f, 0.72f, 0.25f);
+                    break;
+                case GameManager.RunState.CompleteVictory:
+                    statusText.text = "ПОВНА ПЕРЕМОГА — БОРГ СПЛАЧЕНО, МОНСТРА ЗНИЩЕНО!";
+                    statusText.color = new Color(1.0f, 0.88f, 0.25f);
                     break;
                 case GameManager.RunState.Defeated:
                     statusText.text = "ПОРАЗКА — БОРГ НЕ СПЛАЧЕНО";
@@ -370,6 +381,39 @@ public class GameHUD : MonoBehaviour
         }
     }
 
+    private void UpdateWerewolfBossBarUI()
+    {
+        if (werewolfBossPanel == null)
+            return;
+
+        WerewolfAI werewolf = WerewolfAI.ActiveInstance;
+        FinalHuntManager hunt = FinalHuntManager.Instance;
+
+        bool showBar = werewolf != null && !werewolf.IsDead &&
+            ((hunt != null && hunt.IsFinalHuntActive) || werewolf.CurrentHealth < werewolf.MaxHealth);
+
+        if (werewolfBossPanel.activeSelf != showBar)
+            werewolfBossPanel.SetActive(showBar);
+
+        if (!showBar)
+            return;
+
+        if (werewolfHealthFill != null)
+        {
+            werewolfHealthFill.fillAmount = werewolf.HealthNormalized;
+            werewolfHealthFill.color = werewolf.IsExposed
+                ? new Color(1.0f, 0.78f, 0.18f, 1f)
+                : new Color(0.85f, 0.16f, 0.18f, 1f);
+        }
+
+        if (werewolfBossText != null)
+        {
+            string vulnerability = werewolf.IsExposed ? "ВРАЗЛИВИЙ (КРИТ!)" : "ЗАХИЩЕНИЙ (ФАЄР / ПАРКАН)";
+            werewolfBossText.text = $"ВОВКУЛАКА: {Mathf.CeilToInt(werewolf.CurrentHealth)} / {Mathf.CeilToInt(werewolf.MaxHealth)} HP  —  {vulnerability}";
+            werewolfBossText.color = werewolf.IsExposed ? new Color(1.0f, 0.86f, 0.25f) : Color.white;
+        }
+    }
+
     private void UpdateInventoryUI()
     {
         if (playerInventory == null)
@@ -390,8 +434,10 @@ public class GameHUD : MonoBehaviour
                 if (item != null)
                 {
                     slotItemTexts[i].text = item.ItemName;
-                    if (item is MedkitItem)
+                    if (item is MedkitItem || item is DefibrillatorItem)
                         slotItemTexts[i].color = medkitTextColor;
+                    else if (item is FlareItem || item is HuntingWeaponItem)
+                        slotItemTexts[i].color = new Color(0.55f, 0.88f, 1.0f);
                     else
                         slotItemTexts[i].color = item.Rarity == LootRarity.Rare ? rareItemTextColor : commonItemTextColor;
                 }
@@ -408,6 +454,12 @@ public class GameHUD : MonoBehaviour
                     slotValueTexts[i].text = "";
                 else if (item is MedkitItem)
                     slotValueTexts[i].text = "ЛКМ: +1 серце";
+                else if (item is DefibrillatorItem)
+                    slotValueTexts[i].text = "E/ЛКМ: оживити";
+                else if (item is FlareItem)
+                    slotValueTexts[i].text = "ЛКМ: фаєр";
+                else if (item is HuntingWeaponItem)
+                    slotValueTexts[i].text = "ЛКМ: постріл";
                 else
                     slotValueTexts[i].text = $"${item.Value}";
             }

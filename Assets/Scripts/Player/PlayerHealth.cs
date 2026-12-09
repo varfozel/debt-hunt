@@ -177,9 +177,14 @@ public class PlayerHealth : MonoBehaviour
 
     public void Respawn(Vector3 spawnPosition, Quaternion spawnRotation)
     {
+        RespawnWithHearts(spawnPosition, spawnRotation, maxHearts);
+    }
+
+    public void RespawnWithHearts(Vector3 spawnPosition, Quaternion spawnRotation, int startingHearts)
+    {
         isDead = false;
-        currentHearts = maxHearts;
-        invulnerabilityTimer = 0f;
+        currentHearts = Mathf.Clamp(startingHearts, 1, maxHearts);
+        invulnerabilityTimer = invulnerabilityDuration;
         adrenalineTimer = 0f;
 
         if (characterController != null)
@@ -205,7 +210,7 @@ public class PlayerHealth : MonoBehaviour
         OnHealthChanged?.Invoke(currentHearts, maxHearts);
         OnPlayerRespawned?.Invoke();
 
-        Debug.Log($"[PlayerHealth] {name} відродився на базі з {currentHearts}/{maxHearts} серцями!", this);
+        Debug.Log($"[PlayerHealth] {name} відродився з {currentHearts}/{maxHearts} серцями!", this);
     }
 
     public Transform GetPreferredRespawnPoint()
@@ -244,7 +249,7 @@ public class PlayerHealth : MonoBehaviour
         }
 
         backpack.name = $"DeathBackpack_{name}";
-        backpack.Initialize(name, items);
+        backpack.Initialize(this, items);
         lastDeathBackpack = backpack;
 
         Debug.Log($"[PlayerHealth] Створено {backpack.name} із {items.Count} предметами у {spawnPos}.", backpack);

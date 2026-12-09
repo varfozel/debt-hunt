@@ -2,6 +2,8 @@ using UnityEngine;
 
 public class BaseGenerator : MonoBehaviour, IInteractable
 {
+    public static BaseGenerator ActiveGenerator { get; private set; }
+
     [Header("Fuel Settings")]
     [SerializeField] private float maxFuel = 100f;
     [SerializeField] private float currentFuel = 40f;
@@ -26,10 +28,19 @@ public class BaseGenerator : MonoBehaviour, IInteractable
     [Header("Player Reference (Optional)")]
     [SerializeField] private FuelCarrier fuelCarrierOverride;
 
+    [Header("Stage 4 — Werewolf & Perimeter Defense")]
+    [SerializeField] private WerewolfAI werewolf;
+    [SerializeField] private Vector3 baseCenter = Vector3.zero;
+    [SerializeField] private float baseHalfExtent = 12.25f;
+    [SerializeField] private float repelOutsideDistance = 17.5f;
+    [SerializeField] private float generatorHumInterval = 8f;
+    [SerializeField] private float generatorHumNoiseRadius = 55f;
+
     private float[] initialLightIntensities;
     private float flickerTimer;
     private bool isFlickerDimmed;
     private bool wasFlickering;
+    private float humTimer;
 
     public float CurrentFuel => currentFuel;
     public float MaxFuel => maxFuel;
@@ -42,6 +53,9 @@ public class BaseGenerator : MonoBehaviour, IInteractable
 
     private void Awake()
     {
+        if (ActiveGenerator == null)
+            ActiveGenerator = this;
+
         maxFuel = Mathf.Max(0.01f, maxFuel);
         currentFuel = Mathf.Clamp(currentFuel, 0f, maxFuel);
 
@@ -49,6 +63,12 @@ public class BaseGenerator : MonoBehaviour, IInteractable
             isRunning = false;
 
         CacheLightIntensities();
+    }
+
+    private void OnDestroy()
+    {
+        if (ActiveGenerator == this)
+            ActiveGenerator = null;
     }
 
     private void Start()
@@ -81,6 +101,14 @@ public class BaseGenerator : MonoBehaviour, IInteractable
         else if (wasFlickering)
         {
             RestoreFullLighting();
+        }
+
+        // Running generator hum attracts Werewolf to prowl along the outer electric fence
+        humTimer -= Time.deltaTime;
+        if (humTimer <= 0f)
+        {
+            humTimer = generatorHumInterval;
+            NoiseSystem.EmitNoise(transform.position, generatorHumNoiseRadius, "GeneratorHum");
         }
     }
 
@@ -165,12 +193,47 @@ public class BaseGenerator : MonoBehaviour, IInteractable
         if (running && currentFuel <= 0f)
             running = false;
 
+        bool wasRunning = isRunning;
         isRunning = running;
         ApplyPowerState();
+
+        if (!wasRunning && isRunning)
+        {
+            humTimer = 2f;
+            TryRepelWerewolfIfInsideBase();
+        }
 
         Debug.Log(isRunning
             ? $"[BaseGenerator] Генератор увімкнено ({Mathf.RoundToInt(FuelPercent)}% палива)."
             : $"[BaseGenerator] Генератор вимкнено ({Mathf.RoundToInt(FuelPercent)}% палива).", this);
+    }
+
+    private void TryRepelWerewolfIfInsideBase()
+    {
+        WerewolfAI targetWerewolf = werewolf != null ? werewolf : WerewolfAI.ActiveInstance;
+        if (targetWerewolf == null || !targetWerewolf.IsActiveInWorld)
+            return;
+
+        Vector3 wPos = targetWerewolf.transform.position;
+        float dx = Mathf.Abs(wPos.x - baseCenter.x);
+        float dz = Mathf.Abs(wPos.z - baseCenter.z);
+
+        // Inside or right on top of the 25x25m perimeter fence
+        if (dx <= baseHalfExtent + 0.5f && dz <= baseHalfExtent + 0.5f)
+        {
+            Vector3 pushDir = new Vector3(wPos.x - baseCenter.x, 0f, wPos.z - baseCenter.z);
+            if (pushDir.sqrMagnitude < 0.1f)
+                pushDir = Vector3.back; // Default out through South Gate
+            pushDir.Normalize();
+
+            // Project cleanly outside the square perimeter fence
+            float maxAxis = Mathf.Max(Mathf.Abs(pushDir.x), Mathf.Abs(pushDir.z));
+            Vector3 outsidePos = baseCenter + (pushDir / Mathf.Max(0.01f, maxAxis)) * repelOutsideDistance;
+            outsidePos.y = baseCenter.y;
+
+            targetWerewolf.RepelFromBase(outsidePos);
+            NoiseSystem.EmitNoise(outsidePos, 20f, "ElectricFenceRepel");
+        }
     }
 
     public void ApplyPowerState()

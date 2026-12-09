@@ -15,6 +15,7 @@ public class GameManager : MonoBehaviour
         DebtPaidDecision,
         Extracted,
         EndlessHunt,
+        CompleteVictory,
         Defeated
     }
 
@@ -134,6 +135,32 @@ public class GameManager : MonoBehaviour
         OnEconomyChanged?.Invoke(currentMoney, targetDebt);
     }
 
+    public bool SpendMoney(int amount)
+    {
+        if (amount <= 0)
+            return true;
+
+        if (currentMoney < amount)
+            return false;
+
+        currentMoney -= amount;
+
+        if (moneyManager != null)
+            moneyManager.SpendMoney(amount);
+
+        OnEconomyChanged?.Invoke(currentMoney, targetDebt);
+        return true;
+    }
+
+    public void NotifyPlayerRevivedInField(PlayerHealth player)
+    {
+        if (player == null)
+            return;
+
+        deadPlayers.Remove(player);
+        paidReviveQueue.Remove(player);
+    }
+
     public bool TryPayFullDebt()
     {
         if (isDebtPaid)
@@ -229,12 +256,34 @@ public class GameManager : MonoBehaviour
         if (!isDebtPaid)
             return;
 
+        SetRunState(RunState.EndlessHunt);
+
+        FinalHuntManager finalHunt = FinalHuntManager.Instance != null
+            ? FinalHuntManager.Instance
+            : FindFirstObjectByType<FinalHuntManager>();
+
+        if (finalHunt != null)
+        {
+            finalHunt.BeginFinalHunt();
+        }
+        else
+        {
+            DayNightCycle cycle = DayNightCycle;
+            if (cycle != null)
+                cycle.EnterPermanentNight();
+        }
+
+        Debug.LogWarning("[GameManager] ВИ ЗАЛИШИЛИСЯ НА ФІНАЛЬНЕ ПОЛЮВАННЯ! Постійна ніч, знищіть Вовкулаку для повної перемоги!", this);
+    }
+
+    public void CompleteFinalHuntVictory()
+    {
         DayNightCycle cycle = DayNightCycle;
         if (cycle != null)
-            cycle.EnableEndlessMode();
+            cycle.SetPaused(true);
 
-        SetRunState(RunState.EndlessHunt);
-        Debug.Log("[GameManager] ВИ ЗАЛИШИЛИСЯ НА ПОЛЮВАННЯ! Борг уже сплачено — поразка після 6-ї ночі вимкнена.", this);
+        SetRunState(RunState.CompleteVictory);
+        Debug.LogWarning($"[GameManager] ПОВНА ПЕРЕМОГА! Борг сплачено, Вовкулаку знищено! Залишок команди: ${currentMoney}.", this);
     }
 
     private void HandleDayStarted(int dayNumber)
