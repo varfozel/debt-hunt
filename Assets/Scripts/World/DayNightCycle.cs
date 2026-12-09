@@ -1,0 +1,313 @@
+using System;
+using UnityEngine;
+
+public class DayNightCycle : MonoBehaviour
+{
+    public static DayNightCycle Active { get; private set; }
+
+    [Serializable]
+    public struct DayPhaseSchedule
+    {
+        public float dayDurationSeconds;
+        public float nightDurationSeconds;
+
+        public DayPhaseSchedule(float daySeconds, float nightSeconds)
+        {
+            dayDurationSeconds = daySeconds;
+            nightDurationSeconds = nightSeconds;
+        }
+    }
+
+    [Header("Schedule (6 Days, ~27 min total)")]
+    [SerializeField] private DayPhaseSchedule[] daySchedules =
+    {
+        new DayPhaseSchedule(210f, 60f),   // Day 1: 3:30 day / 1:00 night
+        new DayPhaseSchedule(180f, 90f),   // Day 2: 3:00 day / 1:30 night
+        new DayPhaseSchedule(150f, 120f),  // Day 3: 2:30 day / 2:00 night
+        new DayPhaseSchedule(120f, 150f),  // Day 4: 2:00 day / 2:30 night
+        new DayPhaseSchedule(90f, 180f),   // Day 5: 1:30 day / 3:00 night
+        new DayPhaseSchedule(75f, 195f)    // Day 6: 1:15 day / 3:15 night
+    };
+
+    [SerializeField] [Min(0.1f)] private float timeScaleMultiplier = 1f;
+    [SerializeField] private bool loopAfterFinalDayIfEndless = true;
+
+    [Header("Directional Light")]
+    [SerializeField] private Light directionalLight;
+    [SerializeField] private float sunYaw = -35f;
+    [SerializeField] private float sunrisePitch = 10f;
+    [SerializeField] private float noonPitch = 58f;
+    [SerializeField] private float duskPitch = 3f;
+    [SerializeField] private float moonPitch = 22f;
+
+    [Header("Light Colors & Intensities")]
+    [SerializeField] private Color dayLightColor = new Color(1.0f, 0.95f, 0.85f);
+    [SerializeField] private Color duskLightColor = new Color(1.0f, 0.46f, 0.22f);
+    [SerializeField] private Color nightLightColor = new Color(0.18f, 0.28f, 0.50f);
+    [SerializeField] private float dayMaxIntensity = 1.35f;
+    [SerializeField] private float duskIntensity = 0.42f;
+    [SerializeField] private float nightIntensity = 0.08f;
+
+    [Header("Ambient Lighting")]
+    [SerializeField] private bool controlAmbientLight = true;
+    [SerializeField] private Color dayAmbientColor = new Color(0.45f, 0.48f, 0.52f);
+    [SerializeField] private Color duskAmbientColor = new Color(0.32f, 0.22f, 0.18f);
+    [SerializeField] private Color nightAmbientColor = new Color(0.04f, 0.05f, 0.09f);
+
+    public event Action<int> OnDayStarted;
+    public event Action<int> OnNightStarted;
+    public event Action OnFinalNightEnded;
+
+    private int currentDay = 1;
+    private bool isNight = false;
+    private float phaseElapsed = 0f;
+    private float currentPhaseDuration = 210f;
+    private bool isPaused = false;
+    private bool isCycleFinished = false;
+    private bool isEndlessMode = false;
+
+    public int CurrentDay => currentDay;
+    public int TotalDays => daySchedules != null && daySchedules.Length > 0 ? daySchedules.Length : 6;
+    public bool IsNight => isNight;
+    public bool IsPaused => isPaused;
+    public bool IsCycleFinished => isCycleFinished;
+    public float CurrentPhaseDuration => currentPhaseDuration;
+    public float PhaseTimeRemaining => Mathf.Max(0f, currentPhaseDuration - phaseElapsed);
+    public float PhaseProgress => currentPhaseDuration > 0.001f ? Mathf.Clamp01(phaseElapsed / currentPhaseDuration) : 1f;
+
+    private void Awake()
+    {
+        if (Active == null)
+            Active = this;
+
+        EnsureDefaultSchedules();
+        ResolveDirectionalLight();
+    }
+
+    private void OnDestroy()
+    {
+        if (Active == this)
+            Active = null;
+    }
+
+    private void Start()
+    {
+        BeginDay(1);
+    }
+
+    private void Update()
+    {
+        if (isPaused || isCycleFinished)
+            return;
+
+        phaseElapsed += Time.deltaTime * timeScaleMultiplier;
+        UpdateLighting(PhaseProgress);
+
+        if (phaseElapsed >= currentPhaseDuration)
+            AdvancePhase();
+    }
+
+    public void SetPaused(bool paused)
+    {
+        isPaused = paused;
+    }
+
+    public void EnableEndlessMode()
+    {
+        isEndlessMode = true;
+        isCycleFinished = false;
+        isPaused = false;
+    }
+
+    public string GetFormattedTimeRemaining()
+    {
+        int totalSeconds = Mathf.CeilToInt(PhaseTimeRemaining);
+        int minutes = totalSeconds / 60;
+        int seconds = totalSeconds % 60;
+        return $"{minutes:00}:{seconds:00}";
+    }
+
+    private void BeginDay(int dayNumber)
+    {
+        currentDay = Mathf.Max(1, dayNumber);
+        isNight = false;
+        phaseElapsed = 0f;
+
+        DayPhaseSchedule schedule = GetScheduleForDay(currentDay);
+        currentPhaseDuration = Mathf.Max(1f, schedule.dayDurationSeconds);
+
+        UpdateLighting(0f);
+        Debug.Log($"[DayNightCycle] Розпочався День {currentDay}/{TotalDays} (світла фаза: {GetFormattedTimeRemaining()}).", this);
+        OnDayStarted?.Invoke(currentDay);
+    }
+
+    private void BeginNight()
+    {
+        isNight = true;
+        phaseElapsed = 0f;
+
+        DayPhaseSchedule schedule = GetScheduleForDay(currentDay);
+        currentPhaseDuration = Mathf.Max(1f, schedule.nightDurationSeconds);
+
+        UpdateLighting(0f);
+        Debug.Log($"[DayNightCycle] Настала Ніч {currentDay}/{TotalDays} (тривалість: {GetFormattedTimeRemaining()}).", this);
+        OnNightStarted?.Invoke(currentDay);
+    }
+
+    private void AdvancePhase()
+    {
+        if (!isNight)
+        {
+            BeginNight();
+            return;
+        }
+
+        // Current night ended
+        if (currentDay >= TotalDays && !isEndlessMode)
+        {
+            isCycleFinished = true;
+            Debug.Log($"[DayNightCycle] Фінальна {currentDay}-та ніч завершилася!", this);
+            OnFinalNightEnded?.Invoke();
+
+            if (isEndlessMode && loopAfterFinalDayIfEndless)
+            {
+                isCycleFinished = false;
+                BeginDay(currentDay + 1);
+            }
+
+            return;
+        }
+
+        BeginDay(currentDay + 1);
+    }
+
+    private DayPhaseSchedule GetScheduleForDay(int dayNumber)
+    {
+        EnsureDefaultSchedules();
+        int index = Mathf.Clamp(dayNumber - 1, 0, daySchedules.Length - 1);
+        return daySchedules[index];
+    }
+
+    private void UpdateLighting(float progress)
+    {
+        if (directionalLight == null)
+            return;
+
+        if (!isNight)
+        {
+            // Day -> Dusk transition
+            float sunPitch;
+            Color lightColor;
+            float intensity;
+            Color ambientColor;
+
+            if (progress < 0.5f)
+            {
+                // Morning to Noon
+                float t = progress / 0.5f;
+                sunPitch = Mathf.Lerp(sunrisePitch, noonPitch, Mathf.SmoothStep(0f, 1f, t));
+                lightColor = Color.Lerp(Color.Lerp(duskLightColor, dayLightColor, 0.65f), dayLightColor, t);
+                intensity = Mathf.Lerp(dayMaxIntensity * 0.72f, dayMaxIntensity, t);
+                ambientColor = Color.Lerp(Color.Lerp(duskAmbientColor, dayAmbientColor, 0.7f), dayAmbientColor, t);
+            }
+            else if (progress < 0.75f)
+            {
+                // Noon to Late Afternoon
+                float t = (progress - 0.5f) / 0.25f;
+                sunPitch = Mathf.Lerp(noonPitch, 22f, t);
+                lightColor = Color.Lerp(dayLightColor, Color.Lerp(dayLightColor, duskLightColor, 0.4f), t);
+                intensity = Mathf.Lerp(dayMaxIntensity, dayMaxIntensity * 0.8f, t);
+                ambientColor = Color.Lerp(dayAmbientColor, Color.Lerp(dayAmbientColor, duskAmbientColor, 0.35f), t);
+            }
+            else
+            {
+                // Dusk / Sunset approaching Night
+                float t = (progress - 0.75f) / 0.25f;
+                sunPitch = Mathf.Lerp(22f, duskPitch, t);
+                lightColor = Color.Lerp(Color.Lerp(dayLightColor, duskLightColor, 0.4f), duskLightColor, t);
+                intensity = Mathf.Lerp(dayMaxIntensity * 0.8f, duskIntensity, t);
+                ambientColor = Color.Lerp(Color.Lerp(dayAmbientColor, duskAmbientColor, 0.35f), duskAmbientColor, t);
+            }
+
+            directionalLight.transform.rotation = Quaternion.Euler(sunPitch, sunYaw + progress * 35f, 0f);
+            directionalLight.color = lightColor;
+            directionalLight.intensity = intensity;
+
+            if (controlAmbientLight)
+                RenderSettings.ambientLight = ambientColor;
+        }
+        else
+        {
+            // Dusk fade into dark moonlight night, then slight pre-dawn lift near the end
+            Color lightColor;
+            float intensity;
+            Color ambientColor;
+
+            if (progress < 0.12f)
+            {
+                float t = progress / 0.12f;
+                lightColor = Color.Lerp(duskLightColor, nightLightColor, t);
+                intensity = Mathf.Lerp(duskIntensity, nightIntensity, t);
+                ambientColor = Color.Lerp(duskAmbientColor, nightAmbientColor, t);
+            }
+            else if (progress > 0.90f)
+            {
+                float t = (progress - 0.90f) / 0.10f;
+                lightColor = Color.Lerp(nightLightColor, duskLightColor * 0.75f, t);
+                intensity = Mathf.Lerp(nightIntensity, duskIntensity * 0.55f, t);
+                ambientColor = Color.Lerp(nightAmbientColor, duskAmbientColor * 0.75f, t);
+            }
+            else
+            {
+                lightColor = nightLightColor;
+                intensity = nightIntensity;
+                ambientColor = nightAmbientColor;
+            }
+
+            directionalLight.transform.rotation = Quaternion.Euler(moonPitch, sunYaw + 145f + progress * 25f, 0f);
+            directionalLight.color = lightColor;
+            directionalLight.intensity = intensity;
+
+            if (controlAmbientLight)
+                RenderSettings.ambientLight = ambientColor;
+        }
+    }
+
+    private void ResolveDirectionalLight()
+    {
+        if (directionalLight != null)
+            return;
+
+        if (RenderSettings.sun != null)
+        {
+            directionalLight = RenderSettings.sun;
+            return;
+        }
+
+        Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+        for (int i = 0; i < lights.Length; i++)
+        {
+            if (lights[i] != null && lights[i].type == LightType.Directional)
+            {
+                directionalLight = lights[i];
+                return;
+            }
+        }
+    }
+
+    private void EnsureDefaultSchedules()
+    {
+        if (daySchedules != null && daySchedules.Length > 0)
+            return;
+
+        daySchedules = new[]
+        {
+            new DayPhaseSchedule(210f, 60f),
+            new DayPhaseSchedule(180f, 90f),
+            new DayPhaseSchedule(150f, 120f),
+            new DayPhaseSchedule(120f, 150f),
+            new DayPhaseSchedule(90f, 180f),
+            new DayPhaseSchedule(75f, 195f)
+        };
+    }
+}

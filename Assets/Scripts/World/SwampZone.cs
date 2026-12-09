@@ -101,6 +101,7 @@ public class SwampZone : MonoBehaviour
     private void EmitNoise(Vector3 position)
     {
         OnNoiseEmitted?.Invoke(position, noiseRadius);
+        NoiseSystem.EmitNoise(position, noiseRadius, "Swamp");
 
         if (logNoiseEvents)
             Debug.Log($"[SwampZone] Шум болота для вовкулака у {position} (радіус {noiseRadius:F0} м).", this);

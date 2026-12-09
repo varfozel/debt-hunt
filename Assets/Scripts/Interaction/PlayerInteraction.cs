@@ -7,6 +7,9 @@ public class PlayerInteraction : MonoBehaviour
 
     private Camera playerCamera;
     private IInteractable currentInteractable;
+    private bool interactionEnabled = true;
+
+    public bool IsInteractionEnabled => interactionEnabled;
 
     private void Start()
     {
@@ -21,8 +24,22 @@ public class PlayerInteraction : MonoBehaviour
 
     private void Update()
     {
+        if (!interactionEnabled)
+            return;
+
         CheckForInteractable();
         HandleInteractionInput();
+    }
+
+    public void SetInteractionEnabled(bool enabled)
+    {
+        interactionEnabled = enabled;
+        if (!enabled)
+        {
+            currentInteractable = null;
+            if (interactionUI != null)
+                interactionUI.HidePrompt();
+        }
     }
 
     private void CheckForInteractable()

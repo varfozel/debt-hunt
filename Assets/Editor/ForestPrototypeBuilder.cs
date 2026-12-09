@@ -10,6 +10,7 @@ public static class ForestPrototypeBuilder
     private const string MaterialsFolder = "Assets/Materials/ForestPrototype";
     private const string BaseMaterialsFolder = "Assets/Materials/BasePrototype";
     private const string PrefabsFolder = "Assets/Prefabs";
+    private const string LootPrefabsFolder = "Assets/Prefabs/Loot";
     private const string FuelCanisterPrefabPath = "Assets/Prefabs/FuelCanister.prefab";
 
     private const float MapSize = 320f;
@@ -80,6 +81,8 @@ public static class ForestPrototypeBuilder
 
         ForestPalette palette = LoadOrCreatePalette();
         FuelCanister canisterPrefab = EnsureFuelCanisterPrefab(palette);
+        LootItem[] commonLootPrefabs = EnsureCommonLootPrefabs();
+        LootItem[] rareLootPrefabs = EnsureRareLootPrefabs();
 
         RemoveExistingForestRoot();
 
@@ -87,6 +90,7 @@ public static class ForestPrototypeBuilder
         Undo.RegisterCreatedObjectUndo(root, "Create Forest Prototype Root");
 
         List<FuelSpawnPoint> allFuelSpawns = new List<FuelSpawnPoint>();
+        List<LootSpawnPoint> allLootSpawns = new List<LootSpawnPoint>();
         List<TrailSegment> trailSegments = new List<TrailSegment>();
         List<ExclusionCircle> locationExclusions = new List<ExclusionCircle>();
 
@@ -95,17 +99,17 @@ public static class ForestPrototypeBuilder
         BuildTrails(root.transform, palette, trailSegments);
 
         Transform locationsRoot = CreateEmpty("Locations", root.transform);
-        BuildSawmill(locationsRoot, palette, allFuelSpawns, locationExclusions);
-        BuildVillage(locationsRoot, palette, allFuelSpawns, locationExclusions);
-        BuildRangerStation(locationsRoot, palette, allFuelSpawns, locationExclusions);
-        BuildSwamp(locationsRoot, palette, locationExclusions);
-        BuildBunker(locationsRoot, palette, allFuelSpawns, locationExclusions);
+        BuildSawmill(locationsRoot, palette, allFuelSpawns, allLootSpawns, locationExclusions);
+        BuildVillage(locationsRoot, palette, allFuelSpawns, allLootSpawns, locationExclusions);
+        BuildRangerStation(locationsRoot, palette, allFuelSpawns, allLootSpawns, locationExclusions);
+        BuildSwamp(locationsRoot, palette, allLootSpawns, locationExclusions);
+        BuildBunker(locationsRoot, palette, allFuelSpawns, allLootSpawns, locationExclusions);
 
         int treesCreated;
         int rocksCreated;
         BuildTreesAndRocks(root.transform, palette, trailSegments, locationExclusions, out treesCreated, out rocksCreated);
 
-        BuildResourceSpawner(root.transform, canisterPrefab, allFuelSpawns);
+        BuildResourceSpawner(root.transform, canisterPrefab, allFuelSpawns, commonLootPrefabs, rareLootPrefabs, allLootSpawns);
 
         Undo.CollapseUndoOperations(undoGroup);
         EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -113,8 +117,8 @@ public static class ForestPrototypeBuilder
 
         Debug.Log(
             $"[ForestPrototypeBuilder] Побудовано карту лісу 320×320 м у '{RootObjectName}': " +
-            $"5 ключових локацій, {allFuelSpawns.Count} точок FuelSpawnPoint, стежки від воріт бази, " +
-            $"{treesCreated} дерев, {rocksCreated} каменів та налаштований ResourceSpawner.",
+            $"5 ключових локацій, {allFuelSpawns.Count} точок FuelSpawnPoint, {allLootSpawns.Count} точок LootSpawnPoint, " +
+            $"стежки від воріт бази, {treesCreated} дерев, {rocksCreated} каменів та налаштований ResourceSpawner.",
             root);
     }
 
@@ -299,6 +303,7 @@ public static class ForestPrototypeBuilder
         Transform parent,
         ForestPalette palette,
         List<FuelSpawnPoint> fuelSpawns,
+        List<LootSpawnPoint> lootSpawns,
         List<ExclusionCircle> exclusions)
     {
         Transform root = CreateEmpty("Location_Sawmill", parent);
@@ -347,6 +352,12 @@ public static class ForestPrototypeBuilder
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Sawmill_02", root, new Vector3(-5.0f, 0f, 2.2f), -40f, "Sawmill"));
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Sawmill_03", root, new Vector3(7.4f, 0f, 0.4f), 90f, "Sawmill"));
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Sawmill_04", root, new Vector3(4.5f, 0f, 9.8f), 180f, "Sawmill"));
+
+        // 4 Common Loot Spawn Points
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Sawmill_01", root, new Vector3(-3.8f, 0f, -2.1f), 15f, LootRarity.Common, "Sawmill"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Sawmill_02", root, new Vector3(5.2f, 0f, 2.6f), -30f, LootRarity.Common, "Sawmill"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Sawmill_03", root, new Vector3(3.4f, 0f, 8.8f), 70f, LootRarity.Common, "Sawmill"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Sawmill_04", root, new Vector3(-8.0f, 0f, 3.8f), 140f, LootRarity.Common, "Sawmill"));
     }
 
     private static void BuildLogPile(string name, Transform parent, Vector3 localPos, float yRot, Material barkMaterial)
@@ -389,6 +400,7 @@ public static class ForestPrototypeBuilder
         Transform parent,
         ForestPalette palette,
         List<FuelSpawnPoint> fuelSpawns,
+        List<LootSpawnPoint> lootSpawns,
         List<ExclusionCircle> exclusions)
     {
         Transform root = CreateEmpty("Location_Village", parent);
@@ -415,6 +427,12 @@ public static class ForestPrototypeBuilder
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Village_01", root, new Vector3(-11.5f, 0f, 8.5f), 20f, "Village"));
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Village_02", root, new Vector3(-10.2f, 0f, -9.2f), -50f, "Village"));
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Village_03", root, new Vector3(11.6f, 0f, -9.0f), 110f, "Village"));
+
+        // 4 Common Loot Spawn Points
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Village_01", root, new Vector3(-9.6f, 0f, 7.2f), 40f, LootRarity.Common, "Village"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Village_02", root, new Vector3(10.6f, 0f, 8.8f), -25f, LootRarity.Common, "Village"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Village_03", root, new Vector3(-8.8f, 0f, -8.2f), 115f, LootRarity.Common, "Village"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Village_04", root, new Vector3(9.4f, 0f, -7.2f), -80f, LootRarity.Common, "Village"));
     }
 
     private static void BuildSimpleBuilding(
@@ -473,6 +491,7 @@ public static class ForestPrototypeBuilder
         Transform parent,
         ForestPalette palette,
         List<FuelSpawnPoint> fuelSpawns,
+        List<LootSpawnPoint> lootSpawns,
         List<ExclusionCircle> exclusions)
     {
         Transform root = CreateEmpty("Location_RangerStation", parent);
@@ -569,11 +588,17 @@ public static class ForestPrototypeBuilder
         // 2 Fuel Spawn Points
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Ranger_01", root, new Vector3(6.5f, 0f, -2.0f), 40f, "RangerStation"));
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Ranger_02", root, new Vector3(-4.0f, 0f, 2.4f), -15f, "RangerStation"));
+
+        // 3 Loot Spawn Points (2 Common at cabin/ground, 1 Rare atop watchtower deck)
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Ranger_01", root, new Vector3(5.0f, 0f, -1.6f), 20f, LootRarity.Common, "RangerStation"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Ranger_02", root, new Vector3(-3.0f, 0f, 4.4f), -45f, LootRarity.Common, "RangerStation"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Ranger_03_Tower", root, new Vector3(-4.5f, deckY + 0.125f, 3.0f), 90f, LootRarity.Rare, "RangerStation"));
     }
 
     private static void BuildSwamp(
         Transform parent,
         ForestPalette palette,
+        List<LootSpawnPoint> lootSpawns,
         List<ExclusionCircle> exclusions)
     {
         Transform root = CreateEmpty("Location_Swamp", parent);
@@ -637,6 +662,11 @@ public static class ForestPrototypeBuilder
         so.FindProperty("logNoiseEvents").boolValue = true;
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(swampZone);
+
+        // 3 Rare Loot Spawn Points amid swamp debris (high risk, high reward)
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Swamp_01", root, new Vector3(-3.5f, 0.04f, -2.2f), 25f, LootRarity.Rare, "Swamp"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Swamp_02", root, new Vector3(5.4f, 0.04f, 2.2f), -40f, LootRarity.Rare, "Swamp"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Swamp_03", root, new Vector3(-6.2f, 0.04f, 5.5f), 110f, LootRarity.Rare, "Swamp"));
     }
 
     private static void CreateBank(string name, Transform parent, Vector3 pos, Vector3 scale, float yRot, Material mat)
@@ -650,6 +680,7 @@ public static class ForestPrototypeBuilder
         Transform parent,
         ForestPalette palette,
         List<FuelSpawnPoint> fuelSpawns,
+        List<LootSpawnPoint> lootSpawns,
         List<ExclusionCircle> exclusions)
     {
         Transform root = CreateEmpty("Location_Bunker", parent);
@@ -738,6 +769,12 @@ public static class ForestPrototypeBuilder
         // 2 Fuel Spawn Points inside the underground bunker
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Bunker_01", root, new Vector3(-4.8f, floorTopY, 12.5f), 35f, "Bunker"));
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Bunker_02", root, new Vector3(2.6f, floorTopY, 25.4f), -70f, "Bunker"));
+
+        // 4 Rare Loot Spawn Points inside underground bunker rooms
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Bunker_01", root, new Vector3(-5.8f, floorTopY, 10.6f), 20f, LootRarity.Rare, "Bunker"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Bunker_02", root, new Vector3(4.8f, floorTopY, 13.8f), -35f, LootRarity.Rare, "Bunker"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Bunker_03", root, new Vector3(-1.8f, floorTopY, 25.0f), 65f, LootRarity.Rare, "Bunker"));
+        lootSpawns.Add(CreateLootSpawnPoint("LootSpawn_Bunker_04", root, new Vector3(0.0f, floorTopY + 1.0f, 26.2f), 0f, LootRarity.Rare, "Bunker"));
     }
 
     private static void CreateBunkerPointLight(string name, Transform parent, Vector3 localPos, float range, float intensity, Color color)
@@ -1033,10 +1070,152 @@ public static class ForestPrototypeBuilder
         return savedPrefab != null ? savedPrefab.GetComponent<FuelCanister>() : null;
     }
 
+    private static LootSpawnPoint CreateLootSpawnPoint(
+        string name,
+        Transform parent,
+        Vector3 localPos,
+        float yRotation,
+        LootRarity rarity,
+        string locationTag)
+    {
+        GameObject obj = new GameObject(name);
+        obj.transform.SetParent(parent, false);
+        obj.transform.localPosition = localPos;
+        obj.transform.localRotation = Quaternion.Euler(0f, yRotation, 0f);
+
+        LootSpawnPoint spawnPoint = obj.AddComponent<LootSpawnPoint>();
+        SerializedObject so = new SerializedObject(spawnPoint);
+        so.FindProperty("spawnRarity").enumValueIndex = (int)rarity;
+        so.FindProperty("locationTag").stringValue = locationTag;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(spawnPoint);
+
+        string iconName = rarity == LootRarity.Rare ? "sv_label_4" : "sv_label_1";
+        Texture2D icon = EditorGUIUtility.IconContent(iconName).image as Texture2D;
+        if (icon != null)
+            EditorGUIUtility.SetIconForObject(obj, icon);
+
+        return spawnPoint;
+    }
+
+    private static LootItem[] EnsureCommonLootPrefabs()
+    {
+        EnsureFolderExists(PrefabsFolder);
+        EnsureFolderExists(LootPrefabsFolder);
+
+        return new[]
+        {
+            EnsureLootPrefab(
+                "Loot_ScrapMetal",
+                "Металобрухт",
+                50,
+                LootRarity.Common,
+                PrimitiveType.Cube,
+                new Vector3(0.36f, 0.24f, 0.36f),
+                new Color(0.55f, 0.60f, 0.64f)),
+            EnsureLootPrefab(
+                "Loot_OldTools",
+                "Старі інструменти",
+                85,
+                LootRarity.Common,
+                PrimitiveType.Cube,
+                new Vector3(0.45f, 0.20f, 0.26f),
+                new Color(0.84f, 0.45f, 0.16f)),
+            EnsureLootPrefab(
+                "Loot_CopperCoil",
+                "Мідна котушка",
+                120,
+                LootRarity.Common,
+                PrimitiveType.Cylinder,
+                new Vector3(0.32f, 0.22f, 0.32f),
+                new Color(0.78f, 0.42f, 0.22f))
+        };
+    }
+
+    private static LootItem[] EnsureRareLootPrefabs()
+    {
+        EnsureFolderExists(PrefabsFolder);
+        EnsureFolderExists(LootPrefabsFolder);
+
+        return new[]
+        {
+            EnsureLootPrefab(
+                "Loot_SwampArtifact",
+                "Болотний артефакт",
+                220,
+                LootRarity.Rare,
+                PrimitiveType.Sphere,
+                new Vector3(0.34f, 0.34f, 0.34f),
+                new Color(0.16f, 0.92f, 0.56f),
+                emissionColor: new Color(0.12f, 0.85f, 0.48f)),
+            EnsureLootPrefab(
+                "Loot_MilitaryCase",
+                "Військовий кейс",
+                300,
+                LootRarity.Rare,
+                PrimitiveType.Cube,
+                new Vector3(0.48f, 0.22f, 0.34f),
+                new Color(0.18f, 0.68f, 0.95f),
+                emissionColor: new Color(0.08f, 0.35f, 0.55f)),
+            EnsureLootPrefab(
+                "Loot_GoldBar",
+                "Золотий злиток",
+                420,
+                LootRarity.Rare,
+                PrimitiveType.Cube,
+                new Vector3(0.38f, 0.18f, 0.22f),
+                new Color(1.0f, 0.82f, 0.18f),
+                emissionColor: new Color(0.75f, 0.55f, 0.08f))
+        };
+    }
+
+    private static LootItem EnsureLootPrefab(
+        string prefabName,
+        string displayName,
+        int value,
+        LootRarity rarity,
+        PrimitiveType primitiveType,
+        Vector3 scale,
+        Color color,
+        Color? emissionColor = null)
+    {
+        string prefabPath = $"{LootPrefabsFolder}/{prefabName}.prefab";
+        LootItem existing = AssetDatabase.LoadAssetAtPath<LootItem>(prefabPath);
+        if (existing != null)
+            return existing;
+
+        Material mat = GetOrCreateMaterial($"Mat_{prefabName}", color, emissionColor, smoothness: 0.45f, metallic: rarity == LootRarity.Rare ? 0.5f : 0.25f);
+
+        // Collider and LootItem MUST be on the same root GameObject for PlayerInteraction Raycast
+        GameObject tempObj = GameObject.CreatePrimitive(primitiveType);
+        tempObj.name = prefabName;
+        tempObj.transform.localScale = scale;
+
+        Renderer rend = tempObj.GetComponent<Renderer>();
+        if (rend != null)
+            rend.sharedMaterial = mat;
+
+        LootItem lootComp = tempObj.AddComponent<LootItem>();
+        SerializedObject so = new SerializedObject(lootComp);
+        so.FindProperty("itemName").stringValue = displayName;
+        so.FindProperty("value").intValue = value;
+        so.FindProperty("rarity").enumValueIndex = (int)rarity;
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempObj, prefabPath);
+        Object.DestroyImmediate(tempObj);
+        AssetDatabase.SaveAssets();
+
+        return savedPrefab != null ? savedPrefab.GetComponent<LootItem>() : null;
+    }
+
     private static void BuildResourceSpawner(
         Transform parent,
         FuelCanister canisterPrefab,
-        List<FuelSpawnPoint> allFuelSpawns)
+        List<FuelSpawnPoint> allFuelSpawns,
+        LootItem[] commonLootPrefabs,
+        LootItem[] rareLootPrefabs,
+        List<LootSpawnPoint> allLootSpawns)
     {
         GameObject spawnerObj = new GameObject("ResourceSpawner");
         spawnerObj.transform.SetParent(parent, false);
@@ -1049,10 +1228,32 @@ public static class ForestPrototypeBuilder
         so.FindProperty("spawnVerticalOffset").floatValue = 0.275f;
         so.FindProperty("spawnOnStart").boolValue = true;
 
-        SerializedProperty pointsProp = so.FindProperty("fuelSpawnPoints");
-        pointsProp.arraySize = allFuelSpawns.Count;
+        SerializedProperty fuelPointsProp = so.FindProperty("fuelSpawnPoints");
+        fuelPointsProp.arraySize = allFuelSpawns.Count;
         for (int i = 0; i < allFuelSpawns.Count; i++)
-            pointsProp.GetArrayElementAtIndex(i).objectReferenceValue = allFuelSpawns[i];
+            fuelPointsProp.GetArrayElementAtIndex(i).objectReferenceValue = allFuelSpawns[i];
+
+        DayNightCycle existingCycle = Object.FindFirstObjectByType<DayNightCycle>();
+        if (existingCycle != null)
+            so.FindProperty("dayNightCycle").objectReferenceValue = existingCycle;
+
+        SerializedProperty commonProp = so.FindProperty("commonLootPrefabs");
+        commonProp.arraySize = commonLootPrefabs.Length;
+        for (int i = 0; i < commonLootPrefabs.Length; i++)
+            commonProp.GetArrayElementAtIndex(i).objectReferenceValue = commonLootPrefabs[i];
+
+        SerializedProperty rareProp = so.FindProperty("rareLootPrefabs");
+        rareProp.arraySize = rareLootPrefabs.Length;
+        for (int i = 0; i < rareLootPrefabs.Length; i++)
+            rareProp.GetArrayElementAtIndex(i).objectReferenceValue = rareLootPrefabs[i];
+
+        SerializedProperty lootPointsProp = so.FindProperty("lootSpawnPoints");
+        lootPointsProp.arraySize = allLootSpawns.Count;
+        for (int i = 0; i < allLootSpawns.Count; i++)
+            lootPointsProp.GetArrayElementAtIndex(i).objectReferenceValue = allLootSpawns[i];
+
+        so.FindProperty("lootVerticalOffset").floatValue = 0.2f;
+        so.FindProperty("morningRespawnChance").floatValue = 0.9f;
 
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(spawner);

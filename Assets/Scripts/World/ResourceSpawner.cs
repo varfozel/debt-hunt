@@ -3,26 +3,65 @@ using UnityEngine;
 
 public class ResourceSpawner : MonoBehaviour
 {
-    [Header("Fuel Canister Prefab")]
+    [Header("Fuel Canister Spawning")]
     [SerializeField] private FuelCanister fuelCanisterPrefab;
-
-    [Header("Spawn Settings")]
     [SerializeField] private int minCanistersToSpawn = 6;
     [SerializeField] private int maxCanistersToSpawn = 8;
     [SerializeField] private float spawnVerticalOffset = 0.275f;
     [SerializeField] private bool spawnOnStart = true;
-
-    [Header("Spawn Points")]
     [SerializeField] private FuelSpawnPoint[] fuelSpawnPoints;
 
+    [Header("Loot Spawning (Morning Respawn)")]
+    [SerializeField] private DayNightCycle dayNightCycle;
+    [SerializeField] private LootItem[] commonLootPrefabs;
+    [SerializeField] private LootItem[] rareLootPrefabs;
+    [SerializeField] private MedkitItem medkitPrefab;
+    [SerializeField] [Range(0f, 0.5f)] private float medkitSpawnChance = 0.15f;
+    [SerializeField] private LootSpawnPoint[] lootSpawnPoints;
+    [SerializeField] private float lootVerticalOffset = 0.2f;
+    [SerializeField] [Range(0.1f, 1f)] private float morningRespawnChance = 0.9f;
+
     private readonly List<FuelCanister> spawnedCanisters = new List<FuelCanister>();
+    private readonly List<LootItem> spawnedLoot = new List<LootItem>();
+    private int lastLootSpawnDay = -1;
 
     public IReadOnlyList<FuelCanister> SpawnedCanisters => spawnedCanisters;
+    public IReadOnlyList<LootItem> SpawnedLoot => spawnedLoot;
+
+    private void OnEnable()
+    {
+        DayNightCycle cycle = ResolveDayNightCycle();
+        if (cycle != null)
+            cycle.OnDayStarted += HandleDayStarted;
+    }
+
+    private void OnDisable()
+    {
+        DayNightCycle cycle = ResolveDayNightCycle();
+        if (cycle != null)
+            cycle.OnDayStarted -= HandleDayStarted;
+    }
 
     private void Start()
     {
         if (spawnOnStart)
             SpawnFuelCanisters();
+
+        // Ensure Day 1 loot spawns even if DayNightCycle started earlier or isn't in scene
+        DayNightCycle cycle = ResolveDayNightCycle();
+        if (cycle == null)
+        {
+            SpawnLootOnEmptyPoints(1, forceAllPoints: true);
+        }
+        else if (lastLootSpawnDay < cycle.CurrentDay && !cycle.IsNight)
+        {
+            SpawnLootOnEmptyPoints(cycle.CurrentDay, forceAllPoints: cycle.CurrentDay == 1);
+        }
+    }
+
+    private void HandleDayStarted(int dayNumber)
+    {
+        SpawnLootOnEmptyPoints(dayNumber, forceAllPoints: dayNumber == 1);
     }
 
     public void SpawnFuelCanisters()
@@ -33,7 +72,7 @@ public class ResourceSpawner : MonoBehaviour
             return;
         }
 
-        List<FuelSpawnPoint> candidates = CollectValidSpawnPoints();
+        List<FuelSpawnPoint> candidates = CollectValidFuelSpawnPoints();
         if (candidates.Count == 0)
         {
             Debug.LogWarning("[ResourceSpawner] Не знайдено жодної точки FuelSpawnPoint для спавну каністр.", this);
@@ -46,7 +85,7 @@ public class ResourceSpawner : MonoBehaviour
 
         Shuffle(candidates);
 
-        Transform container = GetOrCreateSpawnedContainer();
+        Transform container = GetOrCreateChildContainer("SpawnedCanisters");
 
         for (int i = 0; i < targetCount; i++)
         {
@@ -64,7 +103,99 @@ public class ResourceSpawner : MonoBehaviour
             this);
     }
 
-    private List<FuelSpawnPoint> CollectValidSpawnPoints()
+    public void SpawnLootOnEmptyPoints(int dayNumber, bool forceAllPoints = false)
+    {
+        if (lastLootSpawnDay == dayNumber)
+            return;
+
+        List<LootSpawnPoint> points = CollectValidLootSpawnPoints();
+        if (points.Count == 0)
+            return;
+
+        bool hasCommon = commonLootPrefabs != null && commonLootPrefabs.Length > 0;
+        bool hasRare = rareLootPrefabs != null && rareLootPrefabs.Length > 0;
+        if (!hasCommon && !hasRare)
+        {
+            Debug.LogWarning("[ResourceSpawner] Не призначено префаби луту (commonLootPrefabs / rareLootPrefabs)!", this);
+            return;
+        }
+
+        lastLootSpawnDay = dayNumber;
+        Transform container = GetOrCreateChildContainer("SpawnedLoot");
+        int newlySpawned = 0;
+
+        for (int i = 0; i < points.Count; i++)
+        {
+            LootSpawnPoint point = points[i];
+            if (!point.IsEmpty)
+                continue;
+
+            if (!forceAllPoints && Random.value > morningRespawnChance)
+                continue;
+
+            LootItem prefab = PickLootPrefab(point.SpawnRarity);
+            if (prefab == null)
+                continue;
+
+            Vector3 spawnPos = point.transform.position + Vector3.up * lootVerticalOffset;
+            Quaternion spawnRot = point.transform.rotation;
+
+            LootItem instance = Instantiate(prefab, spawnPos, spawnRot, container);
+            instance.name = $"{prefab.name}_D{dayNumber}_{i + 1:00}";
+            point.AssignSpawnedLoot(instance);
+            spawnedLoot.Add(instance);
+            newlySpawned++;
+        }
+
+        Debug.Log(
+            $"[ResourceSpawner] Ранок Дня {dayNumber}: згенеровано {newlySpawned} предметів луту на порожніх точках (усього точок: {points.Count}).",
+            this);
+    }
+
+    private LootItem PickLootPrefab(LootRarity rarity)
+    {
+        if (medkitPrefab != null && Random.value < medkitSpawnChance)
+            return medkitPrefab;
+
+        LootItem[] primary = rarity == LootRarity.Rare ? rareLootPrefabs : commonLootPrefabs;
+        LootItem[] fallback = rarity == LootRarity.Rare ? commonLootPrefabs : rareLootPrefabs;
+
+        LootItem picked = PickRandomNonNull(primary);
+        if (picked != null)
+            return picked;
+
+        return PickRandomNonNull(fallback);
+    }
+
+    private static LootItem PickRandomNonNull(LootItem[] array)
+    {
+        if (array == null || array.Length == 0)
+            return null;
+
+        int start = Random.Range(0, array.Length);
+        for (int offset = 0; offset < array.Length; offset++)
+        {
+            LootItem candidate = array[(start + offset) % array.Length];
+            if (candidate != null)
+                return candidate;
+        }
+
+        return null;
+    }
+
+    private DayNightCycle ResolveDayNightCycle()
+    {
+        if (dayNightCycle != null)
+            return dayNightCycle;
+
+        dayNightCycle = DayNightCycle.Active;
+        if (dayNightCycle == null)
+            dayNightCycle = FindFirstObjectByType<DayNightCycle>();
+
+        return dayNightCycle;
+    }
+
+    private List<FuelSpawnPoint> CollectValidFuelSpawnPoints()
     {
         List<FuelSpawnPoint> validPoints = new List<FuelSpawnPoint>();
 
@@ -89,13 +220,38 @@ public class ResourceSpawner : MonoBehaviour
         return validPoints;
     }
 
-    private Transform GetOrCreateSpawnedContainer()
+    private List<LootSpawnPoint> CollectValidLootSpawnPoints()
     {
-        Transform existing = transform.Find("SpawnedCanisters");
+        List<LootSpawnPoint> validPoints = new List<LootSpawnPoint>();
+
+        if (lootSpawnPoints != null && lootSpawnPoints.Length > 0)
+        {
+            for (int i = 0; i < lootSpawnPoints.Length; i++)
+            {
+                if (lootSpawnPoints[i] != null)
+                    validPoints.Add(lootSpawnPoints[i]);
+            }
+        }
+        else
+        {
+            LootSpawnPoint[] found = FindObjectsByType<LootSpawnPoint>(FindObjectsSortMode.None);
+            for (int i = 0; i < found.Length; i++)
+            {
+                if (found[i] != null)
+                    validPoints.Add(found[i]);
+            }
+        }
+
+        return validPoints;
+    }
+
+    private Transform GetOrCreateChildContainer(string containerName)
+    {
+        Transform existing = transform.Find(containerName);
         if (existing != null)
             return existing;
 
-        GameObject containerObj = new GameObject("SpawnedCanisters");
+        GameObject containerObj = new GameObject(containerName);
         containerObj.transform.SetParent(transform, false);
         return containerObj.transform;
     }

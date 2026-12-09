@@ -1,0 +1,416 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class GameHUD : MonoBehaviour
+{
+    [Header("References (Optional — auto-resolved if empty)")]
+    [SerializeField] private GameManager gameManager;
+    [SerializeField] private DayNightCycle dayNightCycle;
+    [SerializeField] private PlayerInventory playerInventory;
+    [SerializeField] private PlayerHealth playerHealth;
+    [SerializeField] private PlayerFlashlight playerFlashlight;
+    [SerializeField] private PlayerController playerController;
+
+    [Header("Top-Left: Day & Phase Timer")]
+    [SerializeField] private TextMeshProUGUI dayPhaseText;
+    [SerializeField] private TextMeshProUGUI phaseTimerText;
+
+    [Header("Top-Right: Money / Debt")]
+    [SerializeField] private TextMeshProUGUI economyText;
+    [SerializeField] private TextMeshProUGUI statusText;
+
+    [Header("Bottom-Left: Stage 3 Survival (Health, Flashlight, Noise)")]
+    [SerializeField] private Image[] heartIcons = new Image[2];
+    [SerializeField] private TextMeshProUGUI healthStatusText;
+    [SerializeField] private TextMeshProUGUI flashlightText;
+    [SerializeField] private TextMeshProUGUI noiseStatusText;
+    [SerializeField] private Image noiseBarFill;
+    [SerializeField] private float maxDisplayNoiseRadius = 16f;
+
+    [Header("Bottom-Center: 4 Inventory Slots")]
+    [SerializeField] private Image[] slotBackgrounds = new Image[PlayerInventory.SlotCount];
+    [SerializeField] private TextMeshProUGUI[] slotItemTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
+    [SerializeField] private TextMeshProUGUI[] slotValueTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
+
+    [Header("Colors")]
+    [SerializeField] private Color dayPhaseColor = new Color(1.0f, 0.90f, 0.55f);
+    [SerializeField] private Color nightPhaseColor = new Color(0.55f, 0.72f, 1.0f);
+    [SerializeField] private Color normalSlotColor = new Color(0.10f, 0.12f, 0.16f, 0.78f);
+    [SerializeField] private Color selectedSlotColor = new Color(0.90f, 0.68f, 0.18f, 0.90f);
+    [SerializeField] private Color rareItemTextColor = new Color(1.0f, 0.86f, 0.28f);
+    [SerializeField] private Color medkitTextColor = new Color(0.45f, 1.0f, 0.62f);
+    [SerializeField] private Color commonItemTextColor = Color.white;
+    [SerializeField] private Color fullHeartColor = new Color(0.92f, 0.20f, 0.22f, 1f);
+    [SerializeField] private Color emptyHeartColor = new Color(0.24f, 0.24f, 0.28f, 0.75f);
+
+    private bool subscribed;
+
+    private void Start()
+    {
+        ResolveReferences();
+        SubscribeEvents();
+        RefreshAll();
+    }
+
+    private void OnDestroy()
+    {
+        UnsubscribeEvents();
+    }
+
+    private void Update()
+    {
+        if (!subscribed)
+        {
+            ResolveReferences();
+            SubscribeEvents();
+        }
+
+        UpdateDayAndTimerUI();
+        UpdateHealthStatusDynamic();
+        UpdateNoiseAndStealthUI();
+    }
+
+    public void RefreshAll()
+    {
+        UpdateDayAndTimerUI();
+        UpdateEconomyUI();
+        UpdateInventoryUI();
+        UpdateHealthUI();
+        UpdateFlashlightUI();
+        UpdateNoiseAndStealthUI();
+    }
+
+    private void ResolveReferences()
+    {
+        if (gameManager == null)
+            gameManager = GameManager.Instance != null ? GameManager.Instance : FindFirstObjectByType<GameManager>();
+
+        if (dayNightCycle == null)
+            dayNightCycle = DayNightCycle.Active != null ? DayNightCycle.Active : FindFirstObjectByType<DayNightCycle>();
+
+        if (playerInventory == null)
+            playerInventory = PlayerInventory.LocalInventory != null ? PlayerInventory.LocalInventory : FindFirstObjectByType<PlayerInventory>();
+
+        if (playerHealth == null)
+            playerHealth = PlayerHealth.LocalPlayer != null ? PlayerHealth.LocalPlayer : FindFirstObjectByType<PlayerHealth>();
+
+        if (playerFlashlight == null)
+            playerFlashlight = PlayerFlashlight.LocalFlashlight != null ? PlayerFlashlight.LocalFlashlight : FindFirstObjectByType<PlayerFlashlight>();
+
+        if (playerController == null)
+            playerController = FindFirstObjectByType<PlayerController>();
+    }
+
+    private void SubscribeEvents()
+    {
+        if (subscribed)
+            return;
+
+        if (gameManager != null)
+        {
+            gameManager.OnEconomyChanged += HandleEconomyChanged;
+            gameManager.OnRunStateChanged += HandleRunStateChanged;
+        }
+
+        if (playerInventory != null)
+        {
+            playerInventory.OnInventoryChanged += UpdateInventoryUI;
+            playerInventory.OnSelectedSlotChanged += HandleSlotSelected;
+        }
+
+        if (playerHealth != null)
+            playerHealth.OnHealthChanged += HandleHealthChanged;
+
+        if (playerFlashlight != null)
+            playerFlashlight.OnFlashlightToggled += HandleFlashlightToggled;
+
+        subscribed = gameManager != null || playerInventory != null || playerHealth != null || playerFlashlight != null;
+    }
+
+    private void UnsubscribeEvents()
+    {
+        if (!subscribed)
+            return;
+
+        if (gameManager != null)
+        {
+            gameManager.OnEconomyChanged -= HandleEconomyChanged;
+            gameManager.OnRunStateChanged -= HandleRunStateChanged;
+        }
+
+        if (playerInventory != null)
+        {
+            playerInventory.OnInventoryChanged -= UpdateInventoryUI;
+            playerInventory.OnSelectedSlotChanged -= HandleSlotSelected;
+        }
+
+        if (playerHealth != null)
+            playerHealth.OnHealthChanged -= HandleHealthChanged;
+
+        if (playerFlashlight != null)
+            playerFlashlight.OnFlashlightToggled -= HandleFlashlightToggled;
+
+        subscribed = false;
+    }
+
+    private void HandleEconomyChanged(int currentMoney, int targetDebt)
+    {
+        UpdateEconomyUI();
+    }
+
+    private void HandleRunStateChanged(GameManager.RunState state)
+    {
+        UpdateEconomyUI();
+    }
+
+    private void HandleSlotSelected(int index)
+    {
+        UpdateInventoryUI();
+    }
+
+    private void HandleHealthChanged(int current, int max)
+    {
+        UpdateHealthUI();
+    }
+
+    private void HandleFlashlightToggled(bool isOn)
+    {
+        UpdateFlashlightUI();
+    }
+
+    private void UpdateDayAndTimerUI()
+    {
+        if (dayNightCycle == null)
+            return;
+
+        if (dayPhaseText != null)
+        {
+            string phaseName = dayNightCycle.IsNight ? "НІЧ" : "ДЕНЬ";
+            dayPhaseText.text = $"ДЕНЬ {dayNightCycle.CurrentDay} / {dayNightCycle.TotalDays}  —  {phaseName}";
+            dayPhaseText.color = dayNightCycle.IsNight ? nightPhaseColor : dayPhaseColor;
+        }
+
+        if (phaseTimerText != null)
+        {
+            string label = dayNightCycle.IsNight ? "До світанку" : "До ночі";
+            phaseTimerText.text = $"{label}: {dayNightCycle.GetFormattedTimeRemaining()}";
+        }
+    }
+
+    private void UpdateEconomyUI()
+    {
+        if (gameManager == null)
+            return;
+
+        if (economyText != null)
+        {
+            if (gameManager.IsDebtPaid)
+            {
+                economyText.text = $"БОРГ СПЛАЧЕНО  |  ${gameManager.CurrentMoney}";
+                economyText.color = new Color(0.35f, 0.95f, 0.45f);
+            }
+            else if (gameManager.CanPayDebt)
+            {
+                economyText.text = $"${gameManager.CurrentMoney} / ${gameManager.TargetDebt}";
+                economyText.color = new Color(0.45f, 1.0f, 0.45f);
+            }
+            else
+            {
+                economyText.text = $"${gameManager.CurrentMoney} / ${gameManager.TargetDebt}";
+                economyText.color = Color.white;
+            }
+        }
+
+        if (statusText != null)
+        {
+            switch (gameManager.CurrentRunState)
+            {
+                case GameManager.RunState.Extracted:
+                    statusText.text = "ЕВАКУАЦІЯ УСПІШНА";
+                    statusText.color = new Color(0.35f, 0.95f, 0.45f);
+                    break;
+                case GameManager.RunState.EndlessHunt:
+                    statusText.text = "РЕЖИМ ПОЛЮВАННЯ (БОРГ СПЛАЧЕНО)";
+                    statusText.color = new Color(1.0f, 0.82f, 0.30f);
+                    break;
+                case GameManager.RunState.Defeated:
+                    statusText.text = "ПОРАЗКА — БОРГ НЕ СПЛАЧЕНО";
+                    statusText.color = new Color(1.0f, 0.30f, 0.25f);
+                    break;
+                default:
+                    if (gameManager.HasPendingRevive)
+                    {
+                        statusText.text = "Викуп оплачено — відродження наступного ранку";
+                        statusText.color = new Color(0.55f, 0.85f, 1.0f);
+                    }
+                    else if (gameManager.HasUnpaidDeadPlayer)
+                    {
+                        statusText.text = $"Гравець загинув! Викуп у терміналі: ${gameManager.ReviveCost}";
+                        statusText.color = new Color(1.0f, 0.48f, 0.32f);
+                    }
+                    else
+                    {
+                        statusText.text = gameManager.CanPayDebt
+                            ? "Достатньо коштів! Сплатіть борг у терміналі"
+                            : "Збирайте лут і здавайте на базі";
+                        statusText.color = gameManager.CanPayDebt
+                            ? new Color(0.45f, 1.0f, 0.45f)
+                            : new Color(0.78f, 0.80f, 0.84f);
+                    }
+                    break;
+            }
+        }
+    }
+
+    private void UpdateHealthUI()
+    {
+        if (playerHealth == null)
+            return;
+
+        if (heartIcons != null)
+        {
+            for (int i = 0; i < heartIcons.Length; i++)
+            {
+                if (heartIcons[i] != null)
+                    heartIcons[i].color = i < playerHealth.CurrentHearts ? fullHeartColor : emptyHeartColor;
+            }
+        }
+
+        UpdateHealthStatusDynamic();
+    }
+
+    private void UpdateHealthStatusDynamic()
+    {
+        if (healthStatusText == null || playerHealth == null)
+            return;
+
+        if (playerHealth.IsDead)
+        {
+            bool pending = gameManager != null && gameManager.HasPendingRevive;
+            healthStatusText.text = pending
+                ? "ВИКУП ОПЛАЧЕНО — ЧЕКАЙТЕ РАНКУ"
+                : "ЗАГИБЛИЙ — ПОТРІБЕН ВИКУП ($150)";
+            healthStatusText.color = pending
+                ? new Color(0.55f, 0.85f, 1.0f)
+                : new Color(1.0f, 0.32f, 0.28f);
+        }
+        else if (playerHealth.IsInvulnerable || playerHealth.IsAdrenalineActive)
+        {
+            healthStatusText.text = $"Здоров'я: {playerHealth.CurrentHearts}/{playerHealth.MaxHearts}  [АДРЕНАЛІН!]";
+            healthStatusText.color = new Color(1.0f, 0.78f, 0.25f);
+        }
+        else
+        {
+            healthStatusText.text = $"Здоров'я: {playerHealth.CurrentHearts} / {playerHealth.MaxHearts}";
+            healthStatusText.color = Color.white;
+        }
+    }
+
+    private void UpdateFlashlightUI()
+    {
+        if (flashlightText == null || playerFlashlight == null)
+            return;
+
+        if (playerFlashlight.IsOn)
+        {
+            flashlightText.text = "[F] Ліхтарик: УВІМК";
+            flashlightText.color = new Color(1.0f, 0.90f, 0.45f);
+        }
+        else
+        {
+            flashlightText.text = "[F] Ліхтарик: ВИМК";
+            flashlightText.color = new Color(0.68f, 0.72f, 0.78f);
+        }
+    }
+
+    private void UpdateNoiseAndStealthUI()
+    {
+        if (noiseStatusText == null && noiseBarFill == null)
+            return;
+
+        float continuousNoise = playerController != null ? playerController.CurrentContinuousNoiseRadius : 0f;
+        float recentBurst = NoiseSystem.GetRecentNoiseRadius(1.25f);
+        float effectiveNoise = Mathf.Max(continuousNoise, recentBurst);
+
+        bool isCrouching = playerController != null && playerController.IsCrouching;
+        float normalized = maxDisplayNoiseRadius > 0.01f ? Mathf.Clamp01(effectiveNoise / maxDisplayNoiseRadius) : 0f;
+
+        Color barColor;
+        string stateLabel;
+
+        if (effectiveNoise <= 1.6f)
+        {
+            barColor = new Color(0.28f, 0.82f, 0.48f);
+            stateLabel = isCrouching
+                ? $"Скритність: ПРИСІД ({effectiveNoise:F1} м)"
+                : $"Скритність: ТИХО ({effectiveNoise:F0} м)";
+        }
+        else if (effectiveNoise <= 7.5f)
+        {
+            barColor = new Color(0.95f, 0.80f, 0.22f);
+            stateLabel = $"Шум: КРОКИ ({effectiveNoise:F0} м)";
+        }
+        else
+        {
+            barColor = new Color(0.96f, 0.28f, 0.22f);
+            stateLabel = $"Шум: ГУЧНО ({effectiveNoise:F0} м)";
+        }
+
+        if (noiseStatusText != null)
+        {
+            noiseStatusText.text = stateLabel;
+            noiseStatusText.color = barColor;
+        }
+
+        if (noiseBarFill != null)
+        {
+            noiseBarFill.fillAmount = normalized;
+            noiseBarFill.color = barColor;
+        }
+    }
+
+    private void UpdateInventoryUI()
+    {
+        if (playerInventory == null)
+            return;
+
+        int selected = playerInventory.SelectedSlotIndex;
+
+        for (int i = 0; i < PlayerInventory.SlotCount; i++)
+        {
+            LootItem item = playerInventory.GetSlot(i);
+            bool isSelected = i == selected;
+
+            if (slotBackgrounds != null && i < slotBackgrounds.Length && slotBackgrounds[i] != null)
+                slotBackgrounds[i].color = isSelected ? selectedSlotColor : normalSlotColor;
+
+            if (slotItemTexts != null && i < slotItemTexts.Length && slotItemTexts[i] != null)
+            {
+                if (item != null)
+                {
+                    slotItemTexts[i].text = item.ItemName;
+                    if (item is MedkitItem)
+                        slotItemTexts[i].color = medkitTextColor;
+                    else
+                        slotItemTexts[i].color = item.Rarity == LootRarity.Rare ? rareItemTextColor : commonItemTextColor;
+                }
+                else
+                {
+                    slotItemTexts[i].text = "—";
+                    slotItemTexts[i].color = new Color(0.62f, 0.65f, 0.70f);
+                }
+            }
+
+            if (slotValueTexts != null && i < slotValueTexts.Length && slotValueTexts[i] != null)
+            {
+                if (item == null)
+                    slotValueTexts[i].text = "";
+                else if (item is MedkitItem)
+                    slotValueTexts[i].text = "ЛКМ: +1 серце";
+                else
+                    slotValueTexts[i].text = $"${item.Value}";
+            }
+        }
+    }
+}
