@@ -1,0 +1,695 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public static class BasePrototypeBuilder
+{
+    private const string RootObjectName = "Base_Prototype";
+    private const string MaterialsFolder = "Assets/Materials/BasePrototype";
+
+    private const float BaseSize = 25f;
+    private const float HalfSize = BaseSize * 0.5f;
+    private const float FenceInset = 0.25f;
+    private const float FenceLine = HalfSize - FenceInset; // 12.25m
+
+    private struct Palette
+    {
+        public Material Floor;
+        public Material ShelterWall;
+        public Material ShelterRoof;
+        public Material ShelterFloor;
+        public Material FencePost;
+        public Material FencePowered;
+        public Material FenceUnpowered;
+        public Material GeneratorBody;
+        public Material GeneratorOn;
+        public Material GeneratorOff;
+        public Material Canister;
+        public Material DarkMetal;
+        public Material TerminalBody;
+        public Material TerminalScreen;
+        public Material LootZone;
+        public Material LootPad;
+        public Material LampFixture;
+    }
+
+    [MenuItem("DebtHunt/Build Base Prototype")]
+    public static void BuildBasePrototype()
+    {
+        Undo.IncrementCurrentGroup();
+        Undo.SetCurrentGroupName("Build Base Prototype");
+        int undoGroup = Undo.GetCurrentGroup();
+
+        Palette palette = LoadOrCreatePalette();
+
+        RemoveExistingBaseRoot();
+
+        GameObject root = new GameObject(RootObjectName);
+        Undo.RegisterCreatedObjectUndo(root, "Create Base Prototype Root");
+
+        BuildGround(root.transform, palette);
+
+        List<ElectricFence> fences = BuildPerimeterFence(root.transform, palette);
+        List<Light> baseLights = new List<Light>();
+
+        BuildShelter(root.transform, palette, baseLights);
+        BuildYardLightPoles(root.transform, palette, baseLights);
+
+        BaseGenerator generator = BuildGenerator(root.transform, palette, fences, baseLights);
+        BuildTestCanisters(root.transform, palette);
+        BuildTerminal(root.transform, palette);
+        BuildLootDropZone(root.transform, palette);
+        BuildSpawnPoints(root.transform);
+
+        bool attachedToPlayer = EnsurePlayerHasFuelCarrier();
+
+        // Sync initial OFF visual/collider state in Edit Mode
+        generator.ApplyPowerState();
+        EditorUtility.SetDirty(generator);
+
+        Undo.CollapseUndoOperations(undoGroup);
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Selection.activeGameObject = root;
+
+        string playerNote = attachedToPlayer
+            ? "Компонент FuelCarrier автоматично перевірено/додано на гравця у сцені."
+            : "Гравець із PlayerInteraction не знайдений у сцені — додайте компонент FuelCarrier на об'єкт гравця вручну.";
+
+        Debug.Log(
+            $"[BasePrototypeBuilder] Побудовано greybox-базу 25×25 м: {fences.Count} секцій електропаркану, " +
+            $"{baseLights.Count} ламп, генератор, термінал, зону здачі луту, 2 каністри та 4 точки спавну. {playerNote}",
+            root);
+    }
+
+    private static void RemoveExistingBaseRoot()
+    {
+        Scene activeScene = SceneManager.GetActiveScene();
+        GameObject[] rootObjects = activeScene.GetRootGameObjects();
+        for (int i = 0; i < rootObjects.Length; i++)
+        {
+            if (rootObjects[i].name == RootObjectName)
+                Undo.DestroyObjectImmediate(rootObjects[i]);
+        }
+    }
+
+    private static void BuildGround(Transform parent, Palette palette)
+    {
+        GameObject ground = CreatePrimitive(
+            PrimitiveType.Cube,
+            "Ground_25x25",
+            parent,
+            new Vector3(0f, -0.25f, 0f),
+            new Vector3(BaseSize, 0.5f, BaseSize),
+            palette.Floor,
+            keepCollider: true);
+
+        ground.isStatic = true;
+    }
+
+    private static List<ElectricFence> BuildPerimeterFence(Transform parent, Palette palette)
+    {
+        Transform fenceRoot = CreateEmpty("PerimeterFence", parent);
+        Transform postsRoot = CreateEmpty("FencePosts", fenceRoot);
+        List<ElectricFence> fences = new List<ElectricFence>();
+
+        // Corner & side posts every ~5m
+        float[] sidePostCoords = { -FenceLine, -7.25f, -2.25f, 2.25f, 7.25f, FenceLine };
+
+        // North & South posts
+        for (int i = 0; i < sidePostCoords.Length; i++)
+        {
+            float x = sidePostCoords[i];
+            CreateFencePost($"Post_North_{i + 1}", postsRoot, new Vector3(x, 0f, FenceLine), 3.2f, palette.FencePost);
+
+            bool isGatePillar = Mathf.Approximately(Mathf.Abs(x), 2.25f);
+            float southHeight = isGatePillar ? 3.8f : 3.2f;
+            CreateFencePost($"Post_South_{i + 1}", postsRoot, new Vector3(x, 0f, -FenceLine), southHeight, palette.FencePost);
+        }
+
+        // East & West intermediate posts (skip corners already placed)
+        float[] intermediateZ = { -7.25f, -2.25f, 2.25f, 7.25f };
+        for (int i = 0; i < intermediateZ.Length; i++)
+        {
+            float z = intermediateZ[i];
+            CreateFencePost($"Post_West_{i + 1}", postsRoot, new Vector3(-FenceLine, 0f, z), 3.2f, palette.FencePost);
+            CreateFencePost($"Post_East_{i + 1}", postsRoot, new Vector3(FenceLine, 0f, z), 3.2f, palette.FencePost);
+        }
+
+        // Gate header beam on South entrance
+        CreatePrimitive(
+            PrimitiveType.Cube,
+            "Gate_HeaderBeam",
+            postsRoot,
+            new Vector3(0f, 3.65f, -FenceLine),
+            new Vector3(4.9f, 0.3f, 0.35f),
+            palette.FencePost,
+            keepCollider: true);
+
+        // Low solid perimeter curbs (everywhere except the South entrance gate)
+        CreatePrimitive(PrimitiveType.Cube, "Curb_North", postsRoot, new Vector3(0f, 0.15f, FenceLine), new Vector3(FenceLine * 2f, 0.3f, 0.3f), palette.FencePost, true);
+        CreatePrimitive(PrimitiveType.Cube, "Curb_West", postsRoot, new Vector3(-FenceLine, 0.15f, 0f), new Vector3(0.3f, 0.3f, FenceLine * 2f), palette.FencePost, true);
+        CreatePrimitive(PrimitiveType.Cube, "Curb_East", postsRoot, new Vector3(FenceLine, 0.15f, 0f), new Vector3(0.3f, 0.3f, FenceLine * 2f), palette.FencePost, true);
+        CreatePrimitive(PrimitiveType.Cube, "Curb_South_Left", postsRoot, new Vector3(-7.25f, 0.15f, -FenceLine), new Vector3(10f, 0.3f, 0.3f), palette.FencePost, true);
+        CreatePrimitive(PrimitiveType.Cube, "Curb_South_Right", postsRoot, new Vector3(7.25f, 0.15f, -FenceLine), new Vector3(10f, 0.3f, 0.3f), palette.FencePost, true);
+
+        // Electric fence segments (wired to BaseGenerator)
+        float fullSideLength = FenceLine * 2f - 0.3f;
+        fences.Add(CreateElectricFenceSegment("ElectricFence_North", fenceRoot, new Vector3(0f, 0f, FenceLine), 0f, fullSideLength, palette));
+        fences.Add(CreateElectricFenceSegment("ElectricFence_West", fenceRoot, new Vector3(-FenceLine, 0f, 0f), 90f, fullSideLength, palette));
+        fences.Add(CreateElectricFenceSegment("ElectricFence_East", fenceRoot, new Vector3(FenceLine, 0f, 0f), 90f, fullSideLength, palette));
+        fences.Add(CreateElectricFenceSegment("ElectricFence_South_Left", fenceRoot, new Vector3(-7.25f, 0f, -FenceLine), 0f, 9.7f, palette));
+        fences.Add(CreateElectricFenceSegment("ElectricFence_South_Right", fenceRoot, new Vector3(7.25f, 0f, -FenceLine), 0f, 9.7f, palette));
+        fences.Add(CreateElectricFenceSegment("ElectricFence_South_Gate", fenceRoot, new Vector3(0f, 0f, -FenceLine), 0f, 4.2f, palette));
+
+        return fences;
+    }
+
+    private static void CreateFencePost(string name, Transform parent, Vector3 basePos, float height, Material material)
+    {
+        CreatePrimitive(
+            PrimitiveType.Cube,
+            name,
+            parent,
+            new Vector3(basePos.x, height * 0.5f, basePos.z),
+            new Vector3(0.3f, height, 0.3f),
+            material,
+            keepCollider: true);
+    }
+
+    private static ElectricFence CreateElectricFenceSegment(
+        string name,
+        Transform parent,
+        Vector3 position,
+        float yRotationDegrees,
+        float length,
+        Palette palette)
+    {
+        GameObject segmentObj = new GameObject(name);
+        segmentObj.transform.SetParent(parent, false);
+        segmentObj.transform.localPosition = position;
+        segmentObj.transform.localRotation = Quaternion.Euler(0f, yRotationDegrees, 0f);
+
+        BoxCollider barrierCollider = segmentObj.AddComponent<BoxCollider>();
+        barrierCollider.center = new Vector3(0f, 1.6f, 0f);
+        barrierCollider.size = new Vector3(length, 2.8f, 0.25f);
+
+        float[] wireHeights = { 0.7f, 1.35f, 2.0f, 2.65f };
+        Renderer[] wireRenderers = new Renderer[wireHeights.Length];
+
+        for (int i = 0; i < wireHeights.Length; i++)
+        {
+            GameObject wire = CreatePrimitive(
+                PrimitiveType.Cube,
+                $"Wire_{i + 1}",
+                segmentObj.transform,
+                new Vector3(0f, wireHeights[i], 0f),
+                new Vector3(length, 0.08f, 0.08f),
+                palette.FenceUnpowered,
+                keepCollider: false);
+
+            wireRenderers[i] = wire.GetComponent<Renderer>();
+        }
+
+        ElectricFence fence = segmentObj.AddComponent<ElectricFence>();
+
+        SerializedObject so = new SerializedObject(fence);
+        so.FindProperty("barrierCollider").objectReferenceValue = barrierCollider;
+
+        SerializedProperty renderersProp = so.FindProperty("barrierRenderers");
+        renderersProp.arraySize = wireRenderers.Length;
+        for (int i = 0; i < wireRenderers.Length; i++)
+            renderersProp.GetArrayElementAtIndex(i).objectReferenceValue = wireRenderers[i];
+
+        so.FindProperty("poweredMaterial").objectReferenceValue = palette.FencePowered;
+        so.FindProperty("unpoweredMaterial").objectReferenceValue = palette.FenceUnpowered;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(fence);
+
+        return fence;
+    }
+
+    private static void BuildShelter(Transform parent, Palette palette, List<Light> baseLights)
+    {
+        Transform shelterRoot = CreateEmpty("Shelter", parent);
+
+        // Shelter footprint: X in [-5, +5] (10m), Z in [1.5, 8.5] (7m), height 3.6m
+        const float wallHeight = 3.6f;
+        const float wallThickness = 0.3f;
+
+        // Visual interior floor plate (non-colliding, rests cleanly on Ground_25x25)
+        CreatePrimitive(
+            PrimitiveType.Cube,
+            "Shelter_FloorTrim",
+            shelterRoot,
+            new Vector3(0f, 0.01f, 5.0f),
+            new Vector3(9.8f, 0.02f, 6.8f),
+            palette.ShelterFloor,
+            keepCollider: false);
+
+        // Back (North) wall
+        CreatePrimitive(PrimitiveType.Cube, "Wall_North", shelterRoot, new Vector3(0f, wallHeight * 0.5f, 8.5f), new Vector3(10.3f, wallHeight, wallThickness), palette.ShelterWall, true);
+        // West wall
+        CreatePrimitive(PrimitiveType.Cube, "Wall_West", shelterRoot, new Vector3(-5.0f, wallHeight * 0.5f, 5.0f), new Vector3(wallThickness, wallHeight, 7.0f), palette.ShelterWall, true);
+        // East wall
+        CreatePrimitive(PrimitiveType.Cube, "Wall_East", shelterRoot, new Vector3(5.0f, wallHeight * 0.5f, 5.0f), new Vector3(wallThickness, wallHeight, 7.0f), palette.ShelterWall, true);
+
+        // Front (South) wall with 2.6m wide x 2.6m tall centered doorway
+        CreatePrimitive(PrimitiveType.Cube, "Wall_South_Left", shelterRoot, new Vector3(-3.15f, wallHeight * 0.5f, 1.5f), new Vector3(3.7f, wallHeight, wallThickness), palette.ShelterWall, true);
+        CreatePrimitive(PrimitiveType.Cube, "Wall_South_Right", shelterRoot, new Vector3(3.15f, wallHeight * 0.5f, 1.5f), new Vector3(3.7f, wallHeight, wallThickness), palette.ShelterWall, true);
+        CreatePrimitive(PrimitiveType.Cube, "Wall_South_DoorHeader", shelterRoot, new Vector3(0f, 3.1f, 1.5f), new Vector3(2.6f, 1.0f, wallThickness), palette.ShelterWall, true);
+
+        // Roof slab
+        CreatePrimitive(PrimitiveType.Cube, "Roof", shelterRoot, new Vector3(0f, 3.75f, 5.0f), new Vector3(10.8f, 0.3f, 7.8f), palette.ShelterRoof, true);
+
+        // Interior & Porch lights
+        Transform lightsRoot = CreateEmpty("ShelterLights", shelterRoot);
+        baseLights.Add(CreateLampFixture("Light_Shelter_Left", lightsRoot, new Vector3(-2.4f, 3.48f, 5.0f), new Vector3(0f, -0.25f, 0f), 12f, 4.5f, new Color(1f, 0.92f, 0.78f), palette.LampFixture));
+        baseLights.Add(CreateLampFixture("Light_Shelter_Right", lightsRoot, new Vector3(2.4f, 3.48f, 5.0f), new Vector3(0f, -0.25f, 0f), 12f, 4.5f, new Color(1f, 0.92f, 0.78f), palette.LampFixture));
+        baseLights.Add(CreateLampFixture("Light_Shelter_Porch", lightsRoot, new Vector3(0f, 3.15f, 1.25f), new Vector3(0f, -0.15f, -0.35f), 11f, 4.0f, new Color(1f, 0.95f, 0.85f), palette.LampFixture));
+    }
+
+    private static void BuildYardLightPoles(Transform parent, Palette palette, List<Light> baseLights)
+    {
+        Transform yardLightsRoot = CreateEmpty("YardLights", parent);
+
+        Vector3[] polePositions =
+        {
+            new Vector3(-8.0f, 0f, -3.5f),
+            new Vector3(8.0f, 0f, -3.5f)
+        };
+
+        for (int i = 0; i < polePositions.Length; i++)
+        {
+            string side = i == 0 ? "West" : "East";
+            Transform poleGroup = CreateEmpty($"YardLightPole_{side}", yardLightsRoot);
+            poleGroup.localPosition = polePositions[i];
+
+            CreatePrimitive(
+                PrimitiveType.Cube,
+                "Pole",
+                poleGroup,
+                new Vector3(0f, 2.0f, 0f),
+                new Vector3(0.18f, 4.0f, 0.18f),
+                palette.DarkMetal,
+                keepCollider: true);
+
+            Light yardLight = CreateLampFixture(
+                $"Light_Yard_{side}",
+                poleGroup,
+                new Vector3(0f, 4.05f, 0f),
+                new Vector3(0f, -0.25f, 0f),
+                16f,
+                5.5f,
+                new Color(0.92f, 0.96f, 1f),
+                palette.LampFixture);
+
+            baseLights.Add(yardLight);
+        }
+    }
+
+    private static Light CreateLampFixture(
+        string name,
+        Transform parent,
+        Vector3 fixtureLocalPos,
+        Vector3 lightOffset,
+        float range,
+        float intensity,
+        Color color,
+        Material fixtureMaterial)
+    {
+        GameObject fixture = CreatePrimitive(
+            PrimitiveType.Cube,
+            name,
+            parent,
+            fixtureLocalPos,
+            new Vector3(0.55f, 0.12f, 0.25f),
+            fixtureMaterial,
+            keepCollider: false);
+
+        GameObject lightObj = new GameObject($"{name}_PointLight");
+        lightObj.transform.SetParent(fixture.transform, false);
+        lightObj.transform.localPosition = new Vector3(
+            lightOffset.x / fixture.transform.localScale.x,
+            lightOffset.y / fixture.transform.localScale.y,
+            lightOffset.z / fixture.transform.localScale.z);
+
+        Light lightComp = lightObj.AddComponent<Light>();
+        lightComp.type = LightType.Point;
+        lightComp.range = range;
+        lightComp.intensity = intensity;
+        lightComp.color = color;
+        lightComp.shadows = LightShadows.None;
+
+        return lightComp;
+    }
+
+    private static BaseGenerator BuildGenerator(
+        Transform parent,
+        Palette palette,
+        List<ElectricFence> fences,
+        List<Light> baseLights)
+    {
+        // Collider and BaseGenerator MUST live on the same GameObject for PlayerInteraction Raycast
+        GameObject generatorObj = CreatePrimitive(
+            PrimitiveType.Cube,
+            "BaseGenerator",
+            parent,
+            new Vector3(-7.2f, 0.7f, 2.5f),
+            new Vector3(1.8f, 1.4f, 1.2f),
+            palette.GeneratorBody,
+            keepCollider: true);
+
+        // Decorative exhaust pipe (no collider so raycast hits BaseGenerator's BoxCollider)
+        CreatePrimitive(
+            PrimitiveType.Cylinder,
+            "ExhaustPipe",
+            generatorObj.transform,
+            new Vector3(-0.32f, 0.72f, 0.25f),
+            new Vector3(0.1f, 0.35f, 0.15f),
+            palette.DarkMetal,
+            keepCollider: false);
+
+        // Status indicator light block (no collider)
+        GameObject indicatorObj = CreatePrimitive(
+            PrimitiveType.Cube,
+            "StatusIndicator",
+            generatorObj.transform,
+            new Vector3(0.32f, 0.25f, -0.52f),
+            new Vector3(0.18f, 0.16f, 0.08f),
+            palette.GeneratorOff,
+            keepCollider: false);
+
+        BaseGenerator generator = generatorObj.AddComponent<BaseGenerator>();
+
+        SerializedObject so = new SerializedObject(generator);
+        so.FindProperty("maxFuel").floatValue = 100f;
+        so.FindProperty("currentFuel").floatValue = 40f;
+        so.FindProperty("fuelConsumptionPerSecond").floatValue = 1f;
+        so.FindProperty("isRunning").boolValue = false;
+        so.FindProperty("lowFuelWarningSeconds").floatValue = 25f;
+
+        SerializedProperty fencesProp = so.FindProperty("electricFences");
+        fencesProp.arraySize = fences.Count;
+        for (int i = 0; i < fences.Count; i++)
+            fencesProp.GetArrayElementAtIndex(i).objectReferenceValue = fences[i];
+
+        SerializedProperty lightsProp = so.FindProperty("baseLights");
+        lightsProp.arraySize = baseLights.Count;
+        for (int i = 0; i < baseLights.Count; i++)
+            lightsProp.GetArrayElementAtIndex(i).objectReferenceValue = baseLights[i];
+
+        so.FindProperty("statusIndicatorRenderer").objectReferenceValue = indicatorObj.GetComponent<Renderer>();
+        so.FindProperty("runningMaterial").objectReferenceValue = palette.GeneratorOn;
+        so.FindProperty("stoppedMaterial").objectReferenceValue = palette.GeneratorOff;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(generator);
+
+        return generator;
+    }
+
+    private static void BuildTestCanisters(Transform parent, Palette palette)
+    {
+        Transform canistersRoot = CreateEmpty("TestFuelCanisters", parent);
+
+        CreateFuelCanister("FuelCanister_01", canistersRoot, new Vector3(-5.4f, 0.275f, 0.9f), 18f, 40f, palette);
+        CreateFuelCanister("FuelCanister_02", canistersRoot, new Vector3(-4.6f, 0.275f, 0.4f), -24f, 40f, palette);
+    }
+
+    private static void CreateFuelCanister(
+        string name,
+        Transform parent,
+        Vector3 position,
+        float yRotationDegrees,
+        float fuelAmount,
+        Palette palette)
+    {
+        // Collider and FuelCanister MUST live on the same GameObject
+        GameObject canisterObj = CreatePrimitive(
+            PrimitiveType.Cube,
+            name,
+            parent,
+            position,
+            new Vector3(0.36f, 0.55f, 0.22f),
+            palette.Canister,
+            keepCollider: true);
+
+        canisterObj.transform.localRotation = Quaternion.Euler(0f, yRotationDegrees, 0f);
+
+        // Decorative cap/handle (no collider)
+        CreatePrimitive(
+            PrimitiveType.Cylinder,
+            "Cap",
+            canisterObj.transform,
+            new Vector3(0.22f, 0.56f, 0f),
+            new Vector3(0.24f, 0.1f, 0.36f),
+            palette.DarkMetal,
+            keepCollider: false);
+
+        FuelCanister canister = canisterObj.AddComponent<FuelCanister>();
+        SerializedObject so = new SerializedObject(canister);
+        so.FindProperty("fuelAmount").floatValue = fuelAmount;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(canister);
+    }
+
+    private static void BuildTerminal(Transform parent, Palette palette)
+    {
+        // Collider and BaseTerminal MUST live on the same GameObject
+        GameObject terminalObj = CreatePrimitive(
+            PrimitiveType.Cube,
+            "BaseTerminal",
+            parent,
+            new Vector3(-2.8f, 0.85f, 7.6f),
+            new Vector3(1.2f, 1.7f, 0.6f),
+            palette.TerminalBody,
+            keepCollider: true);
+
+        // Decorative screen facing doorway (-Z), no collider
+        CreatePrimitive(
+            PrimitiveType.Cube,
+            "Screen",
+            terminalObj.transform,
+            new Vector3(0f, 0.2f, -0.52f),
+            new Vector3(0.76f, 0.36f, 0.06f),
+            palette.TerminalScreen,
+            keepCollider: false);
+
+        terminalObj.AddComponent<BaseTerminal>();
+    }
+
+    private static void BuildLootDropZone(Transform parent, Palette palette)
+    {
+        Transform lootGroup = CreateEmpty("LootDropArea", parent);
+
+        // Visual floor pad (no collider)
+        CreatePrimitive(
+            PrimitiveType.Cube,
+            "LootDrop_FloorPad",
+            lootGroup,
+            new Vector3(6.8f, 0.02f, 2.5f),
+            new Vector3(3.2f, 0.04f, 2.6f),
+            palette.LootPad,
+            keepCollider: false);
+
+        // Collider and LootDropZone MUST live on the same GameObject
+        GameObject dropZoneObj = CreatePrimitive(
+            PrimitiveType.Cube,
+            "LootDropZone",
+            lootGroup,
+            new Vector3(6.8f, 0.5f, 2.5f),
+            new Vector3(2.2f, 1.0f, 1.6f),
+            palette.LootZone,
+            keepCollider: true);
+
+        dropZoneObj.AddComponent<LootDropZone>();
+    }
+
+    private static void BuildSpawnPoints(Transform parent)
+    {
+        Transform spawnRoot = CreateEmpty("SpawnPoints", parent);
+
+        Vector3[] positions =
+        {
+            new Vector3(-2.0f, 0.1f, -5.0f),
+            new Vector3(2.0f, 0.1f, -5.0f),
+            new Vector3(-2.0f, 0.1f, -7.5f),
+            new Vector3(2.0f, 0.1f, -7.5f)
+        };
+
+        Texture2D spawnIcon = EditorGUIUtility.IconContent("sv_label_3").image as Texture2D;
+
+        for (int i = 0; i < positions.Length; i++)
+        {
+            GameObject spawnPoint = new GameObject($"SpawnPoint_{i + 1:00}");
+            spawnPoint.transform.SetParent(spawnRoot, false);
+            spawnPoint.transform.localPosition = positions[i];
+            spawnPoint.transform.localRotation = Quaternion.identity; // Facing +Z (toward shelter)
+
+            if (spawnIcon != null)
+                EditorGUIUtility.SetIconForObject(spawnPoint, spawnIcon);
+        }
+    }
+
+    private static bool EnsurePlayerHasFuelCarrier()
+    {
+        PlayerInteraction playerInteraction = Object.FindFirstObjectByType<PlayerInteraction>();
+        if (playerInteraction == null)
+            return false;
+
+        GameObject playerObj = playerInteraction.gameObject;
+        FuelCarrier carrier = playerObj.GetComponent<FuelCarrier>();
+        if (carrier == null)
+            carrier = Undo.AddComponent<FuelCarrier>(playerObj);
+
+        SerializedObject so = new SerializedObject(carrier);
+        SerializedProperty holdPointProp = so.FindProperty("holdPoint");
+
+        if (holdPointProp.objectReferenceValue == null)
+        {
+            Camera playerCamera = playerObj.GetComponentInChildren<Camera>();
+            Transform holdParent = playerCamera != null ? playerCamera.transform : playerObj.transform;
+
+            Transform existingHoldPoint = holdParent.Find("CanisterHoldPoint");
+            if (existingHoldPoint == null)
+            {
+                GameObject holdObj = new GameObject("CanisterHoldPoint");
+                Undo.RegisterCreatedObjectUndo(holdObj, "Create CanisterHoldPoint");
+                holdObj.transform.SetParent(holdParent, false);
+                holdObj.transform.localPosition = new Vector3(0.45f, -0.35f, 0.75f);
+                holdObj.transform.localRotation = Quaternion.identity;
+                existingHoldPoint = holdObj.transform;
+            }
+
+            holdPointProp.objectReferenceValue = existingHoldPoint;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(carrier);
+        }
+
+        return true;
+    }
+
+    private static Transform CreateEmpty(string name, Transform parent)
+    {
+        GameObject obj = new GameObject(name);
+        obj.transform.SetParent(parent, false);
+        return obj.transform;
+    }
+
+    private static GameObject CreatePrimitive(
+        PrimitiveType primitiveType,
+        string name,
+        Transform parent,
+        Vector3 localPosition,
+        Vector3 localScale,
+        Material material,
+        bool keepCollider)
+    {
+        GameObject obj = GameObject.CreatePrimitive(primitiveType);
+        obj.name = name;
+        obj.transform.SetParent(parent, false);
+        obj.transform.localPosition = localPosition;
+        obj.transform.localScale = localScale;
+
+        if (!keepCollider)
+        {
+            Collider col = obj.GetComponent<Collider>();
+            if (col != null)
+                Object.DestroyImmediate(col);
+        }
+
+        if (material != null)
+        {
+            Renderer rend = obj.GetComponent<Renderer>();
+            if (rend != null)
+                rend.sharedMaterial = material;
+        }
+
+        return obj;
+    }
+
+    private static Palette LoadOrCreatePalette()
+    {
+        EnsureFolderExists("Assets/Materials");
+        EnsureFolderExists(MaterialsFolder);
+
+        Palette palette = new Palette
+        {
+            Floor = GetOrCreateMaterial("Mat_BaseFloor", new Color(0.32f, 0.34f, 0.36f)),
+            ShelterWall = GetOrCreateMaterial("Mat_ShelterWall", new Color(0.58f, 0.57f, 0.54f)),
+            ShelterRoof = GetOrCreateMaterial("Mat_ShelterRoof", new Color(0.24f, 0.26f, 0.29f)),
+            ShelterFloor = GetOrCreateMaterial("Mat_ShelterFloor", new Color(0.42f, 0.43f, 0.44f)),
+            FencePost = GetOrCreateMaterial("Mat_FencePost", new Color(0.22f, 0.24f, 0.27f), metallic: 0.4f),
+            FencePowered = GetOrCreateMaterial("Mat_FencePowered", new Color(0.15f, 0.85f, 1.0f), emissionColor: new Color(0.2f, 1.4f, 1.8f)),
+            FenceUnpowered = GetOrCreateMaterial("Mat_FenceUnpowered", new Color(0.18f, 0.21f, 0.24f), metallic: 0.2f),
+            GeneratorBody = GetOrCreateMaterial("Mat_GeneratorBody", new Color(0.84f, 0.62f, 0.14f)),
+            GeneratorOn = GetOrCreateMaterial("Mat_GeneratorOn", new Color(0.15f, 0.9f, 0.25f), emissionColor: new Color(0.2f, 1.3f, 0.35f)),
+            GeneratorOff = GetOrCreateMaterial("Mat_GeneratorOff", new Color(0.65f, 0.12f, 0.12f)),
+            Canister = GetOrCreateMaterial("Mat_FuelCanister", new Color(0.82f, 0.16f, 0.14f)),
+            DarkMetal = GetOrCreateMaterial("Mat_DarkMetal", new Color(0.16f, 0.17f, 0.19f), metallic: 0.5f),
+            TerminalBody = GetOrCreateMaterial("Mat_TerminalBody", new Color(0.20f, 0.28f, 0.38f)),
+            TerminalScreen = GetOrCreateMaterial("Mat_TerminalScreen", new Color(0.12f, 0.72f, 0.58f), emissionColor: new Color(0.12f, 0.8f, 0.65f)),
+            LootZone = GetOrCreateMaterial("Mat_LootZone", new Color(0.84f, 0.46f, 0.12f)),
+            LootPad = GetOrCreateMaterial("Mat_LootPad", new Color(0.38f, 0.32f, 0.14f)),
+            LampFixture = GetOrCreateMaterial("Mat_LampFixture", new Color(0.95f, 0.92f, 0.80f), emissionColor: new Color(0.6f, 0.55f, 0.45f))
+        };
+
+        AssetDatabase.SaveAssets();
+        return palette;
+    }
+
+    private static Material GetOrCreateMaterial(
+        string materialName,
+        Color baseColor,
+        Color? emissionColor = null,
+        float smoothness = 0.25f,
+        float metallic = 0f)
+    {
+        string assetPath = $"{MaterialsFolder}/{materialName}.mat";
+        Material existing = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+        if (existing != null)
+            return existing;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null)
+            shader = Shader.Find("Standard");
+
+        Material mat = new Material(shader)
+        {
+            name = materialName
+        };
+
+        if (mat.HasProperty("_BaseColor"))
+            mat.SetColor("_BaseColor", baseColor);
+        if (mat.HasProperty("_Color"))
+            mat.SetColor("_Color", baseColor);
+        if (mat.HasProperty("_Smoothness"))
+            mat.SetFloat("_Smoothness", smoothness);
+        if (mat.HasProperty("_Glossiness"))
+            mat.SetFloat("_Glossiness", smoothness);
+        if (mat.HasProperty("_Metallic"))
+            mat.SetFloat("_Metallic", metallic);
+
+        if (emissionColor.HasValue)
+        {
+            mat.EnableKeyword("_EMISSION");
+            if (mat.HasProperty("_EmissionColor"))
+                mat.SetColor("_EmissionColor", emissionColor.Value);
+        }
+
+        AssetDatabase.CreateAsset(mat, assetPath);
+        return mat;
+    }
+
+    private static void EnsureFolderExists(string folderPath)
+    {
+        if (AssetDatabase.IsValidFolder(folderPath))
+            return;
+
+        int slashIndex = folderPath.LastIndexOf('/');
+        string parentFolder = folderPath.Substring(0, slashIndex);
+        string newFolderName = folderPath.Substring(slashIndex + 1);
+        AssetDatabase.CreateFolder(parentFolder, newFolderName);
+    }
+}
