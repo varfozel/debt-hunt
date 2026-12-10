@@ -1,6 +1,7 @@
+using Mirror;
 using UnityEngine;
 
-public class PlayerInteraction : MonoBehaviour
+public class PlayerInteraction : NetworkBehaviour
 {
     [SerializeField] private float interactionRange = 2.5f;
     [SerializeField] private InteractionUI interactionUI;
@@ -9,22 +10,30 @@ public class PlayerInteraction : MonoBehaviour
     private IInteractable currentInteractable;
     private bool interactionEnabled = true;
 
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+    private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
+
     public bool IsInteractionEnabled => interactionEnabled;
 
     private void Start()
     {
-        playerCamera = GetComponentInChildren<Camera>();
-
-        if (playerCamera == null)
-            Debug.LogError("PlayerInteraction: No Camera found in children!", this);
+        playerCamera = GetComponentInChildren<Camera>(true);
 
         if (interactionUI == null)
-            Debug.LogError("PlayerInteraction: InteractionUI reference is missing!", this);
+            interactionUI = FindFirstObjectByType<InteractionUI>();
+
+        if (HasLocalControl && playerCamera == null)
+            Debug.LogError("PlayerInteraction: No Camera found in children!", this);
+    }
+
+    public void SetInteractionUI(InteractionUI ui)
+    {
+        interactionUI = ui;
     }
 
     private void Update()
     {
-        if (!interactionEnabled)
+        if (!HasLocalControl || !interactionEnabled)
             return;
 
         CheckForInteractable();
@@ -37,7 +46,7 @@ public class PlayerInteraction : MonoBehaviour
         if (!enabled)
         {
             currentInteractable = null;
-            if (interactionUI != null)
+            if (HasLocalControl && interactionUI != null)
                 interactionUI.HidePrompt();
         }
     }

@@ -52,8 +52,9 @@ public class MedkitItem : LootItem
         return false;
     }
 
-    private void OnValidate()
+    protected override void OnValidate()
     {
+        base.OnValidate();
         healAmount = Mathf.Max(1, healAmount);
     }
 }

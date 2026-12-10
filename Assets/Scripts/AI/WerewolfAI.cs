@@ -1,4 +1,5 @@
 using System;
+using Mirror;
 using UnityEngine;
 using UnityEngine.AI;
 using Random = UnityEngine.Random;
@@ -14,9 +15,14 @@ public enum WerewolfState
 }
 
 [RequireComponent(typeof(NavMeshAgent))]
-public class WerewolfAI : MonoBehaviour
+public class WerewolfAI : NetworkBehaviour
 {
     public static WerewolfAI ActiveInstance { get; private set; }
+
+    private const int SoundGrowl = 0;
+    private const int SoundStep = 1;
+    private const int SoundRoar = 2;
+    private const int SoundStun = 3;
 
     [Header("References (Auto-resolved if empty)")]
     [SerializeField] private DayNightCycle dayNightCycle;
@@ -70,6 +76,24 @@ public class WerewolfAI : MonoBehaviour
     [SerializeField] private AudioClip roarClip;
     [SerializeField] private AudioClip stunClip;
 
+    public event Action<float, float> OnHealthChanged;
+    public event Action OnWerewolfKilled;
+
+    [SyncVar]
+    private int syncedState = (int)WerewolfState.Inactive;
+
+    [SyncVar(hook = nameof(OnSyncedHealthChanged))]
+    private float syncedCurrentHealth = 100f;
+
+    [SyncVar]
+    private bool syncedIsExposed;
+
+    [SyncVar(hook = nameof(OnSyncedDeadChanged))]
+    private bool syncedIsDead;
+
+    [SyncVar(hook = nameof(OnSyncedVisibleChanged))]
+    private bool syncedIsVisible;
+
     private NavMeshAgent agent;
     private Collider rootCollider;
 
@@ -83,9 +107,6 @@ public class WerewolfAI : MonoBehaviour
     private float exposedTimer;
     private bool isDead;
 
-    public event Action<float, float> OnHealthChanged;
-    public event Action OnWerewolfKilled;
-
     private float growlTimer;
     private float footstepTimer;
     private AudioClip synthGrowl;
@@ -93,13 +114,16 @@ public class WerewolfAI : MonoBehaviour
     private AudioClip synthRoar;
     private AudioClip synthStun;
 
-    public WerewolfState CurrentState => currentState;
-    public bool IsActiveInWorld => !isDead && currentState != WerewolfState.Inactive;
-    public bool IsDead => isDead;
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+    private bool IsAuthoritative => !IsNetworkActive || isServer;
+
+    public WerewolfState CurrentState => IsNetworkActive ? (WerewolfState)syncedState : currentState;
+    public bool IsActiveInWorld => !IsDead && CurrentState != WerewolfState.Inactive;
+    public bool IsDead => IsNetworkActive ? syncedIsDead : isDead;
     public float MaxHealth => maxHealth;
-    public float CurrentHealth => currentHealth;
-    public float HealthNormalized => maxHealth > 0f ? Mathf.Clamp01(currentHealth / maxHealth) : 0f;
-    public bool IsExposed => !isDead && (exposedTimer > 0f || currentState == WerewolfState.Stunned);
+    public float CurrentHealth => IsNetworkActive ? syncedCurrentHealth : currentHealth;
+    public float HealthNormalized => maxHealth > 0f ? Mathf.Clamp01(CurrentHealth / maxHealth) : 0f;
+    public bool IsExposed => IsNetworkActive ? syncedIsExposed : (!isDead && (exposedTimer > 0f || currentState == WerewolfState.Stunned));
 
     private void Awake()
     {
@@ -143,6 +167,34 @@ public class WerewolfAI : MonoBehaviour
         }
     }
 
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+
+        maxHealth = Mathf.Max(1f, maxHealth);
+        currentHealth = maxHealth;
+        isDead = false;
+        SyncNetworkVariables();
+
+        if (dayNightCycle != null && dayNightCycle.IsNight)
+            ActivateForNight();
+        else
+            EnterInactive();
+    }
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+
+        if (!isServer)
+        {
+            if (agent != null)
+                agent.enabled = false;
+
+            ApplyClientVisibility(syncedIsVisible, syncedIsDead);
+        }
+    }
+
     private void OnDestroy()
     {
         if (ActiveInstance == this)
@@ -152,6 +204,9 @@ public class WerewolfAI : MonoBehaviour
     private void Start()
     {
         ResolveReferences();
+
+        if (IsNetworkActive)
+            return;
 
         maxHealth = Mathf.Max(1f, maxHealth);
         currentHealth = maxHealth;
@@ -166,13 +221,21 @@ public class WerewolfAI : MonoBehaviour
 
     private void Update()
     {
+        if (!IsDead && CurrentState == WerewolfState.Stunned && visualRoot != null)
+            visualRoot.transform.localPosition = new Vector3(Random.Range(-0.04f, 0.04f), 0f, Random.Range(-0.04f, 0.04f));
+        else if (!IsDead && visualRoot != null && visualRoot.transform.localPosition != Vector3.zero)
+            visualRoot.transform.localPosition = Vector3.zero;
+
+        if (!IsAuthoritative)
+            return;
+
         if (isDead || currentState == WerewolfState.Inactive)
             return;
 
         if (exposedTimer > 0f)
             exposedTimer = Mathf.Max(0f, exposedTimer - Time.deltaTime);
 
-        ResolvePlayerReferencesIfMissing();
+        SyncNetworkVariables();
         UpdateAmbientAudio();
 
         switch (currentState)
@@ -195,15 +258,11 @@ public class WerewolfAI : MonoBehaviour
         }
     }
 
-    #region Public API & Events
+    #region Public API & Mirror Commands
 
-    /// <summary>
-    /// Called by BaseGenerator when power turns ON while the Werewolf is inside the base perimeter.
-    /// Pushes the Werewolf outside the fence and stuns it for 4 seconds.
-    /// </summary>
     public void RepelFromBase(Vector3 outsidePosition)
     {
-        if (isDead || currentState == WerewolfState.Inactive)
+        if (!IsAuthoritative || isDead || currentState == WerewolfState.Inactive)
             return;
 
         Vector3 safeOutside = SampleNavMeshPoint(outsidePosition, 10f, outsidePosition);
@@ -224,8 +283,9 @@ public class WerewolfAI : MonoBehaviour
         stateTimer = repelStunDuration;
         exposedTimer = Mathf.Max(exposedTimer, fenceExposedDuration);
         loseTargetTimer = 0f;
+        SyncNetworkVariables();
 
-        PlayOneShot(stunClip != null ? stunClip : synthStun, 0.9f);
+        BroadcastSound(SoundStun, 0.9f);
         Debug.LogWarning(
             $"[WerewolfAI] Електропаркан відкинув Вовкулаку за базу ({safeOutside})! " +
             $"Оглушення {repelStunDuration:F1} с, вразливість {fenceExposedDuration:F1} с!",
@@ -233,6 +293,23 @@ public class WerewolfAI : MonoBehaviour
     }
 
     public void ApplyFlareBlind(float stunSeconds, float exposedSeconds)
+    {
+        if (IsNetworkActive && !isServer)
+        {
+            CmdApplyFlareBlind(stunSeconds, exposedSeconds);
+            return;
+        }
+
+        ApplyFlareBlindAuthoritative(stunSeconds, exposedSeconds);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdApplyFlareBlind(float stunSeconds, float exposedSeconds)
+    {
+        ApplyFlareBlindAuthoritative(stunSeconds, exposedSeconds);
+    }
+
+    private void ApplyFlareBlindAuthoritative(float stunSeconds, float exposedSeconds)
     {
         if (isDead || currentState == WerewolfState.Inactive)
             return;
@@ -248,8 +325,9 @@ public class WerewolfAI : MonoBehaviour
         stateTimer = Mathf.Max(stateTimer, stunSeconds);
         exposedTimer = Mathf.Max(exposedTimer, exposedSeconds);
         loseTargetTimer = 0f;
+        SyncNetworkVariables();
 
-        PlayOneShot(stunClip != null ? stunClip : synthStun, 0.95f);
+        BroadcastSound(SoundStun, 0.95f);
         Debug.LogWarning(
             $"[WerewolfAI] ОСЛІПЛЕНИЙ СИГНАЛЬНИМ ФАЄРОМ! Оглушення {stunSeconds:F1} с, вразливий до критичної шкоди ({exposedSeconds:F1} с)!",
             this);
@@ -257,17 +335,35 @@ public class WerewolfAI : MonoBehaviour
 
     public float TakeWeaponDamage(float normalDamage, float exposedCriticalDamage, Vector3 hitPoint)
     {
+        if (IsNetworkActive && !isServer)
+        {
+            CmdTakeWeaponDamage(normalDamage, exposedCriticalDamage, hitPoint);
+            return IsExposed ? exposedCriticalDamage : normalDamage;
+        }
+
+        return ApplyWeaponDamageAuthoritative(normalDamage, exposedCriticalDamage, hitPoint);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdTakeWeaponDamage(float normalDamage, float exposedCriticalDamage, Vector3 hitPoint)
+    {
+        ApplyWeaponDamageAuthoritative(normalDamage, exposedCriticalDamage, hitPoint);
+    }
+
+    private float ApplyWeaponDamageAuthoritative(float normalDamage, float exposedCriticalDamage, Vector3 hitPoint)
+    {
         if (isDead || currentState == WerewolfState.Inactive)
             return 0f;
 
         bool isCritical = IsExposed;
         float damage = isCritical ? exposedCriticalDamage : normalDamage;
         currentHealth = Mathf.Max(0f, currentHealth - damage);
+        SyncNetworkVariables();
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
 
         if (isCritical)
         {
-            PlayOneShot(stunClip != null ? stunClip : synthStun, 0.85f);
+            BroadcastSound(SoundStun, 0.85f);
             Debug.LogWarning(
                 $"[WerewolfAI] КРИТИЧНЕ ВЛУЧАННЯ ({damage:F0} шкоди)! HP: {currentHealth:F0}/{maxHealth:F0}.",
                 this);
@@ -286,11 +382,11 @@ public class WerewolfAI : MonoBehaviour
             return damage;
         }
 
-        // Aggro toward attacker if not currently stunned or retreating
         if (currentState != WerewolfState.Stunned && currentState != WerewolfState.RetreatAfterHit)
         {
-            if (targetPlayerHealth != null && !targetPlayerHealth.IsDead)
-                EnterChase(targetPlayerHealth.transform.position, "постріл мисливської зброї");
+            PlayerHealth nearest = FindNearestAlivePlayer(hitPoint);
+            if (nearest != null)
+                EnterChase(nearest, "постріл мисливської зброї");
             else
                 EnterInvestigate(hitPoint, "постріл");
         }
@@ -300,7 +396,7 @@ public class WerewolfAI : MonoBehaviour
 
     public void ActivateForFinalHunt()
     {
-        if (isDead)
+        if (!IsAuthoritative || isDead)
             return;
 
         if (currentState == WerewolfState.Inactive)
@@ -318,6 +414,7 @@ public class WerewolfAI : MonoBehaviour
         currentHealth = 0f;
         exposedTimer = 0f;
         currentState = WerewolfState.Inactive;
+        SyncNetworkVariables();
 
         if (agent != null && agent.enabled)
         {
@@ -326,47 +423,51 @@ public class WerewolfAI : MonoBehaviour
             agent.enabled = false;
         }
 
-        if (rootCollider != null)
-            rootCollider.enabled = false;
-
-        if (visualRoot != null)
-        {
-            visualRoot.transform.localPosition = new Vector3(0f, 0.35f, 0f);
-            visualRoot.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-        }
-
-        PlayOneShot(roarClip != null ? roarClip : synthRoar, 1.0f);
+        ApplyDeathVisuals();
+        BroadcastSound(SoundRoar, 1.0f);
         Debug.LogWarning("[WerewolfAI] ВОВКУЛАКУ ЗНИЩЕНО!", this);
 
         OnHealthChanged?.Invoke(0f, maxHealth);
         OnWerewolfKilled?.Invoke();
     }
 
+    private void ApplyDeathVisuals()
+    {
+        if (rootCollider != null)
+            rootCollider.enabled = false;
+
+        if (visualRoot != null)
+        {
+            visualRoot.SetActive(true);
+            visualRoot.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+            visualRoot.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        }
+    }
+
     private void HandleDayStarted(int dayNumber)
     {
-        if (!isDead)
+        if (IsAuthoritative && !isDead)
             EnterInactive();
     }
 
     private void HandleNightStarted(int dayNumber)
     {
-        if (!isDead)
+        if (IsAuthoritative && !isDead)
             ActivateForNight();
     }
 
     private void HandleNoiseEmitted(Vector3 noisePos, float radius, string sourceTag)
     {
-        if (currentState == WerewolfState.Inactive ||
+        if (!IsAuthoritative ||
+            currentState == WerewolfState.Inactive ||
             currentState == WerewolfState.Stunned ||
             currentState == WerewolfState.RetreatAfterHit)
             return;
 
-        // Ignore own noises or non-player ambient noises if needed
         float distToNoise = Vector3.Distance(transform.position, noisePos);
         if (distToNoise > radius)
             return;
 
-        // During active Chase, only refresh last known position if the noise came from player
         if (currentState == WerewolfState.Chase)
         {
             if (sourceTag != "GeneratorHum" && sourceTag != "ElectricFenceRepel")
@@ -376,7 +477,6 @@ public class WerewolfAI : MonoBehaviour
 
         if (sourceTag == "GeneratorHum")
         {
-            // Generator hum lures the werewolf to prowl along the OUTSIDE of the base fence
             if (currentState == WerewolfState.Patrol)
             {
                 Vector3 perimeterPos = PickBasePerimeterPosition();
@@ -386,6 +486,63 @@ public class WerewolfAI : MonoBehaviour
         }
 
         EnterInvestigate(noisePos, $"{sourceTag} ({radius:F0} м)");
+    }
+
+    #endregion
+
+    #region SyncVar Hooks
+
+    private void SyncNetworkVariables()
+    {
+        if (!IsNetworkActive || !isServer)
+            return;
+
+        syncedState = (int)currentState;
+        syncedCurrentHealth = currentHealth;
+        syncedIsExposed = !isDead && (exposedTimer > 0f || currentState == WerewolfState.Stunned);
+        syncedIsDead = isDead;
+        syncedIsVisible = isDead || currentState != WerewolfState.Inactive;
+    }
+
+    private void OnSyncedVisibleChanged(bool oldVal, bool newVal)
+    {
+        if (!isServer)
+            ApplyClientVisibility(newVal, syncedIsDead);
+    }
+
+    private void OnSyncedHealthChanged(float oldVal, float newVal)
+    {
+        currentHealth = newVal;
+        OnHealthChanged?.Invoke(newVal, maxHealth);
+    }
+
+    private void OnSyncedDeadChanged(bool oldVal, bool newVal)
+    {
+        isDead = newVal;
+        if (newVal)
+        {
+            ApplyDeathVisuals();
+            OnWerewolfKilled?.Invoke();
+        }
+    }
+
+    private void ApplyClientVisibility(bool visible, bool dead)
+    {
+        if (dead)
+        {
+            ApplyDeathVisuals();
+            return;
+        }
+
+        if (visualRoot != null)
+        {
+            visualRoot.SetActive(visible);
+            visualRoot.transform.localPosition = Vector3.zero;
+            visualRoot.transform.localRotation = Quaternion.identity;
+        }
+
+        if (rootCollider != null)
+            rootCollider.enabled = visible;
     }
 
     #endregion
@@ -412,6 +569,7 @@ public class WerewolfAI : MonoBehaviour
         if (rootCollider != null)
             rootCollider.enabled = false;
 
+        SyncNetworkVariables();
         Debug.Log("[WerewolfAI] День настав — Вовкулака сховався у лігві на краю карти (Inactive).", this);
     }
 
@@ -421,7 +579,11 @@ public class WerewolfAI : MonoBehaviour
         transform.position = spawnPos;
 
         if (visualRoot != null)
+        {
             visualRoot.SetActive(true);
+            visualRoot.transform.localPosition = Vector3.zero;
+            visualRoot.transform.localRotation = Quaternion.identity;
+        }
 
         if (rootCollider != null)
             rootCollider.enabled = true;
@@ -434,7 +596,7 @@ public class WerewolfAI : MonoBehaviour
         }
 
         growlTimer = Random.Range(2f, 5f);
-        PlayOneShot(roarClip != null ? roarClip : synthRoar, 0.7f);
+        BroadcastSound(SoundRoar, 0.7f);
 
         Debug.LogWarning($"[WerewolfAI] Ніч настала — Вовкулака вийшов на полювання з лігва ({spawnPos})!", this);
         EnterPatrol();
@@ -446,6 +608,7 @@ public class WerewolfAI : MonoBehaviour
         arrivedAtDestination = false;
         stateTimer = 0f;
         loseTargetTimer = 0f;
+        SyncNetworkVariables();
 
         if (agent != null && agent.enabled)
         {
@@ -462,6 +625,7 @@ public class WerewolfAI : MonoBehaviour
         currentState = WerewolfState.Investigate;
         arrivedAtDestination = false;
         stateTimer = investigateWaitDuration;
+        SyncNetworkVariables();
 
         if (agent != null && agent.enabled)
         {
@@ -473,17 +637,25 @@ public class WerewolfAI : MonoBehaviour
         Debug.Log($"[WerewolfAI] Investigate ({reason}) → прямую до {investigateTarget}.", this);
     }
 
-    private void EnterChase(Vector3 playerPos, string reason)
+    private void EnterChase(PlayerHealth target, string reason)
     {
+        if (target == null)
+            return;
+
+        targetPlayerHealth = target;
+        targetFlashlight = target.GetComponent<PlayerFlashlight>();
+        targetPlayerController = target.GetComponent<PlayerController>();
+
         if (currentState != WerewolfState.Chase)
         {
-            PlayOneShot(roarClip != null ? roarClip : synthRoar, 0.95f);
-            Debug.LogWarning($"[WerewolfAI] ПОГОНЯ! Виявлено гравця ({reason})!", this);
+            BroadcastSound(SoundRoar, 0.95f);
+            Debug.LogWarning($"[WerewolfAI] ПОГОНЯ за {target.name}! Виявлено ({reason})!", this);
         }
 
         currentState = WerewolfState.Chase;
-        lastKnownPlayerPos = playerPos;
+        lastKnownPlayerPos = target.transform.position;
         loseTargetTimer = 0f;
+        SyncNetworkVariables();
 
         if (agent != null && agent.enabled)
         {
@@ -498,6 +670,7 @@ public class WerewolfAI : MonoBehaviour
         currentState = WerewolfState.RetreatAfterHit;
         stateTimer = Random.Range(minRetreatDuration, maxRetreatDuration);
         loseTargetTimer = 0f;
+        SyncNetworkVariables();
 
         Vector3 awayDir = transform.position - playerPos;
         awayDir.y = 0f;
@@ -505,7 +678,6 @@ public class WerewolfAI : MonoBehaviour
             awayDir = -transform.forward;
         awayDir.Normalize();
 
-        // Add slight side angle so it ducks into the forest shadows
         Quaternion sideOffset = Quaternion.Euler(0f, Random.Range(-35f, 35f), 0f);
         Vector3 rawRetreatPoint = transform.position + (sideOffset * awayDir) * retreatDistance;
         rawRetreatPoint.x = Mathf.Clamp(rawRetreatPoint.x, -150f, 150f);
@@ -529,9 +701,9 @@ public class WerewolfAI : MonoBehaviour
 
     private void UpdatePatrol()
     {
-        if (TryDetectPlayer(out string detectReason))
+        if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason))
         {
-            EnterChase(targetPlayerHealth.transform.position, detectReason);
+            EnterChase(detected, detectReason);
             return;
         }
 
@@ -557,9 +729,9 @@ public class WerewolfAI : MonoBehaviour
 
     private void UpdateInvestigate()
     {
-        if (TryDetectPlayer(out string detectReason))
+        if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason))
         {
-            EnterChase(targetPlayerHealth.transform.position, detectReason);
+            EnterChase(detected, detectReason);
             return;
         }
 
@@ -574,7 +746,6 @@ public class WerewolfAI : MonoBehaviour
 
         if (arrivedAtDestination)
         {
-            // Look around suspiciously while investigating
             transform.Rotate(Vector3.up, 42f * Time.deltaTime);
             stateTimer -= Time.deltaTime;
 
@@ -587,6 +758,12 @@ public class WerewolfAI : MonoBehaviour
     {
         if (targetPlayerHealth == null || targetPlayerHealth.IsDead)
         {
+            if (TryDetectAnyPlayer(out PlayerHealth nextTarget, out string reason))
+            {
+                EnterChase(nextTarget, reason);
+                return;
+            }
+
             EnterPatrol();
             return;
         }
@@ -595,7 +772,6 @@ public class WerewolfAI : MonoBehaviour
         Vector3 playerPos = playerTr.position;
         float distToPlayer = Vector3.Distance(transform.position, playerPos);
 
-        // Attack check
         if (distToPlayer <= attackRange && !targetPlayerHealth.IsInvulnerable)
         {
             PerformAttack();
@@ -608,7 +784,7 @@ public class WerewolfAI : MonoBehaviour
 
         bool clearlyTracked =
             (distToPlayer <= closeDetectionRadius && hasDirectLOS) ||
-            (flashlightOn && IsFlashlightDetectable(playerTr)) ||
+            (flashlightOn && IsFlashlightDetectable(targetFlashlight, playerTr)) ||
             (hasDirectLOS && !isCrouching && distToPlayer <= chaseMaintainSightRange);
 
         if (clearlyTracked)
@@ -619,7 +795,6 @@ public class WerewolfAI : MonoBehaviour
         }
         else
         {
-            // Player turned off flashlight, crouched, and/or broke direct LOS
             float loseRate = (!flashlightOn && isCrouching && !hasDirectLOS) ? 1.15f : 1.0f;
             loseTargetTimer += Time.deltaTime * loseRate;
 
@@ -643,16 +818,8 @@ public class WerewolfAI : MonoBehaviour
     private void UpdateStunned()
     {
         stateTimer -= Time.deltaTime;
-
-        // Subtle electrical jitter feedback while stunned
-        if (visualRoot != null)
-            visualRoot.transform.localPosition = new Vector3(Random.Range(-0.04f, 0.04f), 0f, Random.Range(-0.04f, 0.04f));
-
         if (stateTimer <= 0f)
         {
-            if (visualRoot != null)
-                visualRoot.transform.localPosition = Vector3.zero;
-
             if (agent != null && agent.enabled)
                 agent.isStopped = false;
 
@@ -666,76 +833,101 @@ public class WerewolfAI : MonoBehaviour
         if (targetPlayerHealth == null || targetPlayerHealth.IsDead)
             return;
 
-        PlayOneShot(roarClip != null ? roarClip : synthRoar, 1.0f);
+        BroadcastSound(SoundRoar, 1.0f);
         targetPlayerHealth.TakeDamage(1);
 
         if (!targetPlayerHealth.IsDead)
-        {
-            // 2-Heart Rule: player survived with 1 heart left -> retreat into the shadows for 10-12s
             EnterRetreatAfterHit(targetPlayerHealth.transform.position);
-        }
         else
-        {
             EnterPatrol();
-        }
     }
 
     #endregion
 
-    #region Sensors (Flashlight & Proximity)
+    #region Multi-Player Sensors
 
-    private bool TryDetectPlayer(out string reason)
+    private bool TryDetectAnyPlayer(out PlayerHealth detectedPlayer, out string reason)
     {
+        detectedPlayer = null;
         reason = null;
 
-        if (targetPlayerHealth == null || targetPlayerHealth.IsDead)
-            return false;
+        float closestDist = float.MaxValue;
 
-        Transform playerTr = targetPlayerHealth.transform;
-        float dist = Vector3.Distance(transform.position, playerTr.position);
-
-        // 1. Close proximity detection (< 3.5m) with clear line of sight
-        if (dist < closeDetectionRadius && HasLineOfSightToPlayer(playerTr))
+        for (int i = 0; i < PlayerHealth.AllPlayers.Count; i++)
         {
-            reason = $"близька дистанція ({dist:F1} м)";
-            return true;
+            PlayerHealth candidate = PlayerHealth.AllPlayers[i];
+            if (candidate == null || candidate.IsDead)
+                continue;
+
+            Transform playerTr = candidate.transform;
+            float dist = Vector3.Distance(transform.position, playerTr.position);
+            if (dist >= closestDist)
+                continue;
+
+            if (dist < closeDetectionRadius && HasLineOfSightToPlayer(playerTr))
+            {
+                closestDist = dist;
+                detectedPlayer = candidate;
+                reason = $"близька дистанція ({dist:F1} м)";
+                continue;
+            }
+
+            PlayerFlashlight candidateFlashlight = candidate.GetComponent<PlayerFlashlight>();
+            if (candidateFlashlight != null && candidateFlashlight.IsOn && IsFlashlightDetectable(candidateFlashlight, playerTr))
+            {
+                closestDist = dist;
+                detectedPlayer = candidate;
+                reason = "світло ліхтарика";
+            }
         }
 
-        // 2. Flashlight cone / nearby beam detection
-        if (targetFlashlight != null && targetFlashlight.IsOn && IsFlashlightDetectable(playerTr))
-        {
-            reason = "світло ліхтарика";
-            return true;
-        }
-
-        return false;
+        return detectedPlayer != null;
     }
 
-    private bool IsFlashlightDetectable(Transform playerTr)
+    private PlayerHealth FindNearestAlivePlayer(Vector3 referencePoint)
     {
-        if (targetFlashlight == null || !targetFlashlight.IsOn)
+        PlayerHealth nearest = null;
+        float bestSq = float.MaxValue;
+
+        for (int i = 0; i < PlayerHealth.AllPlayers.Count; i++)
+        {
+            PlayerHealth p = PlayerHealth.AllPlayers[i];
+            if (p == null || p.IsDead)
+                continue;
+
+            float dSq = (p.transform.position - referencePoint).sqrMagnitude;
+            if (dSq < bestSq)
+            {
+                bestSq = dSq;
+                nearest = p;
+            }
+        }
+
+        return nearest;
+    }
+
+    private bool IsFlashlightDetectable(PlayerFlashlight flashlight, Transform playerTr)
+    {
+        if (flashlight == null || !flashlight.IsOn)
             return false;
 
-        Vector3 origin = targetFlashlight.LightOrigin;
+        Vector3 origin = flashlight.LightOrigin;
         Vector3 werewolfChest = transform.position + Vector3.up * 1.4f;
 
-        // A) Werewolf is directly inside the flashlight cone without obstruction
-        if (targetFlashlight.IsPointInLightCone(werewolfChest))
+        if (flashlight.IsPointInLightCone(werewolfChest))
         {
             if (IsRayUnobstructed(origin, werewolfChest, playerTr))
                 return true;
         }
 
-        // B) Flashlight is shining onto a nearby surface in the dark (spot visible to monster)
-        Vector3 beamEnd = origin + targetFlashlight.LightDirection * targetFlashlight.LightRange;
-        if (Physics.Raycast(origin, targetFlashlight.LightDirection, out RaycastHit beamHit, targetFlashlight.LightRange, visionObstructionMask, QueryTriggerInteraction.Ignore))
+        Vector3 beamEnd = origin + flashlight.LightDirection * flashlight.LightRange;
+        if (Physics.Raycast(origin, flashlight.LightDirection, out RaycastHit beamHit, flashlight.LightRange, visionObstructionMask, QueryTriggerInteraction.Ignore))
             beamEnd = beamHit.point;
 
         float distToBeamSpot = Vector3.Distance(transform.position, beamEnd);
         if (distToBeamSpot <= flashlightBeamSpotNoticeRadius && HasLineOfSightToPlayer(playerTr))
             return true;
 
-        // C) Bright flashlight source visible directly within notice radius
         float distToOrigin = Vector3.Distance(transform.position, origin);
         if (distToOrigin <= flashlightDirectNoticeRadius && HasLineOfSightToPlayer(playerTr))
             return true;
@@ -764,7 +956,6 @@ public class WerewolfAI : MonoBehaviour
             if (hitTr == null)
                 continue;
 
-            // Ignore self and the player being tested
             if (hitTr == transform || hitTr.IsChildOf(transform))
                 continue;
 
@@ -783,7 +974,6 @@ public class WerewolfAI : MonoBehaviour
 
     private Vector3 PickNextPatrolPosition()
     {
-        // If BaseGenerator is running, its hum periodically lures the Werewolf to prowl along the outer electric fence
         BaseGenerator gen = baseGenerator != null ? baseGenerator : BaseGenerator.ActiveGenerator;
         if (gen != null && gen.IsRunning && Random.value < generatorPatrolLureChance)
             return PickBasePerimeterPosition();
@@ -803,7 +993,6 @@ public class WerewolfAI : MonoBehaviour
             }
         }
 
-        // Fallback random forest point outside base
         Vector2 randomDir = Random.insideUnitCircle.normalized;
         float randomDist = Random.Range(28f, 115f);
         Vector3 fallback = new Vector3(randomDir.x * randomDist, 0f, randomDir.y * randomDist);
@@ -855,25 +1044,11 @@ public class WerewolfAI : MonoBehaviour
 
         if (baseGenerator == null)
             baseGenerator = BaseGenerator.ActiveGenerator != null ? BaseGenerator.ActiveGenerator : FindFirstObjectByType<BaseGenerator>();
-
-        ResolvePlayerReferencesIfMissing();
-    }
-
-    private void ResolvePlayerReferencesIfMissing()
-    {
-        if (targetPlayerHealth == null)
-            targetPlayerHealth = PlayerHealth.LocalPlayer != null ? PlayerHealth.LocalPlayer : FindFirstObjectByType<PlayerHealth>();
-
-        if (targetFlashlight == null)
-            targetFlashlight = PlayerFlashlight.LocalFlashlight != null ? PlayerFlashlight.LocalFlashlight : FindFirstObjectByType<PlayerFlashlight>();
-
-        if (targetPlayerController == null && targetPlayerHealth != null)
-            targetPlayerController = targetPlayerHealth.GetComponent<PlayerController>();
     }
 
     #endregion
 
-    #region Procedural Eerie Audio
+    #region Procedural Audio + ClientRpc Broadcast
 
     private void EnsureAudio()
     {
@@ -897,35 +1072,56 @@ public class WerewolfAI : MonoBehaviour
 
     private void UpdateAmbientAudio()
     {
-        if (audioSource == null)
-            return;
-
-        // Periodic eerie growling while prowling / investigating / chasing
         if (currentState == WerewolfState.Patrol || currentState == WerewolfState.Investigate || currentState == WerewolfState.Chase)
         {
             growlTimer -= Time.deltaTime;
             if (growlTimer <= 0f)
             {
                 growlTimer = currentState == WerewolfState.Chase ? Random.Range(2.5f, 4.5f) : Random.Range(6f, 11f);
-                PlayOneShot(growlClip != null ? growlClip : synthGrowl, currentState == WerewolfState.Chase ? 0.65f : 0.38f);
+                BroadcastSound(SoundGrowl, currentState == WerewolfState.Chase ? 0.65f : 0.38f);
             }
         }
 
-        // Heavy footsteps while moving
         if (agent != null && agent.enabled && agent.velocity.magnitude > 0.6f)
         {
             footstepTimer -= Time.deltaTime;
             if (footstepTimer <= 0f)
             {
                 footstepTimer = agent.speed >= 7f ? 0.28f : 0.52f;
-                PlayOneShot(footstepClip != null ? footstepClip : synthStep, agent.speed >= 7f ? 0.45f : 0.26f);
+                BroadcastSound(SoundStep, agent.speed >= 7f ? 0.45f : 0.26f);
             }
         }
     }
 
-    private void PlayOneShot(AudioClip clip, float volume)
+    private void BroadcastSound(int soundType, float volume)
     {
-        if (audioSource != null && clip != null)
+        if (IsNetworkActive && isServer)
+            RpcPlayWerewolfAudio(soundType, volume);
+        else
+            PlaySoundLocal(soundType, volume);
+    }
+
+    [ClientRpc]
+    private void RpcPlayWerewolfAudio(int soundType, float volume)
+    {
+        PlaySoundLocal(soundType, volume);
+    }
+
+    private void PlaySoundLocal(int soundType, float volume)
+    {
+        if (audioSource == null)
+            return;
+
+        AudioClip clip = null;
+        switch (soundType)
+        {
+            case SoundGrowl: clip = growlClip != null ? growlClip : synthGrowl; break;
+            case SoundStep: clip = footstepClip != null ? footstepClip : synthStep; break;
+            case SoundRoar: clip = roarClip != null ? roarClip : synthRoar; break;
+            case SoundStun: clip = stunClip != null ? stunClip : synthStun; break;
+        }
+
+        if (clip != null)
             audioSource.PlayOneShot(clip, volume);
     }
 
@@ -954,7 +1150,7 @@ public class WerewolfAI : MonoBehaviour
     private static AudioClip CreateStepClip()
     {
         const int sampleRate = 22050;
-        const int samples = 2400; // ~110ms low thud
+        const int samples = 2400;
         float[] data = new float[samples];
 
         for (int i = 0; i < samples; i++)
@@ -974,7 +1170,7 @@ public class WerewolfAI : MonoBehaviour
     private static AudioClip CreateStunClip()
     {
         const int sampleRate = 22050;
-        const int samples = 9000; // ~0.4s electric zap
+        const int samples = 9000;
         float[] data = new float[samples];
 
         for (int i = 0; i < samples; i++)

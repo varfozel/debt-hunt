@@ -1,6 +1,7 @@
+using Mirror;
 using UnityEngine;
 
-public class FuelCarrier : MonoBehaviour
+public class FuelCarrier : NetworkBehaviour
 {
     public static FuelCarrier LocalCarrier { get; private set; }
 
@@ -15,12 +16,15 @@ public class FuelCarrier : MonoBehaviour
 
     private FuelCanister carriedCanister;
 
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+    private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
+
     public bool HasCanister => carriedCanister != null;
     public FuelCanister CarriedCanister => carriedCanister;
 
     private void OnEnable()
     {
-        if (LocalCarrier == null)
+        if (!IsNetworkActive && LocalCarrier == null)
             LocalCarrier = this;
     }
 
@@ -30,9 +34,22 @@ public class FuelCarrier : MonoBehaviour
             LocalCarrier = null;
     }
 
+    public override void OnStartLocalPlayer()
+    {
+        base.OnStartLocalPlayer();
+        LocalCarrier = this;
+    }
+
+    public override void OnStopLocalPlayer()
+    {
+        if (LocalCarrier == this)
+            LocalCarrier = null;
+        base.OnStopLocalPlayer();
+    }
+
     private void Update()
     {
-        if (!HasCanister)
+        if (!HasLocalControl || !HasCanister)
             return;
 
         if (dropKey != KeyCode.None && Input.GetKeyDown(dropKey))
@@ -95,7 +112,7 @@ public class FuelCarrier : MonoBehaviour
         if (holdPoint != null)
             return holdPoint;
 
-        Camera playerCamera = GetComponentInChildren<Camera>();
+        Camera playerCamera = GetComponentInChildren<Camera>(true);
         Transform parent = playerCamera != null ? playerCamera.transform : transform;
 
         GameObject holdObj = new GameObject("CanisterHoldPoint");
@@ -109,7 +126,7 @@ public class FuelCarrier : MonoBehaviour
 
     private Vector3 CalculateDropPosition()
     {
-        Camera playerCamera = GetComponentInChildren<Camera>();
+        Camera playerCamera = GetComponentInChildren<Camera>(true);
         Vector3 forward = playerCamera != null ? playerCamera.transform.forward : transform.forward;
         forward.y = 0f;
         if (forward.sqrMagnitude < 0.001f)

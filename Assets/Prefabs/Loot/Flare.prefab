@@ -99,6 +99,7 @@ GameObject:
   - component: {fileID: 36167156791753588}
   - component: {fileID: 8699538694031514398}
   - component: {fileID: 2084652009399968519}
+  - component: {fileID: 6155418428597472342}
   m_Layer: 0
   m_Name: Flare
   m_TagString: Untagged
@@ -210,6 +211,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ef11dbf0ba116144b960019b964b2b63, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
   itemName: "\u0421\u0438\u0433\u043D\u0430\u043B\u044C\u043D\u0438\u0439 \u0444\u0430\u0454\u0440"
   value: 1
   rarity: 0
@@ -219,3 +223,20 @@ MonoBehaviour:
   stunDuration: 4.5
   exposedDuration: 7
   flareNoiseRadius: 24
+--- !u!114 &6155418428597472342
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2366205148130501807}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b91ecbcc199f4492b9a91e820070131, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  sceneId: 0
+  _assetId: 0
+  serverOnly: 0
+  visible: 0
+  hasSpawned: 0

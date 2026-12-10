@@ -1,7 +1,8 @@
 using System;
+using Mirror;
 using UnityEngine;
 
-public class DayNightCycle : MonoBehaviour
+public class DayNightCycle : NetworkBehaviour
 {
     public static DayNightCycle Active { get; private set; }
 
@@ -63,6 +64,21 @@ public class DayNightCycle : MonoBehaviour
     public event Action<int> OnNightStarted;
     public event Action OnFinalNightEnded;
 
+    [SyncVar(hook = nameof(OnSyncedDayChanged))]
+    private int syncedCurrentDay = 1;
+
+    [SyncVar(hook = nameof(OnSyncedNightChanged))]
+    private bool syncedIsNight;
+
+    [SyncVar(hook = nameof(OnSyncedPermNightChanged))]
+    private bool syncedIsPermanentNight;
+
+    [SyncVar]
+    private float syncedPhaseTimeRemaining = 210f;
+
+    [SyncVar]
+    private float syncedPhaseProgress;
+
     private int currentDay = 1;
     private bool isNight = false;
     private float phaseElapsed = 0f;
@@ -71,16 +87,20 @@ public class DayNightCycle : MonoBehaviour
     private bool isCycleFinished = false;
     private bool isEndlessMode = false;
     private bool isPermanentNight = false;
+    private float netSyncTimer;
 
-    public int CurrentDay => currentDay;
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+    private bool IsAuthoritative => !IsNetworkActive || isServer;
+
+    public int CurrentDay => IsNetworkActive ? syncedCurrentDay : currentDay;
     public int TotalDays => daySchedules != null && daySchedules.Length > 0 ? daySchedules.Length : 6;
-    public bool IsNight => isNight;
-    public bool IsPermanentNight => isPermanentNight;
+    public bool IsNight => IsNetworkActive ? syncedIsNight : isNight;
+    public bool IsPermanentNight => IsNetworkActive ? syncedIsPermanentNight : isPermanentNight;
     public bool IsPaused => isPaused;
     public bool IsCycleFinished => isCycleFinished;
     public float CurrentPhaseDuration => currentPhaseDuration;
-    public float PhaseTimeRemaining => Mathf.Max(0f, currentPhaseDuration - phaseElapsed);
-    public float PhaseProgress => currentPhaseDuration > 0.001f ? Mathf.Clamp01(phaseElapsed / currentPhaseDuration) : 1f;
+    public float PhaseTimeRemaining => IsNetworkActive ? Mathf.Max(0f, syncedPhaseTimeRemaining) : Mathf.Max(0f, currentPhaseDuration - phaseElapsed);
+    public float PhaseProgress => IsNetworkActive ? syncedPhaseProgress : (currentPhaseDuration > 0.001f ? Mathf.Clamp01(phaseElapsed / currentPhaseDuration) : 1f);
 
     private void Awake()
     {
@@ -91,6 +111,24 @@ public class DayNightCycle : MonoBehaviour
         ResolveDirectionalLight();
     }
 
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+        BeginDay(1);
+    }
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        if (!isServer)
+        {
+            currentDay = syncedCurrentDay;
+            isNight = syncedIsNight;
+            isPermanentNight = syncedIsPermanentNight;
+            UpdateLighting(syncedPhaseProgress);
+        }
+    }
+
     private void OnDestroy()
     {
         if (Active == this)
@@ -99,18 +137,37 @@ public class DayNightCycle : MonoBehaviour
 
     private void Start()
     {
-        BeginDay(1);
+        if (!IsNetworkActive)
+            BeginDay(1);
     }
 
     private void Update()
     {
         HandleDebugHotkeys();
 
+        if (!IsAuthoritative)
+        {
+            UpdateLighting(syncedPhaseProgress);
+            return;
+        }
+
         if (isPaused || isCycleFinished || isPermanentNight)
             return;
 
         phaseElapsed += Time.deltaTime * timeScaleMultiplier;
-        UpdateLighting(PhaseProgress);
+        float progress = currentPhaseDuration > 0.001f ? Mathf.Clamp01(phaseElapsed / currentPhaseDuration) : 1f;
+        UpdateLighting(progress);
+
+        if (IsNetworkActive)
+        {
+            netSyncTimer -= Time.deltaTime;
+            if (netSyncTimer <= 0f)
+            {
+                netSyncTimer = 0.2f;
+                syncedPhaseTimeRemaining = Mathf.Max(0f, currentPhaseDuration - phaseElapsed);
+                syncedPhaseProgress = progress;
+            }
+        }
 
         if (phaseElapsed >= currentPhaseDuration)
             AdvancePhase();
@@ -130,19 +187,47 @@ public class DayNightCycle : MonoBehaviour
     [ContextMenu("Force Start Night")]
     public void ForceStartNight()
     {
+        if (IsNetworkActive && !isServer)
+        {
+            CmdForceStartNight();
+            return;
+        }
+
         isCycleFinished = false;
         isPaused = false;
         BeginNight();
         Debug.Log($"[DayNightCycle][Debug] Примусово викликано Ніч {currentDay}!", this);
     }
 
+    [Command(requiresAuthority = false)]
+    private void CmdForceStartNight()
+    {
+        ForceStartNight();
+    }
+
     [ContextMenu("Force Next Day")]
     public void ForceStartNextDay()
     {
+        if (IsNetworkActive && !isServer)
+        {
+            CmdForceStartNextDay();
+            return;
+        }
+
         isCycleFinished = false;
         isPaused = false;
+        isPermanentNight = false;
+        if (IsNetworkActive)
+            syncedIsPermanentNight = false;
+
         BeginDay(currentDay + 1);
         Debug.Log($"[DayNightCycle][Debug] Примусово викликано День {currentDay}!", this);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdForceStartNextDay()
+    {
+        ForceStartNextDay();
     }
 
     public void SetPaused(bool paused)
@@ -159,6 +244,9 @@ public class DayNightCycle : MonoBehaviour
 
     public void EnterPermanentNight()
     {
+        if (IsNetworkActive && !isServer)
+            return;
+
         isEndlessMode = true;
         isCycleFinished = false;
         isPaused = false;
@@ -167,8 +255,15 @@ public class DayNightCycle : MonoBehaviour
         bool wasNight = isNight;
         isNight = true;
         phaseElapsed = currentPhaseDuration * 0.5f;
-        UpdateLighting(0.5f);
 
+        if (IsNetworkActive)
+        {
+            syncedIsPermanentNight = true;
+            syncedIsNight = true;
+            syncedPhaseProgress = 0.5f;
+        }
+
+        UpdateLighting(0.5f);
         Debug.LogWarning("[DayNightCycle] Увімкнено ПОСТІЙНУ НІЧ для фінального полювання!", this);
 
         if (!wasNight)
@@ -177,7 +272,7 @@ public class DayNightCycle : MonoBehaviour
 
     public string GetFormattedTimeRemaining()
     {
-        if (isPermanentNight)
+        if (IsPermanentNight)
             return "ПОСТІЙНА НІЧ";
 
         int totalSeconds = Mathf.CeilToInt(PhaseTimeRemaining);
@@ -195,6 +290,14 @@ public class DayNightCycle : MonoBehaviour
         DayPhaseSchedule schedule = GetScheduleForDay(currentDay);
         currentPhaseDuration = Mathf.Max(1f, schedule.dayDurationSeconds);
 
+        if (IsNetworkActive && isServer)
+        {
+            syncedCurrentDay = currentDay;
+            syncedIsNight = false;
+            syncedPhaseTimeRemaining = currentPhaseDuration;
+            syncedPhaseProgress = 0f;
+        }
+
         UpdateLighting(0f);
         Debug.Log($"[DayNightCycle] Розпочався День {currentDay}/{TotalDays} (світла фаза: {GetFormattedTimeRemaining()}).", this);
         OnDayStarted?.Invoke(currentDay);
@@ -207,6 +310,13 @@ public class DayNightCycle : MonoBehaviour
 
         DayPhaseSchedule schedule = GetScheduleForDay(currentDay);
         currentPhaseDuration = Mathf.Max(1f, schedule.nightDurationSeconds);
+
+        if (IsNetworkActive && isServer)
+        {
+            syncedIsNight = true;
+            syncedPhaseTimeRemaining = currentPhaseDuration;
+            syncedPhaseProgress = 0f;
+        }
 
         UpdateLighting(0f);
         Debug.Log($"[DayNightCycle] Настала Ніч {currentDay}/{TotalDays} (тривалість: {GetFormattedTimeRemaining()}).", this);
@@ -221,7 +331,6 @@ public class DayNightCycle : MonoBehaviour
             return;
         }
 
-        // Current night ended
         if (currentDay >= TotalDays && !isEndlessMode)
         {
             isCycleFinished = true;
@@ -240,6 +349,30 @@ public class DayNightCycle : MonoBehaviour
         BeginDay(currentDay + 1);
     }
 
+    private void OnSyncedDayChanged(int oldVal, int newVal)
+    {
+        if (isServer) return;
+        currentDay = newVal;
+        if (!syncedIsNight)
+            OnDayStarted?.Invoke(newVal);
+    }
+
+    private void OnSyncedNightChanged(bool oldVal, bool newVal)
+    {
+        if (isServer) return;
+        isNight = newVal;
+        if (newVal)
+            OnNightStarted?.Invoke(syncedCurrentDay);
+        else
+            OnDayStarted?.Invoke(syncedCurrentDay);
+    }
+
+    private void OnSyncedPermNightChanged(bool oldVal, bool newVal)
+    {
+        if (isServer) return;
+        isPermanentNight = newVal;
+    }
+
     private DayPhaseSchedule GetScheduleForDay(int dayNumber)
     {
         EnsureDefaultSchedules();
@@ -252,9 +385,10 @@ public class DayNightCycle : MonoBehaviour
         if (directionalLight == null)
             return;
 
-        if (!isNight)
+        bool nightNow = IsNight;
+
+        if (!nightNow)
         {
-            // Day -> Dusk transition
             float sunPitch;
             Color lightColor;
             float intensity;
@@ -262,7 +396,6 @@ public class DayNightCycle : MonoBehaviour
 
             if (progress < 0.5f)
             {
-                // Morning to Noon
                 float t = progress / 0.5f;
                 sunPitch = Mathf.Lerp(sunrisePitch, noonPitch, Mathf.SmoothStep(0f, 1f, t));
                 lightColor = Color.Lerp(Color.Lerp(duskLightColor, dayLightColor, 0.65f), dayLightColor, t);
@@ -271,7 +404,6 @@ public class DayNightCycle : MonoBehaviour
             }
             else if (progress < 0.75f)
             {
-                // Noon to Late Afternoon
                 float t = (progress - 0.5f) / 0.25f;
                 sunPitch = Mathf.Lerp(noonPitch, 22f, t);
                 lightColor = Color.Lerp(dayLightColor, Color.Lerp(dayLightColor, duskLightColor, 0.4f), t);
@@ -280,7 +412,6 @@ public class DayNightCycle : MonoBehaviour
             }
             else
             {
-                // Dusk / Sunset approaching Night
                 float t = (progress - 0.75f) / 0.25f;
                 sunPitch = Mathf.Lerp(22f, duskPitch, t);
                 lightColor = Color.Lerp(Color.Lerp(dayLightColor, duskLightColor, 0.4f), duskLightColor, t);
@@ -297,7 +428,6 @@ public class DayNightCycle : MonoBehaviour
         }
         else
         {
-            // Dusk fade into dark moonlight night, then slight pre-dawn lift near the end
             Color lightColor;
             float intensity;
             Color ambientColor;
@@ -309,7 +439,7 @@ public class DayNightCycle : MonoBehaviour
                 intensity = Mathf.Lerp(duskIntensity, nightIntensity, t);
                 ambientColor = Color.Lerp(duskAmbientColor, nightAmbientColor, t);
             }
-            else if (progress > 0.90f)
+            else if (progress > 0.90f && !IsPermanentNight)
             {
                 float t = (progress - 0.90f) / 0.10f;
                 lightColor = Color.Lerp(nightLightColor, duskLightColor * 0.75f, t);

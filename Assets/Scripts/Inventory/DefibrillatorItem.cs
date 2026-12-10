@@ -45,26 +45,33 @@ public class DefibrillatorItem : LootItem
         }
 
         PlayerHealth fallenPlayer = backpack.OwnerHealth;
-        Vector3 revivePos = backpack.transform.position + Vector3.up * 0.9f;
-        Quaternion reviveRot = rescuer != null
-            ? Quaternion.Euler(0f, rescuer.transform.eulerAngles.y, 0f)
-            : Quaternion.identity;
 
-        // Instant field revive with 1 heart
-        fallenPlayer.RespawnWithHearts(revivePos, reviveRot, reviveHearts);
+        if (backpack.IsNetworkActive)
+        {
+            // Server-authoritative networked field revive + loud noise broadcast
+            backpack.RequestServerFieldRevive(reviveHearts, dischargeNoiseRadius);
+        }
+        else
+        {
+            Vector3 revivePos = backpack.transform.position + Vector3.up * 0.9f;
+            Quaternion reviveRot = rescuer != null
+                ? Quaternion.Euler(0f, rescuer.transform.eulerAngles.y, 0f)
+                : Quaternion.identity;
 
-        GameManager gm = GameManager.Instance;
-        if (gm != null)
-            gm.NotifyPlayerRevivedInField(fallenPlayer);
+            fallenPlayer.RespawnWithHearts(revivePos, reviveRot, reviveHearts);
 
-        // Return stored items directly to the revived player if they have inventory space
-        PlayerInventory revivedInventory = fallenPlayer.GetComponent<PlayerInventory>();
-        if (revivedInventory != null)
-            backpack.TransferItemsTo(revivedInventory);
+            GameManager gm = GameManager.Instance;
+            if (gm != null)
+                gm.NotifyPlayerRevivedInField(fallenPlayer);
 
-        // Loud electric discharge lures WerewolfAI + blinding flash
+            PlayerInventory revivedInventory = fallenPlayer.GetComponent<PlayerInventory>();
+            if (revivedInventory != null)
+                backpack.TransferItemsTo(revivedInventory);
+
+            NoiseSystem.EmitNoise(backpack.transform.position + Vector3.up * 0.8f, dischargeNoiseRadius, "Defibrillator");
+        }
+
         Vector3 flashPos = backpack.transform.position + Vector3.up * 0.8f;
-        NoiseSystem.EmitNoise(flashPos, dischargeNoiseRadius, "Defibrillator");
         SpawnDischargeFlashAndSound(flashPos);
 
         Debug.LogWarning(
@@ -72,7 +79,7 @@ public class DefibrillatorItem : LootItem
             $"Гучний шум ({dischargeNoiseRadius:F0} м) приманює Вовкулаку!",
             fallenPlayer);
 
-        Destroy(gameObject);
+        OnSold(); // Despawns on server if networked, otherwise destroys locally
         return true;
     }
 

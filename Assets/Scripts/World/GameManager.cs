@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
+using Mirror;
 using UnityEngine;
 
 /// <summary>
-/// Central reference holder and Stage 2/3 run, economy & revival coordinator.
-/// Manages shared team balance (currentMoney), target debt (targetDebt),
-/// 6-day win/loss state, and dead teammate buyback / next-morning revival.
+/// Server-authoritative Mirror co-op economy, debt scaling (1-4 players), and revival coordinator.
+/// Synchronizes shared balance, scaled targetDebt ($1000/$1500/$2000/$2500), debt state, and dead players via [SyncVar].
 /// </summary>
-public class GameManager : MonoBehaviour
+public class GameManager : NetworkBehaviour
 {
     public enum RunState
     {
@@ -26,9 +26,11 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Inventory playerInventory;
     [SerializeField] private PlayerInventory slotInventory;
 
-    [Header("Stage 2 — Economy & Debt")]
+    [Header("Stage 2/6 — Economy & Scaled Debt")]
     [SerializeField] private int currentMoney = 0;
     [SerializeField] private int targetDebt = 1000;
+    [SerializeField] private int baseSinglePlayerDebt = 1000;
+    [SerializeField] private int debtPerAdditionalPlayer = 500;
 
     [Header("Stage 3 — Revive / Buyback")]
     [SerializeField] private int reviveCost = 150;
@@ -44,11 +46,31 @@ public class GameManager : MonoBehaviour
     public event Action<RunState> OnRunStateChanged;
     public event Action<PlayerHealth> OnRevivePaid;
 
+    [SyncVar(hook = nameof(OnSyncedMoneyChanged))]
+    private int syncedCurrentMoney;
+
+    [SyncVar(hook = nameof(OnSyncedDebtChanged))]
+    private int syncedTargetDebt = 1000;
+
+    [SyncVar(hook = nameof(OnSyncedDebtPaidChanged))]
+    private bool syncedIsDebtPaid;
+
+    [SyncVar(hook = nameof(OnSyncedRunStateChanged))]
+    private int syncedRunState = (int)RunState.Playing;
+
+    [SyncVar(hook = nameof(OnSyncedDeadCountChanged))]
+    private int syncedUnpaidDeadCount;
+
+    [SyncVar(hook = nameof(OnSyncedDeadCountChanged))]
+    private int syncedPendingReviveCount;
+
     private readonly List<PlayerHealth> deadPlayers = new List<PlayerHealth>();
     private readonly List<PlayerHealth> paidReviveQueue = new List<PlayerHealth>();
 
-    private bool isDebtPaid;
-    private RunState runState = RunState.Playing;
+    private bool localIsDebtPaid;
+    private RunState localRunState = RunState.Playing;
+
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
 
     public PlayerController PlayerController => playerController;
     public Inventory PlayerInventory => playerInventory;
@@ -57,16 +79,16 @@ public class GameManager : MonoBehaviour
     public MoneyManager MoneyManager => moneyManager;
     public DebtManager DebtManager => debtManager;
 
-    public int CurrentMoney => currentMoney;
-    public int TargetDebt => targetDebt;
+    public int CurrentMoney => IsNetworkActive ? syncedCurrentMoney : currentMoney;
+    public int TargetDebt => IsNetworkActive ? syncedTargetDebt : targetDebt;
     public int ReviveCost => reviveCost;
-    public bool IsDebtPaid => isDebtPaid;
-    public bool CanPayDebt => !isDebtPaid && currentMoney >= targetDebt;
-    public RunState CurrentRunState => runState;
+    public bool IsDebtPaid => IsNetworkActive ? syncedIsDebtPaid : localIsDebtPaid;
+    public bool CanPayDebt => !IsDebtPaid && CurrentMoney >= TargetDebt;
+    public RunState CurrentRunState => IsNetworkActive ? (RunState)syncedRunState : localRunState;
 
-    public bool HasUnpaidDeadPlayer => GetFirstUnpaidDeadPlayer() != null;
-    public bool HasPendingRevive => paidReviveQueue.Count > 0;
-    public bool CanPayRevive => HasUnpaidDeadPlayer && currentMoney >= reviveCost;
+    public bool HasUnpaidDeadPlayer => IsNetworkActive ? syncedUnpaidDeadCount > 0 : GetFirstUnpaidDeadPlayer() != null;
+    public bool HasPendingRevive => IsNetworkActive ? syncedPendingReviveCount > 0 : paidReviveQueue.Count > 0;
+    public bool CanPayRevive => HasUnpaidDeadPlayer && CurrentMoney >= reviveCost;
 
     private void Awake()
     {
@@ -110,6 +132,24 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+
+        int connected = Mathf.Max(1, NetworkServer.connections.Count);
+        syncedCurrentMoney = currentMoney;
+        syncedTargetDebt = CalculateDebtForPlayerCount(connected);
+        syncedIsDebtPaid = localIsDebtPaid;
+        syncedRunState = (int)localRunState;
+        SyncDeadCountsToNetwork();
+    }
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
+    }
+
     private void OnDestroy()
     {
         if (Instance == this)
@@ -118,7 +158,34 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
-        OnEconomyChanged?.Invoke(currentMoney, targetDebt);
+        if (!IsNetworkActive)
+            OnEconomyChanged?.Invoke(currentMoney, targetDebt);
+    }
+
+    public int CalculateDebtForPlayerCount(int playerCount)
+    {
+        int clamped = Mathf.Clamp(playerCount, 1, 4);
+        return baseSinglePlayerDebt + (clamped - 1) * debtPerAdditionalPlayer;
+    }
+
+    /// <summary>
+    /// Scales targetDebt by connected player count: 1 -> $1000, 2 -> $1500, 3 -> $2000, 4 -> $2500.
+    /// </summary>
+    public void UpdateDebtForPlayerCount(int playerCount)
+    {
+        if (IsNetworkActive && !isServer)
+            return;
+
+        if (IsDebtPaid)
+            return;
+
+        int scaledDebt = CalculateDebtForPlayerCount(playerCount);
+        targetDebt = scaledDebt;
+        if (IsNetworkActive)
+            syncedTargetDebt = scaledDebt;
+
+        Debug.Log($"[GameManager] Масштабування боргу для {Mathf.Clamp(playerCount, 1, 4)} гравців → цільовий борг: ${scaledDebt}.", this);
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
     }
 
     public void AddMoney(int amount)
@@ -126,13 +193,35 @@ public class GameManager : MonoBehaviour
         if (amount <= 0)
             return;
 
-        currentMoney += amount;
+        if (IsNetworkActive && !isServer)
+        {
+            CmdAddMoney(amount);
+            return;
+        }
+
+        ApplyAddMoneyAuthoritative(amount);
+    }
+
+    [Command(requiresAuthority = false)]
+    public void CmdAddMoney(int amount)
+    {
+        ApplyAddMoneyAuthoritative(amount);
+    }
+
+    private void ApplyAddMoneyAuthoritative(int amount)
+    {
+        if (amount <= 0)
+            return;
+
+        currentMoney = CurrentMoney + amount;
+        if (IsNetworkActive)
+            syncedCurrentMoney = currentMoney;
 
         if (moneyManager != null)
             moneyManager.AddMoney(amount);
 
-        Debug.Log($"[GameManager] +${amount} до балансу команди. Поточний баланс: ${currentMoney} / ${targetDebt}.", this);
-        OnEconomyChanged?.Invoke(currentMoney, targetDebt);
+        Debug.Log($"[GameManager] +${amount} до балансу команди. Поточний баланс: ${CurrentMoney} / ${TargetDebt}.", this);
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
     }
 
     public bool SpendMoney(int amount)
@@ -140,58 +229,95 @@ public class GameManager : MonoBehaviour
         if (amount <= 0)
             return true;
 
-        if (currentMoney < amount)
+        if (CurrentMoney < amount)
             return false;
 
-        currentMoney -= amount;
+        if (IsNetworkActive && !isServer)
+        {
+            CmdSpendMoney(amount);
+            return true;
+        }
+
+        return ApplySpendMoneyAuthoritative(amount);
+    }
+
+    [Command(requiresAuthority = false)]
+    public void CmdSpendMoney(int amount)
+    {
+        ApplySpendMoneyAuthoritative(amount);
+    }
+
+    private bool ApplySpendMoneyAuthoritative(int amount)
+    {
+        if (amount <= 0)
+            return true;
+
+        if (CurrentMoney < amount)
+            return false;
+
+        currentMoney = CurrentMoney - amount;
+        if (IsNetworkActive)
+            syncedCurrentMoney = currentMoney;
 
         if (moneyManager != null)
             moneyManager.SpendMoney(amount);
 
-        OnEconomyChanged?.Invoke(currentMoney, targetDebt);
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
         return true;
-    }
-
-    public void NotifyPlayerRevivedInField(PlayerHealth player)
-    {
-        if (player == null)
-            return;
-
-        deadPlayers.Remove(player);
-        paidReviveQueue.Remove(player);
     }
 
     public bool TryPayFullDebt()
     {
-        if (isDebtPaid)
-        {
-            Debug.Log("[GameManager] Борг вже сплачено!", this);
+        if (IsDebtPaid || CurrentMoney < TargetDebt)
             return false;
+
+        if (IsNetworkActive && !isServer)
+        {
+            CmdPayFullDebt();
+            return true;
         }
 
-        if (currentMoney < targetDebt)
-        {
-            Debug.Log($"[GameManager] Недостатньо коштів для сплати боргу: ${currentMoney} / ${targetDebt}.", this);
-            return false;
-        }
+        return ApplyPayFullDebtAuthoritative();
+    }
 
-        currentMoney -= targetDebt;
-        isDebtPaid = true;
+    [Command(requiresAuthority = false)]
+    public void CmdPayFullDebt()
+    {
+        ApplyPayFullDebtAuthoritative();
+    }
+
+    private bool ApplyPayFullDebtAuthoritative()
+    {
+        if (IsDebtPaid)
+            return false;
+
+        int debt = TargetDebt;
+        if (CurrentMoney < debt)
+            return false;
+
+        currentMoney = CurrentMoney - debt;
+        localIsDebtPaid = true;
+
+        if (IsNetworkActive)
+        {
+            syncedCurrentMoney = currentMoney;
+            syncedIsDebtPaid = true;
+        }
 
         if (moneyManager != null)
-            moneyManager.SpendMoney(targetDebt);
+            moneyManager.SpendMoney(debt);
 
         if (debtManager != null)
-            debtManager.PayDebt(targetDebt);
+            debtManager.PayDebt(debt);
 
         SetRunState(RunState.DebtPaidDecision);
 
         Debug.Log(
-            $"[GameManager] БОРГ ${targetDebt} СПЛАЧЕНО ОДНИМ ПЛАТЕЖЕМ! Залишок на балансі: ${currentMoney}. " +
+            $"[GameManager] БОРГ ${debt} СПЛАЧЕНО ОДНИМ ПЛАТЕЖЕМ! Залишок на балансі: ${CurrentMoney}. " +
             "Оберіть дію: «Евакуюватися» або «Залишитися на полювання».",
             this);
 
-        OnEconomyChanged?.Invoke(currentMoney, targetDebt);
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
         OnDebtPaid?.Invoke();
         return true;
     }
@@ -201,60 +327,110 @@ public class GameManager : MonoBehaviour
         if (player == null)
             return;
 
+        if (IsNetworkActive && !isServer)
+            return;
+
         CleanupPlayerLists();
         if (!deadPlayers.Contains(player))
             deadPlayers.Add(player);
+
+        SyncDeadCountsToNetwork();
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
+    }
+
+    public void NotifyPlayerRevivedInField(PlayerHealth player)
+    {
+        if (player == null)
+            return;
+
+        deadPlayers.Remove(player);
+        paidReviveQueue.Remove(player);
+        SyncDeadCountsToNetwork();
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
     }
 
     public bool TryPayRevive()
     {
+        if (!HasUnpaidDeadPlayer || CurrentMoney < reviveCost)
+            return false;
+
+        if (IsNetworkActive && !isServer)
+        {
+            CmdPayRevive();
+            return true;
+        }
+
+        return ApplyPayReviveAuthoritative();
+    }
+
+    [Command(requiresAuthority = false)]
+    public void CmdPayRevive()
+    {
+        ApplyPayReviveAuthoritative();
+    }
+
+    private bool ApplyPayReviveAuthoritative()
+    {
         CleanupPlayerLists();
         PlayerHealth target = GetFirstUnpaidDeadPlayer();
-        if (target == null)
-        {
-            Debug.Log("[GameManager] Немає загиблого гравця, який потребує викупу.", this);
+        if (target == null || CurrentMoney < reviveCost)
             return false;
-        }
 
-        if (currentMoney < reviveCost)
-        {
-            Debug.Log($"[GameManager] Недостатньо коштів для викупу напарника: ${currentMoney} / ${reviveCost}.", this);
-            return false;
-        }
+        currentMoney = CurrentMoney - reviveCost;
+        if (IsNetworkActive)
+            syncedCurrentMoney = currentMoney;
 
-        currentMoney -= reviveCost;
         if (moneyManager != null)
             moneyManager.SpendMoney(reviveCost);
 
         paidReviveQueue.Add(target);
+        SyncDeadCountsToNetwork();
 
         Debug.Log(
-            $"[GameManager] Викуп гравця '{target.name}' оплачено за ${reviveCost}! Залишок: ${currentMoney}. " +
+            $"[GameManager] Викуп гравця '{target.name}' оплачено за ${reviveCost}! Залишок: ${CurrentMoney}. " +
             "Гравець відродиться наступного ранку на базі з повними 2 серцями.",
             this);
 
-        OnEconomyChanged?.Invoke(currentMoney, targetDebt);
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
         OnRevivePaid?.Invoke(target);
         return true;
     }
 
     public void ChooseEvacuate()
     {
-        if (!isDebtPaid)
+        if (!IsDebtPaid)
             return;
+
+        if (IsNetworkActive && !isServer)
+        {
+            CmdChooseEvacuate();
+            return;
+        }
 
         DayNightCycle cycle = DayNightCycle;
         if (cycle != null)
             cycle.SetPaused(true);
 
         SetRunState(RunState.Extracted);
-        Debug.Log($"[GameManager] ЕВАКУАЦІЯ УСПІШНА! Ви виплатили борг і покинули ліс із залишком ${currentMoney}.", this);
+        Debug.Log($"[GameManager] ЕВАКУАЦІЯ УСПІШНА! Ви виплатили борг і покинули ліс із залишком ${CurrentMoney}.", this);
+    }
+
+    [Command(requiresAuthority = false)]
+    public void CmdChooseEvacuate()
+    {
+        ChooseEvacuate();
     }
 
     public void ChooseStayForHunt()
     {
-        if (!isDebtPaid)
+        if (!IsDebtPaid)
             return;
+
+        if (IsNetworkActive && !isServer)
+        {
+            CmdChooseStayForHunt();
+            return;
+        }
 
         SetRunState(RunState.EndlessHunt);
 
@@ -276,18 +452,30 @@ public class GameManager : MonoBehaviour
         Debug.LogWarning("[GameManager] ВИ ЗАЛИШИЛИСЯ НА ФІНАЛЬНЕ ПОЛЮВАННЯ! Постійна ніч, знищіть Вовкулаку для повної перемоги!", this);
     }
 
+    [Command(requiresAuthority = false)]
+    public void CmdChooseStayForHunt()
+    {
+        ChooseStayForHunt();
+    }
+
     public void CompleteFinalHuntVictory()
     {
+        if (IsNetworkActive && !isServer)
+            return;
+
         DayNightCycle cycle = DayNightCycle;
         if (cycle != null)
             cycle.SetPaused(true);
 
         SetRunState(RunState.CompleteVictory);
-        Debug.LogWarning($"[GameManager] ПОВНА ПЕРЕМОГА! Борг сплачено, Вовкулаку знищено! Залишок команди: ${currentMoney}.", this);
+        Debug.LogWarning($"[GameManager] ПОВНА ПЕРЕМОГА! Борг сплачено, Вовкулаку знищено! Залишок команди: ${CurrentMoney}.", this);
     }
 
     private void HandleDayStarted(int dayNumber)
     {
+        if (IsNetworkActive && !isServer)
+            return;
+
         CleanupPlayerLists();
         if (paidReviveQueue.Count == 0)
             return;
@@ -298,15 +486,14 @@ public class GameManager : MonoBehaviour
             if (player == null)
                 continue;
 
-            Vector3 spawnPos;
-            Quaternion spawnRot;
-            ResolveSpawnTransform(player, i, out spawnPos, out spawnRot);
-
+            ResolveSpawnTransform(player, i, out Vector3 spawnPos, out Quaternion spawnRot);
             player.Respawn(spawnPos, spawnRot);
             deadPlayers.Remove(player);
         }
 
         paidReviveQueue.Clear();
+        SyncDeadCountsToNetwork();
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
     }
 
     private void ResolveSpawnTransform(PlayerHealth player, int index, out Vector3 position, out Quaternion rotation)
@@ -322,19 +509,17 @@ public class GameManager : MonoBehaviour
             }
         }
 
+        if (NetworkSessionManager.Instance != null)
+        {
+            NetworkSessionManager.Instance.GetSpawnTransform(index, out position, out rotation);
+            return;
+        }
+
         Transform preferred = player != null ? player.GetPreferredRespawnPoint() : null;
         if (preferred != null)
         {
             position = preferred.position + Vector3.up * 1.0f;
             rotation = preferred.rotation;
-            return;
-        }
-
-        GameObject namedSpawn = GameObject.Find("SpawnPoint_01");
-        if (namedSpawn != null)
-        {
-            position = namedSpawn.transform.position + Vector3.up * 1.0f;
-            rotation = namedSpawn.transform.rotation;
             return;
         }
 
@@ -369,9 +554,28 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    private void SyncDeadCountsToNetwork()
+    {
+        if (!IsNetworkActive || !isServer)
+            return;
+
+        int unpaid = 0;
+        for (int i = 0; i < deadPlayers.Count; i++)
+        {
+            if (deadPlayers[i] != null && deadPlayers[i].IsDead && !paidReviveQueue.Contains(deadPlayers[i]))
+                unpaid++;
+        }
+
+        syncedUnpaidDeadCount = unpaid;
+        syncedPendingReviveCount = paidReviveQueue.Count;
+    }
+
     private void HandleFinalNightEnded()
     {
-        if (isDebtPaid)
+        if (IsNetworkActive && !isServer)
+            return;
+
+        if (IsDebtPaid)
         {
             Debug.Log("[GameManager] 6-ту ніч успішно пережито — борг вже сплачено!", this);
             return;
@@ -379,17 +583,51 @@ public class GameManager : MonoBehaviour
 
         SetRunState(RunState.Defeated);
         Debug.LogError(
-            $"[GameManager] ПОРАЗКА! 6-та ніч закінчилася, а борг (${targetDebt}) не сплачено. " +
-            $"Поточний баланс команди: ${currentMoney}.",
+            $"[GameManager] ПОРАЗКА! 6-та ніч закінчилася, а борг (${TargetDebt}) не сплачено. " +
+            $"Поточний баланс команди: ${CurrentMoney}.",
             this);
     }
 
     private void SetRunState(RunState newState)
     {
-        if (runState == newState)
+        if (CurrentRunState == newState)
             return;
 
-        runState = newState;
-        OnRunStateChanged?.Invoke(runState);
+        localRunState = newState;
+        if (IsNetworkActive && isServer)
+            syncedRunState = (int)newState;
+
+        OnRunStateChanged?.Invoke(newState);
+    }
+
+    private void OnSyncedMoneyChanged(int oldVal, int newVal)
+    {
+        currentMoney = newVal;
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
+    }
+
+    private void OnSyncedDebtChanged(int oldVal, int newVal)
+    {
+        targetDebt = newVal;
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
+    }
+
+    private void OnSyncedDebtPaidChanged(bool oldVal, bool newVal)
+    {
+        localIsDebtPaid = newVal;
+        if (newVal)
+            OnDebtPaid?.Invoke();
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
+    }
+
+    private void OnSyncedRunStateChanged(int oldVal, int newVal)
+    {
+        localRunState = (RunState)newVal;
+        OnRunStateChanged?.Invoke(localRunState);
+    }
+
+    private void OnSyncedDeadCountChanged(int oldVal, int newVal)
+    {
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
     }
 }

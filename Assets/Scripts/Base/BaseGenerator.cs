@@ -1,6 +1,7 @@
+using Mirror;
 using UnityEngine;
 
-public class BaseGenerator : MonoBehaviour, IInteractable
+public class BaseGenerator : NetworkBehaviour, IInteractable
 {
     public static BaseGenerator ActiveGenerator { get; private set; }
 
@@ -36,20 +37,30 @@ public class BaseGenerator : MonoBehaviour, IInteractable
     [SerializeField] private float generatorHumInterval = 8f;
     [SerializeField] private float generatorHumNoiseRadius = 55f;
 
+    [SyncVar(hook = nameof(OnSyncedFuelChanged))]
+    private float syncedCurrentFuel = 40f;
+
+    [SyncVar(hook = nameof(OnSyncedRunningChanged))]
+    private bool syncedIsRunning;
+
     private float[] initialLightIntensities;
     private float flickerTimer;
     private bool isFlickerDimmed;
     private bool wasFlickering;
     private float humTimer;
+    private float fuelSyncTimer;
 
-    public float CurrentFuel => currentFuel;
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+    private bool IsAuthoritative => !IsNetworkActive || isServer;
+
+    public float CurrentFuel => IsNetworkActive ? syncedCurrentFuel : currentFuel;
     public float MaxFuel => maxFuel;
-    public float FuelNormalized => maxFuel > 0f ? Mathf.Clamp01(currentFuel / maxFuel) : 0f;
+    public float FuelNormalized => maxFuel > 0f ? Mathf.Clamp01(CurrentFuel / maxFuel) : 0f;
     public float FuelPercent => FuelNormalized * 100f;
-    public float RemainingSeconds => fuelConsumptionPerSecond > 0f ? currentFuel / fuelConsumptionPerSecond : float.PositiveInfinity;
-    public bool IsRunning => isRunning;
-    public bool IsFull => currentFuel >= maxFuel - 0.001f;
-    public bool IsLowFuel => isRunning && currentFuel > 0f && RemainingSeconds <= lowFuelWarningSeconds;
+    public float RemainingSeconds => fuelConsumptionPerSecond > 0f ? CurrentFuel / fuelConsumptionPerSecond : float.PositiveInfinity;
+    public bool IsRunning => IsNetworkActive ? syncedIsRunning : isRunning;
+    public bool IsFull => CurrentFuel >= maxFuel - 0.001f;
+    public bool IsLowFuel => IsRunning && CurrentFuel > 0f && RemainingSeconds <= lowFuelWarningSeconds;
 
     private void Awake()
     {
@@ -65,6 +76,26 @@ public class BaseGenerator : MonoBehaviour, IInteractable
         CacheLightIntensities();
     }
 
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+        syncedCurrentFuel = currentFuel;
+        syncedIsRunning = isRunning;
+        ApplyPowerState();
+    }
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        if (!isServer)
+        {
+            currentFuel = syncedCurrentFuel;
+            isRunning = syncedIsRunning;
+        }
+
+        ApplyPowerState();
+    }
+
     private void OnDestroy()
     {
         if (ActiveGenerator == this)
@@ -73,24 +104,38 @@ public class BaseGenerator : MonoBehaviour, IInteractable
 
     private void Start()
     {
-        ApplyPowerState();
+        if (!IsNetworkActive)
+            ApplyPowerState();
     }
 
     private void Update()
     {
-        if (!isRunning)
+        if (!IsRunning)
             return;
 
-        if (fuelConsumptionPerSecond > 0f)
+        if (IsAuthoritative && fuelConsumptionPerSecond > 0f)
         {
             currentFuel -= fuelConsumptionPerSecond * Time.deltaTime;
 
             if (currentFuel <= 0f)
             {
                 currentFuel = 0f;
+                if (IsNetworkActive)
+                    syncedCurrentFuel = 0f;
+
                 SetRunning(false);
                 Debug.Log("[BaseGenerator] Паливо закінчилося — генератор вимкнено.", this);
                 return;
+            }
+
+            if (IsNetworkActive)
+            {
+                fuelSyncTimer -= Time.deltaTime;
+                if (fuelSyncTimer <= 0f)
+                {
+                    fuelSyncTimer = 0.25f;
+                    syncedCurrentFuel = currentFuel;
+                }
             }
         }
 
@@ -103,19 +148,21 @@ public class BaseGenerator : MonoBehaviour, IInteractable
             RestoreFullLighting();
         }
 
-        // Running generator hum attracts Werewolf to prowl along the outer electric fence
-        humTimer -= Time.deltaTime;
-        if (humTimer <= 0f)
+        if (IsAuthoritative)
         {
-            humTimer = generatorHumInterval;
-            NoiseSystem.EmitNoise(transform.position, generatorHumNoiseRadius, "GeneratorHum");
+            humTimer -= Time.deltaTime;
+            if (humTimer <= 0f)
+            {
+                humTimer = generatorHumInterval;
+                NoiseSystem.EmitNoise(transform.position, generatorHumNoiseRadius, "GeneratorHum");
+            }
         }
     }
 
     public string GetInteractionPrompt()
     {
         int fuelPercent = Mathf.RoundToInt(FuelPercent);
-        string toggleAction = isRunning ? "[E] Вимкнути генератор" : "[E] Увімкнути генератор";
+        string toggleAction = IsRunning ? "[E] Вимкнути генератор" : "[E] Увімкнути генератор";
 
         FuelCarrier carrier = fuelCarrierOverride != null ? fuelCarrierOverride : FuelCarrier.LocalCarrier;
         if (carrier != null && carrier.HasCanister)
@@ -126,7 +173,7 @@ public class BaseGenerator : MonoBehaviour, IInteractable
             return $"{toggleAction} ({fuelPercent}% палива — бак повний)";
         }
 
-        if (!isRunning && currentFuel <= 0f)
+        if (!IsRunning && CurrentFuel <= 0f)
             return $"Генератор порожній ({fuelPercent}%) — потрібна каністра";
 
         return $"{toggleAction} ({fuelPercent}% палива)";
@@ -157,13 +204,30 @@ public class BaseGenerator : MonoBehaviour, IInteractable
             }
         }
 
-        if (isRunning)
+        if (IsNetworkActive && !isServer)
+        {
+            CmdTogglePower();
+            return;
+        }
+
+        TogglePowerAuthoritative();
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdTogglePower()
+    {
+        TogglePowerAuthoritative();
+    }
+
+    private void TogglePowerAuthoritative()
+    {
+        if (IsRunning)
         {
             SetRunning(false);
         }
         else
         {
-            if (currentFuel <= 0f)
+            if (CurrentFuel <= 0f)
             {
                 Debug.Log("[BaseGenerator] Неможливо запустити генератор — бак порожній!", this);
                 return;
@@ -178,34 +242,73 @@ public class BaseGenerator : MonoBehaviour, IInteractable
         if (amount <= 0f)
             return;
 
-        float previousFuel = currentFuel;
-        currentFuel = Mathf.Clamp(currentFuel + amount, 0f, maxFuel);
-        float actualAdded = currentFuel - previousFuel;
+        if (IsNetworkActive && !isServer)
+        {
+            CmdRefuel(amount);
+            return;
+        }
 
+        ApplyRefuelAuthoritative(amount);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdRefuel(float amount)
+    {
+        ApplyRefuelAuthoritative(amount);
+    }
+
+    private void ApplyRefuelAuthoritative(float amount)
+    {
+        if (amount <= 0f)
+            return;
+
+        float previousFuel = CurrentFuel;
+        currentFuel = Mathf.Clamp(previousFuel + amount, 0f, maxFuel);
+        if (IsNetworkActive)
+            syncedCurrentFuel = currentFuel;
+
+        float actualAdded = currentFuel - previousFuel;
         Debug.Log($"[BaseGenerator] Заправлено +{actualAdded:F1} палива ({Mathf.RoundToInt(FuelPercent)}%).", this);
 
-        if (isRunning && wasFlickering && RemainingSeconds > lowFuelWarningSeconds)
+        if (IsRunning && wasFlickering && RemainingSeconds > lowFuelWarningSeconds)
             RestoreFullLighting();
     }
 
     public void SetRunning(bool running)
     {
-        if (running && currentFuel <= 0f)
+        if (running && CurrentFuel <= 0f)
             running = false;
 
-        bool wasRunning = isRunning;
+        bool wasRunning = IsRunning;
         isRunning = running;
+
+        if (IsNetworkActive && isServer)
+            syncedIsRunning = running;
+
         ApplyPowerState();
 
-        if (!wasRunning && isRunning)
+        if (IsAuthoritative && !wasRunning && running)
         {
             humTimer = 2f;
             TryRepelWerewolfIfInsideBase();
         }
 
-        Debug.Log(isRunning
+        Debug.Log(running
             ? $"[BaseGenerator] Генератор увімкнено ({Mathf.RoundToInt(FuelPercent)}% палива)."
             : $"[BaseGenerator] Генератор вимкнено ({Mathf.RoundToInt(FuelPercent)}% палива).", this);
+    }
+
+    private void OnSyncedRunningChanged(bool oldVal, bool newVal)
+    {
+        isRunning = newVal;
+        ApplyPowerState();
+    }
+
+    private void OnSyncedFuelChanged(float oldVal, float newVal)
+    {
+        currentFuel = newVal;
+        if (IsRunning && wasFlickering && RemainingSeconds > lowFuelWarningSeconds)
+            RestoreFullLighting();
     }
 
     private void TryRepelWerewolfIfInsideBase()
@@ -218,15 +321,13 @@ public class BaseGenerator : MonoBehaviour, IInteractable
         float dx = Mathf.Abs(wPos.x - baseCenter.x);
         float dz = Mathf.Abs(wPos.z - baseCenter.z);
 
-        // Inside or right on top of the 25x25m perimeter fence
         if (dx <= baseHalfExtent + 0.5f && dz <= baseHalfExtent + 0.5f)
         {
             Vector3 pushDir = new Vector3(wPos.x - baseCenter.x, 0f, wPos.z - baseCenter.z);
             if (pushDir.sqrMagnitude < 0.1f)
-                pushDir = Vector3.back; // Default out through South Gate
+                pushDir = Vector3.back;
             pushDir.Normalize();
 
-            // Project cleanly outside the square perimeter fence
             float maxAxis = Mathf.Max(Mathf.Abs(pushDir.x), Mathf.Abs(pushDir.z));
             Vector3 outsidePos = baseCenter + (pushDir / Mathf.Max(0.01f, maxAxis)) * repelOutsideDistance;
             outsidePos.y = baseCenter.y;
@@ -238,12 +339,14 @@ public class BaseGenerator : MonoBehaviour, IInteractable
 
     public void ApplyPowerState()
     {
+        bool running = IsRunning;
+
         if (electricFences != null)
         {
             for (int i = 0; i < electricFences.Length; i++)
             {
                 if (electricFences[i] != null)
-                    electricFences[i].SetPowered(isRunning);
+                    electricFences[i].SetPowered(running);
             }
         }
 
@@ -258,8 +361,8 @@ public class BaseGenerator : MonoBehaviour, IInteractable
                 if (lightComp == null)
                     continue;
 
-                lightComp.enabled = isRunning;
-                if (isRunning)
+                lightComp.enabled = running;
+                if (running)
                     lightComp.intensity = initialLightIntensities[i];
             }
         }
@@ -270,7 +373,7 @@ public class BaseGenerator : MonoBehaviour, IInteractable
 
         if (statusIndicatorRenderer != null)
         {
-            Material targetMaterial = isRunning ? runningMaterial : stoppedMaterial;
+            Material targetMaterial = running ? runningMaterial : stoppedMaterial;
             if (targetMaterial != null)
                 statusIndicatorRenderer.sharedMaterial = targetMaterial;
         }
@@ -332,13 +435,14 @@ public class BaseGenerator : MonoBehaviour, IInteractable
             if (lightComp == null)
                 continue;
 
-            lightComp.enabled = isRunning;
+            lightComp.enabled = IsRunning;
             lightComp.intensity = initialLightIntensities[i];
         }
     }
 
-    private void OnValidate()
+    protected override void OnValidate()
     {
+        base.OnValidate();
         maxFuel = Mathf.Max(0.01f, maxFuel);
         currentFuel = Mathf.Clamp(currentFuel, 0f, maxFuel);
         fuelConsumptionPerSecond = Mathf.Max(0f, fuelConsumptionPerSecond);

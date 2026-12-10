@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using Mirror;
 using UnityEngine;
 
-public class PlayerHealth : MonoBehaviour
+public class PlayerHealth : NetworkBehaviour
 {
     public static PlayerHealth LocalPlayer { get; private set; }
+    public static readonly List<PlayerHealth> AllPlayers = new List<PlayerHealth>();
 
     [Header("Health (2 Hearts)")]
     [SerializeField] private int maxHearts = 2;
@@ -29,6 +31,12 @@ public class PlayerHealth : MonoBehaviour
     public event Action OnPlayerDied;
     public event Action OnPlayerRespawned;
 
+    [SyncVar(hook = nameof(OnSyncedHeartsChanged))]
+    private int syncedHearts = 2;
+
+    [SyncVar(hook = nameof(OnSyncedIsDeadChanged))]
+    private bool syncedIsDead;
+
     private CharacterController characterController;
     private PlayerController playerController;
     private PlayerInteraction playerInteraction;
@@ -36,14 +44,17 @@ public class PlayerHealth : MonoBehaviour
     private PlayerInventory playerInventory;
     private FuelCarrier fuelCarrier;
 
-    private bool isDead;
+    private bool localIsDead;
     private float invulnerabilityTimer;
     private float adrenalineTimer;
     private DeathBackpack lastDeathBackpack;
 
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+    private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
+
     public int MaxHearts => maxHearts;
-    public int CurrentHearts => currentHearts;
-    public bool IsDead => isDead;
+    public int CurrentHearts => IsNetworkActive ? syncedHearts : currentHearts;
+    public bool IsDead => IsNetworkActive ? syncedIsDead : localIsDead;
     public bool IsInvulnerable => invulnerabilityTimer > 0f;
     public bool IsAdrenalineActive => adrenalineTimer > 0f;
     public DeathBackpack LastDeathBackpack => lastDeathBackpack;
@@ -63,19 +74,54 @@ public class PlayerHealth : MonoBehaviour
 
     private void OnEnable()
     {
-        if (LocalPlayer == null)
+        if (!AllPlayers.Contains(this))
+            AllPlayers.Add(this);
+
+        if (!IsNetworkActive && LocalPlayer == null)
             LocalPlayer = this;
     }
 
     private void OnDisable()
     {
+        AllPlayers.Remove(this);
+
         if (LocalPlayer == this)
             LocalPlayer = null;
     }
 
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+        syncedHearts = maxHearts;
+        syncedIsDead = false;
+    }
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        currentHearts = syncedHearts;
+        localIsDead = syncedIsDead;
+        OnHealthChanged?.Invoke(CurrentHearts, maxHearts);
+    }
+
+    public override void OnStartLocalPlayer()
+    {
+        base.OnStartLocalPlayer();
+        LocalPlayer = this;
+        OnHealthChanged?.Invoke(CurrentHearts, maxHearts);
+    }
+
+    public override void OnStopLocalPlayer()
+    {
+        if (LocalPlayer == this)
+            LocalPlayer = null;
+        base.OnStopLocalPlayer();
+    }
+
     private void Start()
     {
-        OnHealthChanged?.Invoke(currentHearts, maxHearts);
+        if (!IsNetworkActive)
+            OnHealthChanged?.Invoke(currentHearts, maxHearts);
     }
 
     private void Update()
@@ -86,12 +132,30 @@ public class PlayerHealth : MonoBehaviour
         if (adrenalineTimer > 0f)
             adrenalineTimer = Mathf.Max(0f, adrenalineTimer - Time.deltaTime);
 
-        HandleDebugKeys();
+        if (HasLocalControl)
+            HandleDebugKeys();
     }
 
     public void TakeDamage(int amount = 1)
     {
-        if (isDead || amount <= 0)
+        if (IsNetworkActive && !isServer)
+        {
+            CmdTakeDamage(amount);
+            return;
+        }
+
+        ApplyDamageAuthoritative(amount);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdTakeDamage(int amount)
+    {
+        ApplyDamageAuthoritative(amount);
+    }
+
+    private void ApplyDamageAuthoritative(int amount)
+    {
+        if (IsDead || amount <= 0)
             return;
 
         if (IsInvulnerable)
@@ -100,11 +164,15 @@ public class PlayerHealth : MonoBehaviour
             return;
         }
 
-        currentHearts = Mathf.Max(0, currentHearts - amount);
-        NoiseSystem.EmitNoise(transform.position, hurtNoiseRadius, "PlayerHurt");
-        OnHealthChanged?.Invoke(currentHearts, maxHearts);
+        int updated = Mathf.Max(0, CurrentHearts - amount);
+        currentHearts = updated;
+        if (IsNetworkActive)
+            syncedHearts = updated;
 
-        if (currentHearts <= 0)
+        NoiseSystem.EmitNoise(transform.position, hurtNoiseRadius, "PlayerHurt");
+        OnHealthChanged?.Invoke(updated, maxHearts);
+
+        if (updated <= 0)
         {
             Die();
             return;
@@ -116,63 +184,111 @@ public class PlayerHealth : MonoBehaviour
         if (playerController != null)
             playerController.TriggerAdrenalineBoost(adrenalineSpeedMultiplier, adrenalineDuration);
 
+        if (IsNetworkActive && isServer)
+            RpcNotifyHurtFeedback(invulnerabilityDuration, adrenalineDuration);
+
         Debug.Log(
-            $"[PlayerHealth] Отримано удар (-{amount} серце)! Залишилось: {currentHearts}/{maxHearts}. " +
+            $"[PlayerHealth] {name}: отримано удар (-{amount} серце)! Залишилось: {updated}/{maxHearts}. " +
             $"Невразливість {invulnerabilityDuration:F0} с та сплеск адреналіну ×{adrenalineSpeedMultiplier:F2} на {adrenalineDuration:F0} с.",
             this);
     }
 
+    [ClientRpc]
+    private void RpcNotifyHurtFeedback(float invulnSec, float adrenSec)
+    {
+        if (!isServer)
+        {
+            invulnerabilityTimer = invulnSec;
+            adrenalineTimer = adrenSec;
+        }
+    }
+
     public bool Heal(int amount = 1)
     {
-        if (isDead || amount <= 0 || currentHearts >= maxHearts)
+        if (IsDead || amount <= 0 || CurrentHearts >= maxHearts)
             return false;
 
-        currentHearts = Mathf.Min(maxHearts, currentHearts + amount);
-        OnHealthChanged?.Invoke(currentHearts, maxHearts);
+        if (IsNetworkActive && !isServer)
+        {
+            CmdHeal(amount);
+            return true;
+        }
+
+        return ApplyHealAuthoritative(amount);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdHeal(int amount)
+    {
+        ApplyHealAuthoritative(amount);
+    }
+
+    private bool ApplyHealAuthoritative(int amount)
+    {
+        if (IsDead || amount <= 0 || CurrentHearts >= maxHearts)
+            return false;
+
+        int updated = Mathf.Min(maxHearts, CurrentHearts + amount);
+        currentHearts = updated;
+        if (IsNetworkActive)
+            syncedHearts = updated;
+
+        OnHealthChanged?.Invoke(updated, maxHearts);
         return true;
     }
 
     public void Die()
     {
-        if (isDead)
+        if (IsDead)
             return;
 
-        isDead = true;
+        localIsDead = true;
         currentHearts = 0;
         invulnerabilityTimer = 0f;
         adrenalineTimer = 0f;
 
-        // Drop fuel canister nearby if carrying one
+        if (IsNetworkActive && isServer)
+        {
+            syncedHearts = 0;
+            syncedIsDead = true;
+        }
+
         if (fuelCarrier != null && fuelCarrier.HasCanister)
             fuelCarrier.DropCanister();
 
-        // Spawn DeathBackpack and transfer all items from PlayerInventory
-        SpawnDeathBackpack();
+        if (!IsNetworkActive || isServer)
+            SpawnDeathBackpack();
 
-        // Enter waiting state: disable movement, interaction, flashlight, and inventory input
-        if (playerController != null)
-            playerController.SetMovementEnabled(false);
+        ApplyLocalDeathLockState(dead: true);
 
-        if (playerInteraction != null)
-            playerInteraction.SetInteractionEnabled(false);
-
-        if (playerFlashlight != null)
-            playerFlashlight.SetControlEnabled(false);
-
-        if (playerInventory != null)
-            playerInventory.SetInputEnabled(false);
+        if (IsNetworkActive && isServer)
+            RpcApplyDeathLock();
 
         GameManager gm = GameManager.Instance;
         if (gm != null)
             gm.RegisterDeadPlayer(this);
 
-        OnHealthChanged?.Invoke(currentHearts, maxHearts);
+        OnHealthChanged?.Invoke(0, maxHearts);
         OnPlayerDied?.Invoke();
 
         Debug.LogWarning(
             $"[PlayerHealth] {name} ЗАГИНУВ! Заспавнено DeathBackpack з усім лутом. Гравець у режимі очікування викупу на терміналі. " +
             (enableDebugKeys ? $"[Debug] Для одиночного тесту викупу натисніть [{debugSoloBuybackKey}]." : ""),
             this);
+    }
+
+    [ClientRpc]
+    private void RpcApplyDeathLock()
+    {
+        if (isLocalPlayer)
+        {
+            if (fuelCarrier != null && fuelCarrier.HasCanister)
+                fuelCarrier.DropCanister();
+
+            ApplyLocalDeathLockState(dead: true);
+        }
+
+        OnPlayerDied?.Invoke();
     }
 
     public void Respawn(Vector3 spawnPosition, Quaternion spawnRotation)
@@ -182,11 +298,53 @@ public class PlayerHealth : MonoBehaviour
 
     public void RespawnWithHearts(Vector3 spawnPosition, Quaternion spawnRotation, int startingHearts)
     {
-        isDead = false;
-        currentHearts = Mathf.Clamp(startingHearts, 1, maxHearts);
+        int targetHearts = Mathf.Clamp(startingHearts, 1, maxHearts);
+
+        if (IsNetworkActive && !isServer)
+        {
+            CmdRespawn(spawnPosition, spawnRotation, targetHearts);
+            return;
+        }
+
+        localIsDead = false;
+        currentHearts = targetHearts;
         invulnerabilityTimer = invulnerabilityDuration;
         adrenalineTimer = 0f;
 
+        if (IsNetworkActive && isServer)
+        {
+            syncedHearts = targetHearts;
+            syncedIsDead = false;
+
+            if (connectionToClient != null)
+                TargetApplyRespawn(connectionToClient, spawnPosition, spawnRotation, targetHearts);
+        }
+
+        if (HasLocalControl)
+            ApplyLocalTeleportAndRestore(spawnPosition, spawnRotation);
+
+        OnHealthChanged?.Invoke(targetHearts, maxHearts);
+        OnPlayerRespawned?.Invoke();
+
+        Debug.Log($"[PlayerHealth] {name} відродився з {targetHearts}/{maxHearts} серцями!", this);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdRespawn(Vector3 pos, Quaternion rot, int hearts)
+    {
+        RespawnWithHearts(pos, rot, hearts);
+    }
+
+    [TargetRpc]
+    private void TargetApplyRespawn(NetworkConnectionToClient target, Vector3 spawnPosition, Quaternion spawnRotation, int hearts)
+    {
+        invulnerabilityTimer = invulnerabilityDuration;
+        ApplyLocalTeleportAndRestore(spawnPosition, spawnRotation);
+        OnPlayerRespawned?.Invoke();
+    }
+
+    private void ApplyLocalTeleportAndRestore(Vector3 spawnPosition, Quaternion spawnRotation)
+    {
         if (characterController != null)
             characterController.enabled = false;
 
@@ -195,22 +353,34 @@ public class PlayerHealth : MonoBehaviour
         if (characterController != null)
             characterController.enabled = true;
 
+        ApplyLocalDeathLockState(dead: false);
+    }
+
+    private void ApplyLocalDeathLockState(bool dead)
+    {
         if (playerController != null)
-            playerController.SetMovementEnabled(true);
+            playerController.SetMovementEnabled(!dead);
 
         if (playerInteraction != null)
-            playerInteraction.SetInteractionEnabled(true);
+            playerInteraction.SetInteractionEnabled(!dead);
 
         if (playerFlashlight != null)
-            playerFlashlight.SetControlEnabled(true);
+            playerFlashlight.SetControlEnabled(!dead);
 
         if (playerInventory != null)
-            playerInventory.SetInputEnabled(true);
+            playerInventory.SetInputEnabled(!dead);
+    }
 
-        OnHealthChanged?.Invoke(currentHearts, maxHearts);
-        OnPlayerRespawned?.Invoke();
+    private void OnSyncedHeartsChanged(int oldVal, int newVal)
+    {
+        currentHearts = newVal;
+        OnHealthChanged?.Invoke(newVal, maxHearts);
+    }
 
-        Debug.Log($"[PlayerHealth] {name} відродився з {currentHearts}/{maxHearts} серцями!", this);
+    private void OnSyncedIsDeadChanged(bool oldVal, bool newVal)
+    {
+        localIsDead = newVal;
+        OnHealthChanged?.Invoke(CurrentHearts, maxHearts);
     }
 
     public Transform GetPreferredRespawnPoint()
@@ -241,7 +411,6 @@ public class PlayerHealth : MonoBehaviour
         }
         else
         {
-            // Fallback primitive backpack with Collider and DeathBackpack on the SAME GameObject
             GameObject fallbackObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
             fallbackObj.transform.SetPositionAndRotation(spawnPos, spawnRot);
             fallbackObj.transform.localScale = new Vector3(0.55f, 0.45f, 0.35f);
@@ -249,6 +418,10 @@ public class PlayerHealth : MonoBehaviour
         }
 
         backpack.name = $"DeathBackpack_{name}";
+
+        if (IsNetworkActive && isServer && backpack.GetComponent<NetworkIdentity>() != null)
+            NetworkServer.Spawn(backpack.gameObject);
+
         backpack.Initialize(this, items);
         lastDeathBackpack = backpack;
 
@@ -268,12 +441,12 @@ public class PlayerHealth : MonoBehaviour
         if (!enableDebugKeys)
             return;
 
-        if (!isDead && debugDamageKey != KeyCode.None && Input.GetKeyDown(debugDamageKey))
+        if (!IsDead && debugDamageKey != KeyCode.None && Input.GetKeyDown(debugDamageKey))
         {
             Debug.Log($"[PlayerHealth][Debug] Натиснуто [{debugDamageKey}] — тестовий урон -1 серце.", this);
             TakeDamage(1);
         }
-        else if (isDead && debugSoloBuybackKey != KeyCode.None && Input.GetKeyDown(debugSoloBuybackKey))
+        else if (IsDead && debugSoloBuybackKey != KeyCode.None && Input.GetKeyDown(debugSoloBuybackKey))
         {
             GameManager gm = GameManager.Instance;
             if (gm != null)

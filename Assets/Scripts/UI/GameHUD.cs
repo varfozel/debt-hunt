@@ -77,6 +77,24 @@ public class GameHUD : MonoBehaviour
         UpdateWerewolfBossBarUI();
     }
 
+    public void BindLocalPlayer(
+        PlayerController controller,
+        PlayerInventory inventory,
+        PlayerHealth health,
+        PlayerFlashlight flashlight)
+    {
+        UnsubscribeEvents();
+
+        playerController = controller;
+        playerInventory = inventory;
+        playerHealth = health;
+        playerFlashlight = flashlight;
+
+        ResolveReferences();
+        SubscribeEvents();
+        RefreshAll();
+    }
+
     public void RefreshAll()
     {
         UpdateDayAndTimerUI();

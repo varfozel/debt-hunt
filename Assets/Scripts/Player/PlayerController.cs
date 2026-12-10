@@ -1,7 +1,8 @@
+using Mirror;
 using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
-public class PlayerController : MonoBehaviour
+public class PlayerController : NetworkBehaviour
 {
     [Header("Movement")]
     [SerializeField] private float walkSpeed = 4f;
@@ -26,6 +27,9 @@ public class PlayerController : MonoBehaviour
     [Header("Mouse")]
     [SerializeField] private float mouseSensitivity = 2f;
 
+    [SyncVar]
+    private bool syncedIsCrouching;
+
     private CharacterController characterController;
     private Camera playerCamera;
     private Vector3 standingCameraLocalPos;
@@ -43,8 +47,11 @@ public class PlayerController : MonoBehaviour
     private bool isSprinting;
     private float stepNoiseTimer;
 
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+    private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
+
     public bool IsMoving => movementEnabled && characterController != null && new Vector2(characterController.velocity.x, characterController.velocity.z).magnitude > 0.1f;
-    public bool IsCrouching => isCrouching;
+    public bool IsCrouching => IsNetworkActive ? syncedIsCrouching : isCrouching;
     public bool IsSprinting => isSprinting;
     public bool IsMovementEnabled => movementEnabled;
     public bool IsAdrenalineActive => adrenalineTimer > 0f;
@@ -67,7 +74,7 @@ public class PlayerController : MonoBehaviour
     private void Awake()
     {
         characterController = GetComponent<CharacterController>();
-        playerCamera = GetComponentInChildren<Camera>();
+        playerCamera = GetComponentInChildren<Camera>(true);
         if (playerCamera != null)
         {
             standingCameraLocalPos = playerCamera.transform.localPosition;
@@ -75,16 +82,31 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        if (!isLocalPlayer && characterController != null)
+            characterController.enabled = false;
+    }
+
+    public override void OnStartLocalPlayer()
+    {
+        base.OnStartLocalPlayer();
+        if (characterController != null)
+            characterController.enabled = true;
+    }
+
     private void Start()
     {
-        SetCursorLocked(true);
+        if (HasLocalControl && (NetworkSessionManager.Instance == null || NetworkSessionManager.Instance.IsConnected))
+            SetCursorLocked(true);
     }
 
     private void Update()
     {
         UpdateAdrenalineTimer();
 
-        if (!movementEnabled)
+        if (!HasLocalControl || !movementEnabled)
             return;
 
         HandleMouseLook();
@@ -106,17 +128,22 @@ public class PlayerController : MonoBehaviour
         wasGrounded = isGrounded;
         isGrounded = characterController.isGrounded;
 
-        // Landing impact noise
         if (!wasGrounded && isGrounded && velocity.y < -3.5f)
         {
             float landRadius = isCrouching ? jumpLandNoiseRadius * 0.5f : jumpLandNoiseRadius;
-            NoiseSystem.EmitNoise(transform.position, landRadius, "PlayerLand");
+            EmitPlayerNoise(transform.position, landRadius, "PlayerLand");
         }
 
         if (isGrounded && velocity.y < 0f)
             velocity.y = -2f;
 
-        isCrouching = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
+        bool newCrouching = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
+        if (newCrouching != isCrouching)
+        {
+            isCrouching = newCrouching;
+            if (IsNetworkActive && isLocalPlayer)
+                CmdSetCrouching(isCrouching);
+        }
 
         float horizontal = Input.GetAxis("Horizontal");
         float vertical = Input.GetAxis("Vertical");
@@ -136,7 +163,7 @@ public class PlayerController : MonoBehaviour
         if (Input.GetButtonDown("Jump") && isGrounded)
         {
             velocity.y = jumpForce;
-            NoiseSystem.EmitNoise(transform.position, jumpLandNoiseRadius, "PlayerJump");
+            EmitPlayerNoise(transform.position, jumpLandNoiseRadius, "PlayerJump");
         }
 
         velocity.y -= gravity * Time.deltaTime;
@@ -161,18 +188,38 @@ public class PlayerController : MonoBehaviour
         {
             stepNoiseTimer = crouchStepInterval;
             if (crouchNoiseRadius > 0.01f)
-                NoiseSystem.EmitNoise(transform.position, crouchNoiseRadius, "PlayerCrouch");
+                EmitPlayerNoise(transform.position, crouchNoiseRadius, "PlayerCrouch");
         }
         else if (isSprinting)
         {
             stepNoiseTimer = sprintStepInterval;
-            NoiseSystem.EmitNoise(transform.position, sprintNoiseRadius, "PlayerSprint");
+            EmitPlayerNoise(transform.position, sprintNoiseRadius, "PlayerSprint");
         }
         else
         {
             stepNoiseTimer = walkStepInterval;
-            NoiseSystem.EmitNoise(transform.position, walkNoiseRadius, "PlayerWalk");
+            EmitPlayerNoise(transform.position, walkNoiseRadius, "PlayerWalk");
         }
+    }
+
+    private void EmitPlayerNoise(Vector3 pos, float radius, string sourceTag)
+    {
+        NoiseSystem.EmitNoise(pos, radius, sourceTag);
+
+        if (IsNetworkActive && !isServer && isLocalPlayer)
+            CmdReportNoise(pos, radius, sourceTag);
+    }
+
+    [Command]
+    private void CmdSetCrouching(bool crouchState)
+    {
+        syncedIsCrouching = crouchState;
+    }
+
+    [Command]
+    private void CmdReportNoise(Vector3 pos, float radius, string sourceTag)
+    {
+        NoiseSystem.EmitNoise(pos, radius, sourceTag);
     }
 
     private void UpdateCrouchCameraVisual()
@@ -204,6 +251,16 @@ public class PlayerController : MonoBehaviour
     {
         adrenalineSpeedMultiplier = Mathf.Clamp(multiplier, 1f, 2.5f);
         adrenalineTimer = Mathf.Max(adrenalineTimer, duration);
+
+        if (IsNetworkActive && isServer && !isLocalPlayer && connectionToClient != null)
+            TargetTriggerAdrenaline(connectionToClient, multiplier, duration);
+    }
+
+    [TargetRpc]
+    private void TargetTriggerAdrenaline(NetworkConnectionToClient target, float multiplier, float duration)
+    {
+        adrenalineSpeedMultiplier = Mathf.Clamp(multiplier, 1f, 2.5f);
+        adrenalineTimer = Mathf.Max(adrenalineTimer, duration);
     }
 
     public void SetSpeedMultiplier(float multiplier)
@@ -229,6 +286,9 @@ public class PlayerController : MonoBehaviour
 
     public void SetCursorLocked(bool locked)
     {
+        if (!HasLocalControl)
+            return;
+
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !locked;
     }

@@ -1,7 +1,8 @@
 using System.Collections.Generic;
+using Mirror;
 using UnityEngine;
 
-public class ResourceSpawner : MonoBehaviour
+public class ResourceSpawner : NetworkBehaviour
 {
     [Header("Fuel Canister Spawning")]
     [SerializeField] private FuelCanister fuelCanisterPrefab;
@@ -24,6 +25,10 @@ public class ResourceSpawner : MonoBehaviour
     private readonly List<FuelCanister> spawnedCanisters = new List<FuelCanister>();
     private readonly List<LootItem> spawnedLoot = new List<LootItem>();
     private int lastLootSpawnDay = -1;
+    private bool canistersSpawned;
+
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+    private bool IsAuthoritative => !IsNetworkActive || isServer;
 
     public IReadOnlyList<FuelCanister> SpawnedCanisters => spawnedCanisters;
     public IReadOnlyList<LootItem> SpawnedLoot => spawnedLoot;
@@ -42,12 +47,26 @@ public class ResourceSpawner : MonoBehaviour
             cycle.OnDayStarted -= HandleDayStarted;
     }
 
-    private void Start()
+    public override void OnStartServer()
     {
-        if (spawnOnStart)
+        base.OnStartServer();
+
+        if (spawnOnStart && !canistersSpawned)
             SpawnFuelCanisters();
 
-        // Ensure Day 1 loot spawns even if DayNightCycle started earlier or isn't in scene
+        DayNightCycle cycle = ResolveDayNightCycle();
+        int day = cycle != null ? cycle.CurrentDay : 1;
+        SpawnLootOnEmptyPoints(day, forceAllPoints: day == 1);
+    }
+
+    private void Start()
+    {
+        if (IsNetworkActive)
+            return;
+
+        if (spawnOnStart && !canistersSpawned)
+            SpawnFuelCanisters();
+
         DayNightCycle cycle = ResolveDayNightCycle();
         if (cycle == null)
         {
@@ -61,11 +80,17 @@ public class ResourceSpawner : MonoBehaviour
 
     private void HandleDayStarted(int dayNumber)
     {
+        if (!IsAuthoritative)
+            return;
+
         SpawnLootOnEmptyPoints(dayNumber, forceAllPoints: dayNumber == 1);
     }
 
     public void SpawnFuelCanisters()
     {
+        if (!IsAuthoritative)
+            return;
+
         if (fuelCanisterPrefab == null)
         {
             Debug.LogError("[ResourceSpawner] Не призначено fuelCanisterPrefab!", this);
@@ -79,13 +104,14 @@ public class ResourceSpawner : MonoBehaviour
             return;
         }
 
+        canistersSpawned = true;
         int minCount = Mathf.Clamp(minCanistersToSpawn, 0, candidates.Count);
         int maxCount = Mathf.Clamp(maxCanistersToSpawn, minCount, candidates.Count);
         int targetCount = Random.Range(minCount, maxCount + 1);
 
         Shuffle(candidates);
 
-        Transform container = GetOrCreateChildContainer("SpawnedCanisters");
+        Transform container = IsNetworkActive ? null : GetOrCreateChildContainer("SpawnedCanisters");
 
         for (int i = 0; i < targetCount; i++)
         {
@@ -95,6 +121,7 @@ public class ResourceSpawner : MonoBehaviour
 
             FuelCanister canister = Instantiate(fuelCanisterPrefab, spawnPos, spawnRot, container);
             canister.name = $"FuelCanister_Spawned_{i + 1:00}";
+            SpawnIfNetworked(canister.gameObject);
             spawnedCanisters.Add(canister);
         }
 
@@ -105,7 +132,7 @@ public class ResourceSpawner : MonoBehaviour
 
     public void SpawnLootOnEmptyPoints(int dayNumber, bool forceAllPoints = false)
     {
-        if (lastLootSpawnDay == dayNumber)
+        if (!IsAuthoritative || lastLootSpawnDay == dayNumber)
             return;
 
         List<LootSpawnPoint> points = CollectValidLootSpawnPoints();
@@ -121,7 +148,7 @@ public class ResourceSpawner : MonoBehaviour
         }
 
         lastLootSpawnDay = dayNumber;
-        Transform container = GetOrCreateChildContainer("SpawnedLoot");
+        Transform container = IsNetworkActive ? null : GetOrCreateChildContainer("SpawnedLoot");
         int newlySpawned = 0;
 
         for (int i = 0; i < points.Count; i++)
@@ -142,6 +169,7 @@ public class ResourceSpawner : MonoBehaviour
 
             LootItem instance = Instantiate(prefab, spawnPos, spawnRot, container);
             instance.name = $"{prefab.name}_D{dayNumber}_{i + 1:00}";
+            SpawnIfNetworked(instance.gameObject);
             point.AssignSpawnedLoot(instance);
             spawnedLoot.Add(instance);
             newlySpawned++;
@@ -150,6 +178,15 @@ public class ResourceSpawner : MonoBehaviour
         Debug.Log(
             $"[ResourceSpawner] Ранок Дня {dayNumber}: згенеровано {newlySpawned} предметів луту на порожніх точках (усього точок: {points.Count}).",
             this);
+    }
+
+    private void SpawnIfNetworked(GameObject obj)
+    {
+        if (!IsNetworkActive || !isServer || obj == null)
+            return;
+
+        if (obj.GetComponent<NetworkIdentity>() != null)
+            NetworkServer.Spawn(obj);
     }
 
     private LootItem PickLootPrefab(LootRarity rarity)
@@ -267,8 +304,9 @@ public class ResourceSpawner : MonoBehaviour
         }
     }
 
-    private void OnValidate()
+    protected override void OnValidate()
     {
+        base.OnValidate();
         minCanistersToSpawn = Mathf.Max(0, minCanistersToSpawn);
         maxCanistersToSpawn = Mathf.Max(minCanistersToSpawn, maxCanistersToSpawn);
     }

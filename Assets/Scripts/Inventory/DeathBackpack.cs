@@ -1,21 +1,32 @@
 using System.Collections.Generic;
+using Mirror;
 using UnityEngine;
 
-public class DeathBackpack : MonoBehaviour, IInteractable
+public class DeathBackpack : NetworkBehaviour, IInteractable
 {
     [SerializeField] private string ownerName = "Гравець";
+
+    [SyncVar]
+    private uint syncedOwnerNetId;
+
+    [SyncVar]
+    private int syncedStoredCount;
 
     private readonly List<LootItem> storedItems = new List<LootItem>();
     private PlayerHealth ownerHealth;
 
+    public bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
     public string OwnerName => ownerName;
-    public PlayerHealth OwnerHealth => ownerHealth;
-    public bool CanFieldRevive => ownerHealth != null && ownerHealth.IsDead;
-    public int StoredItemCount => storedItems.Count;
+    public PlayerHealth OwnerHealth => ResolveOwnerHealth();
+    public bool CanFieldRevive => OwnerHealth != null && OwnerHealth.IsDead;
+    public int StoredItemCount => IsNetworkActive ? syncedStoredCount : storedItems.Count;
 
     public void Initialize(PlayerHealth owner, List<LootItem> items)
     {
         ownerHealth = owner;
+        if (IsNetworkActive && isServer && owner != null)
+            syncedOwnerNetId = owner.netId;
+
         Initialize(owner != null ? owner.name : "Гравець", items);
     }
 
@@ -24,18 +35,21 @@ public class DeathBackpack : MonoBehaviour, IInteractable
         ownerName = string.IsNullOrEmpty(deadPlayerName) ? "Гравець" : deadPlayerName;
         storedItems.Clear();
 
-        if (items == null)
-            return;
-
-        for (int i = 0; i < items.Count; i++)
+        if (items != null)
         {
-            LootItem item = items[i];
-            if (item == null)
-                continue;
+            for (int i = 0; i < items.Count; i++)
+            {
+                LootItem item = items[i];
+                if (item == null)
+                    continue;
 
-            item.OnPickedUp(transform, visibleInHand: false);
-            storedItems.Add(item);
+                item.OnPickedUp(transform, visibleInHand: false);
+                storedItems.Add(item);
+            }
         }
+
+        if (IsNetworkActive && isServer)
+            syncedStoredCount = storedItems.Count;
     }
 
     public string GetInteractionPrompt()
@@ -46,13 +60,14 @@ public class DeathBackpack : MonoBehaviour, IInteractable
         if (localInv != null && localInv.SelectedItem is DefibrillatorItem && CanFieldRevive)
             return $"[E / ЛКМ] Воскресити {ownerName} дефібрилятором (1 серце, гучний розряд!)";
 
-        if (storedItems.Count == 0)
+        int count = StoredItemCount;
+        if (count == 0)
             return $"Рюкзак {ownerName} порожній";
 
         if (localInv != null && localInv.IsFull)
-            return $"Рюкзак {ownerName} ({storedItems.Count} шт.) — інвентар заповнений";
+            return $"Рюкзак {ownerName} ({count} шт.) — інвентар заповнений";
 
-        return $"[E] Забрати речі з рюкзака {ownerName} ({storedItems.Count} шт.)";
+        return $"[E] Забрати речі з рюкзака {ownerName} ({count} шт.)";
     }
 
     public void Interact(GameObject interactor)
@@ -72,7 +87,6 @@ public class DeathBackpack : MonoBehaviour, IInteractable
             return;
         }
 
-        // Stage 5: If holding a Defibrillator and owner is dead, revive immediately on [E]
         if (inventory.SelectedItem is DefibrillatorItem defib && CanFieldRevive)
         {
             if (defib.TryReviveBackpack(this, interactor))
@@ -80,13 +94,56 @@ public class DeathBackpack : MonoBehaviour, IInteractable
             return;
         }
 
-        if (storedItems.Count == 0)
+        if (storedItems.Count == 0 && (!IsNetworkActive || syncedStoredCount == 0))
         {
-            Destroy(gameObject);
+            DespawnBackpack();
             return;
         }
 
         TransferItemsTo(inventory);
+    }
+
+    public void RequestServerFieldRevive(int reviveHearts, float noiseRadius)
+    {
+        if (IsNetworkActive && !isServer)
+        {
+            CmdFieldRevive(reviveHearts, noiseRadius);
+            return;
+        }
+
+        ExecuteServerFieldRevive(reviveHearts, noiseRadius);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdFieldRevive(int reviveHearts, float noiseRadius)
+    {
+        ExecuteServerFieldRevive(reviveHearts, noiseRadius);
+    }
+
+    private void ExecuteServerFieldRevive(int reviveHearts, float noiseRadius)
+    {
+        PlayerHealth fallen = ResolveOwnerHealth();
+        if (fallen == null || !fallen.IsDead)
+            return;
+
+        Vector3 revivePos = transform.position + Vector3.up * 0.9f;
+        fallen.RespawnWithHearts(revivePos, Quaternion.identity, reviveHearts);
+
+        if (GameManager.Instance != null)
+            GameManager.Instance.NotifyPlayerRevivedInField(fallen);
+
+        Vector3 flashPos = transform.position + Vector3.up * 0.8f;
+        NoiseSystem.EmitNoise(flashPos, noiseRadius, "Defibrillator");
+
+        if (IsNetworkActive && isServer)
+            RpcBroadcastDefibNoise(flashPos, noiseRadius);
+    }
+
+    [ClientRpc]
+    private void RpcBroadcastDefibNoise(Vector3 flashPos, float noiseRadius)
+    {
+        if (!isServer)
+            NoiseSystem.EmitNoise(flashPos, noiseRadius, "Defibrillator");
     }
 
     public int TransferItemsTo(PlayerInventory targetInventory)
@@ -117,21 +174,63 @@ public class DeathBackpack : MonoBehaviour, IInteractable
             }
         }
 
+        if (IsNetworkActive && isServer)
+            syncedStoredCount = storedItems.Count;
+
         if (transferred > 0)
         {
             Debug.Log(
                 $"[DeathBackpack] Забрано {transferred} предметів із рюкзака '{ownerName}'. Залишилось у рюкзаку: {storedItems.Count}.",
                 this);
         }
-        else if (storedItems.Count > 0)
-        {
-            Debug.Log($"[DeathBackpack] Інвентар заповнений — не вдалося забрати речі з рюкзака '{ownerName}'.", this);
-        }
 
         if (storedItems.Count == 0 && !CanFieldRevive)
-            Destroy(gameObject);
+            DespawnBackpack();
 
         return transferred;
+    }
+
+    private void DespawnBackpack()
+    {
+        if (IsNetworkActive)
+        {
+            if (isServer)
+                NetworkServer.Destroy(gameObject);
+            else
+                CmdDespawnBackpack();
+            return;
+        }
+
+        Destroy(gameObject);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdDespawnBackpack()
+    {
+        if (NetworkServer.active)
+            NetworkServer.Destroy(gameObject);
+    }
+
+    private PlayerHealth ResolveOwnerHealth()
+    {
+        if (ownerHealth != null)
+            return ownerHealth;
+
+        if (IsNetworkActive && syncedOwnerNetId != 0)
+        {
+            for (int i = 0; i < PlayerHealth.AllPlayers.Count; i++)
+            {
+                PlayerHealth candidate = PlayerHealth.AllPlayers[i];
+                if (candidate != null && candidate.netId == syncedOwnerNetId)
+                {
+                    ownerHealth = candidate;
+                    ownerName = candidate.name;
+                    break;
+                }
+            }
+        }
+
+        return ownerHealth;
     }
 
     private void CleanupNulls()

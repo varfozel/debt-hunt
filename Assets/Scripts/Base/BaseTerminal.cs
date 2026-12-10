@@ -1,11 +1,35 @@
+using Mirror;
 using UnityEngine;
 
-public class BaseTerminal : MonoBehaviour, IInteractable
+public class BaseTerminal : NetworkBehaviour, IInteractable
 {
+    public static BaseTerminal ActiveTerminal { get; private set; }
+
     [Header("References (Optional — auto-resolved if empty)")]
     [SerializeField] private GameManager gameManager;
     [SerializeField] private BaseTerminalUI terminalUI;
     [SerializeField] private DebtOutcomeUI outcomeUI;
+
+    [Header("Networked Shop Prefabs (Spawned by Server on Purchase)")]
+    [SerializeField] private MedkitItem medkitPrefab;
+    [SerializeField] private FuelCanister fuelCanisterPrefab;
+    [SerializeField] private DefibrillatorItem defibrillatorPrefab;
+    [SerializeField] private FlareItem flarePrefab;
+    [SerializeField] private HuntingWeaponItem huntingWeaponPrefab;
+
+    public bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+
+    private void Awake()
+    {
+        if (ActiveTerminal == null)
+            ActiveTerminal = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (ActiveTerminal == this)
+            ActiveTerminal = null;
+    }
 
     public string GetInteractionPrompt()
     {
@@ -34,7 +58,6 @@ public class BaseTerminal : MonoBehaviour, IInteractable
             return;
         }
 
-        // Fallback if BaseTerminalUI hasn't been built on Canvas yet
         GameManager gm = ResolveGameManager();
         if (gm == null)
         {
@@ -56,6 +79,44 @@ public class BaseTerminal : MonoBehaviour, IInteractable
             outcome?.ShowDebtPaidChoice();
         else
             Debug.Log($"[BaseTerminal] Недостатньо коштів: ${gm.CurrentMoney} / ${gm.TargetDebt}.", this);
+    }
+
+    /// <summary>
+    /// Server-authoritative Mirror Command for co-op shop purchases.
+    /// itemIndex: 0=Medkit, 1=FuelCanister, 2=Defibrillator, 3=Flare, 4=HuntingWeapon.
+    /// </summary>
+    [Command(requiresAuthority = false)]
+    public void CmdRequestPurchaseItem(int itemIndex, int price, Vector3 deliveryPosition)
+    {
+        GameManager gm = ResolveGameManager();
+        if (gm == null || !gm.SpendMoney(price))
+            return;
+
+        GameObject prefabToSpawn = ResolvePrefabByIndex(itemIndex);
+        if (prefabToSpawn == null)
+        {
+            Debug.LogError($"[BaseTerminal] Префаб для shop itemIndex={itemIndex} не призначено!", this);
+            return;
+        }
+
+        GameObject spawned = Instantiate(prefabToSpawn, deliveryPosition, Quaternion.identity);
+        spawned.name = $"{prefabToSpawn.name}_Shop";
+
+        if (NetworkServer.active && spawned.GetComponent<NetworkIdentity>() != null)
+            NetworkServer.Spawn(spawned);
+    }
+
+    private GameObject ResolvePrefabByIndex(int itemIndex)
+    {
+        switch (itemIndex)
+        {
+            case 0: return medkitPrefab != null ? medkitPrefab.gameObject : null;
+            case 1: return fuelCanisterPrefab != null ? fuelCanisterPrefab.gameObject : null;
+            case 2: return defibrillatorPrefab != null ? defibrillatorPrefab.gameObject : null;
+            case 3: return flarePrefab != null ? flarePrefab.gameObject : null;
+            case 4: return huntingWeaponPrefab != null ? huntingWeaponPrefab.gameObject : null;
+            default: return null;
+        }
     }
 
     private GameManager ResolveGameManager()

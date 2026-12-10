@@ -1,21 +1,37 @@
+using Mirror;
 using UnityEngine;
 
-public class FuelCanister : MonoBehaviour, IInteractable
+public class FuelCanister : NetworkBehaviour, IInteractable
 {
     [Header("Fuel")]
     [SerializeField] private float fuelAmount = 40f;
     [SerializeField] private string canisterName = "каністру з паливом";
 
+    [SyncVar(hook = nameof(OnSyncedCarriedChanged))]
+    private bool syncedIsCarried;
+
     private Collider[] cachedColliders;
+    private Renderer[] cachedRenderers;
     private Rigidbody cachedRigidbody;
+    private bool localIsCarried;
+
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
 
     public float FuelAmount => fuelAmount;
-    public bool IsCarried { get; private set; }
+    public bool IsCarried => IsNetworkActive ? syncedIsCarried : localIsCarried;
 
     private void Awake()
     {
         cachedColliders = GetComponentsInChildren<Collider>(true);
+        cachedRenderers = GetComponentsInChildren<Renderer>(true);
         cachedRigidbody = GetComponent<Rigidbody>();
+    }
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        if (syncedIsCarried && !localIsCarried)
+            SetRemoteHidden(true);
     }
 
     public string GetInteractionPrompt()
@@ -47,36 +63,108 @@ public class FuelCanister : MonoBehaviour, IInteractable
 
     public void OnPickedUp(Transform holdPoint, bool hideInSlot)
     {
-        IsCarried = true;
+        localIsCarried = true;
         SetPhysicsEnabled(false);
+
+        if (IsNetworkActive)
+            CmdSetCarriedState(true, Vector3.zero, Quaternion.identity);
 
         if (hideInSlot || holdPoint == null)
         {
             transform.SetParent(holdPoint, false);
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
-            gameObject.SetActive(false);
+            SetRenderersEnabled(false);
             return;
         }
 
         transform.SetParent(holdPoint, false);
         transform.localPosition = Vector3.zero;
         transform.localRotation = Quaternion.identity;
+        SetRenderersEnabled(true);
     }
 
     public void OnDropped(Vector3 worldPosition, Quaternion worldRotation)
     {
-        IsCarried = false;
+        localIsCarried = false;
         transform.SetParent(null);
         transform.SetPositionAndRotation(worldPosition, worldRotation);
-        gameObject.SetActive(true);
+        SetRenderersEnabled(true);
         SetPhysicsEnabled(true);
+
+        if (IsNetworkActive)
+            CmdSetCarriedState(false, worldPosition, worldRotation);
     }
 
     public void OnConsumed()
     {
-        IsCarried = false;
+        localIsCarried = false;
+
+        if (IsNetworkActive)
+        {
+            CmdConsumeCanister();
+            return;
+        }
+
         Destroy(gameObject);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdSetCarriedState(bool carried, Vector3 dropPos, Quaternion dropRot)
+    {
+        syncedIsCarried = carried;
+        RpcSyncCanisterState(carried, dropPos, dropRot);
+    }
+
+    [ClientRpc]
+    private void RpcSyncCanisterState(bool carried, Vector3 dropPos, Quaternion dropRot)
+    {
+        if (localIsCarried)
+            return;
+
+        if (carried)
+        {
+            SetRemoteHidden(true);
+        }
+        else
+        {
+            transform.SetParent(null);
+            transform.SetPositionAndRotation(dropPos, dropRot);
+            SetRemoteHidden(false);
+        }
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdConsumeCanister()
+    {
+        if (NetworkServer.active)
+            NetworkServer.Destroy(gameObject);
+        else
+            Destroy(gameObject);
+    }
+
+    private void OnSyncedCarriedChanged(bool oldVal, bool newVal)
+    {
+        if (!localIsCarried)
+            SetRemoteHidden(newVal);
+    }
+
+    private void SetRemoteHidden(bool hidden)
+    {
+        SetPhysicsEnabled(!hidden);
+        SetRenderersEnabled(!hidden);
+    }
+
+    private void SetRenderersEnabled(bool enabled)
+    {
+        if (cachedRenderers == null || cachedRenderers.Length == 0)
+            cachedRenderers = GetComponentsInChildren<Renderer>(true);
+
+        for (int i = 0; i < cachedRenderers.Length; i++)
+        {
+            if (cachedRenderers[i] != null)
+                cachedRenderers[i].enabled = enabled;
+        }
     }
 
     private void SetPhysicsEnabled(bool enabled)
@@ -97,8 +185,9 @@ public class FuelCanister : MonoBehaviour, IInteractable
         }
     }
 
-    private void OnValidate()
+    protected override void OnValidate()
     {
+        base.OnValidate();
         fuelAmount = Mathf.Max(1f, fuelAmount);
     }
 }

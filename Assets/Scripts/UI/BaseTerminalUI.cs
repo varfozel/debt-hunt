@@ -68,11 +68,11 @@ public class BaseTerminalUI : MonoBehaviour
         if (payDebtButton != null) payDebtButton.onClick.AddListener(OnPayDebtClicked);
         if (payReviveButton != null) payReviveButton.onClick.AddListener(OnPayReviveClicked);
 
-        if (buyMedkitButton != null) buyMedkitButton.onClick.AddListener(() => TryBuyInventoryItem(medkitPrefab, medkitPrice, "Аптечка"));
+        if (buyMedkitButton != null) buyMedkitButton.onClick.AddListener(() => TryBuyInventoryItem(0, medkitPrefab, medkitPrice, "Аптечка"));
         if (buyFuelCanisterButton != null) buyFuelCanisterButton.onClick.AddListener(TryBuyFuelCanister);
-        if (buyDefibrillatorButton != null) buyDefibrillatorButton.onClick.AddListener(() => TryBuyInventoryItem(defibrillatorPrefab, defibrillatorPrice, "Дефібрилятор"));
-        if (buyFlareButton != null) buyFlareButton.onClick.AddListener(() => TryBuyInventoryItem(flarePrefab, flarePrice, "Сигнальний фаєр"));
-        if (buyHuntingWeaponButton != null) buyHuntingWeaponButton.onClick.AddListener(() => TryBuyInventoryItem(huntingWeaponPrefab, huntingWeaponPrice, "Мисливський електро-спис"));
+        if (buyDefibrillatorButton != null) buyDefibrillatorButton.onClick.AddListener(() => TryBuyInventoryItem(2, defibrillatorPrefab, defibrillatorPrice, "Дефібрилятор"));
+        if (buyFlareButton != null) buyFlareButton.onClick.AddListener(() => TryBuyInventoryItem(3, flarePrefab, flarePrice, "Сигнальний фаєр"));
+        if (buyHuntingWeaponButton != null) buyHuntingWeaponButton.onClick.AddListener(() => TryBuyInventoryItem(4, huntingWeaponPrefab, huntingWeaponPrice, "Мисливський електро-спис"));
 
         if (gameManager != null)
             gameManager.OnEconomyChanged += HandleEconomyChanged;
@@ -220,11 +220,29 @@ public class BaseTerminalUI : MonoBehaviour
         }
     }
 
-    private void TryBuyInventoryItem(LootItem prefab, int price, string displayName)
+    private void TryBuyInventoryItem(int shopIndex, LootItem prefab, int price, string displayName)
     {
         ResolveReferences();
         if (gameManager == null)
             return;
+
+        if (gameManager.CurrentMoney < price)
+        {
+            SetFeedback($"Недостатньо коштів для '{displayName}' (${price}). Баланс: ${gameManager.CurrentMoney}.", new Color(1f, 0.4f, 0.35f));
+            return;
+        }
+
+        Vector3 spawnPos = GetNextDeliveryPosition(0.25f);
+
+        // If running as a remote co-op client, ask server-side BaseTerminal to deduct & spawn networked item
+        BaseTerminal terminal = BaseTerminal.ActiveTerminal;
+        if (terminal != null && terminal.IsNetworkActive && !terminal.isServer)
+        {
+            terminal.CmdRequestPurchaseItem(shopIndex, price, spawnPos);
+            SetFeedback($"Куплено: {displayName} (${price}) → видано на точці видачі поруч із терміналом!", new Color(0.45f, 0.98f, 0.52f));
+            RefreshUI();
+            return;
+        }
 
         if (prefab == null)
         {
@@ -238,9 +256,11 @@ public class BaseTerminalUI : MonoBehaviour
             return;
         }
 
-        Vector3 spawnPos = GetNextDeliveryPosition(0.25f);
         LootItem spawned = Instantiate(prefab, spawnPos, Quaternion.identity);
         spawned.name = $"{prefab.name}_Bought";
+
+        if (Mirror.NetworkServer.active && spawned.GetComponent<Mirror.NetworkIdentity>() != null)
+            Mirror.NetworkServer.Spawn(spawned.gameObject);
 
         if (activePlayerInventory != null && activePlayerInventory.TryAddItem(spawned))
         {
@@ -262,6 +282,23 @@ public class BaseTerminalUI : MonoBehaviour
         if (gameManager == null)
             return;
 
+        if (gameManager.CurrentMoney < fuelCanisterPrice)
+        {
+            SetFeedback($"Недостатньо коштів для каністри палива (${fuelCanisterPrice}). Баланс: ${gameManager.CurrentMoney}.", new Color(1f, 0.4f, 0.35f));
+            return;
+        }
+
+        Vector3 spawnPos = GetNextDeliveryPosition(0.30f);
+
+        BaseTerminal terminal = BaseTerminal.ActiveTerminal;
+        if (terminal != null && terminal.IsNetworkActive && !terminal.isServer)
+        {
+            terminal.CmdRequestPurchaseItem(1, fuelCanisterPrice, spawnPos);
+            SetFeedback($"Куплено: Аварійна каністра (${fuelCanisterPrice}) → видано на точці видачі поруч із терміналом!", new Color(0.45f, 0.98f, 0.52f));
+            RefreshUI();
+            return;
+        }
+
         if (fuelCanisterPrefab == null)
         {
             SetFeedback("Помилка: префаб каністри палива не призначено в BaseTerminalUI!", new Color(1f, 0.35f, 0.35f));
@@ -274,9 +311,11 @@ public class BaseTerminalUI : MonoBehaviour
             return;
         }
 
-        Vector3 spawnPos = GetNextDeliveryPosition(0.30f);
         FuelCanister canister = Instantiate(fuelCanisterPrefab, spawnPos, Quaternion.identity);
         canister.name = "FuelCanister_Emergency";
+
+        if (Mirror.NetworkServer.active && canister.GetComponent<Mirror.NetworkIdentity>() != null)
+            Mirror.NetworkServer.Spawn(canister.gameObject);
 
         if (activeFuelCarrier != null && !activeFuelCarrier.HasCanister && activeFuelCarrier.TryPickUpCanister(canister))
         {

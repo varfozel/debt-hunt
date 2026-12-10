@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Mirror;
 using UnityEngine;
 
-public class PlayerInventory : MonoBehaviour
+public class PlayerInventory : NetworkBehaviour
 {
     public const int SlotCount = 4;
 
@@ -23,6 +24,9 @@ public class PlayerInventory : MonoBehaviour
     private int selectedSlotIndex = 0;
     private FuelCarrier fuelCarrier;
     private bool inputEnabled = true;
+
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+    private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
 
     public int SelectedSlotIndex => selectedSlotIndex;
     public LootItem SelectedItem => slots[selectedSlotIndex];
@@ -83,7 +87,7 @@ public class PlayerInventory : MonoBehaviour
 
     private void OnEnable()
     {
-        if (LocalInventory == null)
+        if (!IsNetworkActive && LocalInventory == null)
             LocalInventory = this;
     }
 
@@ -93,9 +97,22 @@ public class PlayerInventory : MonoBehaviour
             LocalInventory = null;
     }
 
+    public override void OnStartLocalPlayer()
+    {
+        base.OnStartLocalPlayer();
+        LocalInventory = this;
+    }
+
+    public override void OnStopLocalPlayer()
+    {
+        if (LocalInventory == this)
+            LocalInventory = null;
+        base.OnStopLocalPlayer();
+    }
+
     private void Update()
     {
-        if (!inputEnabled)
+        if (!HasLocalControl || !inputEnabled)
             return;
 
         HandleSlotSelectionInput();
@@ -139,7 +156,7 @@ public class PlayerInventory : MonoBehaviour
 
         Transform holdParent = EnsureHoldPoint();
         slots[targetSlot] = item;
-        item.OnPickedUp(holdParent, targetSlot == selectedSlotIndex);
+        item.OnPickedUp(holdParent, targetSlot == selectedSlotIndex && HasLocalControl);
 
         Debug.Log($"[PlayerInventory] Підібрано '{item.ItemName}' у слот {targetSlot + 1}.", this);
         OnInventoryChanged?.Invoke();
@@ -281,7 +298,6 @@ public class PlayerInventory : MonoBehaviour
         if (dropKey == KeyCode.None || !Input.GetKeyDown(dropKey))
             return;
 
-        // If player is currently carrying a FuelCanister, let FuelCarrier handle G first
         if (fuelCarrier != null && fuelCarrier.HasCanister)
             return;
 
@@ -307,7 +323,7 @@ public class PlayerInventory : MonoBehaviour
         for (int i = 0; i < SlotCount; i++)
         {
             if (slots[i] != null)
-                slots[i].SetHeldVisualActive(i == selectedSlotIndex);
+                slots[i].SetHeldVisualActive(i == selectedSlotIndex && HasLocalControl);
         }
     }
 
@@ -316,7 +332,7 @@ public class PlayerInventory : MonoBehaviour
         if (itemHoldPoint != null)
             return itemHoldPoint;
 
-        Camera playerCamera = GetComponentInChildren<Camera>();
+        Camera playerCamera = GetComponentInChildren<Camera>(true);
         Transform parent = playerCamera != null ? playerCamera.transform : transform;
 
         GameObject holdObj = new GameObject("LootHoldPoint");
@@ -330,7 +346,7 @@ public class PlayerInventory : MonoBehaviour
 
     private Vector3 CalculateDropPosition()
     {
-        Camera playerCamera = GetComponentInChildren<Camera>();
+        Camera playerCamera = GetComponentInChildren<Camera>(true);
         Vector3 forward = playerCamera != null ? playerCamera.transform.forward : transform.forward;
         forward.y = 0f;
         if (forward.sqrMagnitude < 0.001f)

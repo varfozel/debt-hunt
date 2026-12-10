@@ -1,3 +1,4 @@
+using Mirror;
 using UnityEngine;
 
 public enum LootRarity
@@ -6,26 +7,41 @@ public enum LootRarity
     Rare
 }
 
-public class LootItem : MonoBehaviour, IInteractable
+public class LootItem : NetworkBehaviour, IInteractable
 {
     [Header("Loot Info")]
     [SerializeField] private string itemName = "Металобрухт";
     [SerializeField] private int value = 50;
     [SerializeField] private LootRarity rarity = LootRarity.Common;
 
+    [SyncVar(hook = nameof(OnSyncedInventoryChanged))]
+    private bool syncedInInventory;
+
     private Collider[] cachedColliders;
+    private Renderer[] cachedRenderers;
     private Rigidbody cachedRigidbody;
+    private bool localInInventory;
+
+    protected bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
 
     public string ItemName => itemName;
     public int Value => value;
     public LootRarity Rarity => rarity;
-    public bool IsInInventory { get; private set; }
+    public bool IsInInventory => IsNetworkActive ? syncedInInventory : localInInventory;
     public virtual bool CanBeSold => true;
 
     private void Awake()
     {
         cachedColliders = GetComponentsInChildren<Collider>(true);
+        cachedRenderers = GetComponentsInChildren<Renderer>(true);
         cachedRigidbody = GetComponent<Rigidbody>();
+    }
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        if (syncedInInventory && !localInInventory)
+            SetRemoteHidden(true);
     }
 
     public virtual string GetInteractionPrompt()
@@ -63,36 +79,107 @@ public class LootItem : MonoBehaviour, IInteractable
 
     public void OnPickedUp(Transform holdParent, bool visibleInHand)
     {
-        IsInInventory = true;
+        localInInventory = true;
         SetPhysicsEnabled(false);
 
         transform.SetParent(holdParent, false);
         transform.localPosition = Vector3.zero;
         transform.localRotation = Quaternion.identity;
-        gameObject.SetActive(visibleInHand);
+        SetRenderersEnabled(visibleInHand);
+
+        if (IsNetworkActive)
+            CmdSyncInventoryState(true, Vector3.zero, Quaternion.identity);
     }
 
     public void SetHeldVisualActive(bool active)
     {
-        if (!IsInInventory)
+        if (!localInInventory)
             return;
 
-        gameObject.SetActive(active);
+        SetRenderersEnabled(active);
     }
 
     public void OnDropped(Vector3 worldPosition, Quaternion worldRotation)
     {
-        IsInInventory = false;
+        localInInventory = false;
         transform.SetParent(null);
         transform.SetPositionAndRotation(worldPosition, worldRotation);
-        gameObject.SetActive(true);
+        SetRenderersEnabled(true);
         SetPhysicsEnabled(true);
+
+        if (IsNetworkActive)
+            CmdSyncInventoryState(false, worldPosition, worldRotation);
     }
 
     public void OnSold()
     {
-        IsInInventory = false;
+        localInInventory = false;
+
+        if (IsNetworkActive)
+        {
+            CmdDespawnItem();
+            return;
+        }
+
         Destroy(gameObject);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdSyncInventoryState(bool inInventory, Vector3 dropPos, Quaternion dropRot)
+    {
+        syncedInInventory = inInventory;
+        RpcSyncInventoryState(inInventory, dropPos, dropRot);
+    }
+
+    [ClientRpc]
+    private void RpcSyncInventoryState(bool inInventory, Vector3 dropPos, Quaternion dropRot)
+    {
+        if (localInInventory)
+            return;
+
+        if (inInventory)
+        {
+            SetRemoteHidden(true);
+        }
+        else
+        {
+            transform.SetParent(null);
+            transform.SetPositionAndRotation(dropPos, dropRot);
+            SetRemoteHidden(false);
+        }
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdDespawnItem()
+    {
+        if (NetworkServer.active)
+            NetworkServer.Destroy(gameObject);
+        else
+            Destroy(gameObject);
+    }
+
+    private void OnSyncedInventoryChanged(bool oldVal, bool newVal)
+    {
+        if (!localInInventory)
+            SetRemoteHidden(newVal);
+    }
+
+    private void SetRemoteHidden(bool hidden)
+    {
+        SetPhysicsEnabled(!hidden);
+        SetRenderersEnabled(!hidden);
+    }
+
+    private void SetRenderersEnabled(bool enabled)
+    {
+        if (cachedRenderers == null || cachedRenderers.Length == 0)
+            cachedRenderers = GetComponentsInChildren<Renderer>(true);
+
+        for (int i = 0; i < cachedRenderers.Length; i++)
+        {
+            if (cachedRenderers[i] != null)
+                cachedRenderers[i].enabled = enabled;
+        }
     }
 
     private void SetPhysicsEnabled(bool enabled)
@@ -113,8 +200,9 @@ public class LootItem : MonoBehaviour, IInteractable
         }
     }
 
-    private void OnValidate()
+    protected override void OnValidate()
     {
+        base.OnValidate();
         value = Mathf.Max(1, value);
     }
 }

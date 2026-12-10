@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
+using Mirror;
 using UnityEngine;
 
-public class PlayerFlashlight : MonoBehaviour
+public class PlayerFlashlight : NetworkBehaviour
 {
     public static PlayerFlashlight LocalFlashlight { get; private set; }
+    public static readonly List<PlayerFlashlight> AllFlashlights = new List<PlayerFlashlight>();
 
     [Header("Light Reference")]
     [SerializeField] private Light spotLight;
@@ -20,12 +23,17 @@ public class PlayerFlashlight : MonoBehaviour
 
     public event Action<bool> OnFlashlightToggled;
 
-    private bool isOn;
+    [SyncVar(hook = nameof(OnSyncedIsOnChanged))]
+    private bool syncedIsOn;
+
+    private bool localIsOn;
     private bool controlEnabled = true;
     private AudioClip generatedClickClip;
 
-    // Public properties for Stage 4 Werewolf AI light sensor
-    public bool IsOn => isOn && spotLight != null && spotLight.enabled;
+    private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
+    private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
+
+    public bool IsOn => (IsNetworkActive ? syncedIsOn : localIsOn) && spotLight != null && spotLight.enabled;
     public float LightRange => spotLight != null ? spotLight.range : 0f;
     public float SpotAngle => spotLight != null ? spotLight.spotAngle : 0f;
     public Vector3 LightOrigin => spotLight != null ? spotLight.transform.position : transform.position;
@@ -39,25 +47,59 @@ public class PlayerFlashlight : MonoBehaviour
 
     private void OnEnable()
     {
-        if (LocalFlashlight == null)
+        if (!AllFlashlights.Contains(this))
+            AllFlashlights.Add(this);
+
+        if (!IsNetworkActive && LocalFlashlight == null)
             LocalFlashlight = this;
     }
 
     private void OnDisable()
     {
+        AllFlashlights.Remove(this);
+
         if (LocalFlashlight == this)
             LocalFlashlight = null;
     }
 
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+        syncedIsOn = startOn;
+    }
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        localIsOn = syncedIsOn;
+        ApplyLightState(localIsOn);
+    }
+
+    public override void OnStartLocalPlayer()
+    {
+        base.OnStartLocalPlayer();
+        LocalFlashlight = this;
+    }
+
+    public override void OnStopLocalPlayer()
+    {
+        if (LocalFlashlight == this)
+            LocalFlashlight = null;
+        base.OnStopLocalPlayer();
+    }
+
     private void Start()
     {
-        isOn = startOn;
-        ApplyLightState();
+        if (!IsNetworkActive)
+        {
+            localIsOn = startOn;
+            ApplyLightState(localIsOn);
+        }
     }
 
     private void Update()
     {
-        if (!controlEnabled)
+        if (!HasLocalControl || !controlEnabled)
             return;
 
         if (Input.GetKeyDown(toggleKey))
@@ -66,29 +108,69 @@ public class PlayerFlashlight : MonoBehaviour
 
     public void Toggle()
     {
-        SetOn(!isOn, emitNoiseAndLog: true);
+        bool targetState = !(IsNetworkActive ? syncedIsOn : localIsOn);
+        SetOn(targetState, emitNoiseAndLog: true);
     }
 
     public void SetOn(bool state, bool emitNoiseAndLog = true)
     {
-        isOn = state;
-        ApplyLightState();
+        if (IsNetworkActive)
+        {
+            if (isServer)
+                ApplyServerFlashlightState(state, emitNoiseAndLog);
+            else if (isLocalPlayer)
+                CmdSetFlashlight(state, emitNoiseAndLog);
+            return;
+        }
+
+        localIsOn = state;
+        ApplyLightState(localIsOn);
 
         if (emitNoiseAndLog)
         {
             PlayClickSound();
             NoiseSystem.EmitNoise(LightOrigin, toggleNoiseRadius, "FlashlightClick");
-            Debug.Log($"[PlayerFlashlight] *Клац* Ліхтарик {(isOn ? "УВІМКНЕНО" : "ВИМКНЕНО")} (шум {toggleNoiseRadius:F0} м).", this);
+            Debug.Log($"[PlayerFlashlight] *Клац* Ліхтарик {(localIsOn ? "УВІМКНЕНО" : "ВИМКНЕНО")} (шум {toggleNoiseRadius:F0} м).", this);
         }
 
         OnFlashlightToggled?.Invoke(IsOn);
     }
 
+    [Command]
+    private void CmdSetFlashlight(bool state, bool emitNoiseAndLog)
+    {
+        ApplyServerFlashlightState(state, emitNoiseAndLog);
+    }
+
+    private void ApplyServerFlashlightState(bool state, bool emitNoiseAndLog)
+    {
+        syncedIsOn = state;
+        ApplyLightState(state);
+
+        if (emitNoiseAndLog)
+        {
+            NoiseSystem.EmitNoise(LightOrigin, toggleNoiseRadius, "FlashlightClick");
+            RpcPlayClickFeedback(state);
+        }
+    }
+
+    [ClientRpc]
+    private void RpcPlayClickFeedback(bool state)
+    {
+        PlayClickSound();
+        if (isLocalPlayer && !isServer)
+            NoiseSystem.EmitNoise(LightOrigin, toggleNoiseRadius, "FlashlightClick");
+    }
+
+    private void OnSyncedIsOnChanged(bool oldValue, bool newValue)
+    {
+        localIsOn = newValue;
+        ApplyLightState(newValue);
+        OnFlashlightToggled?.Invoke(IsOn);
+    }
+
     public void ForceOff()
     {
-        if (!isOn && (spotLight == null || !spotLight.enabled))
-            return;
-
         SetOn(false, emitNoiseAndLog: false);
     }
 
@@ -99,9 +181,6 @@ public class PlayerFlashlight : MonoBehaviour
             ForceOff();
     }
 
-    /// <summary>
-    /// Helper for AI sensors: checks if a world point lies inside the active flashlight cone and range.
-    /// </summary>
     public bool IsPointInLightCone(Vector3 worldPoint)
     {
         if (!IsOn)
@@ -117,10 +196,10 @@ public class PlayerFlashlight : MonoBehaviour
         return angle <= halfAngle;
     }
 
-    private void ApplyLightState()
+    private void ApplyLightState(bool state)
     {
         if (spotLight != null)
-            spotLight.enabled = isOn;
+            spotLight.enabled = state;
     }
 
     private void ResolveSpotLight()
@@ -138,8 +217,7 @@ public class PlayerFlashlight : MonoBehaviour
             }
         }
 
-        // Auto-create a Spot Light on the player's camera if none exists yet
-        Camera cam = GetComponentInChildren<Camera>();
+        Camera cam = GetComponentInChildren<Camera>(true);
         Transform parent = cam != null ? cam.transform : transform;
 
         GameObject lightObj = new GameObject("PlayerFlashlight_SpotLight");
@@ -149,9 +227,9 @@ public class PlayerFlashlight : MonoBehaviour
 
         spotLight = lightObj.AddComponent<Light>();
         spotLight.type = LightType.Spot;
-        spotLight.range = 28f;
-        spotLight.spotAngle = 52f;
-        spotLight.intensity = 18f;
+        spotLight.range = 30f;
+        spotLight.spotAngle = 54f;
+        spotLight.intensity = 20f;
         spotLight.color = new Color(1.0f, 0.96f, 0.88f);
         spotLight.shadows = LightShadows.Soft;
     }
@@ -165,7 +243,7 @@ public class PlayerFlashlight : MonoBehaviour
         {
             clickAudioSource = gameObject.AddComponent<AudioSource>();
             clickAudioSource.playOnAwake = false;
-            clickAudioSource.spatialBlend = 0f;
+            clickAudioSource.spatialBlend = 0.6f;
             clickAudioSource.volume = 0.45f;
         }
 
@@ -186,7 +264,7 @@ public class PlayerFlashlight : MonoBehaviour
     private static AudioClip CreateClickAudioClip()
     {
         const int sampleRate = 22050;
-        const int sampleCount = 550; // ~25ms crisp mechanical click
+        const int sampleCount = 550;
         float[] data = new float[sampleCount];
 
         for (int i = 0; i < sampleCount; i++)
