@@ -14,6 +14,7 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
     [Header("Controlled Systems")]
     [SerializeField] private ElectricFence[] electricFences;
     [SerializeField] private Light[] baseLights;
+    [SerializeField] private PoweredWindow[] baseWindows;
 
     [Header("Low Fuel Flicker")]
     [SerializeField] private float lowFuelWarningSeconds = 25f;
@@ -367,6 +368,17 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
             }
         }
 
+        if (baseWindows != null)
+        {
+            for (int i = 0; i < baseWindows.Length; i++)
+            {
+                if (baseWindows[i] != null)
+                    baseWindows[i].ApplyState(running, dimmedFlicker: false);
+            }
+        }
+
+        PoweredWindow.SetAllPowered(running, dimmedFlicker: false);
+
         wasFlickering = false;
         isFlickerDimmed = false;
         flickerTimer = 0f;
@@ -419,6 +431,8 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
             lightComp.enabled = true;
             lightComp.intensity = initialLightIntensities[i] * multiplier;
         }
+
+        PoweredWindow.SetAllPowered(true, isFlickerDimmed);
     }
 
     private void RestoreFullLighting()
@@ -438,6 +452,8 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
             lightComp.enabled = IsRunning;
             lightComp.intensity = initialLightIntensities[i];
         }
+
+        PoweredWindow.SetAllPowered(IsRunning, dimmedFlicker: false);
     }
 
     protected override void OnValidate()

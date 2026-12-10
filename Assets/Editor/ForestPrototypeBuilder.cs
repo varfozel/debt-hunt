@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Mirror;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -12,6 +13,10 @@ public static class ForestPrototypeBuilder
     private const string PrefabsFolder = "Assets/Prefabs";
     private const string LootPrefabsFolder = "Assets/Prefabs/Loot";
     private const string FuelCanisterPrefabPath = "Assets/Prefabs/FuelCanister.prefab";
+    private const string BerryBushPrefabPath = "Assets/Prefabs/BerryBush.prefab";
+    private const string ForestMushroomPrefabPath = "Assets/Prefabs/Loot/ForestMushroom.prefab";
+    private const string SwampMushroomPrefabPath = "Assets/Prefabs/Loot/SwampMushroom.prefab";
+    private const string BerryClusterPrefabPath = "Assets/Prefabs/Loot/BerryCluster.prefab";
 
     private const float MapSize = 320f;
     private const float HalfMapSize = MapSize * 0.5f; // 160m
@@ -21,6 +26,9 @@ public static class ForestPrototypeBuilder
 
     private const int TargetTreeCount = 300;
     private const int TargetRockCount = 75;
+    private const int TargetBerryBushCount = 30;
+    private const int TargetForestMushroomCount = 26;
+    private const int TargetSwampMushroomCount = 10;
     private const float MinTreeSpacing = 4.2f;
     private const float TrailWidth = 2.6f;
 
@@ -42,9 +50,14 @@ public static class ForestPrototypeBuilder
         public Material ForestGround;
         public Material TrailDirt;
         public Material TreeTrunk;
+        public Material BirchBark;
         public Material TreeFoliageDark;
         public Material TreeFoliageMid;
+        public Material BirchFoliageWarm;
+        public Material BirchFoliageOlive;
+        public Material FernGreen;
         public Material Rock;
+        public Material MossyRock;
         public Material WoodOld;
         public Material WoodPlanks;
         public Material RoofRust;
@@ -57,6 +70,9 @@ public static class ForestPrototypeBuilder
         public Material BunkerEmergency;
         public Material LootCrate;
         public Material CanisterRed;
+        public Material WindowAmberLit;
+        public Material WindowAmberDim;
+        public Material WindowUnlit;
     }
 
     private struct TrailSegment
@@ -83,6 +99,11 @@ public static class ForestPrototypeBuilder
         FuelCanister canisterPrefab = EnsureFuelCanisterPrefab(palette);
         LootItem[] commonLootPrefabs = EnsureCommonLootPrefabs();
         LootItem[] rareLootPrefabs = EnsureRareLootPrefabs();
+        EnsureNaturalResourcePrefabs(
+            out LootItem forestMushroomPrefab,
+            out LootItem swampMushroomPrefab,
+            out LootItem berryClusterPrefab,
+            out BerryBush berryBushPrefab);
 
         RemoveExistingForestRoot();
 
@@ -91,6 +112,7 @@ public static class ForestPrototypeBuilder
 
         List<FuelSpawnPoint> allFuelSpawns = new List<FuelSpawnPoint>();
         List<LootSpawnPoint> allLootSpawns = new List<LootSpawnPoint>();
+        List<MushroomSpawnPoint> allMushroomSpawns = new List<MushroomSpawnPoint>();
         List<TrailSegment> trailSegments = new List<TrailSegment>();
         List<ExclusionCircle> locationExclusions = new List<ExclusionCircle>();
 
@@ -105,20 +127,66 @@ public static class ForestPrototypeBuilder
         BuildSwamp(locationsRoot, palette, allLootSpawns, locationExclusions);
         BuildBunker(locationsRoot, palette, allFuelSpawns, allLootSpawns, locationExclusions);
 
-        int treesCreated;
-        int rocksCreated;
-        BuildTreesAndRocks(root.transform, palette, trailSegments, locationExclusions, out treesCreated, out rocksCreated);
+        BuildTreesAndRocks(
+            root.transform,
+            palette,
+            trailSegments,
+            locationExclusions,
+            out List<Vector2> placedTrees,
+            out List<Vector2> placedRocks,
+            out Transform envRoot);
 
-        BuildResourceSpawner(root.transform, canisterPrefab, allFuelSpawns, commonLootPrefabs, rareLootPrefabs, allLootSpawns);
+        int fernsCreated;
+        int debrisCreated;
+        BuildFernsAndDebris(
+            envRoot,
+            palette,
+            trailSegments,
+            locationExclusions,
+            placedTrees,
+            placedRocks,
+            out fernsCreated,
+            out debrisCreated);
+
+        int berryBushesCreated = BuildBerryBushes(
+            envRoot,
+            berryBushPrefab,
+            trailSegments,
+            locationExclusions,
+            placedTrees,
+            placedRocks,
+            out List<Vector2> placedBushes);
+
+        BuildMushroomSpawnPoints(
+            envRoot,
+            trailSegments,
+            locationExclusions,
+            placedTrees,
+            placedRocks,
+            placedBushes,
+            allMushroomSpawns);
+
+        BuildResourceSpawner(
+            root.transform,
+            canisterPrefab,
+            allFuelSpawns,
+            commonLootPrefabs,
+            rareLootPrefabs,
+            allLootSpawns,
+            forestMushroomPrefab,
+            swampMushroomPrefab,
+            berryClusterPrefab,
+            allMushroomSpawns);
 
         Undo.CollapseUndoOperations(undoGroup);
         EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
         Selection.activeGameObject = root;
 
         Debug.Log(
-            $"[ForestPrototypeBuilder] Побудовано карту лісу 320×320 м у '{RootObjectName}': " +
-            $"5 ключових локацій, {allFuelSpawns.Count} точок FuelSpawnPoint, {allLootSpawns.Count} точок LootSpawnPoint, " +
-            $"стежки від воріт бази, {treesCreated} дерев, {rocksCreated} каменів та налаштований ResourceSpawner.",
+            $"[ForestPrototypeBuilder] Побудовано Dark Stylized ліс 320×320 м у '{RootObjectName}': " +
+            $"5 локацій із двосхилими дахами та бурштиновими вікнами, {allFuelSpawns.Count} FuelSpawnPoint, " +
+            $"{allLootSpawns.Count} LootSpawnPoint, {berryBushesCreated} BerryBush, {allMushroomSpawns.Count} MushroomSpawnPoint, " +
+            $"{placedTrees.Count} дерев (берези + ялини), {placedRocks.Count} мохових каменів, {fernsCreated} папоротей, {debrisCreated} уламків.",
             root);
     }
 
@@ -345,7 +413,7 @@ public static class ForestPrototypeBuilder
         BuildPlankStack("PlankStack_02", root, new Vector3(9.2f, 0f, 3.0f), 5f, palette.WoodPlanks);
 
         // Foreman Tool Shack
-        BuildSimpleBuilding("ForemanShack", root, new Vector3(4.5f, 0f, 9.5f), 180f, 4.6f, 3.2f, 4.0f, 1.6f, palette.WoodOld, palette.RoofRust, palette.WoodPlanks, addInteriorCover: false);
+        BuildSimpleBuilding("ForemanShack", root, new Vector3(4.5f, 0f, 9.5f), 180f, 4.6f, 3.2f, 4.0f, 1.6f, palette.WoodOld, palette.RoofRust, palette.WoodPlanks, palette, addInteriorCover: false, addChimneyAndWindows: true);
 
         // 4 Fuel Spawn Points
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Sawmill_01", root, new Vector3(2.8f, 0f, -1.6f), 25f, "Sawmill"));
@@ -407,13 +475,13 @@ public static class ForestPrototypeBuilder
         root.localPosition = VillagePos;
         exclusions.Add(new ExclusionCircle { Center = new Vector2(VillagePos.x, VillagePos.z), Radius = 27f });
 
-        // 3 Houses with open doorways and interior cover
-        BuildSimpleBuilding("House_01", root, new Vector3(-11f, 0f, 8f), 145f, 7.2f, 3.4f, 6.0f, 1.8f, palette.WoodOld, palette.RoofRust, palette.WoodPlanks, addInteriorCover: true);
-        BuildSimpleBuilding("House_02", root, new Vector3(11f, 0f, 9f), -145f, 6.8f, 3.4f, 5.8f, 1.8f, palette.Concrete, palette.RoofRust, palette.WoodPlanks, addInteriorCover: true);
-        BuildSimpleBuilding("House_03", root, new Vector3(-10f, 0f, -9f), 35f, 7.0f, 3.4f, 6.0f, 1.8f, palette.WoodOld, palette.RoofRust, palette.WoodPlanks, addInteriorCover: true);
+        // 3 Houses with open doorways, gabled roofs, stone chimneys & warm amber windows
+        BuildSimpleBuilding("House_01", root, new Vector3(-11f, 0f, 8f), 145f, 7.2f, 3.4f, 6.0f, 1.8f, palette.WoodOld, palette.RoofRust, palette.WoodPlanks, palette, addInteriorCover: true, addChimneyAndWindows: true);
+        BuildSimpleBuilding("House_02", root, new Vector3(11f, 0f, 9f), -145f, 6.8f, 3.4f, 5.8f, 1.8f, palette.Concrete, palette.RoofRust, palette.WoodPlanks, palette, addInteriorCover: true, addChimneyAndWindows: true);
+        BuildSimpleBuilding("House_03", root, new Vector3(-10f, 0f, -9f), 35f, 7.0f, 3.4f, 6.0f, 1.8f, palette.WoodOld, palette.RoofRust, palette.WoodPlanks, palette, addInteriorCover: true, addChimneyAndWindows: true);
 
         // Garage / Barn with wider entrance
-        BuildSimpleBuilding("Garage_Shed", root, new Vector3(11f, 0f, -8.5f), -35f, 8.6f, 3.9f, 6.6f, 3.4f, palette.Concrete, palette.RoofRust, palette.MetalDark, addInteriorCover: true);
+        BuildSimpleBuilding("Garage_Shed", root, new Vector3(11f, 0f, -8.5f), -35f, 8.6f, 3.9f, 6.6f, 3.4f, palette.Concrete, palette.RoofRust, palette.MetalDark, palette, addInteriorCover: true, addChimneyAndWindows: false);
 
         // Central Village Square Well & Crates
         Transform square = CreateEmpty("VillageSquare", root);
@@ -447,7 +515,9 @@ public static class ForestPrototypeBuilder
         Material wallMat,
         Material roofMat,
         Material propMat,
-        bool addInteriorCover)
+        ForestPalette palette,
+        bool addInteriorCover,
+        bool addChimneyAndWindows)
     {
         Transform building = CreateEmpty(name, parent);
         building.localPosition = localPos;
@@ -475,8 +545,66 @@ public static class ForestPrototypeBuilder
         float headerHeight = Mathf.Max(0.3f, height - doorHeight);
         CreateStaticCube("Wall_Front_Header", building, new Vector3(0f, doorHeight + headerHeight * 0.5f, halfD), new Vector3(doorWidth, headerHeight, wallThick), wallMat);
 
-        // Roof slab
-        CreateStaticCube("Roof", building, new Vector3(0f, height + 0.14f, 0f), new Vector3(width + 0.6f, 0.28f, depth + 0.6f), roofMat);
+        // Sloped Gabled Roof with overhanging eaves
+        Transform roofGroup = CreateEmpty("GabledRoof", building);
+        float roofDepth = depth + 1.3f; // overhanging eaves front & back
+        float slopeWidth = halfW * 1.24f + 0.55f;
+        float roofPitchDeg = 24f;
+        float peakRise = Mathf.Tan(roofPitchDeg * Mathf.Deg2Rad) * halfW;
+
+        GameObject leftSlope = CreatePrimitive(PrimitiveType.Cube, "RoofSlope_Left", roofGroup,
+            new Vector3(-halfW * 0.55f, height + peakRise * 0.48f, 0f),
+            new Vector3(slopeWidth, 0.22f, roofDepth), roofMat, keepCollider: true);
+        leftSlope.transform.localRotation = Quaternion.Euler(0f, 0f, roofPitchDeg);
+        leftSlope.isStatic = true;
+
+        GameObject rightSlope = CreatePrimitive(PrimitiveType.Cube, "RoofSlope_Right", roofGroup,
+            new Vector3(halfW * 0.55f, height + peakRise * 0.48f, 0f),
+            new Vector3(slopeWidth, 0.22f, roofDepth), roofMat, keepCollider: true);
+        rightSlope.transform.localRotation = Quaternion.Euler(0f, 0f, -roofPitchDeg);
+        rightSlope.isStatic = true;
+
+        CreatePrimitive(PrimitiveType.Cube, "RoofRidge", roofGroup,
+            new Vector3(0f, height + peakRise + 0.08f, 0f),
+            new Vector3(0.26f, 0.24f, roofDepth + 0.1f), palette.MetalDark, keepCollider: false).isStatic = true;
+
+        // Stepped triangular gable end fillers (Front +Z and Back -Z)
+        for (int step = 0; step < 3; step++)
+        {
+            float frac = (step + 0.5f) / 3f;
+            float stepW = Mathf.Max(0.8f, width * (1f - frac * 0.85f));
+            float stepH = peakRise / 3f + 0.06f;
+            float stepY = height + frac * peakRise;
+            CreatePrimitive(PrimitiveType.Cube, $"Gable_Front_{step}", roofGroup, new Vector3(0f, stepY, halfD), new Vector3(stepW, stepH, wallThick), wallMat, false).isStatic = true;
+            CreatePrimitive(PrimitiveType.Cube, $"Gable_Back_{step}", roofGroup, new Vector3(0f, stepY, -halfD), new Vector3(stepW, stepH, wallThick), wallMat, false).isStatic = true;
+        }
+
+        // Doorway overhang eave
+        GameObject awning = CreatePrimitive(PrimitiveType.Cube, "DoorAwning", roofGroup,
+            new Vector3(0f, doorHeight + 0.35f, halfD + 0.55f),
+            new Vector3(doorWidth + 0.9f, 0.14f, 1.2f), roofMat, keepCollider: false);
+        awning.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
+        awning.isStatic = true;
+
+        if (addChimneyAndWindows)
+        {
+            // Stone Chimney rising through roof slope
+            Transform chimney = CreateEmpty("StoneChimney", building);
+            float chX = halfW * 0.55f;
+            float chZ = -halfD * 0.55f;
+            CreatePrimitive(PrimitiveType.Cube, "Chimney_Shaft", chimney, new Vector3(chX, height + peakRise * 0.65f, chZ), new Vector3(0.85f, 2.2f, 0.85f), palette.MossyRock, false).isStatic = true;
+            CreatePrimitive(PrimitiveType.Cube, "Chimney_Cap", chimney, new Vector3(chX, height + peakRise * 0.65f + 1.15f, chZ), new Vector3(1.04f, 0.16f, 1.04f), palette.MetalDark, false).isStatic = true;
+
+            // Small framed windows with warm amber emission (#FF9B3D) reacting to BaseGenerator
+            Transform windowsRoot = CreateEmpty("AmberWindows", building);
+            CreateForestAmberWindow("Window_Left", windowsRoot, new Vector3(-halfW - 0.14f, 1.85f, 0.2f), 90f, palette, addPointLight: true);
+            CreateForestAmberWindow("Window_Right", windowsRoot, new Vector3(halfW + 0.14f, 1.85f, 0.2f), -90f, palette, addPointLight: false);
+            if (sideWidth >= 1.6f)
+            {
+                CreateForestAmberWindow("Window_Front_L", windowsRoot, new Vector3(-sideOffsetX, 1.85f, halfD + 0.14f), 180f, palette, addPointLight: false);
+                CreateForestAmberWindow("Window_Front_R", windowsRoot, new Vector3(sideOffsetX, 1.85f, halfD + 0.14f), 180f, palette, addPointLight: false);
+            }
+        }
 
         if (addInteriorCover)
         {
@@ -485,6 +613,53 @@ public static class ForestPrototypeBuilder
             CreateStaticCube("Interior_Table", building, new Vector3(halfW * 0.42f, 0.45f, -halfD * 0.55f), new Vector3(1.6f, 0.9f, 0.9f), propMat);
             CreateStaticCube("Interior_Crate", building, new Vector3(-halfW * 0.65f, 0.45f, -halfD * 0.62f), new Vector3(0.9f, 0.9f, 0.9f), propMat);
         }
+    }
+
+    private static void CreateForestAmberWindow(
+        string name,
+        Transform parent,
+        Vector3 localPos,
+        float yRot,
+        ForestPalette palette,
+        bool addPointLight)
+    {
+        Transform winRoot = CreateEmpty(name, parent);
+        winRoot.localPosition = localPos;
+        winRoot.localRotation = Quaternion.Euler(0f, yRot, 0f);
+
+        CreatePrimitive(PrimitiveType.Cube, "Frame_Top", winRoot, new Vector3(0f, 0.42f, 0f), new Vector3(0.96f, 0.08f, 0.12f), palette.MetalDark, false).isStatic = true;
+        CreatePrimitive(PrimitiveType.Cube, "Frame_Bottom", winRoot, new Vector3(0f, -0.42f, 0f), new Vector3(1.04f, 0.10f, 0.16f), palette.MetalDark, false).isStatic = true;
+        CreatePrimitive(PrimitiveType.Cube, "Frame_Left", winRoot, new Vector3(-0.44f, 0f, 0f), new Vector3(0.08f, 0.78f, 0.12f), palette.MetalDark, false).isStatic = true;
+        CreatePrimitive(PrimitiveType.Cube, "Frame_Right", winRoot, new Vector3(0.44f, 0f, 0f), new Vector3(0.08f, 0.78f, 0.12f), palette.MetalDark, false).isStatic = true;
+        CreatePrimitive(PrimitiveType.Cube, "Mullion_V", winRoot, new Vector3(0f, 0f, -0.02f), new Vector3(0.05f, 0.76f, 0.05f), palette.MetalDark, false).isStatic = true;
+        CreatePrimitive(PrimitiveType.Cube, "Mullion_H", winRoot, new Vector3(0f, 0f, -0.02f), new Vector3(0.84f, 0.05f, 0.05f), palette.MetalDark, false).isStatic = true;
+
+        GameObject glass = CreatePrimitive(PrimitiveType.Cube, "GlassPane", winRoot, new Vector3(0f, 0f, 0.01f), new Vector3(0.82f, 0.76f, 0.04f), palette.WindowAmberDim, false);
+        PoweredWindow pw = glass.AddComponent<PoweredWindow>();
+
+        Light glow = null;
+        if (addPointLight)
+        {
+            GameObject lightObj = new GameObject("WindowAmberGlow");
+            lightObj.transform.SetParent(winRoot, false);
+            lightObj.transform.localPosition = new Vector3(0f, 0f, -0.55f);
+            glow = lightObj.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.range = 8.5f;
+            glow.intensity = 2.6f;
+            glow.color = new Color(1.0f, 0.608f, 0.239f); // #FF9B3D
+            glow.shadows = LightShadows.None;
+        }
+
+        SerializedObject so = new SerializedObject(pw);
+        so.FindProperty("targetRenderer").objectReferenceValue = glass.GetComponent<Renderer>();
+        so.FindProperty("litMaterial").objectReferenceValue = palette.WindowAmberLit;
+        so.FindProperty("dimEmberMaterial").objectReferenceValue = palette.WindowAmberDim;
+        so.FindProperty("unlitMaterial").objectReferenceValue = palette.WindowUnlit;
+        so.FindProperty("optionalWindowLight").objectReferenceValue = glow;
+        so.FindProperty("keepDimEmberWhenUnpowered").boolValue = true; // Dim eerie ember glow until generator powers full #FF9B3D brightness
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(pw);
     }
 
     private static void BuildRangerStation(
@@ -545,12 +720,13 @@ public static class ForestPrototypeBuilder
         // Storage crates beneath watchtower
         CreateStaticCube("Tower_SupplyCrate", tower, new Vector3(-0.8f, 0.45f, 0.8f), new Vector3(1.1f, 0.9f, 1.1f), palette.LootCrate);
 
-        // Ranger Cabin beside Watchtower
-        BuildSimpleBuilding("RangerCabin", root, new Vector3(6.2f, 0f, -2.5f), 180f, 7.0f, 3.4f, 5.6f, 1.8f, palette.WoodOld, palette.RoofRust, palette.WoodPlanks, addInteriorCover: true);
+        // Ranger Cabin beside Watchtower (gabled roof, stone chimney & warm amber windows)
+        BuildSimpleBuilding("RangerCabin", root, new Vector3(6.2f, 0f, -2.5f), 180f, 7.0f, 3.4f, 5.6f, 1.8f, palette.WoodOld, palette.RoofRust, palette.WoodPlanks, palette, addInteriorCover: true, addChimneyAndWindows: true);
 
-        // Landmark Beacon / Spotlight on Cabin & Watchtower
+        // Landmark Beacon / Spotlight on Cabin & Watchtower (#FF9B3D warm amber)
+        Color warmAmber = new Color(1.0f, 0.608f, 0.239f);
         Transform beacon = CreateEmpty("RangerBeacon", root);
-        beacon.localPosition = new Vector3(6.2f, 3.65f, -5.0f);
+        beacon.localPosition = new Vector3(6.2f, 4.35f, -5.0f);
         CreateStaticCube("Beacon_Pole", beacon, new Vector3(0f, 0.8f, 0f), new Vector3(0.16f, 1.6f, 0.16f), palette.MetalDark);
         CreatePrimitive(PrimitiveType.Cube, "Beacon_LampHead", beacon, new Vector3(0f, 1.7f, -0.15f), new Vector3(0.55f, 0.35f, 0.35f), palette.BeaconLight, keepCollider: false).isStatic = true;
 
@@ -560,30 +736,30 @@ public static class ForestPrototypeBuilder
         spotObj.transform.localRotation = Quaternion.Euler(22f, 160f, 0f);
         Light spotLight = spotObj.AddComponent<Light>();
         spotLight.type = LightType.Spot;
-        spotLight.range = 55f;
-        spotLight.spotAngle = 58f;
-        spotLight.intensity = 20f;
-        spotLight.color = new Color(1f, 0.88f, 0.62f);
+        spotLight.range = 60f;
+        spotLight.spotAngle = 56f;
+        spotLight.intensity = 26f;
+        spotLight.color = warmAmber;
 
         GameObject pointObj = new GameObject("Ranger_BeaconGlow");
         pointObj.transform.SetParent(beacon, false);
         pointObj.transform.localPosition = new Vector3(0f, 1.8f, -0.3f);
         Light beaconPoint = pointObj.AddComponent<Light>();
         beaconPoint.type = LightType.Point;
-        beaconPoint.range = 28f;
-        beaconPoint.intensity = 7f;
-        beaconPoint.color = new Color(1f, 0.84f, 0.52f);
+        beaconPoint.range = 32f;
+        beaconPoint.intensity = 9f;
+        beaconPoint.color = warmAmber;
 
-        // Tower top landmark lamp
-        CreatePrimitive(PrimitiveType.Sphere, "Tower_BeaconBulb", tower, new Vector3(0f, deckY + 3.6f, 0f), new Vector3(0.45f, 0.45f, 0.45f), palette.BeaconLight, keepCollider: false).isStatic = true;
+        // Tower top landmark lamp (#FF9B3D warm amber beacon visible through dark-blue fog)
+        CreatePrimitive(PrimitiveType.Sphere, "Tower_BeaconBulb", tower, new Vector3(0f, deckY + 3.6f, 0f), new Vector3(0.48f, 0.48f, 0.48f), palette.BeaconLight, keepCollider: false).isStatic = true;
         GameObject towerGlow = new GameObject("Tower_BeaconLight");
         towerGlow.transform.SetParent(tower, false);
         towerGlow.transform.localPosition = new Vector3(0f, deckY + 3.9f, 0f);
         Light towerLight = towerGlow.AddComponent<Light>();
         towerLight.type = LightType.Point;
-        towerLight.range = 24f;
-        towerLight.intensity = 6f;
-        towerLight.color = new Color(1f, 0.78f, 0.42f);
+        towerLight.range = 30f;
+        towerLight.intensity = 8.5f;
+        towerLight.color = warmAmber;
 
         // 2 Fuel Spawn Points
         fuelSpawns.Add(CreateFuelSpawnPoint("FuelSpawn_Ranger_01", root, new Vector3(6.5f, 0f, -2.0f), 40f, "RangerStation"));
@@ -818,15 +994,16 @@ public static class ForestPrototypeBuilder
         ForestPalette palette,
         List<TrailSegment> trails,
         List<ExclusionCircle> locationExclusions,
-        out int treesCreated,
-        out int rocksCreated)
+        out List<Vector2> placedTrees,
+        out List<Vector2> placedRocks,
+        out Transform envRoot)
     {
-        Transform envRoot = CreateEmpty("Environment", parent);
+        envRoot = CreateEmpty("Environment", parent);
         Transform treesRoot = CreateEmpty("Trees", envRoot);
         Transform rocksRoot = CreateEmpty("Rocks", envRoot);
 
         System.Random rng = new System.Random(133742);
-        List<Vector2> placedTrees = new List<Vector2>(TargetTreeCount);
+        placedTrees = new List<Vector2>(TargetTreeCount);
 
         const float spawnLimit = HalfMapSize - 5f;
         int maxTreeAttempts = TargetTreeCount * 16;
@@ -844,31 +1021,468 @@ public static class ForestPrototypeBuilder
                 continue;
 
             placedTrees.Add(candidate);
-            CreateTree($"Tree_{placedTrees.Count:000}", treesRoot, candidate, rng, palette);
+            bool nearTrail = IsNearAnyTrail(candidate, trails, 16f);
+            bool isBirch = nearTrail ? (rng.NextDouble() < 0.62) : (rng.NextDouble() < 0.34);
+            CreateTree(isBirch ? $"Birch_{placedTrees.Count:000}" : $"Spruce_{placedTrees.Count:000}", treesRoot, candidate, rng, palette, isBirch);
         }
 
-        treesCreated = placedTrees.Count;
+        placedRocks = new List<Vector2>(TargetRockCount);
+        int maxRockAttempts = TargetRockCount * 16;
 
-        List<Vector2> placedRocks = new List<Vector2>(TargetRockCount);
-        int maxRockAttempts = TargetRockCount * 14;
+        // First ~40% mossy rock clusters beside trails & approaches to locations
+        int trailRockTarget = Mathf.RoundToInt(TargetRockCount * 0.42f);
+        for (int attempt = 0; attempt < trailRockTarget * 22 && placedRocks.Count < trailRockTarget && trails.Count > 0; attempt++)
+        {
+            TrailSegment seg = trails[rng.Next(trails.Count)];
+            float t = NextRange(rng, 0.08f, 0.92f);
+            Vector2 along = Vector2.Lerp(seg.A, seg.B, t);
+            Vector2 dir = (seg.B - seg.A).normalized;
+            Vector2 perp = new Vector2(-dir.y, dir.x);
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float offset = seg.HalfWidth + NextRange(rng, 1.8f, 4.6f);
+            Vector2 candidate = along + perp * (side * offset);
 
+            if (Mathf.Abs(candidate.x) > spawnLimit || Mathf.Abs(candidate.y) > spawnLimit)
+                continue;
+            if (!IsValidPlacement(candidate, BaseExclusionRadius, 1.5f, trails, locationExclusions))
+                continue;
+            if (IsTooCloseToExisting(candidate, placedTrees, 2.2f) || IsTooCloseToExisting(candidate, placedRocks, 4.2f))
+                continue;
+
+            placedRocks.Add(candidate);
+            CreateRockCluster($"MossyRockCluster_{placedRocks.Count:00}", rocksRoot, candidate, rng, palette.MossyRock);
+        }
+
+        // Remaining mossy rock clusters scattered across forest floor
         for (int attempt = 0; attempt < maxRockAttempts && placedRocks.Count < TargetRockCount; attempt++)
         {
             float x = NextRange(rng, -spawnLimit, spawnLimit);
             float z = NextRange(rng, -spawnLimit, spawnLimit);
             Vector2 candidate = new Vector2(x, z);
 
-            if (!IsValidPlacement(candidate, BaseExclusionRadius, 1.5f, trails, locationExclusions))
+            if (!IsValidPlacement(candidate, BaseExclusionRadius, 1.6f, trails, locationExclusions))
                 continue;
 
-            if (IsTooCloseToExisting(candidate, placedTrees, 2.2f) || IsTooCloseToExisting(candidate, placedRocks, 3.5f))
+            if (IsTooCloseToExisting(candidate, placedTrees, 2.2f) || IsTooCloseToExisting(candidate, placedRocks, 3.8f))
                 continue;
 
             placedRocks.Add(candidate);
-            CreateRock($"Rock_{placedRocks.Count:00}", rocksRoot, candidate, rng, palette.Rock);
+            CreateRockCluster($"MossyRockCluster_{placedRocks.Count:00}", rocksRoot, candidate, rng, palette.MossyRock);
+        }
+    }
+
+    private static void BuildFernsAndDebris(
+        Transform envRoot,
+        ForestPalette palette,
+        List<TrailSegment> trails,
+        List<ExclusionCircle> locationExclusions,
+        List<Vector2> placedTrees,
+        List<Vector2> placedRocks,
+        out int fernsCreated,
+        out int debrisCreated)
+    {
+        Transform fernsRoot = CreateEmpty("Ferns", envRoot);
+        Transform debrisRoot = CreateEmpty("ForestDebris", envRoot);
+        System.Random rng = new System.Random(515253);
+        const float spawnLimit = HalfMapSize - 8f;
+
+        // 1. Low fern bushes (non-colliding so NavMeshAgent paths remain 100% unobstructed)
+        const int targetFerns = 95;
+        List<Vector2> placedFerns = new List<Vector2>(targetFerns);
+
+        // ~55% near trails & mossy rocks
+        int trailFernTarget = 52;
+        for (int attempt = 0; attempt < trailFernTarget * 24 && placedFerns.Count < trailFernTarget && trails.Count > 0; attempt++)
+        {
+            TrailSegment seg = trails[rng.Next(trails.Count)];
+            float t = NextRange(rng, 0.05f, 0.95f);
+            Vector2 along = Vector2.Lerp(seg.A, seg.B, t);
+            Vector2 dir = (seg.B - seg.A).normalized;
+            Vector2 perp = new Vector2(-dir.y, dir.x);
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float offset = seg.HalfWidth + NextRange(rng, 0.9f, 5.2f);
+            Vector2 candidate = along + perp * (side * offset);
+
+            if (Mathf.Abs(candidate.x) > spawnLimit || Mathf.Abs(candidate.y) > spawnLimit)
+                continue;
+            if (!IsValidPlacement(candidate, BaseExclusionRadius - 2f, 0.6f, trails, locationExclusions))
+                continue;
+            if (IsTooCloseToExisting(candidate, placedFerns, 3.0f))
+                continue;
+
+            placedFerns.Add(candidate);
+            CreateFernBush($"Fern_{placedFerns.Count:000}", fernsRoot, candidate, rng, palette.FernGreen);
         }
 
-        rocksCreated = placedRocks.Count;
+        // Remaining ferns near trees & forest floor
+        for (int attempt = 0; attempt < targetFerns * 18 && placedFerns.Count < targetFerns; attempt++)
+        {
+            Vector2 candidate;
+            if (placedTrees.Count > 0 && rng.NextDouble() < 0.65)
+            {
+                Vector2 tree = placedTrees[rng.Next(placedTrees.Count)];
+                float ang = NextRange(rng, 0f, Mathf.PI * 2f);
+                candidate = tree + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * NextRange(rng, 1.0f, 3.0f);
+            }
+            else
+            {
+                candidate = new Vector2(NextRange(rng, -spawnLimit, spawnLimit), NextRange(rng, -spawnLimit, spawnLimit));
+            }
+
+            if (Mathf.Abs(candidate.x) > spawnLimit || Mathf.Abs(candidate.y) > spawnLimit)
+                continue;
+            if (!IsValidPlacement(candidate, BaseExclusionRadius, 0.8f, trails, locationExclusions))
+                continue;
+            if (IsTooCloseToExisting(candidate, placedFerns, 3.2f))
+                continue;
+
+            placedFerns.Add(candidate);
+            CreateFernBush($"Fern_{placedFerns.Count:000}", fernsRoot, candidate, rng, palette.FernGreen);
+        }
+
+        fernsCreated = placedFerns.Count;
+
+        // 2. Atmospheric debris: tilted wooden fences & old wooden carts along trails & location approaches
+        // Strictly kept outside trail width (+2.2m padding) and location building exclusions so NavMeshAgent is never blocked.
+        const int targetDebris = 24;
+        List<Vector2> placedDebris = new List<Vector2>(targetDebris);
+
+        for (int attempt = 0; attempt < targetDebris * 35 && placedDebris.Count < targetDebris && trails.Count > 0; attempt++)
+        {
+            TrailSegment seg = trails[rng.Next(trails.Count)];
+            float t = NextRange(rng, 0.12f, 0.88f);
+            Vector2 along = Vector2.Lerp(seg.A, seg.B, t);
+            Vector2 dir = (seg.B - seg.A).normalized;
+            Vector2 perp = new Vector2(-dir.y, dir.x);
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float offset = seg.HalfWidth + NextRange(rng, 2.4f, 5.2f);
+            Vector2 candidate = along + perp * (side * offset);
+
+            if (Mathf.Abs(candidate.x) > spawnLimit || Mathf.Abs(candidate.y) > spawnLimit)
+                continue;
+            if (!IsValidPlacement(candidate, BaseExclusionRadius + 2f, 2.2f, trails, locationExclusions))
+                continue;
+            if (IsTooCloseToExisting(candidate, placedTrees, 2.8f) ||
+                IsTooCloseToExisting(candidate, placedRocks, 2.8f) ||
+                IsTooCloseToExisting(candidate, placedDebris, 11.0f))
+                continue;
+
+            placedDebris.Add(candidate);
+            float alignYaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg + NextRange(rng, -22f, 22f);
+
+            if (placedDebris.Count % 3 == 0)
+                CreateOldWoodenCart($"OldCart_{placedDebris.Count:00}", debrisRoot, candidate, alignYaw, rng, palette);
+            else
+                CreateTiltedWoodenFence($"TiltedFence_{placedDebris.Count:00}", debrisRoot, candidate, alignYaw, rng, palette);
+        }
+
+        debrisCreated = placedDebris.Count;
+    }
+
+    private static bool IsNearAnyTrail(Vector2 point, List<TrailSegment> trails, float maxDistance)
+    {
+        float maxSq = maxDistance * maxDistance;
+        for (int i = 0; i < trails.Count; i++)
+        {
+            if (DistancePointToSegmentSq(point, trails[i].A, trails[i].B) <= maxSq)
+                return true;
+        }
+        return false;
+    }
+
+    private static void CreateFernBush(string name, Transform parent, Vector2 xz, System.Random rng, Material fernMat)
+    {
+        Transform fernRoot = CreateEmpty(name, parent);
+        fernRoot.localPosition = new Vector3(xz.x, GroundSurfaceY, xz.y);
+        fernRoot.localRotation = Quaternion.Euler(0f, NextRange(rng, 0f, 360f), 0f);
+        float scale = NextRange(rng, 0.75f, 1.35f);
+        fernRoot.localScale = Vector3.one * scale;
+
+        int fronds = 6;
+        for (int i = 0; i < fronds; i++)
+        {
+            float yaw = i * (360f / fronds) + NextRange(rng, -15f, 15f);
+            GameObject blade = CreatePrimitive(
+                PrimitiveType.Cube,
+                $"Frond_{i + 1}",
+                fernRoot,
+                Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0.22f, 0.36f),
+                new Vector3(0.24f, 0.03f, 0.82f),
+                fernMat,
+                keepCollider: false);
+            blade.transform.localRotation = Quaternion.Euler(NextRange(rng, 22f, 36f), yaw, NextRange(rng, -8f, 8f));
+            blade.isStatic = true;
+        }
+    }
+
+    private static void CreateTiltedWoodenFence(string name, Transform parent, Vector2 xz, float yRot, System.Random rng, ForestPalette palette)
+    {
+        Transform fenceRoot = CreateEmpty(name, parent);
+        fenceRoot.localPosition = new Vector3(xz.x, GroundSurfaceY, xz.y);
+        fenceRoot.localRotation = Quaternion.Euler(NextRange(rng, -4f, 4f), yRot, NextRange(rng, -14f, 14f));
+
+        // 2 posts + 2 sagging rails (compact low collider kept off trails so NavMeshAgent easily paths around)
+        CreateStaticCube("Post_A", fenceRoot, new Vector3(0f, 0.55f, -1.2f), new Vector3(0.16f, 1.15f, 0.16f), palette.WoodOld);
+        CreateStaticCube("Post_B", fenceRoot, new Vector3(0f, 0.50f, 1.2f), new Vector3(0.16f, 1.05f, 0.16f), palette.WoodOld);
+
+        GameObject topRail = CreatePrimitive(PrimitiveType.Cube, "Rail_Top", fenceRoot, new Vector3(0f, 0.86f, 0f), new Vector3(0.10f, 0.12f, 2.75f), palette.WoodPlanks, keepCollider: false);
+        topRail.transform.localRotation = Quaternion.Euler(NextRange(rng, -6f, 6f), 0f, 0f);
+        topRail.isStatic = true;
+
+        GameObject botRail = CreatePrimitive(PrimitiveType.Cube, "Rail_Bottom", fenceRoot, new Vector3(0f, 0.44f, 0f), new Vector3(0.10f, 0.12f, 2.65f), palette.WoodOld, keepCollider: false);
+        botRail.transform.localRotation = Quaternion.Euler(NextRange(rng, -5f, 5f), 0f, 0f);
+        botRail.isStatic = true;
+    }
+
+    private static void CreateOldWoodenCart(string name, Transform parent, Vector2 xz, float yRot, System.Random rng, ForestPalette palette)
+    {
+        Transform cartRoot = CreateEmpty(name, parent);
+        cartRoot.localPosition = new Vector3(xz.x, GroundSurfaceY, xz.y);
+        cartRoot.localRotation = Quaternion.Euler(NextRange(rng, -6f, 6f), yRot, NextRange(rng, -10f, 10f));
+
+        // Main cart bed (single box collider)
+        CreateStaticCube("Cart_Bed", cartRoot, new Vector3(0f, 0.52f, 0f), new Vector3(1.25f, 0.18f, 2.1f), palette.WoodOld);
+        CreatePrimitive(PrimitiveType.Cube, "Cart_SideL", cartRoot, new Vector3(-0.60f, 0.82f, 0f), new Vector3(0.08f, 0.46f, 2.08f), palette.WoodPlanks, false).isStatic = true;
+        CreatePrimitive(PrimitiveType.Cube, "Cart_SideR", cartRoot, new Vector3(0.60f, 0.82f, 0f), new Vector3(0.08f, 0.46f, 2.08f), palette.WoodPlanks, false).isStatic = true;
+        CreatePrimitive(PrimitiveType.Cube, "Cart_Front", cartRoot, new Vector3(0f, 0.82f, 1.02f), new Vector3(1.24f, 0.46f, 0.08f), palette.WoodPlanks, false).isStatic = true;
+
+        // Pull shafts resting on the ground
+        CreatePrimitive(PrimitiveType.Cube, "Shaft_L", cartRoot, new Vector3(-0.40f, 0.34f, 1.65f), new Vector3(0.09f, 0.09f, 1.35f), palette.WoodOld, false).isStatic = true;
+        CreatePrimitive(PrimitiveType.Cube, "Shaft_R", cartRoot, new Vector3(0.40f, 0.34f, 1.65f), new Vector3(0.09f, 0.09f, 1.35f), palette.WoodOld, false).isStatic = true;
+
+        // 2 rustic wooden wheels (non-colliding)
+        GameObject wheelL = CreatePrimitive(PrimitiveType.Cylinder, "Wheel_Left", cartRoot, new Vector3(-0.72f, 0.46f, -0.15f), new Vector3(0.88f, 0.08f, 0.88f), palette.RoofRust, false);
+        wheelL.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        wheelL.isStatic = true;
+
+        GameObject wheelR = CreatePrimitive(PrimitiveType.Cylinder, "Wheel_Right", cartRoot, new Vector3(0.72f, 0.46f, -0.15f), new Vector3(0.88f, 0.08f, 0.88f), palette.RoofRust, false);
+        wheelR.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        wheelR.isStatic = true;
+    }
+
+    private static int BuildBerryBushes(
+        Transform envRoot,
+        BerryBush berryBushPrefab,
+        List<TrailSegment> trails,
+        List<ExclusionCircle> locationExclusions,
+        List<Vector2> placedTrees,
+        List<Vector2> placedRocks,
+        out List<Vector2> placedBushes)
+    {
+        placedBushes = new List<Vector2>(TargetBerryBushCount);
+        if (berryBushPrefab == null)
+            return 0;
+
+        Transform bushesRoot = CreateEmpty("BerryBushes", envRoot);
+        System.Random rng = new System.Random(771122);
+        const float spawnLimit = HalfMapSize - 8f;
+
+        // 1. Place ~60% of berry bushes alongside forest trails for easy visibility
+        int trailTarget = Mathf.RoundToInt(TargetBerryBushCount * 0.6f);
+        int trailAttempts = trailTarget * 28;
+        for (int attempt = 0; attempt < trailAttempts && placedBushes.Count < trailTarget && trails.Count > 0; attempt++)
+        {
+            TrailSegment seg = trails[rng.Next(trails.Count)];
+            float t = NextRange(rng, 0.08f, 0.92f);
+            Vector2 along = Vector2.Lerp(seg.A, seg.B, t);
+            Vector2 dir = (seg.B - seg.A).normalized;
+            Vector2 perp = new Vector2(-dir.y, dir.x);
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float offset = seg.HalfWidth + NextRange(rng, 1.35f, 3.6f);
+            Vector2 candidate = along + perp * (side * offset);
+
+            if (Mathf.Abs(candidate.x) > spawnLimit || Mathf.Abs(candidate.y) > spawnLimit)
+                continue;
+
+            if (!IsValidPlacement(candidate, BaseExclusionRadius, 0.85f, trails, locationExclusions))
+                continue;
+
+            if (IsTooCloseToExisting(candidate, placedTrees, 2.0f) ||
+                IsTooCloseToExisting(candidate, placedRocks, 2.0f) ||
+                IsTooCloseToExisting(candidate, placedBushes, 7.5f))
+                continue;
+
+            placedBushes.Add(candidate);
+            SpawnBerryBushInstance(bushesRoot, berryBushPrefab, candidate, placedBushes.Count, rng);
+        }
+
+        // 2. Place remaining berry bushes along forest edges & clearings
+        int clearingAttempts = TargetBerryBushCount * 30;
+        for (int attempt = 0; attempt < clearingAttempts && placedBushes.Count < TargetBerryBushCount; attempt++)
+        {
+            Vector2 candidate = new Vector2(NextRange(rng, -spawnLimit, spawnLimit), NextRange(rng, -spawnLimit, spawnLimit));
+
+            if (!IsValidPlacement(candidate, BaseExclusionRadius, 1.1f, trails, locationExclusions))
+                continue;
+
+            if (IsTooCloseToExisting(candidate, placedTrees, 2.2f) ||
+                IsTooCloseToExisting(candidate, placedRocks, 2.2f) ||
+                IsTooCloseToExisting(candidate, placedBushes, 8.5f))
+                continue;
+
+            placedBushes.Add(candidate);
+            SpawnBerryBushInstance(bushesRoot, berryBushPrefab, candidate, placedBushes.Count, rng);
+        }
+
+        return placedBushes.Count;
+    }
+
+    private static void SpawnBerryBushInstance(
+        Transform parent,
+        BerryBush prefab,
+        Vector2 xz,
+        int index,
+        System.Random rng)
+    {
+        GameObject bushObj = (GameObject)PrefabUtility.InstantiatePrefab(prefab.gameObject, parent);
+        bushObj.name = $"BerryBush_{index:00}";
+        bushObj.transform.position = new Vector3(xz.x, GroundSurfaceY, xz.y);
+        bushObj.transform.rotation = Quaternion.Euler(0f, NextRange(rng, 0f, 360f), 0f);
+        float scale = NextRange(rng, 0.90f, 1.18f);
+        bushObj.transform.localScale = Vector3.one * scale;
+    }
+
+    private static void BuildMushroomSpawnPoints(
+        Transform envRoot,
+        List<TrailSegment> trails,
+        List<ExclusionCircle> locationExclusions,
+        List<Vector2> placedTrees,
+        List<Vector2> placedRocks,
+        List<Vector2> placedBushes,
+        List<MushroomSpawnPoint> allMushroomSpawns)
+    {
+        Transform mushroomsRoot = CreateEmpty("MushroomSpawns", envRoot);
+        System.Random rng = new System.Random(994433);
+        const float spawnLimit = HalfMapSize - 7f;
+        List<Vector2> placedMushroomCoords = new List<Vector2>(TargetForestMushroomCount + TargetSwampMushroomCount);
+
+        // 1. Forest mushrooms near placed trees (26 points)
+        int forestCreated = 0;
+        int forestAttempts = TargetForestMushroomCount * 35;
+        for (int attempt = 0; attempt < forestAttempts && forestCreated < TargetForestMushroomCount && placedTrees.Count > 0; attempt++)
+        {
+            Vector2 treePos = placedTrees[rng.Next(placedTrees.Count)];
+            float angle = NextRange(rng, 0f, Mathf.PI * 2f);
+            float dist = NextRange(rng, 1.45f, 2.95f);
+            Vector2 candidate = treePos + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * dist;
+
+            if (Mathf.Abs(candidate.x) > spawnLimit || Mathf.Abs(candidate.y) > spawnLimit)
+                continue;
+
+            if (!IsValidPlacement(candidate, BaseExclusionRadius, 1.0f, trails, locationExclusions))
+                continue;
+
+            if (IsTooCloseToExisting(candidate, placedTrees, 1.15f) ||
+                IsTooCloseToExisting(candidate, placedRocks, 1.7f) ||
+                IsTooCloseToExisting(candidate, placedBushes, 1.8f) ||
+                IsTooCloseToExisting(candidate, placedMushroomCoords, 6.2f))
+                continue;
+
+            placedMushroomCoords.Add(candidate);
+            forestCreated++;
+            allMushroomSpawns.Add(CreateMushroomSpawnPoint(
+                $"MushroomSpawn_Forest_{forestCreated:00}",
+                mushroomsRoot,
+                new Vector3(candidate.x, GroundSurfaceY, candidate.y),
+                MushroomBiomeType.Forest,
+                "Forest"));
+        }
+
+        // 2. Swamp mushrooms inside and around Location_Swamp (10 points)
+        Vector2 swampCenter = new Vector2(SwampPos.x, SwampPos.z);
+        int swampCreated = 0;
+
+        // First 3 directly in open walkable spots inside the murky swamp basin
+        Vector3[] innerSwampOffsets =
+        {
+            new Vector3(-9.5f, 0.03f, -5.5f),
+            new Vector3(9.8f, 0.03f, -6.2f),
+            new Vector3(2.4f, 0.03f, 8.2f)
+        };
+
+        for (int i = 0; i < innerSwampOffsets.Length && swampCreated < TargetSwampMushroomCount; i++)
+        {
+            Vector3 worldPos = SwampPos + innerSwampOffsets[i];
+            Vector2 xz = new Vector2(worldPos.x, worldPos.z);
+            placedMushroomCoords.Add(xz);
+            swampCreated++;
+            allMushroomSpawns.Add(CreateMushroomSpawnPoint(
+                $"MushroomSpawn_Swamp_{swampCreated:00}",
+                mushroomsRoot,
+                worldPos,
+                MushroomBiomeType.Swamp,
+                "Swamp"));
+        }
+
+        // Remaining swamp mushrooms around the wet outer fringe of Location_Swamp
+        int swampAttempts = TargetSwampMushroomCount * 40;
+        for (int attempt = 0; attempt < swampAttempts && swampCreated < TargetSwampMushroomCount; attempt++)
+        {
+            float angle = NextRange(rng, 0f, Mathf.PI * 2f);
+            float radius = NextRange(rng, 20.5f, 29.5f);
+            Vector2 candidate = swampCenter + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+
+            if (Mathf.Abs(candidate.x) > spawnLimit || Mathf.Abs(candidate.y) > spawnLimit)
+                continue;
+
+            // Keep clear of base, trails, trees, rocks, bushes, and other mushrooms (allow inside swamp outer rim)
+            if (candidate.sqrMagnitude < BaseExclusionRadius * BaseExclusionRadius)
+                continue;
+
+            bool tooCloseToTrail = false;
+            for (int t = 0; t < trails.Count; t++)
+            {
+                float clearance = trails[t].HalfWidth + 1.0f;
+                if (DistancePointToSegmentSq(candidate, trails[t].A, trails[t].B) < clearance * clearance)
+                {
+                    tooCloseToTrail = true;
+                    break;
+                }
+            }
+            if (tooCloseToTrail)
+                continue;
+
+            if (IsTooCloseToExisting(candidate, placedTrees, 1.3f) ||
+                IsTooCloseToExisting(candidate, placedRocks, 1.7f) ||
+                IsTooCloseToExisting(candidate, placedBushes, 1.8f) ||
+                IsTooCloseToExisting(candidate, placedMushroomCoords, 5.2f))
+                continue;
+
+            placedMushroomCoords.Add(candidate);
+            swampCreated++;
+            allMushroomSpawns.Add(CreateMushroomSpawnPoint(
+                $"MushroomSpawn_Swamp_{swampCreated:00}",
+                mushroomsRoot,
+                new Vector3(candidate.x, GroundSurfaceY, candidate.y),
+                MushroomBiomeType.Swamp,
+                "Swamp"));
+        }
+    }
+
+    private static MushroomSpawnPoint CreateMushroomSpawnPoint(
+        string name,
+        Transform parent,
+        Vector3 worldPos,
+        MushroomBiomeType biomeType,
+        string locationTag)
+    {
+        GameObject obj = new GameObject(name);
+        obj.transform.SetParent(parent, false);
+        obj.transform.position = worldPos;
+
+        MushroomSpawnPoint point = obj.AddComponent<MushroomSpawnPoint>();
+        SerializedObject so = new SerializedObject(point);
+        so.FindProperty("biomeType").enumValueIndex = (int)biomeType;
+        so.FindProperty("locationTag").stringValue = locationTag;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(point);
+
+        string iconName = biomeType == MushroomBiomeType.Swamp ? "sv_label_2" : "sv_label_3";
+        Texture2D icon = EditorGUIUtility.IconContent(iconName).image as Texture2D;
+        if (icon != null)
+            EditorGUIUtility.SetIconForObject(obj, icon);
+
+        return point;
     }
 
     private static bool IsValidPlacement(
@@ -923,76 +1537,145 @@ public static class ForestPrototypeBuilder
         return (p - projection).sqrMagnitude;
     }
 
-    private static void CreateTree(string name, Transform parent, Vector2 xz, System.Random rng, ForestPalette palette)
+    private static void CreateTree(string name, Transform parent, Vector2 xz, System.Random rng, ForestPalette palette, bool isBirch)
     {
-        float scale = NextRange(rng, 0.85f, 1.38f);
         float yRot = NextRange(rng, 0f, 360f);
 
         GameObject treeRoot = new GameObject(name);
         treeRoot.transform.SetParent(parent, false);
         treeRoot.transform.localPosition = new Vector3(xz.x, GroundSurfaceY, xz.y);
         treeRoot.transform.localRotation = Quaternion.Euler(0f, yRot, 0f);
-        treeRoot.transform.localScale = Vector3.one * scale;
         treeRoot.isStatic = true;
 
-        float trunkHeight = NextRange(rng, 4.4f, 6.4f);
-        float trunkRadius = NextRange(rng, 0.42f, 0.62f);
+        if (isBirch)
+        {
+            // Tall slender birch: contrasting white spotted bark + sparse warm yellow-olive crown high up
+            float scale = NextRange(rng, 0.90f, 1.28f);
+            treeRoot.transform.localScale = Vector3.one * scale;
+            float trunkHeight = NextRange(rng, 6.8f, 9.4f);
+            float trunkRadius = NextRange(rng, 0.22f, 0.32f);
+            float leanX = NextRange(rng, -3.5f, 3.5f);
+            float leanZ = NextRange(rng, -3.5f, 3.5f);
 
-        // Trunk keeps collider so player can't walk through trees
-        GameObject trunk = CreatePrimitive(
-            PrimitiveType.Cylinder,
-            "Trunk",
-            treeRoot.transform,
-            new Vector3(0f, trunkHeight * 0.5f, 0f),
-            new Vector3(trunkRadius, trunkHeight * 0.5f, trunkRadius),
-            palette.TreeTrunk,
-            keepCollider: true);
-        trunk.isStatic = true;
+            GameObject trunk = CreatePrimitive(
+                PrimitiveType.Cylinder,
+                "BirchTrunk",
+                treeRoot.transform,
+                new Vector3(0f, trunkHeight * 0.5f, 0f),
+                new Vector3(trunkRadius, trunkHeight * 0.5f, trunkRadius),
+                palette.BirchBark,
+                keepCollider: true);
+            trunk.transform.localRotation = Quaternion.Euler(leanX, 0f, leanZ);
+            trunk.isStatic = true;
 
-        // 2 foliage crown layers (no colliders)
-        Material foliageMat = rng.NextDouble() > 0.45 ? palette.TreeFoliageDark : palette.TreeFoliageMid;
+            Transform canopyRoot = CreateEmpty("Canopy_Visual", treeRoot.transform);
+            canopyRoot.localPosition = new Vector3(0f, trunkHeight * 0.72f, 0f);
+            WindSway sway = canopyRoot.gameObject.AddComponent<WindSway>();
+            SerializedObject swaySo = new SerializedObject(sway);
+            swaySo.FindProperty("swayAngleDegrees").floatValue = 3.2f;
+            swaySo.FindProperty("swaySpeed").floatValue = 1.45f;
+            swaySo.ApplyModifiedPropertiesWithoutUndo();
 
-        GameObject lowerCrown = CreatePrimitive(
-            PrimitiveType.Sphere,
-            "Crown_Lower",
-            treeRoot.transform,
-            new Vector3(0f, trunkHeight * 0.82f, 0f),
-            new Vector3(3.1f, 2.7f, 3.1f),
-            foliageMat,
-            keepCollider: false);
-        lowerCrown.isStatic = true;
+            Material mainLeaf = rng.NextDouble() < 0.55 ? palette.BirchFoliageWarm : palette.BirchFoliageOlive;
+            Material accentLeaf = mainLeaf == palette.BirchFoliageWarm ? palette.BirchFoliageOlive : palette.BirchFoliageWarm;
 
-        GameObject upperCrown = CreatePrimitive(
-            PrimitiveType.Sphere,
-            "Crown_Upper",
-            treeRoot.transform,
-            new Vector3(0f, trunkHeight * 0.82f + 1.8f, 0f),
-            new Vector3(2.1f, 2.2f, 2.1f),
-            foliageMat,
-            keepCollider: false);
-        upperCrown.isStatic = true;
+            // Sparse airy high-up birch leaf clusters catching cool overcast top light
+            CreatePrimitive(PrimitiveType.Sphere, "Crown_Top", canopyRoot, new Vector3(0f, 2.35f, 0f), new Vector3(2.4f, 1.85f, 2.4f), mainLeaf, keepCollider: false);
+            CreatePrimitive(PrimitiveType.Sphere, "Crown_SideA", canopyRoot, new Vector3(0.95f, 1.15f, 0.55f), new Vector3(1.85f, 1.45f, 1.75f), accentLeaf, keepCollider: false);
+            CreatePrimitive(PrimitiveType.Sphere, "Crown_SideB", canopyRoot, new Vector3(-0.85f, 1.45f, -0.60f), new Vector3(1.95f, 1.50f, 1.85f), mainLeaf, keepCollider: false);
+            CreatePrimitive(PrimitiveType.Sphere, "Crown_LowerTuft", canopyRoot, new Vector3(-0.35f, 0.35f, 0.85f), new Vector3(1.45f, 1.10f, 1.45f), accentLeaf, keepCollider: false);
+        }
+        else
+        {
+            // Massive tall dark spruce / pine silhouette: dark bark + 4-5 layered dark conifer needle tiers
+            float scale = NextRange(rng, 0.92f, 1.42f);
+            treeRoot.transform.localScale = Vector3.one * scale;
+            float trunkHeight = NextRange(rng, 8.2f, 12.2f);
+            float trunkRadius = NextRange(rng, 0.44f, 0.62f);
+
+            GameObject trunk = CreatePrimitive(
+                PrimitiveType.Cylinder,
+                "SpruceTrunk",
+                treeRoot.transform,
+                new Vector3(0f, trunkHeight * 0.42f, 0f),
+                new Vector3(trunkRadius, trunkHeight * 0.42f, trunkRadius),
+                palette.TreeTrunk,
+                keepCollider: true);
+            trunk.isStatic = true;
+
+            Material foliageMat = rng.NextDouble() > 0.35 ? palette.TreeFoliageDark : palette.TreeFoliageMid;
+            Transform canopyRoot = CreateEmpty("Canopy_Visual", treeRoot.transform);
+            canopyRoot.localPosition = new Vector3(0f, trunkHeight * 0.28f, 0f);
+            WindSway sway = canopyRoot.gameObject.AddComponent<WindSway>();
+            SerializedObject swaySo = new SerializedObject(sway);
+            swaySo.FindProperty("swayAngleDegrees").floatValue = 1.6f;
+            swaySo.FindProperty("swaySpeed").floatValue = 1.05f;
+            swaySo.ApplyModifiedPropertiesWithoutUndo();
+
+            // 5 tapered conifer tiers forming a tall dramatic dark pine silhouette
+            const int tiers = 5;
+            float tierSpan = trunkHeight * 0.78f;
+            for (int t = 0; t < tiers; t++)
+            {
+                float frac = t / (float)(tiers - 1); // 0 bottom -> 1 spire tip
+                float y = frac * tierSpan;
+                float width = Mathf.Lerp(4.4f, 0.85f, frac);
+                float height = Mathf.Lerp(1.65f, 1.45f, frac);
+                CreatePrimitive(
+                    PrimitiveType.Sphere,
+                    $"SpruceTier_{t + 1}",
+                    canopyRoot,
+                    new Vector3(0f, y, 0f),
+                    new Vector3(width, height, width),
+                    foliageMat,
+                    keepCollider: false);
+            }
+        }
     }
 
-    private static void CreateRock(string name, Transform parent, Vector2 xz, System.Random rng, Material rockMat)
+    private static void CreateRockCluster(string name, Transform parent, Vector2 xz, System.Random rng, Material mossyRockMat)
     {
-        float sx = NextRange(rng, 0.9f, 2.3f);
-        float sy = NextRange(rng, 0.55f, 1.35f);
-        float sz = NextRange(rng, 0.9f, 2.1f);
+        Transform cluster = CreateEmpty(name, parent);
+        cluster.localPosition = new Vector3(xz.x, GroundSurfaceY, xz.y);
+        cluster.localRotation = Quaternion.Euler(0f, NextRange(rng, 0f, 360f), 0f);
+        cluster.gameObject.isStatic = true;
 
-        GameObject rock = CreatePrimitive(
+        // Main boulder (with collider)
+        float sx = NextRange(rng, 1.05f, 2.25f);
+        float sy = NextRange(rng, 0.60f, 1.35f);
+        float sz = NextRange(rng, 0.95f, 2.05f);
+        GameObject mainRock = CreatePrimitive(
             PrimitiveType.Sphere,
-            name,
-            parent,
-            new Vector3(xz.x, GroundSurfaceY + sy * 0.32f, xz.y),
+            "Boulder_Main",
+            cluster,
+            new Vector3(0f, sy * 0.30f, 0f),
             new Vector3(sx, sy, sz),
-            rockMat,
+            mossyRockMat,
             keepCollider: true);
+        mainRock.transform.localRotation = Quaternion.Euler(NextRange(rng, -12f, 12f), NextRange(rng, 0f, 360f), NextRange(rng, -12f, 12f));
+        mainRock.isStatic = true;
 
-        rock.transform.localRotation = Quaternion.Euler(
-            NextRange(rng, -15f, 15f),
-            NextRange(rng, 0f, 360f),
-            NextRange(rng, -15f, 15f));
-        rock.isStatic = true;
+        // 1-2 smaller companion mossy stones (non-colliding for smoother player & NavMesh movement)
+        int extraStones = rng.Next(1, 3);
+        for (int i = 0; i < extraStones; i++)
+        {
+            float ang = NextRange(rng, 0f, Mathf.PI * 2f);
+            float dist = sx * NextRange(rng, 0.35f, 0.58f);
+            float esx = sx * NextRange(rng, 0.38f, 0.62f);
+            float esy = sy * NextRange(rng, 0.35f, 0.58f);
+            float esz = sz * NextRange(rng, 0.38f, 0.62f);
+
+            GameObject sub = CreatePrimitive(
+                PrimitiveType.Sphere,
+                $"Stone_{i + 1}",
+                cluster,
+                new Vector3(Mathf.Cos(ang) * dist, esy * 0.28f, Mathf.Sin(ang) * dist),
+                new Vector3(esx, esy, esz),
+                mossyRockMat,
+                keepCollider: false);
+            sub.transform.localRotation = Quaternion.Euler(NextRange(rng, -18f, 18f), NextRange(rng, 0f, 360f), NextRange(rng, -18f, 18f));
+            sub.isStatic = true;
+        }
     }
 
     private static float NextRange(System.Random rng, float min, float max)
@@ -1031,33 +1714,23 @@ public static class ForestPrototypeBuilder
 
     private static FuelCanister EnsureFuelCanisterPrefab(ForestPalette palette)
     {
-        FuelCanister existing = AssetDatabase.LoadAssetAtPath<FuelCanister>(FuelCanisterPrefabPath);
-        if (existing != null)
-            return existing;
-
         EnsureFolderExists(PrefabsFolder);
 
-        // Build FuelCanister prefab with BoxCollider and FuelCanister script on the SAME root GameObject
-        GameObject tempRoot = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        tempRoot.name = "FuelCanister";
-        tempRoot.transform.localScale = new Vector3(0.36f, 0.55f, 0.22f);
+        FuelCanister existing = AssetDatabase.LoadAssetAtPath<FuelCanister>(FuelCanisterPrefabPath);
+        if (existing != null && existing.transform.Find("Visual") != null && existing.GetComponent<NetworkIdentity>() != null)
+            return existing;
 
-        Renderer bodyRenderer = tempRoot.GetComponent<Renderer>();
-        if (bodyRenderer != null)
-            bodyRenderer.sharedMaterial = palette.CanisterRed;
+        // Build FuelCanister prefab: Root keeps BoxCollider + FuelCanister + NetworkIdentity; Visual holds mesh geometry
+        GameObject tempRoot = new GameObject("FuelCanister");
+        BoxCollider box = tempRoot.AddComponent<BoxCollider>();
+        box.center = Vector3.zero;
+        box.size = new Vector3(0.36f, 0.55f, 0.22f);
 
-        // Decorative cap child without collider
-        GameObject cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        cap.name = "Cap";
-        cap.transform.SetParent(tempRoot.transform, false);
-        cap.transform.localPosition = new Vector3(0.22f, 0.56f, 0f);
-        cap.transform.localScale = new Vector3(0.24f, 0.1f, 0.36f);
-        Collider capCollider = cap.GetComponent<Collider>();
-        if (capCollider != null)
-            Object.DestroyImmediate(capCollider);
-        Renderer capRenderer = cap.GetComponent<Renderer>();
-        if (capRenderer != null)
-            capRenderer.sharedMaterial = palette.MetalDark;
+        tempRoot.AddComponent<NetworkIdentity>();
+
+        Transform visual = CreateEmpty("Visual", tempRoot.transform);
+        CreatePrimitive(PrimitiveType.Cube, "Body", visual, Vector3.zero, new Vector3(0.36f, 0.55f, 0.22f), palette.CanisterRed, keepCollider: false);
+        CreatePrimitive(PrimitiveType.Cylinder, "Cap", visual, new Vector3(0.08f, 0.30f, 0f), new Vector3(0.09f, 0.055f, 0.08f), palette.MetalDark, keepCollider: false);
 
         FuelCanister canister = tempRoot.AddComponent<FuelCanister>();
         SerializedObject so = new SerializedObject(canister);
@@ -1209,13 +1882,277 @@ public static class ForestPrototypeBuilder
         return savedPrefab != null ? savedPrefab.GetComponent<LootItem>() : null;
     }
 
+    public static void EnsureNaturalResourcePrefabs()
+    {
+        EnsureNaturalResourcePrefabs(out _, out _, out _, out _);
+    }
+
+    public static void EnsureNaturalResourcePrefabs(
+        out LootItem forestMushroom,
+        out LootItem swampMushroom,
+        out LootItem berryCluster,
+        out BerryBush berryBush)
+    {
+        EnsureFolderExists("Assets/Materials");
+        EnsureFolderExists(MaterialsFolder);
+        EnsureFolderExists(PrefabsFolder);
+        EnsureFolderExists(LootPrefabsFolder);
+
+        forestMushroom = EnsureMushroomPrefab(
+            ForestMushroomPrefabPath,
+            "ForestMushroom",
+            "Лісовий гриб",
+            "forest_mushroom",
+            20,
+            LootRarity.Common,
+            new Color(0.88f, 0.82f, 0.72f),
+            new Color(0.56f, 0.30f, 0.14f),
+            capEmission: null);
+
+        swampMushroom = EnsureMushroomPrefab(
+            SwampMushroomPrefabPath,
+            "SwampMushroom",
+            "Болотний гриб",
+            "swamp_mushroom",
+            50,
+            LootRarity.Rare,
+            new Color(0.68f, 0.86f, 0.82f),
+            new Color(0.16f, 0.86f, 0.78f),
+            capEmission: new Color(0.10f, 0.65f, 0.60f));
+
+        berryCluster = EnsureBerryClusterPrefab();
+        berryBush = EnsureBerryBushPrefab(berryCluster);
+
+        AssetDatabase.SaveAssets();
+    }
+
+    private static LootItem EnsureMushroomPrefab(
+        string prefabPath,
+        string prefabName,
+        string displayName,
+        string typeId,
+        int value,
+        LootRarity rarity,
+        Color stemColor,
+        Color capColor,
+        Color? capEmission)
+    {
+        LootItem existing = AssetDatabase.LoadAssetAtPath<LootItem>(prefabPath);
+        if (existing != null && existing.transform.Find("Visual") != null && existing.GetComponent<NetworkIdentity>() != null)
+        {
+            GameObject contents = PrefabUtility.LoadPrefabContents(prefabPath);
+            try
+            {
+                LootItem loot = contents.GetComponent<LootItem>();
+                ConfigureStackableLootItem(loot, displayName, typeId, value, 20, rarity);
+                PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
+
+            return AssetDatabase.LoadAssetAtPath<LootItem>(prefabPath);
+        }
+
+        Material stemMat = GetOrCreateMaterial($"Mat_{prefabName}_Stem", stemColor, smoothness: 0.15f);
+        Material capMat = GetOrCreateMaterial($"Mat_{prefabName}_Cap", capColor, capEmission, smoothness: 0.35f);
+
+        // Root GameObject holds SphereCollider, LootItem, and NetworkIdentity; geometry lives under Visual
+        GameObject root = new GameObject(prefabName);
+        SphereCollider rootCol = root.AddComponent<SphereCollider>();
+        rootCol.center = new Vector3(0f, 0.16f, 0f);
+        rootCol.radius = 0.24f;
+
+        root.AddComponent<NetworkIdentity>();
+        LootItem lootComp = root.AddComponent<LootItem>();
+        ConfigureStackableLootItem(lootComp, displayName, typeId, value, 20, rarity);
+
+        // Visual container (safe to swap with any 3D mesh without breaking Mirror/Collider)
+        Transform visual = CreateEmpty("Visual", root.transform);
+        CreatePrimitive(PrimitiveType.Cylinder, "Stem", visual, new Vector3(0f, 0.11f, 0f), new Vector3(0.10f, 0.11f, 0.10f), stemMat, keepCollider: false);
+        CreatePrimitive(PrimitiveType.Sphere, "Cap", visual, new Vector3(0f, 0.23f, 0f), new Vector3(0.32f, 0.14f, 0.32f), capMat, keepCollider: false);
+
+        GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        Object.DestroyImmediate(root);
+        return saved != null ? saved.GetComponent<LootItem>() : null;
+    }
+
+    private static LootItem EnsureBerryClusterPrefab()
+    {
+        LootItem existing = AssetDatabase.LoadAssetAtPath<LootItem>(BerryClusterPrefabPath);
+        if (existing != null && existing.transform.Find("Visual") != null && existing.GetComponent<NetworkIdentity>() != null)
+        {
+            GameObject contents = PrefabUtility.LoadPrefabContents(BerryClusterPrefabPath);
+            try
+            {
+                LootItem loot = contents.GetComponent<LootItem>();
+                ConfigureStackableLootItem(loot, "Лісові ягоди", "berry_cluster", 25, 20, LootRarity.Common);
+                PrefabUtility.SaveAsPrefabAsset(contents, BerryClusterPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
+
+            return AssetDatabase.LoadAssetAtPath<LootItem>(BerryClusterPrefabPath);
+        }
+
+        Material berryMat = GetOrCreateMaterial("Mat_BerryRed", new Color(0.86f, 0.10f, 0.16f), new Color(0.18f, 0.02f, 0.03f), smoothness: 0.55f);
+        Material leafMat = GetOrCreateMaterial("Mat_BerryBushLeaf", new Color(0.14f, 0.38f, 0.16f), smoothness: 0.15f);
+
+        GameObject root = new GameObject("BerryCluster");
+        SphereCollider rootCol = root.AddComponent<SphereCollider>();
+        rootCol.center = new Vector3(0f, 0.10f, 0f);
+        rootCol.radius = 0.20f;
+
+        root.AddComponent<NetworkIdentity>();
+        LootItem lootComp = root.AddComponent<LootItem>();
+        ConfigureStackableLootItem(lootComp, "Лісові ягоди", "berry_cluster", 25, 20, LootRarity.Common);
+
+        Transform visual = CreateEmpty("Visual", root.transform);
+        Vector3[] berryOffsets =
+        {
+            new Vector3(0f, 0.08f, 0f),
+            new Vector3(0.08f, 0.07f, 0.05f),
+            new Vector3(-0.08f, 0.07f, 0.04f),
+            new Vector3(0.03f, 0.07f, -0.08f),
+            new Vector3(-0.04f, 0.13f, -0.02f)
+        };
+
+        for (int i = 0; i < berryOffsets.Length; i++)
+            CreatePrimitive(PrimitiveType.Sphere, $"Berry_{i + 1}", visual, berryOffsets[i], Vector3.one * 0.11f, berryMat, keepCollider: false);
+
+        GameObject leaf = CreatePrimitive(PrimitiveType.Cube, "Leaf", visual, new Vector3(0f, 0.16f, 0.06f), new Vector3(0.16f, 0.02f, 0.10f), leafMat, keepCollider: false);
+        leaf.transform.localRotation = Quaternion.Euler(18f, 25f, -12f);
+
+        GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, BerryClusterPrefabPath);
+        Object.DestroyImmediate(root);
+        return saved != null ? saved.GetComponent<LootItem>() : null;
+    }
+
+    private static BerryBush EnsureBerryBushPrefab(LootItem berryClusterPrefab)
+    {
+        BerryBush existing = AssetDatabase.LoadAssetAtPath<BerryBush>(BerryBushPrefabPath);
+        if (existing != null && existing.transform.Find("Visual") != null && existing.GetComponent<NetworkIdentity>() != null)
+        {
+            GameObject contents = PrefabUtility.LoadPrefabContents(BerryBushPrefabPath);
+            try
+            {
+                BerryBush bush = contents.GetComponent<BerryBush>();
+                if (bush != null)
+                {
+                    SerializedObject so = new SerializedObject(bush);
+                    Transform visualTr = contents.transform.Find("Visual/BerriesVisual");
+                    if (visualTr != null)
+                        so.FindProperty("berriesVisual").objectReferenceValue = visualTr.gameObject;
+                    so.FindProperty("berryClusterPrefab").objectReferenceValue = berryClusterPrefab;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                Transform visRoot = contents.transform.Find("Visual");
+                if (visRoot != null && visRoot.GetComponent<WindSway>() == null)
+                    visRoot.gameObject.AddComponent<WindSway>();
+
+                PrefabUtility.SaveAsPrefabAsset(contents, BerryBushPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
+
+            return AssetDatabase.LoadAssetAtPath<BerryBush>(BerryBushPrefabPath);
+        }
+
+        Material bushDarkMat = GetOrCreateMaterial("Mat_BerryBushDark", new Color(0.11f, 0.30f, 0.13f), smoothness: 0.12f);
+        Material bushLightMat = GetOrCreateMaterial("Mat_BerryBushLight", new Color(0.17f, 0.42f, 0.19f), smoothness: 0.15f);
+        Material berryMat = GetOrCreateMaterial("Mat_BerryRed", new Color(0.86f, 0.10f, 0.16f), new Color(0.18f, 0.02f, 0.03f), smoothness: 0.55f);
+
+        // Root holds SphereCollider + BerryBush + NetworkIdentity; Visual holds Foliage + BerriesVisual + WindSway
+        GameObject root = new GameObject("BerryBush");
+        SphereCollider rootCol = root.AddComponent<SphereCollider>();
+        rootCol.center = new Vector3(0f, 0.55f, 0f);
+        rootCol.radius = 0.72f;
+
+        root.AddComponent<NetworkIdentity>();
+        BerryBush bushComp = root.AddComponent<BerryBush>();
+
+        Transform visual = CreateEmpty("Visual", root.transform);
+        WindSway sway = visual.gameObject.AddComponent<WindSway>();
+        SerializedObject swaySo = new SerializedObject(sway);
+        swaySo.FindProperty("swayAngleDegrees").floatValue = 3.2f;
+        swaySo.FindProperty("swaySpeed").floatValue = 1.55f;
+        swaySo.ApplyModifiedPropertiesWithoutUndo();
+
+        // Green bush foliage (children without colliders)
+        Transform foliage = CreateEmpty("FoliageVisual", visual);
+        CreatePrimitive(PrimitiveType.Sphere, "Bush_Main", foliage, new Vector3(0f, 0.52f, 0f), new Vector3(1.35f, 1.05f, 1.35f), bushDarkMat, keepCollider: false);
+        CreatePrimitive(PrimitiveType.Sphere, "Bush_SideA", foliage, new Vector3(0.38f, 0.44f, 0.25f), new Vector3(0.85f, 0.78f, 0.85f), bushLightMat, keepCollider: false);
+        CreatePrimitive(PrimitiveType.Sphere, "Bush_SideB", foliage, new Vector3(-0.36f, 0.46f, -0.22f), new Vector3(0.88f, 0.80f, 0.88f), bushLightMat, keepCollider: false);
+        CreatePrimitive(PrimitiveType.Sphere, "Bush_Top", foliage, new Vector3(0.04f, 0.88f, -0.05f), new Vector3(0.75f, 0.62f, 0.75f), bushLightMat, keepCollider: false);
+
+        // Red berry spheres toggled by SyncVar hook
+        Transform berriesVisual = CreateEmpty("BerriesVisual", visual);
+        Vector3[] berryPos =
+        {
+            new Vector3(0.55f, 0.62f, 0.25f),
+            new Vector3(0.42f, 0.82f, -0.28f),
+            new Vector3(-0.54f, 0.60f, 0.28f),
+            new Vector3(-0.46f, 0.76f, -0.34f),
+            new Vector3(0.08f, 0.96f, 0.36f),
+            new Vector3(-0.12f, 1.08f, -0.14f),
+            new Vector3(0.24f, 0.50f, 0.62f),
+            new Vector3(-0.18f, 0.52f, -0.60f)
+        };
+
+        for (int i = 0; i < berryPos.Length; i++)
+            CreatePrimitive(PrimitiveType.Sphere, $"Berry_{i + 1}", berriesVisual, berryPos[i], Vector3.one * 0.14f, berryMat, keepCollider: false);
+
+        SerializedObject bushSo = new SerializedObject(bushComp);
+        bushSo.FindProperty("berriesVisual").objectReferenceValue = berriesVisual.gameObject;
+        bushSo.FindProperty("berryClusterPrefab").objectReferenceValue = berryClusterPrefab;
+        bushSo.FindProperty("minHarvestAmount").intValue = 1;
+        bushSo.FindProperty("maxHarvestAmount").intValue = 2;
+        bushSo.FindProperty("morningRegrowChance").floatValue = 0.7f;
+        bushSo.ApplyModifiedPropertiesWithoutUndo();
+
+        GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, BerryBushPrefabPath);
+        Object.DestroyImmediate(root);
+        return saved != null ? saved.GetComponent<BerryBush>() : null;
+    }
+
+    private static void ConfigureStackableLootItem(
+        LootItem loot,
+        string displayName,
+        string typeId,
+        int value,
+        int maxStackSize,
+        LootRarity rarity)
+    {
+        if (loot == null)
+            return;
+
+        SerializedObject so = new SerializedObject(loot);
+        so.FindProperty("itemName").stringValue = displayName;
+        so.FindProperty("value").intValue = value;
+        so.FindProperty("rarity").enumValueIndex = (int)rarity;
+        so.FindProperty("itemTypeId").stringValue = typeId;
+        so.FindProperty("maxStackSize").intValue = maxStackSize;
+        so.FindProperty("stackCount").intValue = 1;
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
     private static void BuildResourceSpawner(
         Transform parent,
         FuelCanister canisterPrefab,
         List<FuelSpawnPoint> allFuelSpawns,
         LootItem[] commonLootPrefabs,
         LootItem[] rareLootPrefabs,
-        List<LootSpawnPoint> allLootSpawns)
+        List<LootSpawnPoint> allLootSpawns,
+        LootItem forestMushroomPrefab,
+        LootItem swampMushroomPrefab,
+        LootItem berryClusterPrefab,
+        List<MushroomSpawnPoint> allMushroomSpawns)
     {
         GameObject spawnerObj = new GameObject("ResourceSpawner");
         spawnerObj.transform.SetParent(parent, false);
@@ -1254,6 +2191,19 @@ public static class ForestPrototypeBuilder
 
         so.FindProperty("lootVerticalOffset").floatValue = 0.2f;
         so.FindProperty("morningRespawnChance").floatValue = 0.9f;
+
+        so.FindProperty("forestMushroomPrefab").objectReferenceValue = forestMushroomPrefab;
+        so.FindProperty("swampMushroomPrefab").objectReferenceValue = swampMushroomPrefab;
+        so.FindProperty("berryClusterPrefab").objectReferenceValue = berryClusterPrefab;
+
+        SerializedProperty mushroomPointsProp = so.FindProperty("mushroomSpawnPoints");
+        mushroomPointsProp.arraySize = allMushroomSpawns.Count;
+        for (int i = 0; i < allMushroomSpawns.Count; i++)
+            mushroomPointsProp.GetArrayElementAtIndex(i).objectReferenceValue = allMushroomSpawns[i];
+
+        so.FindProperty("mushroomVerticalOffset").floatValue = 0.02f;
+        so.FindProperty("mushroomInitialSpawnChance").floatValue = 0.85f;
+        so.FindProperty("mushroomMorningRespawnChance").floatValue = 0.75f;
 
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(spawner);
@@ -1321,25 +2271,48 @@ public static class ForestPrototypeBuilder
 
         ForestPalette palette = new ForestPalette
         {
-            ForestGround = GetOrCreateMaterial("Mat_ForestGround", new Color(0.17f, 0.24f, 0.14f), smoothness: 0.1f),
-            TrailDirt = GetOrCreateMaterial("Mat_TrailDirt", new Color(0.42f, 0.34f, 0.24f), smoothness: 0.08f),
-            TreeTrunk = GetOrCreateMaterial("Mat_TreeTrunk", new Color(0.28f, 0.19f, 0.12f), smoothness: 0.1f),
-            TreeFoliageDark = GetOrCreateMaterial("Mat_TreeFoliageDark", new Color(0.10f, 0.24f, 0.12f), smoothness: 0.12f),
-            TreeFoliageMid = GetOrCreateMaterial("Mat_TreeFoliageMid", new Color(0.15f, 0.31f, 0.16f), smoothness: 0.12f),
-            Rock = GetOrCreateMaterial("Mat_Rock", new Color(0.38f, 0.39f, 0.40f), smoothness: 0.15f),
-            WoodOld = GetOrCreateMaterial("Mat_WoodOld", new Color(0.42f, 0.31f, 0.20f), smoothness: 0.12f),
-            WoodPlanks = GetOrCreateMaterial("Mat_WoodPlanks", new Color(0.58f, 0.44f, 0.27f), smoothness: 0.15f),
-            RoofRust = GetOrCreateMaterial("Mat_RoofRust", new Color(0.27f, 0.22f, 0.20f), smoothness: 0.25f, metallic: 0.35f),
-            Concrete = GetOrCreateMaterial("Mat_Concrete", new Color(0.50f, 0.51f, 0.50f), smoothness: 0.12f),
-            ConcreteDark = GetOrCreateMaterial("Mat_ConcreteDark", new Color(0.30f, 0.32f, 0.33f), smoothness: 0.15f),
-            MetalDark = GetOrCreateMaterial("Mat_MetalDark", new Color(0.19f, 0.20f, 0.22f), smoothness: 0.35f, metallic: 0.55f),
-            SwampMud = GetOrCreateMaterial("Mat_SwampMud", new Color(0.13f, 0.18f, 0.11f), smoothness: 0.78f),
-            SwampBank = GetOrCreateMaterial("Mat_SwampBank", new Color(0.20f, 0.24f, 0.14f), smoothness: 0.12f),
-            BeaconLight = GetOrCreateMaterial("Mat_BeaconLight", new Color(1.0f, 0.85f, 0.45f), emissionColor: new Color(2.2f, 1.6f, 0.7f)),
-            BunkerEmergency = GetOrCreateMaterial("Mat_BunkerEmergency", new Color(0.95f, 0.22f, 0.15f), emissionColor: new Color(1.6f, 0.25f, 0.15f)),
+            ForestGround = GetOrCreateMaterial("Mat_ForestGround", new Color(0.15f, 0.22f, 0.15f), smoothness: 0.16f),
+            TrailDirt = GetOrCreateMaterial("Mat_TrailDirt", new Color(0.36f, 0.29f, 0.21f), smoothness: 0.12f),
+            TreeTrunk = GetOrCreateMaterial("Mat_TreeTrunk", new Color(0.22f, 0.16f, 0.12f), smoothness: 0.1f),
+            BirchBark = GetOrCreateMaterial("Mat_BirchBark", new Color(0.92f, 0.93f, 0.90f), smoothness: 0.18f),
+            TreeFoliageDark = GetOrCreateMaterial("Mat_TreeFoliageDark", new Color(0.06f, 0.13f, 0.11f), smoothness: 0.08f),
+            TreeFoliageMid = GetOrCreateMaterial("Mat_TreeFoliageMid", new Color(0.09f, 0.18f, 0.15f), smoothness: 0.10f),
+            BirchFoliageWarm = GetOrCreateMaterial("Mat_BirchFoliageWarm", new Color(0.64f, 0.66f, 0.26f), smoothness: 0.14f),
+            BirchFoliageOlive = GetOrCreateMaterial("Mat_BirchFoliageOlive", new Color(0.46f, 0.55f, 0.23f), smoothness: 0.14f),
+            FernGreen = GetOrCreateMaterial("Mat_FernGreen", new Color(0.13f, 0.28f, 0.15f), smoothness: 0.18f),
+            Rock = GetOrCreateMaterial("Mat_Rock", new Color(0.30f, 0.34f, 0.35f), smoothness: 0.18f),
+            MossyRock = GetOrCreateMaterial("Mat_MossyRock", new Color(0.32f, 0.38f, 0.34f), smoothness: 0.22f),
+            WoodOld = GetOrCreateMaterial("Mat_WoodOld", new Color(0.38f, 0.28f, 0.19f), smoothness: 0.12f),
+            WoodPlanks = GetOrCreateMaterial("Mat_WoodPlanks", new Color(0.50f, 0.38f, 0.24f), smoothness: 0.15f),
+            RoofRust = GetOrCreateMaterial("Mat_RoofRust", new Color(0.24f, 0.20f, 0.19f), smoothness: 0.25f, metallic: 0.35f),
+            Concrete = GetOrCreateMaterial("Mat_Concrete", new Color(0.46f, 0.48f, 0.48f), smoothness: 0.12f),
+            ConcreteDark = GetOrCreateMaterial("Mat_ConcreteDark", new Color(0.26f, 0.29f, 0.30f), smoothness: 0.15f),
+            MetalDark = GetOrCreateMaterial("Mat_MetalDark", new Color(0.17f, 0.19f, 0.21f), smoothness: 0.35f, metallic: 0.55f),
+            SwampMud = GetOrCreateMaterial("Mat_SwampMud", new Color(0.11f, 0.16f, 0.11f), smoothness: 0.80f),
+            SwampBank = GetOrCreateMaterial("Mat_SwampBank", new Color(0.18f, 0.23f, 0.15f), smoothness: 0.14f),
+            BeaconLight = GetOrCreateMaterial("Mat_BeaconLight", new Color(1.0f, 0.608f, 0.239f), emissionColor: new Color(2.8f, 1.55f, 0.42f)),
+            BunkerEmergency = GetOrCreateMaterial("Mat_BunkerEmergency", new Color(0.95f, 0.22f, 0.15f), emissionColor: new Color(1.8f, 0.28f, 0.16f)),
             LootCrate = GetOrCreateMaterial("Mat_LootCrate", new Color(0.46f, 0.48f, 0.22f), smoothness: 0.2f),
-            CanisterRed = canisterMat
+            CanisterRed = canisterMat,
+            WindowAmberLit = GetOrCreateMaterial("Mat_ForestWindowAmberLit", new Color(1.0f, 0.608f, 0.239f), emissionColor: new Color(2.8f, 1.45f, 0.38f), smoothness: 0.65f),
+            WindowAmberDim = GetOrCreateMaterial("Mat_ForestWindowAmberDim", new Color(0.65f, 0.36f, 0.14f), emissionColor: new Color(0.85f, 0.42f, 0.12f), smoothness: 0.55f),
+            WindowUnlit = GetOrCreateMaterial("Mat_ForestWindowUnlit", new Color(0.08f, 0.13f, 0.16f), smoothness: 0.70f)
         };
+
+        // Apply Stylized Realism PBR textures (Albedo + Normal Map + UV Tiling)
+        StylizedTextureUtility.ApplyStylizedPBR(palette.ForestGround, StylizedTextureUtility.StylizedSurfaceType.ForestFloor, new Vector2(48f, 48f), bumpScale: 0.8f, smoothness: 0.22f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.TrailDirt, StylizedTextureUtility.StylizedSurfaceType.TrailDirt, new Vector2(1.5f, 8f), bumpScale: 0.75f, smoothness: 0.16f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.TreeTrunk, StylizedTextureUtility.StylizedSurfaceType.TreeBark, new Vector2(2f, 4f), bumpScale: 0.85f, smoothness: 0.12f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.BirchBark, StylizedTextureUtility.StylizedSurfaceType.BirchBark, new Vector2(1.5f, 4f), bumpScale: 0.55f, smoothness: 0.16f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.MossyRock, StylizedTextureUtility.StylizedSurfaceType.MossyStone, new Vector2(2f, 2f), bumpScale: 0.90f, smoothness: 0.24f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.WoodOld, StylizedTextureUtility.StylizedSurfaceType.WoodPlanks, new Vector2(2.5f, 2f), bumpScale: 0.75f, smoothness: 0.15f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.WoodPlanks, StylizedTextureUtility.StylizedSurfaceType.WoodPlanks, new Vector2(2f, 2f), bumpScale: 0.65f, smoothness: 0.18f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.RoofRust, StylizedTextureUtility.StylizedSurfaceType.RustyMetal, new Vector2(3f, 3f), bumpScale: 0.85f, smoothness: 0.26f, metallic: 0.38f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.Concrete, StylizedTextureUtility.StylizedSurfaceType.WeatheredConcrete, new Vector2(3f, 3f), bumpScale: 0.7f, smoothness: 0.15f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.ConcreteDark, StylizedTextureUtility.StylizedSurfaceType.WeatheredConcrete, new Vector2(3f, 3f), bumpScale: 0.75f, smoothness: 0.18f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.MetalDark, StylizedTextureUtility.StylizedSurfaceType.RustyMetal, new Vector2(2f, 2f), bumpScale: 0.7f, smoothness: 0.36f, metallic: 0.55f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.SwampMud, StylizedTextureUtility.StylizedSurfaceType.SwampMud, new Vector2(8f, 8f), bumpScale: 0.65f, smoothness: 0.82f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.SwampBank, StylizedTextureUtility.StylizedSurfaceType.ForestFloor, new Vector2(4f, 4f), bumpScale: 0.8f, smoothness: 0.24f);
 
         AssetDatabase.SaveAssets();
         return palette;
@@ -1353,18 +2326,17 @@ public static class ForestPrototypeBuilder
         float metallic = 0f)
     {
         string assetPath = $"{MaterialsFolder}/{materialName}.mat";
-        Material existing = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
-        if (existing != null)
-            return existing;
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+        bool isNew = mat == null;
 
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null)
-            shader = Shader.Find("Standard");
-
-        Material mat = new Material(shader)
+        if (isNew)
         {
-            name = materialName
-        };
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+                shader = Shader.Find("Standard");
+
+            mat = new Material(shader) { name = materialName };
+        }
 
         if (mat.HasProperty("_BaseColor"))
             mat.SetColor("_BaseColor", baseColor);
@@ -1384,7 +2356,11 @@ public static class ForestPrototypeBuilder
                 mat.SetColor("_EmissionColor", emissionColor.Value);
         }
 
-        AssetDatabase.CreateAsset(mat, assetPath);
+        if (isNew)
+            AssetDatabase.CreateAsset(mat, assetPath);
+        else
+            EditorUtility.SetDirty(mat);
+
         return mat;
     }
 

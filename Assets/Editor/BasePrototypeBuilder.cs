@@ -33,6 +33,10 @@ public static class BasePrototypeBuilder
         public Material LootZone;
         public Material LootPad;
         public Material LampFixture;
+        public Material ChimneyStone;
+        public Material WindowAmberLit;
+        public Material WindowAmberDim;
+        public Material WindowUnlit;
     }
 
     [MenuItem("DebtHunt/Build Base Prototype")]
@@ -53,11 +57,12 @@ public static class BasePrototypeBuilder
 
         List<ElectricFence> fences = BuildPerimeterFence(root.transform, palette);
         List<Light> baseLights = new List<Light>();
+        List<PoweredWindow> baseWindows = new List<PoweredWindow>();
 
-        BuildShelter(root.transform, palette, baseLights);
+        BuildShelter(root.transform, palette, baseLights, baseWindows);
         BuildYardLightPoles(root.transform, palette, baseLights);
 
-        BaseGenerator generator = BuildGenerator(root.transform, palette, fences, baseLights);
+        BaseGenerator generator = BuildGenerator(root.transform, palette, fences, baseLights, baseWindows);
         BuildTestCanisters(root.transform, palette);
         BuildTerminal(root.transform, palette);
         BuildLootDropZone(root.transform, palette);
@@ -212,6 +217,9 @@ public static class BasePrototypeBuilder
             wireRenderers[i] = wire.GetComponent<Renderer>();
         }
 
+        // Electric sparks ParticleSystem along the wires (activated when BaseGenerator runs)
+        ParticleSystem sparkPs = CreateFenceSparkParticles(segmentObj.transform, length);
+
         ElectricFence fence = segmentObj.AddComponent<ElectricFence>();
 
         SerializedObject so = new SerializedObject(fence);
@@ -224,19 +232,72 @@ public static class BasePrototypeBuilder
 
         so.FindProperty("poweredMaterial").objectReferenceValue = palette.FencePowered;
         so.FindProperty("unpoweredMaterial").objectReferenceValue = palette.FenceUnpowered;
+        so.FindProperty("sparkParticles").objectReferenceValue = sparkPs;
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(fence);
 
         return fence;
     }
 
-    private static void BuildShelter(Transform parent, Palette palette, List<Light> baseLights)
+    private static ParticleSystem CreateFenceSparkParticles(Transform parent, float length)
+    {
+        GameObject vfxObj = new GameObject("ElectricSparks");
+        vfxObj.transform.SetParent(parent, false);
+        vfxObj.transform.localPosition = new Vector3(0f, 1.65f, 0f);
+
+        ParticleSystem ps = vfxObj.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = false;
+        main.duration = 2.0f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.8f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.14f);
+        main.startColor = new ParticleSystem.MinMaxGradient(
+            new Color(0.35f, 0.88f, 1.0f, 1f),
+            new Color(0.82f, 0.96f, 1.0f, 1f));
+        main.gravityModifier = 0.65f;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 48;
+
+        var emission = ps.emission;
+        emission.enabled = false;
+        emission.rateOverTime = Mathf.Clamp(length * 1.4f, 6f, 22f);
+
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(Mathf.Max(1f, length - 0.5f), 1.9f, 0.12f);
+
+        var colorOverLife = ps.colorOverLifetime;
+        colorOverLife.enabled = true;
+        Gradient grad = new Gradient();
+        grad.SetKeys(
+            new[] { new GradientColorKey(new Color(0.55f, 0.94f, 1f), 0f), new GradientColorKey(new Color(0.15f, 0.55f, 1f), 1f) },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+        colorOverLife.color = grad;
+
+        ParticleSystemRenderer psRend = vfxObj.GetComponent<ParticleSystemRenderer>();
+        if (psRend != null)
+        {
+            psRend.sharedMaterial = StylizedTextureUtility.GetOrCreateParticleMaterial(
+                "Mat_Particle_ElectricSpark",
+                new Color(0.45f, 0.92f, 1.0f, 1f),
+                additive: true);
+            psRend.renderMode = ParticleSystemRenderMode.Billboard;
+        }
+
+        return ps;
+    }
+
+    private static void BuildShelter(Transform parent, Palette palette, List<Light> baseLights, List<PoweredWindow> baseWindows)
     {
         Transform shelterRoot = CreateEmpty("Shelter", parent);
 
-        // Shelter footprint: X in [-5, +5] (10m), Z in [1.5, 8.5] (7m), height 3.6m
+        // Shelter footprint: X in [-5, +5] (10m), Z in [1.5, 8.5] (7m), wall height 3.6m
         const float wallHeight = 3.6f;
         const float wallThickness = 0.3f;
+        Color warmAmber = new Color(1.0f, 0.608f, 0.239f); // #FF9B3D
 
         // Visual interior floor plate (non-colliding, rests cleanly on Ground_25x25)
         CreatePrimitive(
@@ -260,14 +321,103 @@ public static class BasePrototypeBuilder
         CreatePrimitive(PrimitiveType.Cube, "Wall_South_Right", shelterRoot, new Vector3(3.15f, wallHeight * 0.5f, 1.5f), new Vector3(3.7f, wallHeight, wallThickness), palette.ShelterWall, true);
         CreatePrimitive(PrimitiveType.Cube, "Wall_South_DoorHeader", shelterRoot, new Vector3(0f, 3.1f, 1.5f), new Vector3(2.6f, 1.0f, wallThickness), palette.ShelterWall, true);
 
-        // Roof slab
-        CreatePrimitive(PrimitiveType.Cube, "Roof", shelterRoot, new Vector3(0f, 3.75f, 5.0f), new Vector3(10.8f, 0.3f, 7.8f), palette.ShelterRoof, true);
+        // Sloped Gabled Roof with overhanging eaves (ridge runs along Z at X=0, peak at Y=5.75m)
+        Transform roofRoot = CreateEmpty("GabledRoof", shelterRoot);
+        const float roofSpanZ = 8.8f; // generous eaves overhang front & back
 
-        // Interior & Porch lights
+        GameObject leftSlope = CreatePrimitive(PrimitiveType.Cube, "RoofSlope_West", roofRoot, new Vector3(-2.95f, 4.58f, 5.0f), new Vector3(6.6f, 0.24f, roofSpanZ), palette.ShelterRoof, true);
+        leftSlope.transform.localRotation = Quaternion.Euler(0f, 0f, 23f);
+
+        GameObject rightSlope = CreatePrimitive(PrimitiveType.Cube, "RoofSlope_East", roofRoot, new Vector3(2.95f, 4.58f, 5.0f), new Vector3(6.6f, 0.24f, roofSpanZ), palette.ShelterRoof, true);
+        rightSlope.transform.localRotation = Quaternion.Euler(0f, 0f, -23f);
+
+        CreatePrimitive(PrimitiveType.Cube, "RoofRidge_Beam", roofRoot, new Vector3(0f, 5.82f, 5.0f), new Vector3(0.32f, 0.28f, roofSpanZ + 0.15f), palette.DarkMetal, false);
+
+        // Stepped triangular gable filler walls (North & South)
+        float[] gableWidths = { 8.6f, 6.0f, 3.4f, 1.2f };
+        for (int g = 0; g < gableWidths.Length; g++)
+        {
+            float gy = wallHeight + 0.28f + g * 0.50f;
+            CreatePrimitive(PrimitiveType.Cube, $"Gable_South_{g}", roofRoot, new Vector3(0f, gy, 1.5f), new Vector3(gableWidths[g], 0.52f, wallThickness), palette.ShelterWall, false);
+            CreatePrimitive(PrimitiveType.Cube, $"Gable_North_{g}", roofRoot, new Vector3(0f, gy, 8.5f), new Vector3(gableWidths[g], 0.52f, wallThickness), palette.ShelterWall, false);
+        }
+
+        // Front porch canopy awning over doorway
+        GameObject porchAwning = CreatePrimitive(PrimitiveType.Cube, "Porch_Overhang", roofRoot, new Vector3(0f, 3.05f, 0.65f), new Vector3(3.6f, 0.16f, 1.75f), palette.ShelterRoof, false);
+        porchAwning.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
+        CreatePrimitive(PrimitiveType.Cube, "Porch_PostLeft", roofRoot, new Vector3(-1.55f, 1.45f, 0.05f), new Vector3(0.18f, 2.9f, 0.18f), palette.FencePost, true);
+        CreatePrimitive(PrimitiveType.Cube, "Porch_PostRight", roofRoot, new Vector3(1.55f, 1.45f, 0.05f), new Vector3(0.18f, 2.9f, 0.18f), palette.FencePost, true);
+
+        // Stone Chimney on East-North roof slope
+        Transform chimney = CreateEmpty("StoneChimney", shelterRoot);
+        CreatePrimitive(PrimitiveType.Cube, "Chimney_Base", chimney, new Vector3(3.1f, 3.2f, 7.4f), new Vector3(1.15f, 3.4f, 1.15f), palette.ChimneyStone, false);
+        CreatePrimitive(PrimitiveType.Cube, "Chimney_Shaft", chimney, new Vector3(3.1f, 5.55f, 7.4f), new Vector3(0.95f, 2.1f, 0.95f), palette.ChimneyStone, false);
+        CreatePrimitive(PrimitiveType.Cube, "Chimney_Cap", chimney, new Vector3(3.1f, 6.68f, 7.4f), new Vector3(1.18f, 0.18f, 1.18f), palette.DarkMetal, false);
+
+        // Small framed windows with warm amber emission (#FF9B3D) wired to BaseGenerator
+        Transform windowsRoot = CreateEmpty("ShelterWindows", shelterRoot);
+        baseWindows.Add(CreateAmberWindow("Window_South_Left", windowsRoot, new Vector3(-3.2f, 2.05f, 1.32f), 0f, palette, addExteriorGlow: true));
+        baseWindows.Add(CreateAmberWindow("Window_South_Right", windowsRoot, new Vector3(3.2f, 2.05f, 1.32f), 0f, palette, addExteriorGlow: true));
+        baseWindows.Add(CreateAmberWindow("Window_West", windowsRoot, new Vector3(-5.18f, 2.05f, 5.0f), 90f, palette, addExteriorGlow: true));
+        baseWindows.Add(CreateAmberWindow("Window_East", windowsRoot, new Vector3(5.18f, 2.05f, 5.0f), -90f, palette, addExteriorGlow: true));
+
+        // Warm amber Interior & Porch lights (#FF9B3D contrasting with cold moonlight & #DDF2FF flashlight)
         Transform lightsRoot = CreateEmpty("ShelterLights", shelterRoot);
-        baseLights.Add(CreateLampFixture("Light_Shelter_Left", lightsRoot, new Vector3(-2.4f, 3.48f, 5.0f), new Vector3(0f, -0.25f, 0f), 12f, 4.5f, new Color(1f, 0.92f, 0.78f), palette.LampFixture));
-        baseLights.Add(CreateLampFixture("Light_Shelter_Right", lightsRoot, new Vector3(2.4f, 3.48f, 5.0f), new Vector3(0f, -0.25f, 0f), 12f, 4.5f, new Color(1f, 0.92f, 0.78f), palette.LampFixture));
-        baseLights.Add(CreateLampFixture("Light_Shelter_Porch", lightsRoot, new Vector3(0f, 3.15f, 1.25f), new Vector3(0f, -0.15f, -0.35f), 11f, 4.0f, new Color(1f, 0.95f, 0.85f), palette.LampFixture));
+        baseLights.Add(CreateLampFixture("Light_Shelter_Left", lightsRoot, new Vector3(-2.4f, 3.48f, 5.0f), new Vector3(0f, -0.25f, 0f), 14f, 5.8f, warmAmber, palette.LampFixture));
+        baseLights.Add(CreateLampFixture("Light_Shelter_Right", lightsRoot, new Vector3(2.4f, 3.48f, 5.0f), new Vector3(0f, -0.25f, 0f), 14f, 5.8f, warmAmber, palette.LampFixture));
+        baseLights.Add(CreateLampFixture("Light_Shelter_Porch", lightsRoot, new Vector3(0f, 2.95f, 0.85f), new Vector3(0f, -0.18f, -0.25f), 13f, 5.0f, warmAmber, palette.LampFixture));
+    }
+
+    private static PoweredWindow CreateAmberWindow(
+        string name,
+        Transform parent,
+        Vector3 localPos,
+        float yRot,
+        Palette palette,
+        bool addExteriorGlow)
+    {
+        Transform winRoot = CreateEmpty(name, parent);
+        winRoot.localPosition = localPos;
+        winRoot.localRotation = Quaternion.Euler(0f, yRot, 0f);
+
+        // Dark wood outer window frame & mullion crossbars (no colliders)
+        CreatePrimitive(PrimitiveType.Cube, "Frame_Top", winRoot, new Vector3(0f, 0.50f, 0f), new Vector3(1.18f, 0.10f, 0.14f), palette.FencePost, false);
+        CreatePrimitive(PrimitiveType.Cube, "Frame_Bottom", winRoot, new Vector3(0f, -0.50f, 0f), new Vector3(1.26f, 0.12f, 0.18f), palette.FencePost, false);
+        CreatePrimitive(PrimitiveType.Cube, "Frame_Left", winRoot, new Vector3(-0.54f, 0f, 0f), new Vector3(0.10f, 0.94f, 0.14f), palette.FencePost, false);
+        CreatePrimitive(PrimitiveType.Cube, "Frame_Right", winRoot, new Vector3(0.54f, 0f, 0f), new Vector3(0.10f, 0.94f, 0.14f), palette.FencePost, false);
+        CreatePrimitive(PrimitiveType.Cube, "Mullion_V", winRoot, new Vector3(0f, 0f, -0.02f), new Vector3(0.06f, 0.92f, 0.06f), palette.FencePost, false);
+        CreatePrimitive(PrimitiveType.Cube, "Mullion_H", winRoot, new Vector3(0f, 0f, -0.02f), new Vector3(1.02f, 0.06f, 0.06f), palette.FencePost, false);
+
+        // Emissive glass pane
+        GameObject glass = CreatePrimitive(PrimitiveType.Cube, "GlassPane", winRoot, new Vector3(0f, 0f, 0.02f), new Vector3(1.00f, 0.90f, 0.05f), palette.WindowUnlit, false);
+        PoweredWindow pw = glass.AddComponent<PoweredWindow>();
+
+        Light glowLight = null;
+        if (addExteriorGlow)
+        {
+            GameObject lightObj = new GameObject("WindowAmberGlow");
+            lightObj.transform.SetParent(winRoot, false);
+            lightObj.transform.localPosition = new Vector3(0f, 0f, -0.55f);
+            glowLight = lightObj.AddComponent<Light>();
+            glowLight.type = LightType.Point;
+            glowLight.range = 7.5f;
+            glowLight.intensity = 2.4f;
+            glowLight.color = new Color(1.0f, 0.608f, 0.239f); // #FF9B3D
+            glowLight.shadows = LightShadows.None;
+            glowLight.enabled = false;
+        }
+
+        SerializedObject so = new SerializedObject(pw);
+        so.FindProperty("targetRenderer").objectReferenceValue = glass.GetComponent<Renderer>();
+        so.FindProperty("litMaterial").objectReferenceValue = palette.WindowAmberLit;
+        so.FindProperty("dimEmberMaterial").objectReferenceValue = palette.WindowAmberDim;
+        so.FindProperty("unlitMaterial").objectReferenceValue = palette.WindowUnlit;
+        so.FindProperty("optionalWindowLight").objectReferenceValue = glowLight;
+        so.FindProperty("keepDimEmberWhenUnpowered").boolValue = false;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(pw);
+
+        return pw;
     }
 
     private static void BuildYardLightPoles(Transform parent, Palette palette, List<Light> baseLights)
@@ -300,9 +450,9 @@ public static class BasePrototypeBuilder
                 poleGroup,
                 new Vector3(0f, 4.05f, 0f),
                 new Vector3(0f, -0.25f, 0f),
-                16f,
-                5.5f,
-                new Color(0.92f, 0.96f, 1f),
+                18f,
+                7.0f,
+                new Color(1.0f, 0.608f, 0.239f), // #FF9B3D warm amber
                 palette.LampFixture);
 
             baseLights.Add(yardLight);
@@ -349,7 +499,8 @@ public static class BasePrototypeBuilder
         Transform parent,
         Palette palette,
         List<ElectricFence> fences,
-        List<Light> baseLights)
+        List<Light> baseLights,
+        List<PoweredWindow> baseWindows)
     {
         // Collider and BaseGenerator MUST live on the same GameObject for PlayerInteraction Raycast
         GameObject generatorObj = CreatePrimitive(
@@ -400,6 +551,14 @@ public static class BasePrototypeBuilder
         for (int i = 0; i < baseLights.Count; i++)
             lightsProp.GetArrayElementAtIndex(i).objectReferenceValue = baseLights[i];
 
+        SerializedProperty windowsProp = so.FindProperty("baseWindows");
+        if (windowsProp != null)
+        {
+            windowsProp.arraySize = baseWindows.Count;
+            for (int i = 0; i < baseWindows.Count; i++)
+                windowsProp.GetArrayElementAtIndex(i).objectReferenceValue = baseWindows[i];
+        }
+
         so.FindProperty("statusIndicatorRenderer").objectReferenceValue = indicatorObj.GetComponent<Renderer>();
         so.FindProperty("runningMaterial").objectReferenceValue = palette.GeneratorOn;
         so.FindProperty("stoppedMaterial").objectReferenceValue = palette.GeneratorOff;
@@ -425,27 +584,19 @@ public static class BasePrototypeBuilder
         float fuelAmount,
         Palette palette)
     {
-        // Collider and FuelCanister MUST live on the same GameObject
-        GameObject canisterObj = CreatePrimitive(
-            PrimitiveType.Cube,
-            name,
-            parent,
-            position,
-            new Vector3(0.36f, 0.55f, 0.22f),
-            palette.Canister,
-            keepCollider: true);
-
+        // Collider and FuelCanister MUST live on the same root GameObject; geometry lives under Visual
+        GameObject canisterObj = new GameObject(name);
+        canisterObj.transform.SetParent(parent, false);
+        canisterObj.transform.localPosition = position;
         canisterObj.transform.localRotation = Quaternion.Euler(0f, yRotationDegrees, 0f);
 
-        // Decorative cap/handle (no collider)
-        CreatePrimitive(
-            PrimitiveType.Cylinder,
-            "Cap",
-            canisterObj.transform,
-            new Vector3(0.22f, 0.56f, 0f),
-            new Vector3(0.24f, 0.1f, 0.36f),
-            palette.DarkMetal,
-            keepCollider: false);
+        BoxCollider box = canisterObj.AddComponent<BoxCollider>();
+        box.center = Vector3.zero;
+        box.size = new Vector3(0.36f, 0.55f, 0.22f);
+
+        Transform visual = CreateEmpty("Visual", canisterObj.transform);
+        CreatePrimitive(PrimitiveType.Cube, "Body", visual, Vector3.zero, new Vector3(0.36f, 0.55f, 0.22f), palette.Canister, keepCollider: false);
+        CreatePrimitive(PrimitiveType.Cylinder, "Cap", visual, new Vector3(0.08f, 0.30f, 0f), new Vector3(0.09f, 0.055f, 0.08f), palette.DarkMetal, keepCollider: false);
 
         FuelCanister canister = canisterObj.AddComponent<FuelCanister>();
         SerializedObject so = new SerializedObject(canister);
@@ -632,8 +783,21 @@ public static class BasePrototypeBuilder
             TerminalScreen = GetOrCreateMaterial("Mat_TerminalScreen", new Color(0.12f, 0.72f, 0.58f), emissionColor: new Color(0.12f, 0.8f, 0.65f)),
             LootZone = GetOrCreateMaterial("Mat_LootZone", new Color(0.84f, 0.46f, 0.12f)),
             LootPad = GetOrCreateMaterial("Mat_LootPad", new Color(0.38f, 0.32f, 0.14f)),
-            LampFixture = GetOrCreateMaterial("Mat_LampFixture", new Color(0.95f, 0.92f, 0.80f), emissionColor: new Color(0.6f, 0.55f, 0.45f))
+            LampFixture = GetOrCreateMaterial("Mat_LampFixture", new Color(1.0f, 0.608f, 0.239f), emissionColor: new Color(2.4f, 1.35f, 0.42f)),
+            ChimneyStone = GetOrCreateMaterial("Mat_ChimneyStone", new Color(0.36f, 0.39f, 0.40f), smoothness: 0.16f),
+            WindowAmberLit = GetOrCreateMaterial("Mat_WindowAmberLit", new Color(1.0f, 0.608f, 0.239f), emissionColor: new Color(2.8f, 1.45f, 0.38f), smoothness: 0.65f),
+            WindowAmberDim = GetOrCreateMaterial("Mat_WindowAmberDim", new Color(0.55f, 0.30f, 0.12f), emissionColor: new Color(0.55f, 0.28f, 0.08f), smoothness: 0.55f),
+            WindowUnlit = GetOrCreateMaterial("Mat_WindowUnlit", new Color(0.08f, 0.13f, 0.16f), smoothness: 0.72f)
         };
+
+        // Apply procedural Stylized Realism PBR textures (Albedo + Normal Map)
+        StylizedTextureUtility.ApplyStylizedPBR(palette.Floor, StylizedTextureUtility.StylizedSurfaceType.WeatheredConcrete, new Vector2(6f, 6f), bumpScale: 0.7f, smoothness: 0.22f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.ShelterWall, StylizedTextureUtility.StylizedSurfaceType.WoodPlanks, new Vector2(3f, 2f), bumpScale: 0.75f, smoothness: 0.18f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.ShelterRoof, StylizedTextureUtility.StylizedSurfaceType.RustyMetal, new Vector2(3f, 3f), bumpScale: 0.8f, smoothness: 0.28f, metallic: 0.35f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.ShelterFloor, StylizedTextureUtility.StylizedSurfaceType.WoodPlanks, new Vector2(3f, 2.5f), bumpScale: 0.6f, smoothness: 0.22f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.FencePost, StylizedTextureUtility.StylizedSurfaceType.RustyMetal, new Vector2(1f, 2f), bumpScale: 0.7f, smoothness: 0.35f, metallic: 0.45f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.DarkMetal, StylizedTextureUtility.StylizedSurfaceType.RustyMetal, new Vector2(1f, 1f), bumpScale: 0.65f, smoothness: 0.38f, metallic: 0.52f);
+        StylizedTextureUtility.ApplyStylizedPBR(palette.ChimneyStone, StylizedTextureUtility.StylizedSurfaceType.MossyStone, new Vector2(2f, 3f), bumpScale: 0.85f, smoothness: 0.18f);
 
         AssetDatabase.SaveAssets();
         return palette;
@@ -647,18 +811,17 @@ public static class BasePrototypeBuilder
         float metallic = 0f)
     {
         string assetPath = $"{MaterialsFolder}/{materialName}.mat";
-        Material existing = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
-        if (existing != null)
-            return existing;
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+        bool isNew = mat == null;
 
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null)
-            shader = Shader.Find("Standard");
-
-        Material mat = new Material(shader)
+        if (isNew)
         {
-            name = materialName
-        };
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+                shader = Shader.Find("Standard");
+
+            mat = new Material(shader) { name = materialName };
+        }
 
         if (mat.HasProperty("_BaseColor"))
             mat.SetColor("_BaseColor", baseColor);
@@ -678,7 +841,11 @@ public static class BasePrototypeBuilder
                 mat.SetColor("_EmissionColor", emissionColor.Value);
         }
 
-        AssetDatabase.CreateAsset(mat, assetPath);
+        if (isNew)
+            AssetDatabase.CreateAsset(mat, assetPath);
+        else
+            EditorUtility.SetDirty(mat);
+
         return mat;
     }
 

@@ -5,6 +5,7 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -18,11 +19,15 @@ public static class Stage6MultiplayerBuilder
     private const string FuelCanisterPrefabPath = "Assets/Prefabs/FuelCanister.prefab";
     private const string DeathBackpackPrefabPath = "Assets/Prefabs/DeathBackpack.prefab";
     private const string WerewolfPrefabPath = "Assets/Prefabs/Werewolf.prefab";
+    private const string BerryBushPrefabPath = "Assets/Prefabs/BerryBush.prefab";
 
     private const string MedkitPrefabPath = "Assets/Prefabs/Loot/Medkit.prefab";
     private const string DefibPrefabPath = "Assets/Prefabs/Loot/Defibrillator.prefab";
     private const string FlarePrefabPath = "Assets/Prefabs/Loot/Flare.prefab";
     private const string HuntingWeaponPrefabPath = "Assets/Prefabs/Loot/HuntingWeapon.prefab";
+    private const string ForestMushroomPrefabPath = "Assets/Prefabs/Loot/ForestMushroom.prefab";
+    private const string SwampMushroomPrefabPath = "Assets/Prefabs/Loot/SwampMushroom.prefab";
+    private const string BerryClusterPrefabPath = "Assets/Prefabs/Loot/BerryCluster.prefab";
 
     private const string DynamicFontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF Dynamic.asset";
     private const string SourceTtfPath = "Assets/TextMesh Pro/Fonts/LiberationSans.ttf";
@@ -39,16 +44,27 @@ public static class Stage6MultiplayerBuilder
 
         TMP_FontAsset font = EnsureDynamicCyrillicFont();
 
+        // Ensure natural foraging prefabs (ForestMushroom, SwampMushroom, BerryCluster, BerryBush) exist
+        ForestPrototypeBuilder.EnsureNaturalResourcePrefabs();
+
         // 1. Add Mirror NetworkIdentity (+ NetworkTransformReliable where needed) & clean any old missing scripts on prefabs
         List<GameObject> spawnablePrefabs = new List<GameObject>();
 
         GameObject deathBackpackPrefab = EnsureMirrorOnPrefab(DeathBackpackPrefabPath, addTransform: false, SyncDirection.ServerToClient);
         GameObject fuelCanisterPrefab = EnsureMirrorOnPrefab(FuelCanisterPrefabPath, addTransform: false, SyncDirection.ServerToClient);
         GameObject werewolfPrefab = EnsureMirrorOnPrefab(WerewolfPrefabPath, addTransform: true, SyncDirection.ServerToClient);
+        GameObject berryBushPrefab = EnsureMirrorOnPrefab(BerryBushPrefabPath, addTransform: false, SyncDirection.ServerToClient);
+        GameObject forestMushroomPrefab = EnsureMirrorOnPrefab(ForestMushroomPrefabPath, addTransform: false, SyncDirection.ServerToClient);
+        GameObject swampMushroomPrefab = EnsureMirrorOnPrefab(SwampMushroomPrefabPath, addTransform: false, SyncDirection.ServerToClient);
+        GameObject berryClusterPrefab = EnsureMirrorOnPrefab(BerryClusterPrefabPath, addTransform: false, SyncDirection.ServerToClient);
 
         if (deathBackpackPrefab != null) spawnablePrefabs.Add(deathBackpackPrefab);
         if (fuelCanisterPrefab != null) spawnablePrefabs.Add(fuelCanisterPrefab);
         if (werewolfPrefab != null) spawnablePrefabs.Add(werewolfPrefab);
+        if (berryBushPrefab != null && !spawnablePrefabs.Contains(berryBushPrefab)) spawnablePrefabs.Add(berryBushPrefab);
+        if (forestMushroomPrefab != null && !spawnablePrefabs.Contains(forestMushroomPrefab)) spawnablePrefabs.Add(forestMushroomPrefab);
+        if (swampMushroomPrefab != null && !spawnablePrefabs.Contains(swampMushroomPrefab)) spawnablePrefabs.Add(swampMushroomPrefab);
+        if (berryClusterPrefab != null && !spawnablePrefabs.Contains(berryClusterPrefab)) spawnablePrefabs.Add(berryClusterPrefab);
 
         if (AssetDatabase.IsValidFolder(LootPrefabsFolder))
         {
@@ -153,8 +169,8 @@ public static class Stage6MultiplayerBuilder
         cc.radius = 0.4f;
         cc.height = 1.8f;
 
-        // Visible body avatar for remote teammates (hidden on isLocalPlayer by NetworkPlayerSetup)
-        GameObject bodyRoot = new GameObject("PlayerBodyVisual");
+        // Visible body avatar for remote teammates under Visual (safe to swap with final 3D character mesh)
+        GameObject bodyRoot = new GameObject("Visual");
         bodyRoot.transform.SetParent(root.transform, false);
 
         GameObject bodyMesh = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -173,7 +189,7 @@ public static class Stage6MultiplayerBuilder
         Object.DestroyImmediate(visorMesh.GetComponent<Collider>());
         visorMesh.GetComponent<Renderer>().sharedMaterial = visorMat;
 
-        // Camera + AudioListener + Flashlight SpotLight + HoldPoints
+        // Camera + URP Post-Processing + AudioListener + Cool-White LED Flashlight + HandHoldPoint
         GameObject camObj = new GameObject("Main Camera");
         camObj.tag = "MainCamera";
         camObj.transform.SetParent(root.transform, false);
@@ -182,6 +198,11 @@ public static class Stage6MultiplayerBuilder
         Camera cam = camObj.AddComponent<Camera>();
         cam.nearClipPlane = 0.1f;
         cam.farClipPlane = 350f;
+        UniversalAdditionalCameraData urpCamData = camObj.GetComponent<UniversalAdditionalCameraData>();
+        if (urpCamData == null)
+            urpCamData = camObj.AddComponent<UniversalAdditionalCameraData>();
+        urpCamData.renderPostProcessing = true;
+
         AudioListener listener = camObj.AddComponent<AudioListener>();
         camObj.AddComponent<PlayerCamera>();
 
@@ -190,10 +211,10 @@ public static class Stage6MultiplayerBuilder
         spotObj.transform.localPosition = new Vector3(0.18f, -0.10f, 0.15f);
         Light spotLight = spotObj.AddComponent<Light>();
         spotLight.type = LightType.Spot;
-        spotLight.range = 30f;
-        spotLight.spotAngle = 54f;
-        spotLight.intensity = 20f;
-        spotLight.color = new Color(1.0f, 0.96f, 0.88f);
+        spotLight.range = 38f;
+        spotLight.spotAngle = 52f;
+        spotLight.intensity = 30f;
+        spotLight.color = new Color(0.867f, 0.949f, 1.0f); // #DDF2FF cold white-blue flashlight beam
         spotLight.shadows = LightShadows.Soft;
         spotLight.enabled = false;
 
@@ -267,6 +288,7 @@ public static class Stage6MultiplayerBuilder
         AddNetworkIdentityToComponent<ResourceSpawner>();
         AddNetworkIdentityToComponent<FuelCanister>();
         AddNetworkIdentityToComponent<LootItem>();
+        AddNetworkIdentityToComponent<BerryBush>();
 
         WerewolfAI[] werewolves = Object.FindObjectsByType<WerewolfAI>(FindObjectsSortMode.None);
         for (int i = 0; i < werewolves.Length; i++)

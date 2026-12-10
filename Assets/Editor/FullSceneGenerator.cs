@@ -7,12 +7,15 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public static class FullSceneGenerator
 {
     private const string PlayerNetworkedPrefabPath = "Assets/Prefabs/PlayerNetworked.prefab";
+    private const string PostProcessProfilePath = "Assets/Settings/DebtHunt_PostProcessProfile.asset";
     private const string SourceTtfPath = "Assets/TextMesh Pro/Fonts/LiberationSans.ttf";
     private const string DynamicFontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF Dynamic.asset";
 
@@ -22,6 +25,8 @@ public static class FullSceneGenerator
         "Forest_Prototype",
         "Navigation_NavMesh",
         "Werewolf_System",
+        "Global_PostProcess",
+        "AmbientAudioManager",
         "TestMedkits",
         "TerminalDeliveryPoint"
     };
@@ -92,8 +97,13 @@ public static class FullSceneGenerator
             EditorUtility.DisplayProgressBar("Debt Hunt Full Scene Generator", "Етап 6/7: Етап 5 — Термінал магазину, дефібрилятор, фінальне полювання...", 0.85f);
             Stage5SetupBuilder.SetupStage5();
 
-            EditorUtility.DisplayProgressBar("Debt Hunt Full Scene Generator", "Етап 7/7: Етап 6 — Mirror Networking, префаб гравця та LobbyUI...", 0.95f);
+            EditorUtility.DisplayProgressBar("Debt Hunt Full Scene Generator", "Етап 7/7: Етап 6 — Mirror Networking, префаб гравця та LobbyUI...", 0.90f);
             Stage6MultiplayerBuilder.SetupStage6Mirror();
+
+            EditorUtility.DisplayProgressBar("Debt Hunt Full Scene Generator", "Атмосфера URP: Global_PostProcess, динамічний туман та AmbientAudioManager...", 0.96f);
+            EnsureGlobalPostProcessVolume();
+            EnsureAmbientAudioManager();
+            ApplyInitialEditModeFogPreview();
 
             // Final pass: make sure no standalone camera slipped in & template Player is disabled cleanly
             RemoveStandaloneDefaultCameras();
@@ -193,8 +203,8 @@ public static class FullSceneGenerator
 
         Light dirLight = lightObj.AddComponent<Light>();
         dirLight.type = LightType.Directional;
-        dirLight.color = new Color(1.0f, 0.95f, 0.85f);
-        dirLight.intensity = 1.25f;
+        dirLight.color = new Color(0.561f, 0.686f, 0.722f); // #8FAFB8 cool overcast forest light
+        dirLight.intensity = 1.15f;
         dirLight.shadows = LightShadows.Soft;
 
         RenderSettings.sun = dirLight;
@@ -362,6 +372,131 @@ public static class FullSceneGenerator
         }
     }
 
+    private static void EnsureGlobalPostProcessVolume()
+    {
+        VolumeProfile profile = EnsurePostProcessProfileAsset();
+
+        GameObject volumeObj = GameObject.Find("Global_PostProcess");
+        if (volumeObj == null)
+        {
+            volumeObj = new GameObject("Global_PostProcess");
+            Undo.RegisterCreatedObjectUndo(volumeObj, "Create Global_PostProcess Volume");
+        }
+
+        Volume volume = volumeObj.GetComponent<Volume>();
+        if (volume == null)
+            volume = Undo.AddComponent<Volume>(volumeObj);
+
+        volume.isGlobal = true;
+        volume.priority = 1f;
+        volume.weight = 1f;
+        volume.sharedProfile = profile;
+        EditorUtility.SetDirty(volume);
+
+        AtmospherePostProcessController controller = volumeObj.GetComponent<AtmospherePostProcessController>();
+        if (controller == null)
+            controller = Undo.AddComponent<AtmospherePostProcessController>(volumeObj);
+
+        SerializedObject ctrlSo = new SerializedObject(controller);
+        ctrlSo.FindProperty("globalVolume").objectReferenceValue = volume;
+        ctrlSo.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(controller);
+    }
+
+    private static VolumeProfile EnsurePostProcessProfileAsset()
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Settings"))
+            AssetDatabase.CreateFolder("Assets", "Settings");
+
+        VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(PostProcessProfilePath);
+        if (profile == null)
+        {
+            profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, PostProcessProfilePath);
+        }
+
+        // 1. Soft Bloom (warm amber #FF9B3D windows, base lamps, flares, werewolf eyes glowing in teal fog)
+        if (!profile.TryGet(out Bloom bloom))
+            bloom = profile.Add<Bloom>(overrides: true);
+        bloom.active = true;
+        bloom.threshold.Override(0.80f);
+        bloom.intensity.Override(0.48f);
+        bloom.scatter.Override(0.70f);
+
+        // 2. Vignette (base ~0.25, dynamically intensifies to ~0.48 when local player has 1 heart)
+        if (!profile.TryGet(out Vignette vignette))
+            vignette = profile.Add<Vignette>(overrides: true);
+        vignette.active = true;
+        vignette.color.Override(new Color(0.02f, 0.05f, 0.07f, 1f));
+        vignette.intensity.Override(0.25f);
+        vignette.smoothness.Override(0.42f);
+
+        // 3. Dark Stylized Color Adjustments (elevated contrast, subtle cool cyan-green mood)
+        if (!profile.TryGet(out ColorAdjustments colorAdj))
+            colorAdj = profile.Add<ColorAdjustments>(overrides: true);
+        colorAdj.active = true;
+        colorAdj.postExposure.Override(0.06f);
+        colorAdj.contrast.Override(16f);
+        colorAdj.saturation.Override(-8f);
+        colorAdj.colorFilter.Override(new Color(0.91f, 0.98f, 1.0f, 1f));
+
+        // 4. Cool blue-green shadow shift (ShadowsMidtonesHighlights)
+        if (!profile.TryGet(out ShadowsMidtonesHighlights smh))
+            smh = profile.Add<ShadowsMidtonesHighlights>(overrides: true);
+        smh.active = true;
+        smh.shadows.Override(new Vector4(0.88f, 0.99f, 1.04f, 0f));
+        smh.midtones.Override(new Vector4(0.98f, 1.00f, 1.01f, 0f));
+        smh.highlights.Override(new Vector4(1.03f, 1.00f, 0.96f, 0f));
+
+        // 5. ACES Filmic Tonemapping
+        if (!profile.TryGet(out Tonemapping tonemapping))
+            tonemapping = profile.Add<Tonemapping>(overrides: true);
+        tonemapping.active = true;
+        tonemapping.mode.Override(TonemappingMode.ACES);
+
+        EditorUtility.SetDirty(profile);
+        AssetDatabase.SaveAssets();
+        return profile;
+    }
+
+    private static void EnsureAmbientAudioManager()
+    {
+        AmbientAudioManager existing = Object.FindFirstObjectByType<AmbientAudioManager>();
+        GameObject audioObj;
+        AmbientAudioManager manager;
+
+        if (existing != null)
+        {
+            audioObj = existing.gameObject;
+            manager = existing;
+        }
+        else
+        {
+            audioObj = new GameObject("AmbientAudioManager");
+            Undo.RegisterCreatedObjectUndo(audioObj, "Create AmbientAudioManager");
+            manager = audioObj.AddComponent<AmbientAudioManager>();
+        }
+
+        DayNightCycle cycle = Object.FindFirstObjectByType<DayNightCycle>();
+        if (cycle != null)
+        {
+            SerializedObject so = new SerializedObject(manager);
+            so.FindProperty("dayNightCycle").objectReferenceValue = cycle;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        EditorUtility.SetDirty(manager);
+    }
+
+    private static void ApplyInitialEditModeFogPreview()
+    {
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogColor = new Color(0.176f, 0.290f, 0.325f); // #2D4A53 Dark Stylized overcast teal-blue fog
+        RenderSettings.fogDensity = 0.018f;
+        RenderSettings.ambientLight = new Color(0.28f, 0.40f, 0.44f);
+    }
+
     #endregion
 
     #region Validation Summary
@@ -397,14 +532,27 @@ public static class FullSceneGenerator
         AppendCheck(sb, dropZone != null, "LootDropZone", ref warnings);
         AppendCheck(sb, spawnCount >= 4, $"SpawnPoints ({spawnCount} точок)", ref warnings);
 
-        // 3. Forest Prototype & Spawners
+        // 3. Forest Prototype, Spawners & Natural Foraging Resources
         ResourceSpawner spawner = Object.FindFirstObjectByType<ResourceSpawner>();
         SwampZone swamp = Object.FindFirstObjectByType<SwampZone>();
         FuelSpawnPoint[] fuelPoints = Object.FindObjectsByType<FuelSpawnPoint>(FindObjectsSortMode.None);
         LootSpawnPoint[] lootPoints = Object.FindObjectsByType<LootSpawnPoint>(FindObjectsSortMode.None);
+        BerryBush[] berryBushes = Object.FindObjectsByType<BerryBush>(FindObjectsSortMode.None);
+        MushroomSpawnPoint[] mushroomPoints = Object.FindObjectsByType<MushroomSpawnPoint>(FindObjectsSortMode.None);
+
+        int swampMushroomPoints = 0;
+        for (int i = 0; i < mushroomPoints.Length; i++)
+        {
+            if (mushroomPoints[i] != null && mushroomPoints[i].BiomeType == MushroomBiomeType.Swamp)
+                swampMushroomPoints++;
+        }
 
         AppendCheck(sb, spawner != null && spawner.GetComponent<NetworkIdentity>() != null,
-            $"ResourceSpawner + NetworkIdentity (FuelSpawn: {fuelPoints.Length}, LootSpawn: {lootPoints.Length})", ref warnings);
+            $"ResourceSpawner + NetworkIdentity (FuelSpawn: {fuelPoints.Length}, LootSpawn: {lootPoints.Length}, MushroomSpawn: {mushroomPoints.Length} [Ліс: {mushroomPoints.Length - swampMushroomPoints}, Болото: {swampMushroomPoints}])", ref warnings);
+        AppendCheck(sb, berryBushes.Length >= 25 && berryBushes.Length <= 35,
+            $"BerryBush у лісі: {berryBushes.Length} шт. (норма 25–35)", ref warnings);
+        AppendCheck(sb, mushroomPoints.Length >= 30 && mushroomPoints.Length <= 40,
+            $"MushroomSpawnPoint у лісі та біля болота: {mushroomPoints.Length} шт. (норма 30–40)", ref warnings);
         AppendCheck(sb, swamp != null, "SwampZone (болото)", ref warnings);
 
         // 4. NavMesh & Werewolf
@@ -455,6 +603,48 @@ public static class FullSceneGenerator
             $"NetworkManager (DebtHuntNetworkManager + KcpTransport:{(kcp != null ? kcp.port : 0)}, SpawnPrefabs: {(nm != null ? nm.spawnPrefabs.Count : 0)})", ref warnings);
         AppendCheck(sb, prefabValid && nm != null && nm.playerPrefab == playerPrefab,
             $"PlayerNetworked.prefab (усі компоненти + HandHoldPoint + призначено у playerPrefab)", ref warnings);
+
+        GameObject forestMushPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Loot/ForestMushroom.prefab");
+        GameObject swampMushPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Loot/SwampMushroom.prefab");
+        GameObject berryClusterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Loot/BerryCluster.prefab");
+        GameObject berryBushPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/BerryBush.prefab");
+
+        bool foragingRegistered = nm != null
+            && forestMushPrefab != null && nm.spawnPrefabs.Contains(forestMushPrefab) && forestMushPrefab.GetComponent<NetworkIdentity>() != null && forestMushPrefab.GetComponent<Collider>() != null
+            && swampMushPrefab != null && nm.spawnPrefabs.Contains(swampMushPrefab) && swampMushPrefab.GetComponent<NetworkIdentity>() != null && swampMushPrefab.GetComponent<Collider>() != null
+            && berryClusterPrefab != null && nm.spawnPrefabs.Contains(berryClusterPrefab) && berryClusterPrefab.GetComponent<NetworkIdentity>() != null && berryClusterPrefab.GetComponent<Collider>() != null
+            && berryBushPrefab != null && berryBushPrefab.GetComponent<BerryBush>() != null && berryBushPrefab.GetComponent<NetworkIdentity>() != null && berryBushPrefab.GetComponent<Collider>() != null;
+
+        AppendCheck(sb, foragingRegistered,
+            "Префаби природних ресурсів (ForestMushroom, SwampMushroom, BerryCluster, BerryBush) + NetworkIdentity + spawnPrefabs", ref warnings);
+
+        // 7. Atmosphere URP (Global_PostProcess, AmbientAudioManager, PoweredWindows, Visual containers)
+        Volume globalVolume = Object.FindFirstObjectByType<Volume>();
+        AtmospherePostProcessController postCtrl = Object.FindFirstObjectByType<AtmospherePostProcessController>();
+        AmbientAudioManager ambientAudio = Object.FindFirstObjectByType<AmbientAudioManager>();
+        PoweredWindow[] poweredWindows = Object.FindObjectsByType<PoweredWindow>(FindObjectsSortMode.None);
+
+        AppendCheck(sb, globalVolume != null && globalVolume.isGlobal && globalVolume.sharedProfile != null && postCtrl != null,
+            "Global_PostProcess (URP Global Volume: ACES, ColorAdjustments + Cool Shadows, Bloom, Vignette 0.25→0.48)", ref warnings);
+        AppendCheck(sb, ambientAudio != null,
+            "AmbientAudioManager (денний вітер у кронах + нічний ембієнт із виттям і тріском гілок)", ref warnings);
+        AppendCheck(sb, poweredWindows.Length >= 8,
+            $"Теплі бурштинові вікна (#FF9B3D, реакція на BaseGenerator): {poweredWindows.Length} шт. (база + селище + станція лісника)", ref warnings);
+
+        GameObject canisterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/FuelCanister.prefab");
+        GameObject medkitPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Loot/Medkit.prefab");
+        GameObject werewolfPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Werewolf.prefab");
+        bool visualContainersOk =
+            (canisterPrefab != null && canisterPrefab.transform.Find("Visual") != null) &&
+            (forestMushPrefab != null && forestMushPrefab.transform.Find("Visual") != null) &&
+            (swampMushPrefab != null && swampMushPrefab.transform.Find("Visual") != null) &&
+            (berryBushPrefab != null && berryBushPrefab.transform.Find("Visual") != null) &&
+            (medkitPrefab != null && medkitPrefab.transform.Find("Visual") != null) &&
+            (werewolfPrefab != null && werewolfPrefab.transform.Find("Visual") != null && werewolfPrefab.GetComponentInChildren<Animator>(true) != null) &&
+            (playerPrefab != null && playerPrefab.transform.Find("Visual") != null);
+
+        AppendCheck(sb, visualContainersOk,
+            "Контейнери Visual на всіх префабах (безпечна заміна 3D-асетів без ламання Mirror) + Animator/VFX", ref warnings);
 
         // Verify disabled scene template Player
         PlayerController[] allScenePlayers = Object.FindObjectsByType<PlayerController>(FindObjectsInactive.Include, FindObjectsSortMode.None);

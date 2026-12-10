@@ -22,8 +22,14 @@ public class LootDropZone : MonoBehaviour, IInteractable
             return "Зона здачі луту (немає луту для продажу)";
         }
 
-        if (inventory.SelectedItem != null && inventory.SelectedItem.CanBeSold)
-            return $"[E] Продати {inventory.SelectedItem.ItemName} (${inventory.SelectedItem.Value})";
+        LootItem selected = inventory.SelectedItem;
+        if (selected != null && selected.CanBeSold)
+        {
+            if (selected.StackCount > 1)
+                return $"[E] Продати {selected.ItemName} x{selected.StackCount} (${selected.TotalValue})";
+
+            return $"[E] Продати {selected.ItemName} (${selected.Value})";
+        }
 
         return "Зона здачі луту (оберіть предмет для продажу)";
     }
@@ -60,11 +66,11 @@ public class LootDropZone : MonoBehaviour, IInteractable
             }
 
             gm.AddMoney(earned);
-            Debug.Log($"[LootDropZone] Продано {soldCount} предметів луту за ${earned}. Баланс: ${gm.CurrentMoney} / ${gm.TargetDebt}.", this);
+            Debug.Log($"[LootDropZone] Продано {soldCount} од. луту за ${earned}. Баланс: ${gm.CurrentMoney} / ${gm.TargetDebt}.", this);
         }
         else
         {
-            int earned = inventory.SellSelectedItem(out string soldName);
+            int earned = inventory.SellSelectedItem(out string soldName, out int soldCount);
             if (earned <= 0)
             {
                 Debug.Log("[LootDropZone] У вибраному слоті немає луту для продажу.", this);
@@ -72,7 +78,8 @@ public class LootDropZone : MonoBehaviour, IInteractable
             }
 
             gm.AddMoney(earned);
-            Debug.Log($"[LootDropZone] Продано '{soldName}' за ${earned}. Баланс: ${gm.CurrentMoney} / ${gm.TargetDebt}.", this);
+            string qtyText = soldCount > 1 ? $" x{soldCount}" : "";
+            Debug.Log($"[LootDropZone] Продано '{soldName}{qtyText}' за ${earned}. Баланс: ${gm.CurrentMoney} / ${gm.TargetDebt}.", this);
         }
     }
 }

@@ -140,7 +140,7 @@ public static class Stage5SetupBuilder
     private static DefibrillatorItem EnsureDefibrillatorPrefab()
     {
         DefibrillatorItem existing = AssetDatabase.LoadAssetAtPath<DefibrillatorItem>(DefibrillatorPrefabPath);
-        if (existing != null)
+        if (existing != null && existing.transform.Find("Visual") != null)
             return existing;
 
         EnsureFolderExists(PrefabsFolder);
@@ -152,18 +152,18 @@ public static class Stage5SetupBuilder
         Material padMat = GetOrCreateMaterial("Mat_DefibPads", new Color(0.18f, 0.85f, 1.0f), new Color(0.15f, 0.85f, 1.0f));
         Material darkMat = GetOrCreateMaterial("Mat_GearDark", new Color(0.15f, 0.16f, 0.19f));
 
-        // Collider and DefibrillatorItem MUST live on the same root GameObject
-        GameObject root = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        root.name = "Defibrillator";
-        root.transform.localScale = new Vector3(0.40f, 0.24f, 0.30f);
+        // Root holds BoxCollider + DefibrillatorItem; geometry lives under Visual
+        GameObject root = new GameObject("Defibrillator");
+        BoxCollider box = root.AddComponent<BoxCollider>();
+        box.center = Vector3.zero;
+        box.size = new Vector3(0.40f, 0.24f, 0.30f);
 
-        Renderer bodyRend = root.GetComponent<Renderer>();
-        if (bodyRend != null)
-            bodyRend.sharedMaterial = bodyMat;
-
-        CreateDecorativeChild(root.transform, PrimitiveType.Cube, "Paddle_Left", new Vector3(-0.26f, 0.56f, 0f), new Vector3(0.32f, 0.22f, 0.60f), padMat);
-        CreateDecorativeChild(root.transform, PrimitiveType.Cube, "Paddle_Right", new Vector3(0.26f, 0.56f, 0f), new Vector3(0.32f, 0.22f, 0.60f), padMat);
-        CreateDecorativeChild(root.transform, PrimitiveType.Cube, "Handle", new Vector3(0f, 0.2f, -0.52f), new Vector3(0.50f, 0.16f, 0.14f), darkMat);
+        GameObject visual = new GameObject("Visual");
+        visual.transform.SetParent(root.transform, false);
+        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Body", Vector3.zero, new Vector3(0.40f, 0.24f, 0.30f), bodyMat);
+        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Paddle_Left", new Vector3(-0.10f, 0.135f, 0f), new Vector3(0.13f, 0.055f, 0.18f), padMat);
+        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Paddle_Right", new Vector3(0.10f, 0.135f, 0f), new Vector3(0.13f, 0.055f, 0.18f), padMat);
+        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Handle", new Vector3(0f, 0.05f, -0.155f), new Vector3(0.20f, 0.04f, 0.042f), darkMat);
 
         DefibrillatorItem item = root.AddComponent<DefibrillatorItem>();
         SerializedObject so = new SerializedObject(item);
@@ -182,7 +182,7 @@ public static class Stage5SetupBuilder
     private static FlareItem EnsureFlarePrefab()
     {
         FlareItem existing = AssetDatabase.LoadAssetAtPath<FlareItem>(FlarePrefabPath);
-        if (existing != null)
+        if (existing != null && existing.transform.Find("Visual") != null)
             return existing;
 
         EnsureFolderExists(PrefabsFolder);
@@ -190,19 +190,20 @@ public static class Stage5SetupBuilder
         EnsureFolderExists("Assets/Materials");
         EnsureFolderExists(MaterialsFolder);
 
-        Material flareRedMat = GetOrCreateMaterial("Mat_FlareBody", new Color(0.92f, 0.14f, 0.20f), new Color(0.45f, 0.05f, 0.08f));
+        Material flareRedMat = GetOrCreateMaterial("Mat_FlareBody", new Color(0.92f, 0.14f, 0.20f), new Color(0.65f, 0.08f, 0.12f));
         Material capMat = GetOrCreateMaterial("Mat_FlareCap", new Color(0.95f, 0.85f, 0.35f));
 
-        // Collider and FlareItem MUST live on the same root GameObject
-        GameObject root = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        root.name = "Flare";
-        root.transform.localScale = new Vector3(0.11f, 0.26f, 0.11f);
+        // Root holds CapsuleCollider + FlareItem; geometry lives under Visual
+        GameObject root = new GameObject("Flare");
+        CapsuleCollider col = root.AddComponent<CapsuleCollider>();
+        col.center = Vector3.zero;
+        col.radius = 0.07f;
+        col.height = 0.56f;
 
-        Renderer bodyRend = root.GetComponent<Renderer>();
-        if (bodyRend != null)
-            bodyRend.sharedMaterial = flareRedMat;
-
-        CreateDecorativeChild(root.transform, PrimitiveType.Cylinder, "FlareCap", new Vector3(0f, 1.05f, 0f), new Vector3(1.12f, 0.18f, 1.12f), capMat);
+        GameObject visual = new GameObject("Visual");
+        visual.transform.SetParent(root.transform, false);
+        CreateDecorativeChild(visual.transform, PrimitiveType.Cylinder, "Body", Vector3.zero, new Vector3(0.11f, 0.26f, 0.11f), flareRedMat);
+        CreateDecorativeChild(visual.transform, PrimitiveType.Cylinder, "FlareCap", new Vector3(0f, 0.27f, 0f), new Vector3(0.125f, 0.048f, 0.125f), capMat);
 
         FlareItem item = root.AddComponent<FlareItem>();
         SerializedObject so = new SerializedObject(item);
@@ -221,7 +222,7 @@ public static class Stage5SetupBuilder
     private static HuntingWeaponItem EnsureHuntingWeaponPrefab()
     {
         HuntingWeaponItem existing = AssetDatabase.LoadAssetAtPath<HuntingWeaponItem>(HuntingWeaponPrefabPath);
-        if (existing != null)
+        if (existing != null && existing.transform.Find("Visual") != null)
             return existing;
 
         EnsureFolderExists(PrefabsFolder);
@@ -230,21 +231,20 @@ public static class Stage5SetupBuilder
         EnsureFolderExists(MaterialsFolder);
 
         Material metalMat = GetOrCreateMaterial("Mat_HuntingWeaponBody", new Color(0.18f, 0.20f, 0.24f), smoothness: 0.45f);
-        Material coilMat = GetOrCreateMaterial("Mat_HuntingWeaponCoil", new Color(0.20f, 0.85f, 1.0f), new Color(0.35f, 1.4f, 1.8f));
+        Material coilMat = GetOrCreateMaterial("Mat_HuntingWeaponCoil", new Color(0.20f, 0.85f, 1.0f), new Color(0.45f, 1.6f, 2.0f));
 
-        // Collider and HuntingWeaponItem MUST live on the same root GameObject
-        GameObject root = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        root.name = "HuntingWeapon";
-        root.transform.localScale = new Vector3(0.12f, 0.16f, 0.92f);
+        // Root holds BoxCollider + HuntingWeaponItem; geometry lives under Visual
+        GameObject root = new GameObject("HuntingWeapon");
+        BoxCollider box = root.AddComponent<BoxCollider>();
+        box.center = Vector3.zero;
+        box.size = new Vector3(0.16f, 0.20f, 0.96f);
 
-        Renderer bodyRend = root.GetComponent<Renderer>();
-        if (bodyRend != null)
-            bodyRend.sharedMaterial = metalMat;
-
-        // Decorative barrel & electro-arc coils (no colliders)
-        CreateDecorativeChild(root.transform, PrimitiveType.Cylinder, "Barrel", new Vector3(0f, 0.15f, 0.52f), new Vector3(0.45f, 0.35f, 0.45f), metalMat);
-        CreateDecorativeChild(root.transform, PrimitiveType.Cube, "ElectroCoil_A", new Vector3(0f, 0.15f, 0.25f), new Vector3(1.25f, 0.55f, 0.08f), coilMat);
-        CreateDecorativeChild(root.transform, PrimitiveType.Cube, "ElectroCoil_B", new Vector3(0f, 0.15f, 0.42f), new Vector3(1.25f, 0.55f, 0.08f), coilMat);
+        GameObject visual = new GameObject("Visual");
+        visual.transform.SetParent(root.transform, false);
+        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Body", Vector3.zero, new Vector3(0.12f, 0.16f, 0.92f), metalMat);
+        CreateDecorativeChild(visual.transform, PrimitiveType.Cylinder, "Barrel", new Vector3(0f, 0.025f, 0.48f), new Vector3(0.055f, 0.16f, 0.055f), metalMat);
+        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "ElectroCoil_A", new Vector3(0f, 0.025f, 0.23f), new Vector3(0.15f, 0.088f, 0.075f), coilMat);
+        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "ElectroCoil_B", new Vector3(0f, 0.025f, 0.39f), new Vector3(0.15f, 0.088f, 0.075f), coilMat);
 
         HuntingWeaponItem item = root.AddComponent<HuntingWeaponItem>();
         SerializedObject so = new SerializedObject(item);

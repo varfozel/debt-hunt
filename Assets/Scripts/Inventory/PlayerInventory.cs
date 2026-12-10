@@ -20,10 +20,14 @@ public class PlayerInventory : NetworkBehaviour
     public event Action OnInventoryChanged;
     public event Action<int> OnSelectedSlotChanged;
 
+    // Server-authoritative synchronized slot netIds (length == SlotCount, 0 == empty)
+    private readonly SyncList<uint> syncedSlotNetIds = new SyncList<uint>();
+
     private readonly LootItem[] slots = new LootItem[SlotCount];
     private int selectedSlotIndex = 0;
     private FuelCarrier fuelCarrier;
     private bool inputEnabled = true;
+    private bool hasPendingUnresolvedSlot;
 
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
     private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
@@ -46,6 +50,9 @@ public class PlayerInventory : NetworkBehaviour
         }
     }
 
+    /// <summary>
+    /// Total number of sellable item units across all 4 slots (counting stackCount).
+    /// </summary>
     public int SellableLootCount
     {
         get
@@ -54,7 +61,7 @@ public class PlayerInventory : NetworkBehaviour
             for (int i = 0; i < SlotCount; i++)
             {
                 if (slots[i] != null && slots[i].CanBeSold)
-                    count++;
+                    count += slots[i].StackCount;
             }
 
             return count;
@@ -65,6 +72,9 @@ public class PlayerInventory : NetworkBehaviour
     public bool HasAnyLoot => OccupiedSlotCount > 0;
     public bool HasSellableLoot => SellableLootCount > 0;
 
+    /// <summary>
+    /// Total sell value of all sellable items (sum of item.Value * item.StackCount).
+    /// </summary>
     public int TotalLootValue
     {
         get
@@ -73,7 +83,7 @@ public class PlayerInventory : NetworkBehaviour
             for (int i = 0; i < SlotCount; i++)
             {
                 if (slots[i] != null && slots[i].CanBeSold)
-                    sum += slots[i].Value;
+                    sum += slots[i].TotalValue;
             }
 
             return sum;
@@ -93,14 +103,35 @@ public class PlayerInventory : NetworkBehaviour
 
     private void OnDisable()
     {
+        UnsubscribeAllSlotItems();
         if (LocalInventory == this)
             LocalInventory = null;
+    }
+
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+        EnsureSyncListInitializedServer();
+    }
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        syncedSlotNetIds.Callback += OnSyncedSlotsChanged;
+        RefreshSlotsFromNetwork();
+    }
+
+    public override void OnStopClient()
+    {
+        syncedSlotNetIds.Callback -= OnSyncedSlotsChanged;
+        base.OnStopClient();
     }
 
     public override void OnStartLocalPlayer()
     {
         base.OnStartLocalPlayer();
         LocalInventory = this;
+        RefreshSlotsFromNetwork();
     }
 
     public override void OnStopLocalPlayer()
@@ -112,6 +143,9 @@ public class PlayerInventory : NetworkBehaviour
 
     private void Update()
     {
+        if (IsNetworkActive && hasPendingUnresolvedSlot)
+            RefreshSlotsFromNetwork();
+
         if (!HasLocalControl || !inputEnabled)
             return;
 
@@ -125,15 +159,6 @@ public class PlayerInventory : NetworkBehaviour
         inputEnabled = enabled;
     }
 
-    public void ClearSelectedSlot()
-    {
-        if (slots[selectedSlotIndex] == null)
-            return;
-
-        slots[selectedSlotIndex] = null;
-        OnInventoryChanged?.Invoke();
-    }
-
     public LootItem GetSlot(int index)
     {
         if (index < 0 || index >= SlotCount)
@@ -142,25 +167,261 @@ public class PlayerInventory : NetworkBehaviour
         return slots[index];
     }
 
-    public bool TryAddItem(LootItem item)
+    /// <summary>
+    /// Returns true if the inventory can accept at least 1 unit of the given item (via stacking or a free slot).
+    /// </summary>
+    public bool CanAcceptItem(LootItem item)
     {
         if (item == null)
             return false;
 
-        int targetSlot = FindTargetSlotForPickup();
-        if (targetSlot < 0)
+        if (item.IsStackable)
+        {
+            string typeId = item.ItemTypeId;
+            for (int i = 0; i < SlotCount; i++)
+            {
+                LootItem existing = slots[i];
+                if (existing != null && existing.IsStackable && existing.ItemTypeId == typeId && existing.StackCount < existing.MaxStackSize)
+                    return true;
+            }
+        }
+
+        return !IsFull;
+    }
+
+    public void ClearSelectedSlot()
+    {
+        if (IsNetworkActive && !isServer)
+        {
+            int idx = selectedSlotIndex;
+            SetLocalSlotReference(idx, null);
+            CmdClearSlot(idx);
+            OnInventoryChanged?.Invoke();
+            return;
+        }
+
+        ServerClearSlot(selectedSlotIndex);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdClearSlot(int slotIndex)
+    {
+        ServerClearSlot(slotIndex);
+    }
+
+    private void ServerClearSlot(int slotIndex)
+    {
+        if (slotIndex < 0 || slotIndex >= SlotCount)
+            return;
+
+        SetLocalSlotReference(slotIndex, null);
+        WriteSyncedSlotNetId(slotIndex, 0u);
+        OnInventoryChanged?.Invoke();
+    }
+
+    public bool TryAddItem(LootItem item)
+    {
+        return TryAddItem(item, out _);
+    }
+
+    public bool TryAddItem(LootItem item, out bool fullyConsumed)
+    {
+        fullyConsumed = false;
+        if (item == null)
+            return false;
+
+        if (!CanAcceptItem(item))
         {
             Debug.Log("[PlayerInventory] Інвентар заповнений (4/4 слоти)!", this);
             return false;
         }
 
-        Transform holdParent = EnsureHoldPoint();
-        slots[targetSlot] = item;
-        item.OnPickedUp(holdParent, targetSlot == selectedSlotIndex && HasLocalControl);
+        if (IsNetworkActive && !isServer)
+        {
+            CmdTryPickupItem(item.netId, selectedSlotIndex);
+            fullyConsumed = true;
+            return true;
+        }
 
-        Debug.Log($"[PlayerInventory] Підібрано '{item.ItemName}' у слот {targetSlot + 1}.", this);
-        OnInventoryChanged?.Invoke();
-        return true;
+        return ServerTryAddItem(item, selectedSlotIndex, out fullyConsumed);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdTryPickupItem(uint itemNetId, int preferredSlot)
+    {
+        if (itemNetId == 0)
+            return;
+
+        if (!NetworkServer.spawned.TryGetValue(itemNetId, out NetworkIdentity identity) || identity == null)
+            return;
+
+        LootItem item = identity.GetComponent<LootItem>();
+        if (item == null || item.IsInInventory)
+            return;
+
+        ServerTryAddItem(item, preferredSlot, out _);
+    }
+
+    public bool ServerTryAddItem(LootItem item, int preferredSlot, out bool fullyConsumed)
+    {
+        fullyConsumed = false;
+        if (item == null)
+            return false;
+
+        EnsureSyncListInitializedServer();
+
+        bool addedAny = false;
+
+        // 1. If stackable, merge into existing matching stacks first (up to maxStackSize)
+        if (item.IsStackable)
+        {
+            string typeId = item.ItemTypeId;
+            for (int i = 0; i < SlotCount; i++)
+            {
+                LootItem existing = slots[i];
+                if (existing == null || !existing.IsStackable || existing.ItemTypeId != typeId)
+                    continue;
+
+                int freeSpace = existing.MaxStackSize - existing.StackCount;
+                if (freeSpace <= 0)
+                    continue;
+
+                int toMove = Mathf.Min(freeSpace, item.StackCount);
+                existing.SetStackCountAuthoritative(existing.StackCount + toMove);
+                addedAny = true;
+
+                int remaining = item.StackCount - toMove;
+                if (remaining <= 0)
+                {
+                    item.DespawnAuthoritative();
+                    fullyConsumed = true;
+                    Debug.Log($"[PlayerInventory] Додано {toMove} шт. '{existing.ItemName}' у стак слоту {i + 1} (тепер x{existing.StackCount}/{existing.MaxStackSize}).", this);
+                    OnInventoryChanged?.Invoke();
+                    return true;
+                }
+
+                item.SetStackCountAuthoritative(remaining);
+            }
+        }
+
+        // 2. Place remaining item/stack into an empty slot
+        int emptySlot = FindEmptySlotForPickup(preferredSlot);
+        if (emptySlot >= 0)
+        {
+            SetLocalSlotReference(emptySlot, item);
+            WriteSyncedSlotNetId(emptySlot, item.netId);
+            item.SetInInventoryAuthoritative(true, netId);
+
+            if (HasLocalControl)
+                item.AttachToLocalHolder(EnsureHoldPoint(), emptySlot == selectedSlotIndex);
+
+            fullyConsumed = true;
+            addedAny = true;
+            Debug.Log($"[PlayerInventory] Підібрано '{item.ItemName}' x{item.StackCount} у слот {emptySlot + 1}.", this);
+            OnInventoryChanged?.Invoke();
+            return true;
+        }
+
+        if (addedAny)
+        {
+            Debug.Log($"[PlayerInventory] Частково додано '{item.ItemName}', залишок x{item.StackCount} лишився на землі (інвентар повний).", this);
+            OnInventoryChanged?.Invoke();
+        }
+        else
+        {
+            Debug.Log("[PlayerInventory] Інвентар заповнений (4/4 слоти)!", this);
+        }
+
+        return addedAny;
+    }
+
+    /// <summary>
+    /// Server-authoritative (or offline) resource grant used by BerryBush harvest:
+    /// merges into existing stacks first, fills empty slots next, and drops overflow on the ground.
+    /// </summary>
+    public void ServerAddResourceByPrefab(
+        LootItem resourcePrefab,
+        int amount,
+        Vector3 overflowDropPos,
+        out int addedToInventory,
+        out int droppedOnGround)
+    {
+        addedToInventory = 0;
+        droppedOnGround = 0;
+
+        if (resourcePrefab == null || amount <= 0)
+            return;
+
+        if (IsNetworkActive && !isServer)
+            return;
+
+        EnsureSyncListInitializedServer();
+
+        int remaining = amount;
+        string typeId = resourcePrefab.ItemTypeId;
+        int maxStack = resourcePrefab.MaxStackSize;
+
+        // 1. Fill existing matching stacks
+        if (maxStack > 1)
+        {
+            for (int i = 0; i < SlotCount && remaining > 0; i++)
+            {
+                LootItem existing = slots[i];
+                if (existing == null || !existing.IsStackable || existing.ItemTypeId != typeId)
+                    continue;
+
+                int freeSpace = existing.MaxStackSize - existing.StackCount;
+                if (freeSpace <= 0)
+                    continue;
+
+                int toAdd = Mathf.Min(freeSpace, remaining);
+                existing.SetStackCountAuthoritative(existing.StackCount + toAdd);
+                remaining -= toAdd;
+                addedToInventory += toAdd;
+            }
+        }
+
+        // 2. Spawn new stack(s) into free slots
+        while (remaining > 0)
+        {
+            int emptySlot = FindEmptySlotForPickup(selectedSlotIndex);
+            if (emptySlot < 0)
+                break;
+
+            int stackForSlot = Mathf.Min(remaining, maxStack);
+            LootItem instance = Instantiate(resourcePrefab, transform.position, Quaternion.identity);
+            instance.name = $"{resourcePrefab.name}_Harvested";
+            instance.PrepareSpawnInInventory(netId, stackForSlot);
+
+            if (IsNetworkActive && isServer && instance.GetComponent<NetworkIdentity>() != null)
+                NetworkServer.Spawn(instance.gameObject);
+
+            SetLocalSlotReference(emptySlot, instance);
+            WriteSyncedSlotNetId(emptySlot, instance.netId);
+            instance.SetInInventoryAuthoritative(true, netId);
+
+            if (HasLocalControl)
+                instance.AttachToLocalHolder(EnsureHoldPoint(), emptySlot == selectedSlotIndex);
+
+            remaining -= stackForSlot;
+            addedToInventory += stackForSlot;
+        }
+
+        // 3. Any overflow spawns on the ground next to the source
+        if (remaining > 0)
+        {
+            LootItem overflow = Instantiate(resourcePrefab, overflowDropPos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
+            overflow.name = $"{resourcePrefab.name}_Overflow";
+            overflow.stackCount = remaining;
+
+            if (IsNetworkActive && isServer && overflow.GetComponent<NetworkIdentity>() != null)
+                NetworkServer.Spawn(overflow.gameObject);
+
+            droppedOnGround = remaining;
+        }
+
+        if (addedToInventory > 0)
+            OnInventoryChanged?.Invoke();
     }
 
     public void SelectSlot(int index)
@@ -176,19 +437,60 @@ public class PlayerInventory : NetworkBehaviour
         OnSelectedSlotChanged?.Invoke(selectedSlotIndex);
     }
 
-    public bool DropSelectedItem()
+    public bool DropSelectedItem(bool dropWholeStack = true)
     {
         LootItem item = slots[selectedSlotIndex];
         if (item == null)
             return false;
 
-        slots[selectedSlotIndex] = null;
-
         Vector3 dropPos = CalculateDropPosition();
         Quaternion dropRot = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
-        item.OnDropped(dropPos, dropRot);
 
-        Debug.Log($"[PlayerInventory] Викинуто '{item.ItemName}' зі слоту {selectedSlotIndex + 1}.", this);
+        if (IsNetworkActive && !isServer)
+        {
+            CmdDropSlot(selectedSlotIndex, dropWholeStack, dropPos, dropRot);
+            return true;
+        }
+
+        return ServerDropSlot(selectedSlotIndex, dropWholeStack, dropPos, dropRot);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdDropSlot(int slotIndex, bool dropWholeStack, Vector3 dropPos, Quaternion dropRot)
+    {
+        ServerDropSlot(slotIndex, dropWholeStack, dropPos, dropRot);
+    }
+
+    private bool ServerDropSlot(int slotIndex, bool dropWholeStack, Vector3 dropPos, Quaternion dropRot)
+    {
+        if (slotIndex < 0 || slotIndex >= SlotCount)
+            return false;
+
+        LootItem item = slots[slotIndex];
+        if (item == null)
+            return false;
+
+        // Drop the entire slot object if Shift+G or only 1 unit left
+        if (dropWholeStack || item.StackCount <= 1)
+        {
+            SetLocalSlotReference(slotIndex, null);
+            WriteSyncedSlotNetId(slotIndex, 0u);
+            item.DropToWorldAuthoritative(dropPos, dropRot);
+
+            Debug.Log($"[PlayerInventory] Викинуто '{item.ItemName}' x{item.StackCount} зі слоту {slotIndex + 1}.", this);
+            OnInventoryChanged?.Invoke();
+            return true;
+        }
+
+        // Split 1 unit from stack and spawn it on the ground
+        item.SetStackCountAuthoritative(item.StackCount - 1);
+
+        LootItem singleDrop = SpawnSingleUnitForDrop(item, dropPos, dropRot);
+        if (singleDrop != null)
+        {
+            Debug.Log($"[PlayerInventory] Викинуто 1 шт. '{item.ItemName}' (залишилось x{item.StackCount} у слоті {slotIndex + 1}).", this);
+        }
+
         OnInventoryChanged?.Invoke();
         return true;
     }
@@ -203,8 +505,10 @@ public class PlayerInventory : NetworkBehaviour
             if (item == null)
                 continue;
 
+            item.DetachFromLocalHolder();
             extracted.Add(item);
-            slots[i] = null;
+            SetLocalSlotReference(i, null);
+            WriteSyncedSlotNetId(i, 0u);
         }
 
         if (extracted.Count > 0)
@@ -224,34 +528,258 @@ public class PlayerInventory : NetworkBehaviour
             if (item == null || !item.CanBeSold)
                 continue;
 
-            totalEarned += item.Value;
-            soldCount++;
-            slots[i] = null;
-            item.OnSold();
+            totalEarned += item.TotalValue;
+            soldCount += item.StackCount;
         }
 
-        if (soldCount > 0)
-            OnInventoryChanged?.Invoke();
+        if (soldCount <= 0)
+            return 0;
 
+        if (IsNetworkActive && !isServer)
+        {
+            for (int i = 0; i < SlotCount; i++)
+            {
+                if (slots[i] != null && slots[i].CanBeSold)
+                    SetLocalSlotReference(i, null);
+            }
+
+            CmdSellAllLoot();
+            OnInventoryChanged?.Invoke();
+            return totalEarned;
+        }
+
+        ServerSellAllLoot();
         return totalEarned;
     }
 
+    [Command(requiresAuthority = false)]
+    private void CmdSellAllLoot()
+    {
+        ServerSellAllLoot();
+    }
+
+    private void ServerSellAllLoot()
+    {
+        bool changed = false;
+
+        for (int i = 0; i < SlotCount; i++)
+        {
+            LootItem item = slots[i];
+            if (item == null || !item.CanBeSold)
+                continue;
+
+            SetLocalSlotReference(i, null);
+            WriteSyncedSlotNetId(i, 0u);
+            item.OnSold();
+            changed = true;
+        }
+
+        if (changed)
+            OnInventoryChanged?.Invoke();
+    }
+
     public int SellSelectedItem(out string soldItemName)
+    {
+        return SellSelectedItem(out soldItemName, out _);
+    }
+
+    public int SellSelectedItem(out string soldItemName, out int soldCount)
     {
         LootItem item = slots[selectedSlotIndex];
         if (item == null || !item.CanBeSold)
         {
             soldItemName = null;
+            soldCount = 0;
             return 0;
         }
 
-        int earned = item.Value;
+        int earned = item.TotalValue;
         soldItemName = item.ItemName;
-        slots[selectedSlotIndex] = null;
-        item.OnSold();
+        soldCount = item.StackCount;
 
-        OnInventoryChanged?.Invoke();
+        if (IsNetworkActive && !isServer)
+        {
+            int idx = selectedSlotIndex;
+            SetLocalSlotReference(idx, null);
+            CmdSellSlot(idx);
+            OnInventoryChanged?.Invoke();
+            return earned;
+        }
+
+        ServerSellSlot(selectedSlotIndex);
         return earned;
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdSellSlot(int slotIndex)
+    {
+        ServerSellSlot(slotIndex);
+    }
+
+    private void ServerSellSlot(int slotIndex)
+    {
+        if (slotIndex < 0 || slotIndex >= SlotCount)
+            return;
+
+        LootItem item = slots[slotIndex];
+        if (item == null || !item.CanBeSold)
+            return;
+
+        SetLocalSlotReference(slotIndex, null);
+        WriteSyncedSlotNetId(slotIndex, 0u);
+        item.OnSold();
+        OnInventoryChanged?.Invoke();
+    }
+
+    public void RefreshSlotsFromNetwork()
+    {
+        if (!IsNetworkActive)
+            return;
+
+        hasPendingUnresolvedSlot = false;
+        bool changed = false;
+
+        int count = Mathf.Min(SlotCount, syncedSlotNetIds.Count);
+        for (int i = 0; i < SlotCount; i++)
+        {
+            uint targetNetId = i < count ? syncedSlotNetIds[i] : 0u;
+            LootItem resolved = null;
+
+            if (targetNetId != 0)
+            {
+                if (NetworkClient.spawned.TryGetValue(targetNetId, out NetworkIdentity id) && id != null)
+                {
+                    resolved = id.GetComponent<LootItem>();
+                }
+                else if (isServer && NetworkServer.spawned.TryGetValue(targetNetId, out NetworkIdentity srvId) && srvId != null)
+                {
+                    resolved = srvId.GetComponent<LootItem>();
+                }
+                else
+                {
+                    hasPendingUnresolvedSlot = true;
+                }
+            }
+
+            if (slots[i] != resolved)
+            {
+                SetLocalSlotReference(i, resolved);
+                changed = true;
+            }
+
+            if (resolved != null && HasLocalControl)
+                resolved.AttachToLocalHolder(EnsureHoldPoint(), i == selectedSlotIndex);
+        }
+
+        if (changed)
+            OnInventoryChanged?.Invoke();
+    }
+
+    private void OnSyncedSlotsChanged(SyncList<uint>.Operation op, int itemIndex, uint oldItem, uint newItem)
+    {
+        RefreshSlotsFromNetwork();
+    }
+
+    private void EnsureSyncListInitializedServer()
+    {
+        if (!IsNetworkActive || !isServer)
+            return;
+
+        while (syncedSlotNetIds.Count < SlotCount)
+            syncedSlotNetIds.Add(0u);
+    }
+
+    private void WriteSyncedSlotNetId(int slotIndex, uint itemNetId)
+    {
+        if (!IsNetworkActive || !isServer || slotIndex < 0 || slotIndex >= SlotCount)
+            return;
+
+        EnsureSyncListInitializedServer();
+        syncedSlotNetIds[slotIndex] = itemNetId;
+    }
+
+    private void SetLocalSlotReference(int index, LootItem newItem)
+    {
+        if (index < 0 || index >= SlotCount)
+            return;
+
+        LootItem prev = slots[index];
+        if (prev == newItem)
+            return;
+
+        if (prev != null)
+            prev.OnStackChanged -= HandleSlotItemStackChanged;
+
+        slots[index] = newItem;
+
+        if (newItem != null)
+            newItem.OnStackChanged += HandleSlotItemStackChanged;
+    }
+
+    private void UnsubscribeAllSlotItems()
+    {
+        for (int i = 0; i < SlotCount; i++)
+        {
+            if (slots[i] != null)
+                slots[i].OnStackChanged -= HandleSlotItemStackChanged;
+        }
+    }
+
+    private void HandleSlotItemStackChanged(LootItem item)
+    {
+        OnInventoryChanged?.Invoke();
+    }
+
+    private LootItem SpawnSingleUnitForDrop(LootItem sourceItem, Vector3 dropPos, Quaternion dropRot)
+    {
+        LootItem prefab = FindMatchingSpawnPrefab(sourceItem.ItemTypeId);
+        LootItem spawned;
+
+        if (prefab != null)
+        {
+            spawned = Instantiate(prefab, dropPos, dropRot);
+            spawned.name = prefab.name;
+        }
+        else
+        {
+            // Fallback in offline tests where NetworkManager spawnPrefabs isn't loaded
+            spawned = Instantiate(sourceItem, dropPos, dropRot);
+            spawned.name = sourceItem.ItemName;
+        }
+
+        spawned.stackCount = 1;
+        spawned.DropToWorldAuthoritative(dropPos, dropRot);
+
+        if (IsNetworkActive && isServer && spawned.GetComponent<NetworkIdentity>() != null)
+            NetworkServer.Spawn(spawned.gameObject);
+
+        return spawned;
+    }
+
+    private static LootItem FindMatchingSpawnPrefab(string itemTypeId)
+    {
+        if (string.IsNullOrEmpty(itemTypeId))
+            return null;
+
+        if (NetworkManager.singleton != null && NetworkManager.singleton.spawnPrefabs != null)
+        {
+            List<GameObject> prefabs = NetworkManager.singleton.spawnPrefabs;
+            for (int i = 0; i < prefabs.Count; i++)
+            {
+                if (prefabs[i] == null)
+                    continue;
+
+                LootItem candidate = prefabs[i].GetComponent<LootItem>();
+                if (candidate != null && candidate.ItemTypeId == itemTypeId)
+                    return candidate;
+            }
+        }
+
+        ResourceSpawner spawner = FindFirstObjectByType<ResourceSpawner>();
+        if (spawner != null)
+            return spawner.FindStackablePrefabByTypeId(itemTypeId);
+
+        return null;
     }
 
     private void HandleSlotSelectionInput()
@@ -287,10 +815,7 @@ public class PlayerInventory : NetworkBehaviour
             return;
 
         if (activeItem.TryUse(gameObject))
-        {
-            slots[selectedSlotIndex] = null;
-            OnInventoryChanged?.Invoke();
-        }
+            ClearSelectedSlot();
     }
 
     private void HandleDropInput()
@@ -301,13 +826,15 @@ public class PlayerInventory : NetworkBehaviour
         if (fuelCarrier != null && fuelCarrier.HasCanister)
             return;
 
-        DropSelectedItem();
+        // G drops 1 unit; Shift + G drops the entire stack
+        bool dropWholeStack = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        DropSelectedItem(dropWholeStack);
     }
 
-    private int FindTargetSlotForPickup()
+    private int FindEmptySlotForPickup(int preferredSlot)
     {
-        if (slots[selectedSlotIndex] == null)
-            return selectedSlotIndex;
+        if (preferredSlot >= 0 && preferredSlot < SlotCount && slots[preferredSlot] == null)
+            return preferredSlot;
 
         for (int i = 0; i < SlotCount; i++)
         {

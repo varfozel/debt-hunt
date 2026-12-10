@@ -1,3 +1,4 @@
+using System;
 using Mirror;
 using UnityEngine;
 
@@ -14,20 +15,39 @@ public class LootItem : NetworkBehaviour, IInteractable
     [SerializeField] private int value = 50;
     [SerializeField] private LootRarity rarity = LootRarity.Common;
 
+    [Header("Stacking")]
+    public string itemTypeId = "";
+    public int maxStackSize = 1;
+
+    [SyncVar(hook = nameof(OnStackCountChanged))]
+    public int stackCount = 1;
+
     [SyncVar(hook = nameof(OnSyncedInventoryChanged))]
     private bool syncedInInventory;
+
+    [SyncVar(hook = nameof(OnSyncedOwnerChanged))]
+    private uint syncedOwnerNetId;
+
+    public event Action<LootItem> OnStackChanged;
 
     private Collider[] cachedColliders;
     private Renderer[] cachedRenderers;
     private Rigidbody cachedRigidbody;
     private bool localInInventory;
+    private bool heldLocally;
 
     protected bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
 
     public string ItemName => itemName;
     public int Value => value;
     public LootRarity Rarity => rarity;
+    public string ItemTypeId => string.IsNullOrEmpty(itemTypeId) ? itemName : itemTypeId;
+    public int MaxStackSize => Mathf.Max(1, maxStackSize);
+    public int StackCount => Mathf.Max(1, stackCount);
+    public bool IsStackable => MaxStackSize > 1;
+    public int TotalValue => value * StackCount;
     public bool IsInInventory => IsNetworkActive ? syncedInInventory : localInInventory;
+    public uint OwnerNetId => syncedOwnerNetId;
     public virtual bool CanBeSold => true;
 
     private void Awake()
@@ -35,22 +55,31 @@ public class LootItem : NetworkBehaviour, IInteractable
         cachedColliders = GetComponentsInChildren<Collider>(true);
         cachedRenderers = GetComponentsInChildren<Renderer>(true);
         cachedRigidbody = GetComponent<Rigidbody>();
+        maxStackSize = Mathf.Max(1, maxStackSize);
+        stackCount = Mathf.Clamp(stackCount, 1, maxStackSize);
     }
 
     public override void OnStartClient()
     {
         base.OnStartClient();
-        if (syncedInInventory && !localInInventory)
+
+        if (syncedInInventory && !heldLocally)
             SetRemoteHidden(true);
+
+        if (syncedInInventory && syncedOwnerNetId != 0)
+            NotifyOwnerInventoryToSync();
     }
 
     public virtual string GetInteractionPrompt()
     {
         PlayerInventory localInv = PlayerInventory.LocalInventory;
-        if (localInv != null && localInv.IsFull)
+        if (localInv != null && !localInv.CanAcceptItem(this))
             return "Інвентар заповнений (4/4)";
 
         string rarityLabel = rarity == LootRarity.Rare ? "Рідкісний" : "Звичайний";
+        if (StackCount > 1)
+            return $"[E] Підібрати {itemName} x{StackCount} (${TotalValue}, {rarityLabel})";
+
         return $"[E] Підібрати {itemName} (${value}, {rarityLabel})";
     }
 
@@ -77,72 +106,241 @@ public class LootItem : NetworkBehaviour, IInteractable
         inventory.TryAddItem(this);
     }
 
-    public void OnPickedUp(Transform holdParent, bool visibleInHand)
+    public void SetStackCountAuthoritative(int newCount)
+    {
+        int clamped = Mathf.Clamp(newCount, 1, MaxStackSize);
+        if (stackCount == clamped)
+            return;
+
+        if (!IsNetworkActive || isServer)
+        {
+            stackCount = clamped;
+            OnStackChanged?.Invoke(this);
+        }
+        else
+        {
+            CmdSetStackCount(clamped);
+        }
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdSetStackCount(int newCount)
+    {
+        int clamped = Mathf.Clamp(newCount, 1, MaxStackSize);
+        stackCount = clamped;
+        OnStackChanged?.Invoke(this);
+    }
+
+    /// <summary>
+    /// Prepares initial SyncVars before NetworkServer.Spawn so clients receive the exact stackCount & hidden state in the spawn packet.
+    /// </summary>
+    public void PrepareSpawnInInventory(uint ownerNetId, int initialStackCount)
+    {
+        stackCount = Mathf.Clamp(initialStackCount, 1, MaxStackSize);
+        localInInventory = true;
+        syncedInInventory = true;
+        syncedOwnerNetId = ownerNetId;
+        SetRemoteHidden(true);
+    }
+
+    /// <summary>
+    /// Server-authoritative (or offline) state update when an item enters a player inventory or DeathBackpack.
+    /// </summary>
+    public void SetInInventoryAuthoritative(bool inInventory, uint ownerNetId)
+    {
+        localInInventory = inInventory;
+
+        if (!inInventory)
+            heldLocally = false;
+
+        if (IsNetworkActive && isServer)
+        {
+            syncedInInventory = inInventory;
+            syncedOwnerNetId = inInventory ? ownerNetId : 0u;
+            if (inInventory && !heldLocally)
+                SetRemoteHidden(true);
+            RpcSyncInventoryVisibility(inInventory, ownerNetId);
+        }
+        else if (!IsNetworkActive)
+        {
+            if (inInventory && !heldLocally)
+                SetRemoteHidden(true);
+        }
+    }
+
+    /// <summary>
+    /// Attaches this item visually to the local player's hand hold point.
+    /// </summary>
+    public void AttachToLocalHolder(Transform holdParent, bool visibleInHand)
     {
         localInInventory = true;
+        heldLocally = true;
         SetPhysicsEnabled(false);
 
-        transform.SetParent(holdParent, false);
-        transform.localPosition = Vector3.zero;
-        transform.localRotation = Quaternion.identity;
+        if (holdParent != null)
+        {
+            transform.SetParent(holdParent, false);
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+        }
+
         SetRenderersEnabled(visibleInHand);
+    }
+
+    /// <summary>
+    /// Detaches from local holder (e.g. when stored into a backpack or dropped).
+    /// </summary>
+    public void DetachFromLocalHolder()
+    {
+        heldLocally = false;
+        transform.SetParent(null);
+    }
+
+    public void OnPickedUp(Transform holdParent, bool visibleInHand)
+    {
+        AttachToLocalHolder(holdParent, visibleInHand);
 
         if (IsNetworkActive)
-            CmdSyncInventoryState(true, Vector3.zero, Quaternion.identity);
+        {
+            if (isServer)
+            {
+                syncedInInventory = true;
+                RpcSyncInventoryState(true, Vector3.zero, Quaternion.identity);
+            }
+            else
+            {
+                CmdSyncInventoryState(true, Vector3.zero, Quaternion.identity);
+            }
+        }
     }
 
     public void SetHeldVisualActive(bool active)
     {
-        if (!localInInventory)
+        if (!heldLocally && !localInInventory)
             return;
 
         SetRenderersEnabled(active);
     }
 
+    public void DropToWorldAuthoritative(Vector3 worldPosition, Quaternion worldRotation)
+    {
+        localInInventory = false;
+        heldLocally = false;
+        transform.SetParent(null);
+        transform.SetPositionAndRotation(worldPosition, worldRotation);
+        SetRenderersEnabled(true);
+        SetPhysicsEnabled(true);
+
+        if (IsNetworkActive && isServer)
+        {
+            syncedInInventory = false;
+            syncedOwnerNetId = 0u;
+            RpcSyncInventoryState(false, worldPosition, worldRotation);
+        }
+    }
+
     public void OnDropped(Vector3 worldPosition, Quaternion worldRotation)
     {
         localInInventory = false;
+        heldLocally = false;
         transform.SetParent(null);
         transform.SetPositionAndRotation(worldPosition, worldRotation);
         SetRenderersEnabled(true);
         SetPhysicsEnabled(true);
 
         if (IsNetworkActive)
-            CmdSyncInventoryState(false, worldPosition, worldRotation);
+        {
+            if (isServer)
+            {
+                syncedInInventory = false;
+                syncedOwnerNetId = 0u;
+                RpcSyncInventoryState(false, worldPosition, worldRotation);
+            }
+            else
+            {
+                CmdSyncInventoryState(false, worldPosition, worldRotation);
+            }
+        }
     }
 
     public void OnSold()
     {
         localInInventory = false;
+        heldLocally = false;
 
         if (IsNetworkActive)
         {
-            CmdDespawnItem();
+            if (isServer)
+                NetworkServer.Destroy(gameObject);
+            else
+                CmdDespawnItem();
             return;
         }
 
         Destroy(gameObject);
     }
 
+    public void DespawnAuthoritative()
+    {
+        localInInventory = false;
+        heldLocally = false;
+
+        if (IsNetworkActive)
+        {
+            if (isServer)
+                NetworkServer.Destroy(gameObject);
+            else
+                CmdDespawnItem();
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
+    }
+
     [Command(requiresAuthority = false)]
     private void CmdSyncInventoryState(bool inInventory, Vector3 dropPos, Quaternion dropRot)
     {
         syncedInInventory = inInventory;
+        if (!inInventory)
+            syncedOwnerNetId = 0u;
         RpcSyncInventoryState(inInventory, dropPos, dropRot);
+    }
+
+    [ClientRpc]
+    private void RpcSyncInventoryVisibility(bool inInventory, uint ownerNetId)
+    {
+        if (heldLocally)
+        {
+            if (!inInventory)
+                heldLocally = false;
+            return;
+        }
+
+        if (inInventory)
+        {
+            SetRemoteHidden(true);
+            if (ownerNetId != 0)
+                NotifyOwnerInventoryToSync();
+        }
+        else
+        {
+            SetRemoteHidden(false);
+        }
     }
 
     [ClientRpc]
     private void RpcSyncInventoryState(bool inInventory, Vector3 dropPos, Quaternion dropRot)
     {
-        if (localInInventory)
-            return;
-
         if (inInventory)
         {
-            SetRemoteHidden(true);
+            if (!heldLocally)
+                SetRemoteHidden(true);
         }
         else
         {
+            localInInventory = false;
+            heldLocally = false;
             transform.SetParent(null);
             transform.SetPositionAndRotation(dropPos, dropRot);
             SetRemoteHidden(false);
@@ -158,10 +356,37 @@ public class LootItem : NetworkBehaviour, IInteractable
             Destroy(gameObject);
     }
 
+    private void OnStackCountChanged(int oldVal, int newVal)
+    {
+        OnStackChanged?.Invoke(this);
+    }
+
     private void OnSyncedInventoryChanged(bool oldVal, bool newVal)
     {
-        if (!localInInventory)
+        if (!newVal)
+            heldLocally = false;
+
+        if (!heldLocally)
             SetRemoteHidden(newVal);
+    }
+
+    private void OnSyncedOwnerChanged(uint oldVal, uint newVal)
+    {
+        if (newVal != 0 && syncedInInventory)
+            NotifyOwnerInventoryToSync();
+    }
+
+    private void NotifyOwnerInventoryToSync()
+    {
+        if (syncedOwnerNetId == 0)
+            return;
+
+        if (NetworkClient.spawned.TryGetValue(syncedOwnerNetId, out NetworkIdentity ownerIdentity) && ownerIdentity != null)
+        {
+            PlayerInventory inv = ownerIdentity.GetComponent<PlayerInventory>();
+            if (inv != null)
+                inv.RefreshSlotsFromNetwork();
+        }
     }
 
     private void SetRemoteHidden(bool hidden)
@@ -204,5 +429,7 @@ public class LootItem : NetworkBehaviour, IInteractable
     {
         base.OnValidate();
         value = Mathf.Max(1, value);
+        maxStackSize = Mathf.Max(1, maxStackSize);
+        stackCount = Mathf.Clamp(stackCount, 1, maxStackSize);
     }
 }

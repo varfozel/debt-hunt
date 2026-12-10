@@ -32,6 +32,10 @@ public class WerewolfAI : NetworkBehaviour
     [SerializeField] private PlayerController targetPlayerController;
     [SerializeField] private GameObject visualRoot;
 
+    [Header("Animation & VFX")]
+    [SerializeField] private Animator animator;
+    [SerializeField] private ParticleSystem shadowTrailParticles;
+
     [Header("Lair & Patrol Points")]
     [SerializeField] private Vector3 lairPosition = new Vector3(-142f, 0f, 142f);
     [SerializeField] private Transform[] patrolPoints;
@@ -113,6 +117,13 @@ public class WerewolfAI : NetworkBehaviour
     private AudioClip synthStep;
     private AudioClip synthRoar;
     private AudioClip synthStun;
+    private Vector3 lastFramePos;
+
+    private static readonly int AnimSpeedHash = Animator.StringToHash("Speed");
+    private static readonly int AnimIsChasingHash = Animator.StringToHash("IsChasing");
+    private static readonly int AnimIsStunnedHash = Animator.StringToHash("IsStunned");
+    private static readonly int AnimIsDeadHash = Animator.StringToHash("IsDead");
+    private static readonly int AnimAttackTriggerHash = Animator.StringToHash("AttackTrigger");
 
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
     private bool IsAuthoritative => !IsNetworkActive || isServer;
@@ -135,11 +146,20 @@ public class WerewolfAI : NetworkBehaviour
 
         if (visualRoot == null)
         {
-            Transform visualChild = transform.Find("VisualRoot");
+            Transform visualChild = transform.Find("Visual");
+            if (visualChild == null)
+                visualChild = transform.Find("VisualRoot");
             if (visualChild != null)
                 visualRoot = visualChild.gameObject;
         }
 
+        if (animator == null && visualRoot != null)
+            animator = visualRoot.GetComponentInChildren<Animator>(true);
+
+        if (shadowTrailParticles == null)
+            shadowTrailParticles = GetComponentInChildren<ParticleSystem>(true);
+
+        lastFramePos = transform.position;
         EnsureAudio();
     }
 
@@ -225,6 +245,8 @@ public class WerewolfAI : NetworkBehaviour
             visualRoot.transform.localPosition = new Vector3(Random.Range(-0.04f, 0.04f), 0f, Random.Range(-0.04f, 0.04f));
         else if (!IsDead && visualRoot != null && visualRoot.transform.localPosition != Vector3.zero)
             visualRoot.transform.localPosition = Vector3.zero;
+
+        UpdateAnimatorAndShadowTrail();
 
         if (!IsAuthoritative)
             return;
@@ -834,12 +856,74 @@ public class WerewolfAI : NetworkBehaviour
             return;
 
         BroadcastSound(SoundRoar, 1.0f);
+        TriggerAttackAnimation();
         targetPlayerHealth.TakeDamage(1);
 
         if (!targetPlayerHealth.IsDead)
             EnterRetreatAfterHit(targetPlayerHealth.transform.position);
         else
             EnterPatrol();
+    }
+
+    private void TriggerAttackAnimation()
+    {
+        if (animator != null && animator.runtimeAnimatorController != null)
+            animator.SetTrigger(AnimAttackTriggerHash);
+
+        if (IsNetworkActive && isServer)
+            RpcTriggerAttackAnimation();
+    }
+
+    [ClientRpc]
+    private void RpcTriggerAttackAnimation()
+    {
+        if (isServer)
+            return;
+
+        if (animator != null && animator.runtimeAnimatorController != null)
+            animator.SetTrigger(AnimAttackTriggerHash);
+    }
+
+    private void UpdateAnimatorAndShadowTrail()
+    {
+        float speed = 0f;
+        if (agent != null && agent.enabled)
+        {
+            speed = agent.velocity.magnitude;
+        }
+        else if (Time.deltaTime > 0.0001f)
+        {
+            speed = (transform.position - lastFramePos).magnitude / Time.deltaTime;
+        }
+
+        lastFramePos = transform.position;
+
+        WerewolfState state = CurrentState;
+        bool activeInWorld = !IsDead && state != WerewolfState.Inactive;
+
+        if (animator != null && animator.runtimeAnimatorController != null)
+        {
+            animator.SetFloat(AnimSpeedHash, activeInWorld ? speed : 0f);
+            animator.SetBool(AnimIsChasingHash, state == WerewolfState.Chase || state == WerewolfState.RetreatAfterHit);
+            animator.SetBool(AnimIsStunnedHash, state == WerewolfState.Stunned);
+            animator.SetBool(AnimIsDeadHash, IsDead);
+        }
+
+        if (shadowTrailParticles != null)
+        {
+            var emission = shadowTrailParticles.emission;
+            emission.enabled = activeInWorld;
+
+            if (activeInWorld)
+            {
+                if (!shadowTrailParticles.isPlaying)
+                    shadowTrailParticles.Play();
+            }
+            else if (shadowTrailParticles.isPlaying)
+            {
+                shadowTrailParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+        }
     }
 
     #endregion

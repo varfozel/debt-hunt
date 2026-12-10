@@ -22,9 +22,20 @@ public class ResourceSpawner : NetworkBehaviour
     [SerializeField] private float lootVerticalOffset = 0.2f;
     [SerializeField] [Range(0.1f, 1f)] private float morningRespawnChance = 0.9f;
 
+    [Header("Mushroom Spawning (Start & Morning Respawn)")]
+    [SerializeField] private LootItem forestMushroomPrefab;
+    [SerializeField] private LootItem swampMushroomPrefab;
+    [SerializeField] private LootItem berryClusterPrefab;
+    [SerializeField] private MushroomSpawnPoint[] mushroomSpawnPoints;
+    [SerializeField] private float mushroomVerticalOffset = 0.02f;
+    [SerializeField] [Range(0.1f, 1f)] private float mushroomInitialSpawnChance = 0.85f;
+    [SerializeField] [Range(0.1f, 1f)] private float mushroomMorningRespawnChance = 0.75f;
+
     private readonly List<FuelCanister> spawnedCanisters = new List<FuelCanister>();
     private readonly List<LootItem> spawnedLoot = new List<LootItem>();
+    private readonly List<LootItem> spawnedMushrooms = new List<LootItem>();
     private int lastLootSpawnDay = -1;
+    private int lastMushroomSpawnDay = -1;
     private bool canistersSpawned;
 
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
@@ -32,6 +43,7 @@ public class ResourceSpawner : NetworkBehaviour
 
     public IReadOnlyList<FuelCanister> SpawnedCanisters => spawnedCanisters;
     public IReadOnlyList<LootItem> SpawnedLoot => spawnedLoot;
+    public IReadOnlyList<LootItem> SpawnedMushrooms => spawnedMushrooms;
 
     private void OnEnable()
     {
@@ -57,6 +69,7 @@ public class ResourceSpawner : NetworkBehaviour
         DayNightCycle cycle = ResolveDayNightCycle();
         int day = cycle != null ? cycle.CurrentDay : 1;
         SpawnLootOnEmptyPoints(day, forceAllPoints: day == 1);
+        SpawnMushroomsOnEmptyPoints(day, isInitialStart: day == 1);
     }
 
     private void Start()
@@ -71,10 +84,14 @@ public class ResourceSpawner : NetworkBehaviour
         if (cycle == null)
         {
             SpawnLootOnEmptyPoints(1, forceAllPoints: true);
+            SpawnMushroomsOnEmptyPoints(1, isInitialStart: true);
         }
-        else if (lastLootSpawnDay < cycle.CurrentDay && !cycle.IsNight)
+        else if (!cycle.IsNight)
         {
-            SpawnLootOnEmptyPoints(cycle.CurrentDay, forceAllPoints: cycle.CurrentDay == 1);
+            if (lastLootSpawnDay < cycle.CurrentDay)
+                SpawnLootOnEmptyPoints(cycle.CurrentDay, forceAllPoints: cycle.CurrentDay == 1);
+            if (lastMushroomSpawnDay < cycle.CurrentDay)
+                SpawnMushroomsOnEmptyPoints(cycle.CurrentDay, isInitialStart: cycle.CurrentDay == 1);
         }
     }
 
@@ -84,6 +101,22 @@ public class ResourceSpawner : NetworkBehaviour
             return;
 
         SpawnLootOnEmptyPoints(dayNumber, forceAllPoints: dayNumber == 1);
+        SpawnMushroomsOnEmptyPoints(dayNumber, isInitialStart: dayNumber == 1);
+    }
+
+    public LootItem FindStackablePrefabByTypeId(string itemTypeId)
+    {
+        if (string.IsNullOrEmpty(itemTypeId))
+            return null;
+
+        if (forestMushroomPrefab != null && forestMushroomPrefab.ItemTypeId == itemTypeId)
+            return forestMushroomPrefab;
+        if (swampMushroomPrefab != null && swampMushroomPrefab.ItemTypeId == itemTypeId)
+            return swampMushroomPrefab;
+        if (berryClusterPrefab != null && berryClusterPrefab.ItemTypeId == itemTypeId)
+            return berryClusterPrefab;
+
+        return null;
     }
 
     public void SpawnFuelCanisters()
@@ -180,6 +213,65 @@ public class ResourceSpawner : NetworkBehaviour
             this);
     }
 
+    public void SpawnMushroomsOnEmptyPoints(int dayNumber, bool isInitialStart = false)
+    {
+        if (!IsAuthoritative || lastMushroomSpawnDay == dayNumber)
+            return;
+
+        List<MushroomSpawnPoint> points = CollectValidMushroomSpawnPoints();
+        if (points.Count == 0)
+            return;
+
+        if (forestMushroomPrefab == null && swampMushroomPrefab == null)
+        {
+            Debug.LogWarning("[ResourceSpawner] Не призначено префаби грибів (forestMushroomPrefab / swampMushroomPrefab)!", this);
+            return;
+        }
+
+        lastMushroomSpawnDay = dayNumber;
+        Transform container = IsNetworkActive ? null : GetOrCreateChildContainer("SpawnedMushrooms");
+        float chance = isInitialStart ? mushroomInitialSpawnChance : mushroomMorningRespawnChance;
+        int forestSpawned = 0;
+        int swampSpawned = 0;
+
+        for (int i = 0; i < points.Count; i++)
+        {
+            MushroomSpawnPoint point = points[i];
+            if (!point.IsEmpty)
+                continue;
+
+            if (Random.value > chance)
+                continue;
+
+            bool isSwamp = point.BiomeType == MushroomBiomeType.Swamp;
+            LootItem prefab = isSwamp
+                ? (swampMushroomPrefab != null ? swampMushroomPrefab : forestMushroomPrefab)
+                : (forestMushroomPrefab != null ? forestMushroomPrefab : swampMushroomPrefab);
+
+            if (prefab == null)
+                continue;
+
+            Vector3 spawnPos = point.transform.position + Vector3.up * mushroomVerticalOffset;
+            Quaternion spawnRot = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+
+            LootItem mushroom = Instantiate(prefab, spawnPos, spawnRot, container);
+            mushroom.name = $"{prefab.name}_D{dayNumber}_{i + 1:00}";
+            mushroom.stackCount = 1;
+            SpawnIfNetworked(mushroom.gameObject);
+            point.AssignSpawnedMushroom(mushroom);
+            spawnedMushrooms.Add(mushroom);
+
+            if (isSwamp)
+                swampSpawned++;
+            else
+                forestSpawned++;
+        }
+
+        Debug.Log(
+            $"[ResourceSpawner] Ранок Дня {dayNumber}: заспавнено {forestSpawned} лісових та {swampSpawned} болотних грибів (точок: {points.Count}).",
+            this);
+    }
+
     private void SpawnIfNetworked(GameObject obj)
     {
         if (!IsNetworkActive || !isServer || obj == null)
@@ -272,6 +364,31 @@ public class ResourceSpawner : NetworkBehaviour
         else
         {
             LootSpawnPoint[] found = FindObjectsByType<LootSpawnPoint>(FindObjectsSortMode.None);
+            for (int i = 0; i < found.Length; i++)
+            {
+                if (found[i] != null)
+                    validPoints.Add(found[i]);
+            }
+        }
+
+        return validPoints;
+    }
+
+    private List<MushroomSpawnPoint> CollectValidMushroomSpawnPoints()
+    {
+        List<MushroomSpawnPoint> validPoints = new List<MushroomSpawnPoint>();
+
+        if (mushroomSpawnPoints != null && mushroomSpawnPoints.Length > 0)
+        {
+            for (int i = 0; i < mushroomSpawnPoints.Length; i++)
+            {
+                if (mushroomSpawnPoints[i] != null)
+                    validPoints.Add(mushroomSpawnPoints[i]);
+            }
+        }
+        else
+        {
+            MushroomSpawnPoint[] found = FindObjectsByType<MushroomSpawnPoint>(FindObjectsSortMode.None);
             for (int i = 0; i < found.Length; i++)
             {
                 if (found[i] != null)

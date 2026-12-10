@@ -9,8 +9,9 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
     [SyncVar]
     private uint syncedOwnerNetId;
 
+    // Total number of item units across all stored stacks (preserving stackCount)
     [SyncVar]
-    private int syncedStoredCount;
+    private int syncedStoredUnitCount;
 
     private readonly List<LootItem> storedItems = new List<LootItem>();
     private PlayerHealth ownerHealth;
@@ -19,7 +20,7 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
     public string OwnerName => ownerName;
     public PlayerHealth OwnerHealth => ResolveOwnerHealth();
     public bool CanFieldRevive => OwnerHealth != null && OwnerHealth.IsDead;
-    public int StoredItemCount => IsNetworkActive ? syncedStoredCount : storedItems.Count;
+    public int StoredItemCount => IsNetworkActive ? syncedStoredUnitCount : CalculateLocalUnitCount();
 
     public void Initialize(PlayerHealth owner, List<LootItem> items)
     {
@@ -43,13 +44,16 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
                 if (item == null)
                     continue;
 
-                item.OnPickedUp(transform, visibleInHand: false);
+                // Keep exact stackCount intact and hide item inside backpack
+                item.DetachFromLocalHolder();
+                item.transform.SetParent(transform, false);
+                item.transform.localPosition = Vector3.zero;
+                item.SetInInventoryAuthoritative(true, 0u);
                 storedItems.Add(item);
             }
         }
 
-        if (IsNetworkActive && isServer)
-            syncedStoredCount = storedItems.Count;
+        SyncStoredCount();
     }
 
     public string GetInteractionPrompt()
@@ -63,9 +67,6 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
         int count = StoredItemCount;
         if (count == 0)
             return $"Рюкзак {ownerName} порожній";
-
-        if (localInv != null && localInv.IsFull)
-            return $"Рюкзак {ownerName} ({count} шт.) — інвентар заповнений";
 
         return $"[E] Забрати речі з рюкзака {ownerName} ({count} шт.)";
     }
@@ -94,13 +95,38 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
             return;
         }
 
-        if (storedItems.Count == 0 && (!IsNetworkActive || syncedStoredCount == 0))
+        if (IsNetworkActive && !isServer)
+        {
+            if (syncedStoredUnitCount <= 0)
+            {
+                DespawnBackpack();
+                return;
+            }
+
+            NetworkIdentity playerId = inventory.netIdentity;
+            if (playerId != null)
+                CmdTransferItemsToPlayer(playerId);
+            return;
+        }
+
+        if (storedItems.Count == 0)
         {
             DespawnBackpack();
             return;
         }
 
         TransferItemsTo(inventory);
+    }
+
+    [Command(requiresAuthority = false)]
+    private void CmdTransferItemsToPlayer(NetworkIdentity playerIdentity)
+    {
+        if (playerIdentity == null)
+            return;
+
+        PlayerInventory inv = playerIdentity.GetComponent<PlayerInventory>();
+        if (inv != null)
+            TransferItemsTo(inv);
     }
 
     public void RequestServerFieldRevive(int reviveHearts, float noiseRadius)
@@ -152,7 +178,7 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
             return 0;
 
         CleanupNulls();
-        int transferred = 0;
+        int transferredUnits = 0;
 
         for (int i = storedItems.Count - 1; i >= 0; i--)
         {
@@ -163,31 +189,54 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
                 continue;
             }
 
-            if (targetInventory.TryAddItem(item))
+            int unitsBefore = item.StackCount;
+            bool addedAny = targetInventory.ServerTryAddItem(item, targetInventory.SelectedSlotIndex, out bool fullyConsumed);
+
+            if (fullyConsumed)
             {
                 storedItems.RemoveAt(i);
-                transferred++;
+                transferredUnits += unitsBefore;
             }
-            else
+            else if (addedAny)
             {
-                break;
+                // Partially merged into an existing stack; remaining stack stays in backpack
+                int unitsAfter = item != null ? item.StackCount : 0;
+                transferredUnits += Mathf.Max(0, unitsBefore - unitsAfter);
             }
         }
 
-        if (IsNetworkActive && isServer)
-            syncedStoredCount = storedItems.Count;
+        SyncStoredCount();
 
-        if (transferred > 0)
+        if (transferredUnits > 0)
         {
             Debug.Log(
-                $"[DeathBackpack] Забрано {transferred} предметів із рюкзака '{ownerName}'. Залишилось у рюкзаку: {storedItems.Count}.",
+                $"[DeathBackpack] Забрано {transferredUnits} од. луту із рюкзака '{ownerName}'. Залишилось у рюкзаку: {CalculateLocalUnitCount()} од.",
                 this);
         }
 
         if (storedItems.Count == 0 && !CanFieldRevive)
             DespawnBackpack();
 
-        return transferred;
+        return transferredUnits;
+    }
+
+    private void SyncStoredCount()
+    {
+        int totalUnits = CalculateLocalUnitCount();
+        if (IsNetworkActive && isServer)
+            syncedStoredUnitCount = totalUnits;
+    }
+
+    private int CalculateLocalUnitCount()
+    {
+        int total = 0;
+        for (int i = 0; i < storedItems.Count; i++)
+        {
+            if (storedItems[i] != null)
+                total += storedItems[i].StackCount;
+        }
+
+        return total;
     }
 
     private void DespawnBackpack()

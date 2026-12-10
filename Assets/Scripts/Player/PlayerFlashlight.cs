@@ -227,10 +227,10 @@ public class PlayerFlashlight : NetworkBehaviour
 
         spotLight = lightObj.AddComponent<Light>();
         spotLight.type = LightType.Spot;
-        spotLight.range = 30f;
-        spotLight.spotAngle = 54f;
-        spotLight.intensity = 20f;
-        spotLight.color = new Color(1.0f, 0.96f, 0.88f);
+        spotLight.range = 38f;
+        spotLight.spotAngle = 52f;
+        spotLight.intensity = 30f;
+        spotLight.color = new Color(0.867f, 0.949f, 1.0f); // #DDF2FF cold white-blue flashlight contrasting with warm amber #FF9B3D
         spotLight.shadows = LightShadows.Soft;
     }
 

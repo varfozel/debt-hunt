@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Unity.AI.Navigation;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
@@ -10,7 +11,9 @@ public static class Stage4SetupBuilder
 {
     private const string PrefabsFolder = "Assets/Prefabs";
     private const string MaterialsFolder = "Assets/Materials/Stage4";
+    private const string AnimationsFolder = "Assets/Animations";
     private const string WerewolfPrefabPath = "Assets/Prefabs/Werewolf.prefab";
+    private const string WerewolfControllerPath = "Assets/Animations/Werewolf_Animator.controller";
     private const string NavSurfaceObjectName = "Navigation_NavMesh";
     private const string WerewolfRootName = "Werewolf_System";
 
@@ -222,9 +225,16 @@ public static class Stage4SetupBuilder
 
     private static WerewolfAI EnsureWerewolfPrefab()
     {
+        AnimatorController animController = EnsureWerewolfAnimatorController();
+
         WerewolfAI existing = AssetDatabase.LoadAssetAtPath<WerewolfAI>(WerewolfPrefabPath);
-        if (existing != null)
+        if (existing != null &&
+            existing.transform.Find("Visual") != null &&
+            existing.transform.Find("ShadowSmokeTrail") != null &&
+            existing.GetComponentInChildren<Animator>(true) != null)
+        {
             return existing;
+        }
 
         EnsureFolderExists(PrefabsFolder);
         EnsureFolderExists("Assets/Materials");
@@ -260,9 +270,13 @@ public static class Stage4SetupBuilder
         audio.maxDistance = 36f;
         audio.rolloffMode = AudioRolloffMode.Linear;
 
-        // Tall ~2.4m hunched dark silhouette under VisualRoot
-        GameObject visualRoot = new GameObject("VisualRoot");
+        // Tall ~2.4m hunched dark silhouette under Visual (safe to replace with final rigged 3D FBX model)
+        GameObject visualRoot = new GameObject("Visual");
         visualRoot.transform.SetParent(root.transform, false);
+
+        Animator animator = visualRoot.AddComponent<Animator>();
+        animator.runtimeAnimatorController = animController;
+        animator.applyRootMotion = false;
 
         // Legs
         CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Leg_Left", new Vector3(-0.24f, 0.55f, -0.04f), new Vector3(0.24f, 0.58f, 0.26f), Vector3.zero, bodyMat);
@@ -282,7 +296,7 @@ public static class Stage4SetupBuilder
         CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Ear_Left", new Vector3(-0.16f, 2.36f, 0.20f), new Vector3(0.09f, 0.24f, 0.10f), new Vector3(-10f, 0f, 14f), furAccentMat);
         CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Ear_Right", new Vector3(0.16f, 2.36f, 0.20f), new Vector3(0.09f, 0.24f, 0.10f), new Vector3(-10f, 0f, -14f), furAccentMat);
 
-        // Two glowing red eyes visible in pitch darkness
+        // Two glowing red eyes visible in pitch darkness & Bloom
         CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Eye_Left", new Vector3(-0.11f, 2.17f, 0.46f), new Vector3(0.075f, 0.065f, 0.065f), Vector3.zero, eyeGlowMat);
         CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Eye_Right", new Vector3(0.11f, 2.17f, 0.46f), new Vector3(0.075f, 0.065f, 0.065f), Vector3.zero, eyeGlowMat);
 
@@ -292,14 +306,19 @@ public static class Stage4SetupBuilder
         eyeLightObj.transform.localPosition = new Vector3(0f, 2.17f, 0.58f);
         Light eyeLight = eyeLightObj.AddComponent<Light>();
         eyeLight.type = LightType.Point;
-        eyeLight.range = 2.6f;
-        eyeLight.intensity = 1.4f;
+        eyeLight.range = 2.8f;
+        eyeLight.intensity = 1.6f;
         eyeLight.color = new Color(1.0f, 0.12f, 0.10f);
         eyeLight.shadows = LightShadows.None;
+
+        // Shadow / Dark Smoke Trail VFX on root
+        ParticleSystem shadowTrail = CreateWerewolfShadowTrail(root.transform);
 
         WerewolfAI ai = root.AddComponent<WerewolfAI>();
         SerializedObject aiSo = new SerializedObject(ai);
         aiSo.FindProperty("visualRoot").objectReferenceValue = visualRoot;
+        aiSo.FindProperty("animator").objectReferenceValue = animator;
+        aiSo.FindProperty("shadowTrailParticles").objectReferenceValue = shadowTrail;
         aiSo.FindProperty("lairPosition").vector3Value = LairPosition;
         aiSo.FindProperty("audioSource").objectReferenceValue = audio;
         aiSo.ApplyModifiedPropertiesWithoutUndo();
@@ -309,6 +328,149 @@ public static class Stage4SetupBuilder
         AssetDatabase.SaveAssets();
 
         return savedPrefab != null ? savedPrefab.GetComponent<WerewolfAI>() : null;
+    }
+
+    private static AnimatorController EnsureWerewolfAnimatorController()
+    {
+        AnimatorController existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(WerewolfControllerPath);
+        if (existing != null)
+            return existing;
+
+        EnsureFolderExists(AnimationsFolder);
+
+        AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(WerewolfControllerPath);
+        controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
+        controller.AddParameter("IsChasing", AnimatorControllerParameterType.Bool);
+        controller.AddParameter("IsStunned", AnimatorControllerParameterType.Bool);
+        controller.AddParameter("IsDead", AnimatorControllerParameterType.Bool);
+        controller.AddParameter("AttackTrigger", AnimatorControllerParameterType.Trigger);
+
+        AnimatorStateMachine sm = controller.layers[0].stateMachine;
+        AnimatorState idleState = sm.AddState("Idle");
+        AnimatorState walkState = sm.AddState("Walk");
+        AnimatorState runState = sm.AddState("Run");
+        AnimatorState attackState = sm.AddState("Attack");
+        AnimatorState stunnedState = sm.AddState("Stunned");
+        AnimatorState deadState = sm.AddState("Dead");
+
+        sm.defaultState = idleState;
+
+        // Idle <-> Walk
+        AnimatorStateTransition idleToWalk = idleState.AddTransition(walkState);
+        idleToWalk.hasExitTime = false;
+        idleToWalk.duration = 0.18f;
+        idleToWalk.AddCondition(AnimatorConditionMode.Greater, 0.25f, "Speed");
+
+        AnimatorStateTransition walkToIdle = walkState.AddTransition(idleState);
+        walkToIdle.hasExitTime = false;
+        walkToIdle.duration = 0.20f;
+        walkToIdle.AddCondition(AnimatorConditionMode.Less, 0.20f, "Speed");
+
+        // Walk <-> Run
+        AnimatorStateTransition walkToRun = walkState.AddTransition(runState);
+        walkToRun.hasExitTime = false;
+        walkToRun.duration = 0.14f;
+        walkToRun.AddCondition(AnimatorConditionMode.If, 0f, "IsChasing");
+
+        AnimatorStateTransition idleToRun = idleState.AddTransition(runState);
+        idleToRun.hasExitTime = false;
+        idleToRun.duration = 0.14f;
+        idleToRun.AddCondition(AnimatorConditionMode.If, 0f, "IsChasing");
+
+        AnimatorStateTransition runToWalk = runState.AddTransition(walkState);
+        runToWalk.hasExitTime = false;
+        runToWalk.duration = 0.20f;
+        runToWalk.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsChasing");
+
+        // AnyState -> Attack -> Idle
+        AnimatorStateTransition anyToAttack = sm.AddAnyStateTransition(attackState);
+        anyToAttack.hasExitTime = false;
+        anyToAttack.duration = 0.08f;
+        anyToAttack.AddCondition(AnimatorConditionMode.If, 0f, "AttackTrigger");
+
+        AnimatorStateTransition attackToIdle = attackState.AddTransition(idleState);
+        attackToIdle.hasExitTime = true;
+        attackToIdle.exitTime = 0.9f;
+        attackToIdle.duration = 0.15f;
+
+        // AnyState -> Stunned -> Idle
+        AnimatorStateTransition anyToStunned = sm.AddAnyStateTransition(stunnedState);
+        anyToStunned.hasExitTime = false;
+        anyToStunned.canTransitionToSelf = false;
+        anyToStunned.duration = 0.10f;
+        anyToStunned.AddCondition(AnimatorConditionMode.If, 0f, "IsStunned");
+
+        AnimatorStateTransition stunnedToIdle = stunnedState.AddTransition(idleState);
+        stunnedToIdle.hasExitTime = false;
+        stunnedToIdle.duration = 0.18f;
+        stunnedToIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsStunned");
+
+        // AnyState -> Dead
+        AnimatorStateTransition anyToDead = sm.AddAnyStateTransition(deadState);
+        anyToDead.hasExitTime = false;
+        anyToDead.canTransitionToSelf = false;
+        anyToDead.duration = 0.12f;
+        anyToDead.AddCondition(AnimatorConditionMode.If, 0f, "IsDead");
+
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        return controller;
+    }
+
+    private static ParticleSystem CreateWerewolfShadowTrail(Transform parent)
+    {
+        GameObject trailObj = new GameObject("ShadowSmokeTrail");
+        trailObj.transform.SetParent(parent, false);
+        trailObj.transform.localPosition = new Vector3(0f, 1.15f, -0.15f);
+
+        ParticleSystem ps = trailObj.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.6f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.55f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.45f, 1.1f);
+        main.startColor = new ParticleSystem.MinMaxGradient(
+            new Color(0.03f, 0.04f, 0.08f, 0.65f),
+            new Color(0.08f, 0.05f, 0.12f, 0.45f));
+        main.gravityModifier = -0.06f;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 64;
+
+        var emission = ps.emission;
+        emission.enabled = false;
+        emission.rateOverTime = 16f;
+        emission.rateOverDistance = 2.5f;
+
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = 0.42f;
+
+        var sizeOverLife = ps.sizeOverLifetime;
+        sizeOverLife.enabled = true;
+        AnimationCurve sizeCurve = new AnimationCurve(new Keyframe(0f, 0.45f), new Keyframe(0.5f, 1.0f), new Keyframe(1f, 1.45f));
+        sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, sizeCurve);
+
+        var colorOverLife = ps.colorOverLifetime;
+        colorOverLife.enabled = true;
+        Gradient grad = new Gradient();
+        grad.SetKeys(
+            new[] { new GradientColorKey(new Color(0.05f, 0.05f, 0.09f), 0f), new GradientColorKey(new Color(0.02f, 0.02f, 0.05f), 1f) },
+            new[] { new GradientAlphaKey(0.6f, 0f), new GradientAlphaKey(0f, 1f) });
+        colorOverLife.color = grad;
+
+        ParticleSystemRenderer psRend = trailObj.GetComponent<ParticleSystemRenderer>();
+        if (psRend != null)
+        {
+            psRend.sharedMaterial = StylizedTextureUtility.GetOrCreateParticleMaterial(
+                "Mat_Particle_ShadowSmoke",
+                new Color(0.06f, 0.06f, 0.10f, 0.72f),
+                additive: false);
+            psRend.renderMode = ParticleSystemRenderMode.Billboard;
+        }
+
+        return ps;
     }
 
     private static WerewolfAI BuildWerewolfSystem(

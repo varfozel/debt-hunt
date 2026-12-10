@@ -47,18 +47,27 @@ public class DayNightCycle : NetworkBehaviour
     [SerializeField] private float moonPitch = 22f;
 
     [Header("Light Colors & Intensities")]
-    [SerializeField] private Color dayLightColor = new Color(1.0f, 0.95f, 0.85f);
-    [SerializeField] private Color duskLightColor = new Color(1.0f, 0.46f, 0.22f);
-    [SerializeField] private Color nightLightColor = new Color(0.18f, 0.28f, 0.50f);
-    [SerializeField] private float dayMaxIntensity = 1.35f;
-    [SerializeField] private float duskIntensity = 0.42f;
-    [SerializeField] private float nightIntensity = 0.08f;
+    [SerializeField] private Color dayLightColor = new Color(0.561f, 0.686f, 0.722f);     // #8FAFB8 cool diffused overcast light
+    [SerializeField] private Color duskLightColor = new Color(0.45f, 0.42f, 0.44f);
+    [SerializeField] private Color nightLightColor = new Color(0.220f, 0.353f, 0.439f);   // #385A70 low cold moonlight
+    [SerializeField] private float dayMaxIntensity = 1.15f;
+    [SerializeField] private float duskIntensity = 0.46f;
+    [SerializeField] private float nightIntensity = 0.16f;
 
     [Header("Ambient Lighting")]
     [SerializeField] private bool controlAmbientLight = true;
-    [SerializeField] private Color dayAmbientColor = new Color(0.45f, 0.48f, 0.52f);
-    [SerializeField] private Color duskAmbientColor = new Color(0.32f, 0.22f, 0.18f);
-    [SerializeField] private Color nightAmbientColor = new Color(0.04f, 0.05f, 0.09f);
+    [SerializeField] private Color dayAmbientColor = new Color(0.28f, 0.40f, 0.44f);
+    [SerializeField] private Color duskAmbientColor = new Color(0.16f, 0.25f, 0.30f);
+    [SerializeField] private Color nightAmbientColor = new Color(0.05f, 0.10f, 0.14f);
+
+    [Header("Dark Stylized Realism Fog (ExponentialSquared)")]
+    [SerializeField] private bool controlFog = true;
+    [SerializeField] private Color dayFogColor = new Color(0.176f, 0.290f, 0.325f);       // #2D4A53 gloomy teal-blue forest
+    [SerializeField] private Color duskFogColor = new Color(0.122f, 0.212f, 0.251f);      // #1F3640 cold dusk
+    [SerializeField] private Color nightFogColor = new Color(0.043f, 0.090f, 0.118f);     // #0B171E dense dark-blue night
+    [SerializeField] private float dayFogDensity = 0.018f;
+    [SerializeField] private float duskFogDensity = 0.026f;
+    [SerializeField] private float nightFogDensity = 0.042f;
 
     public event Action<int> OnDayStarted;
     public event Action<int> OnNightStarted;
@@ -393,6 +402,8 @@ public class DayNightCycle : NetworkBehaviour
             Color lightColor;
             float intensity;
             Color ambientColor;
+            Color fogColor;
+            float fogDensity;
 
             if (progress < 0.5f)
             {
@@ -401,6 +412,8 @@ public class DayNightCycle : NetworkBehaviour
                 lightColor = Color.Lerp(Color.Lerp(duskLightColor, dayLightColor, 0.65f), dayLightColor, t);
                 intensity = Mathf.Lerp(dayMaxIntensity * 0.72f, dayMaxIntensity, t);
                 ambientColor = Color.Lerp(Color.Lerp(duskAmbientColor, dayAmbientColor, 0.7f), dayAmbientColor, t);
+                fogColor = Color.Lerp(Color.Lerp(duskFogColor, dayFogColor, 0.65f), dayFogColor, t);
+                fogDensity = Mathf.Lerp(Mathf.Lerp(duskFogDensity, dayFogDensity, 0.65f), dayFogDensity, t);
             }
             else if (progress < 0.75f)
             {
@@ -409,6 +422,8 @@ public class DayNightCycle : NetworkBehaviour
                 lightColor = Color.Lerp(dayLightColor, Color.Lerp(dayLightColor, duskLightColor, 0.4f), t);
                 intensity = Mathf.Lerp(dayMaxIntensity, dayMaxIntensity * 0.8f, t);
                 ambientColor = Color.Lerp(dayAmbientColor, Color.Lerp(dayAmbientColor, duskAmbientColor, 0.35f), t);
+                fogColor = Color.Lerp(dayFogColor, Color.Lerp(dayFogColor, duskFogColor, 0.45f), t);
+                fogDensity = Mathf.Lerp(dayFogDensity, Mathf.Lerp(dayFogDensity, duskFogDensity, 0.45f), t);
             }
             else
             {
@@ -417,6 +432,8 @@ public class DayNightCycle : NetworkBehaviour
                 lightColor = Color.Lerp(Color.Lerp(dayLightColor, duskLightColor, 0.4f), duskLightColor, t);
                 intensity = Mathf.Lerp(dayMaxIntensity * 0.8f, duskIntensity, t);
                 ambientColor = Color.Lerp(Color.Lerp(dayAmbientColor, duskAmbientColor, 0.35f), duskAmbientColor, t);
+                fogColor = Color.Lerp(Color.Lerp(dayFogColor, duskFogColor, 0.45f), duskFogColor, t);
+                fogDensity = Mathf.Lerp(Mathf.Lerp(dayFogDensity, duskFogDensity, 0.45f), duskFogDensity, t);
             }
 
             directionalLight.transform.rotation = Quaternion.Euler(sunPitch, sunYaw + progress * 35f, 0f);
@@ -425,12 +442,16 @@ public class DayNightCycle : NetworkBehaviour
 
             if (controlAmbientLight)
                 RenderSettings.ambientLight = ambientColor;
+
+            ApplyFog(fogColor, fogDensity);
         }
         else
         {
             Color lightColor;
             float intensity;
             Color ambientColor;
+            Color fogColor;
+            float fogDensity;
 
             if (progress < 0.12f)
             {
@@ -438,6 +459,8 @@ public class DayNightCycle : NetworkBehaviour
                 lightColor = Color.Lerp(duskLightColor, nightLightColor, t);
                 intensity = Mathf.Lerp(duskIntensity, nightIntensity, t);
                 ambientColor = Color.Lerp(duskAmbientColor, nightAmbientColor, t);
+                fogColor = Color.Lerp(duskFogColor, nightFogColor, t);
+                fogDensity = Mathf.Lerp(duskFogDensity, nightFogDensity, t);
             }
             else if (progress > 0.90f && !IsPermanentNight)
             {
@@ -445,12 +468,16 @@ public class DayNightCycle : NetworkBehaviour
                 lightColor = Color.Lerp(nightLightColor, duskLightColor * 0.75f, t);
                 intensity = Mathf.Lerp(nightIntensity, duskIntensity * 0.55f, t);
                 ambientColor = Color.Lerp(nightAmbientColor, duskAmbientColor * 0.75f, t);
+                fogColor = Color.Lerp(nightFogColor, duskFogColor, t * 0.75f);
+                fogDensity = Mathf.Lerp(nightFogDensity, duskFogDensity, t * 0.75f);
             }
             else
             {
                 lightColor = nightLightColor;
                 intensity = nightIntensity;
                 ambientColor = nightAmbientColor;
+                fogColor = nightFogColor;
+                fogDensity = nightFogDensity;
             }
 
             directionalLight.transform.rotation = Quaternion.Euler(moonPitch, sunYaw + 145f + progress * 25f, 0f);
@@ -459,7 +486,20 @@ public class DayNightCycle : NetworkBehaviour
 
             if (controlAmbientLight)
                 RenderSettings.ambientLight = ambientColor;
+
+            ApplyFog(fogColor, fogDensity);
         }
+    }
+
+    private void ApplyFog(Color color, float density)
+    {
+        if (!controlFog)
+            return;
+
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogColor = color;
+        RenderSettings.fogDensity = density;
     }
 
     private void ResolveDirectionalLight()

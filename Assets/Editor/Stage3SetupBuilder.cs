@@ -158,7 +158,7 @@ public static class Stage3SetupBuilder
     private static MedkitItem EnsureMedkitPrefab()
     {
         MedkitItem existing = AssetDatabase.LoadAssetAtPath<MedkitItem>(MedkitPrefabPath);
-        if (existing != null)
+        if (existing != null && existing.transform.Find("Visual") != null)
             return existing;
 
         EnsureFolderExists(PrefabsFolder);
@@ -169,18 +169,17 @@ public static class Stage3SetupBuilder
         Material whiteMat = GetOrCreateMaterial("Mat_MedkitWhite", new Color(0.92f, 0.94f, 0.95f));
         Material redCrossMat = GetOrCreateMaterial("Mat_MedkitCrossRed", new Color(0.88f, 0.14f, 0.16f), new Color(0.35f, 0.04f, 0.04f));
 
-        // Collider and MedkitItem MUST live on the same root GameObject
-        GameObject root = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        root.name = "Medkit";
-        root.transform.localScale = new Vector3(0.38f, 0.22f, 0.30f);
+        // Root holds BoxCollider + MedkitItem; all mesh geometry lives inside child Visual
+        GameObject root = new GameObject("Medkit");
+        BoxCollider box = root.AddComponent<BoxCollider>();
+        box.center = Vector3.zero;
+        box.size = new Vector3(0.38f, 0.22f, 0.30f);
 
-        Renderer bodyRend = root.GetComponent<Renderer>();
-        if (bodyRend != null)
-            bodyRend.sharedMaterial = whiteMat;
-
-        // Decorative red cross bars on top (no colliders)
-        CreateDecorativeChild(root.transform, "Cross_A", new Vector3(0f, 0.52f, 0f), new Vector3(0.55f, 0.08f, 0.22f), redCrossMat);
-        CreateDecorativeChild(root.transform, "Cross_B", new Vector3(0f, 0.52f, 0f), new Vector3(0.18f, 0.08f, 0.68f), redCrossMat);
+        GameObject visual = new GameObject("Visual");
+        visual.transform.SetParent(root.transform, false);
+        CreateDecorativeChild(visual.transform, "Body", Vector3.zero, new Vector3(0.38f, 0.22f, 0.30f), whiteMat);
+        CreateDecorativeChild(visual.transform, "Cross_A", new Vector3(0f, 0.115f, 0f), new Vector3(0.21f, 0.018f, 0.065f), redCrossMat);
+        CreateDecorativeChild(visual.transform, "Cross_B", new Vector3(0f, 0.115f, 0f), new Vector3(0.068f, 0.018f, 0.20f), redCrossMat);
 
         MedkitItem medkit = root.AddComponent<MedkitItem>();
         SerializedObject so = new SerializedObject(medkit);
@@ -200,7 +199,7 @@ public static class Stage3SetupBuilder
     private static DeathBackpack EnsureDeathBackpackPrefab()
     {
         DeathBackpack existing = AssetDatabase.LoadAssetAtPath<DeathBackpack>(DeathBackpackPrefabPath);
-        if (existing != null)
+        if (existing != null && existing.transform.Find("Visual") != null)
             return existing;
 
         EnsureFolderExists(PrefabsFolder);
@@ -210,18 +209,17 @@ public static class Stage3SetupBuilder
         Material bagMat = GetOrCreateMaterial("Mat_DeathBackpack", new Color(0.24f, 0.28f, 0.20f));
         Material strapMat = GetOrCreateMaterial("Mat_DeathBackpackStrap", new Color(0.85f, 0.52f, 0.14f), new Color(0.25f, 0.14f, 0.02f));
 
-        // Collider and DeathBackpack MUST live on the same root GameObject
-        GameObject root = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        root.name = "DeathBackpack";
-        root.transform.localScale = new Vector3(0.55f, 0.45f, 0.34f);
+        // Root holds BoxCollider + DeathBackpack; all mesh geometry lives inside child Visual
+        GameObject root = new GameObject("DeathBackpack");
+        BoxCollider box = root.AddComponent<BoxCollider>();
+        box.center = Vector3.zero;
+        box.size = new Vector3(0.55f, 0.45f, 0.34f);
 
-        Renderer bodyRend = root.GetComponent<Renderer>();
-        if (bodyRend != null)
-            bodyRend.sharedMaterial = bagMat;
-
-        // Decorative high-visibility strap/flap so dead player's backpack is easy to spot in the dark
-        CreateDecorativeChild(root.transform, "Pocket", new Vector3(0f, -0.1f, 0.52f), new Vector3(0.68f, 0.48f, 0.18f), strapMat);
-        CreateDecorativeChild(root.transform, "TopFlap", new Vector3(0f, 0.45f, 0.1f), new Vector3(0.95f, 0.18f, 0.95f), strapMat);
+        GameObject visual = new GameObject("Visual");
+        visual.transform.SetParent(root.transform, false);
+        CreateDecorativeChild(visual.transform, "Body", Vector3.zero, new Vector3(0.55f, 0.45f, 0.34f), bagMat);
+        CreateDecorativeChild(visual.transform, "Pocket", new Vector3(0f, -0.045f, 0.175f), new Vector3(0.37f, 0.21f, 0.06f), strapMat);
+        CreateDecorativeChild(visual.transform, "TopFlap", new Vector3(0f, 0.20f, 0.03f), new Vector3(0.52f, 0.08f, 0.32f), strapMat);
 
         root.AddComponent<DeathBackpack>();
 

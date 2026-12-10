@@ -12,12 +12,16 @@ public class ElectricFence : MonoBehaviour
     [SerializeField] private Material poweredMaterial;
     [SerializeField] private Material unpoweredMaterial;
 
+    [Header("VFX")]
+    [SerializeField] private ParticleSystem sparkParticles;
+
     [Header("Options")]
     [SerializeField] private bool disableVisualWhenUnpowered = false;
 
     public bool IsPowered { get; private set; }
     public Collider BarrierCollider => barrierCollider;
     public NavMeshObstacle NavMeshObstacle => navMeshObstacle;
+    public ParticleSystem SparkParticles => sparkParticles;
 
     private void Awake()
     {
@@ -26,6 +30,9 @@ public class ElectricFence : MonoBehaviour
 
         if (navMeshObstacle == null)
             navMeshObstacle = GetComponent<NavMeshObstacle>();
+
+        if (sparkParticles == null)
+            sparkParticles = GetComponentInChildren<ParticleSystem>(true);
     }
 
     public void SetPowered(bool powered)
@@ -39,6 +46,25 @@ public class ElectricFence : MonoBehaviour
         {
             navMeshObstacle.carving = true;
             navMeshObstacle.enabled = powered;
+        }
+
+        if (sparkParticles == null)
+            sparkParticles = GetComponentInChildren<ParticleSystem>(true);
+
+        if (sparkParticles != null)
+        {
+            var emission = sparkParticles.emission;
+            emission.enabled = powered;
+
+            if (powered)
+            {
+                if (!sparkParticles.isPlaying)
+                    sparkParticles.Play();
+            }
+            else
+            {
+                sparkParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
         }
 
         if (barrierRenderers == null)

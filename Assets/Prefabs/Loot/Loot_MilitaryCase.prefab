@@ -128,6 +128,9 @@ MonoBehaviour:
   itemName: "\u0412\u0456\u0439\u0441\u044C\u043A\u043E\u0432\u0438\u0439 \u043A\u0435\u0439\u0441"
   value: 300
   rarity: 1
+  itemTypeId: 
+  maxStackSize: 1
+  stackCount: 1
 --- !u!114 &4709781482474964660
 MonoBehaviour:
   m_ObjectHideFlags: 0

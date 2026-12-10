@@ -451,7 +451,10 @@ public class GameHUD : MonoBehaviour
             {
                 if (item != null)
                 {
-                    slotItemTexts[i].text = item.ItemName;
+                    slotItemTexts[i].text = item.StackCount > 1
+                        ? $"{item.ItemName} x{item.StackCount}"
+                        : item.ItemName;
+
                     if (item is MedkitItem || item is DefibrillatorItem)
                         slotItemTexts[i].color = medkitTextColor;
                     else if (item is FlareItem || item is HuntingWeaponItem)
@@ -478,6 +481,8 @@ public class GameHUD : MonoBehaviour
                     slotValueTexts[i].text = "ЛКМ: фаєр";
                 else if (item is HuntingWeaponItem)
                     slotValueTexts[i].text = "ЛКМ: постріл";
+                else if (item.StackCount > 1)
+                    slotValueTexts[i].text = $"${item.TotalValue} (${item.Value}/шт)";
                 else
                     slotValueTexts[i].text = $"${item.Value}";
             }
