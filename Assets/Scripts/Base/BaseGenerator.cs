@@ -32,7 +32,7 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
 
     [Header("Stage 4 — Werewolf & Perimeter Defense")]
     [SerializeField] private WerewolfAI werewolf;
-    [SerializeField] private Vector3 baseCenter = Vector3.zero;
+    [SerializeField] private Vector3 baseCenter = new Vector3(0f, 5f, -132f);
     [SerializeField] private float baseHalfExtent = 12.25f;
     [SerializeField] private float repelOutsideDistance = 17.5f;
     [SerializeField] private float generatorHumInterval = 8f;

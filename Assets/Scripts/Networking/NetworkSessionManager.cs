@@ -180,7 +180,7 @@ public class NetworkSessionManager : MonoBehaviour
             }
         }
 
-        position = new Vector3(0f, 1.05f, -5f);
+        position = new Vector3(0f, 6.05f, -127f);
         rotation = Quaternion.identity;
     }
 

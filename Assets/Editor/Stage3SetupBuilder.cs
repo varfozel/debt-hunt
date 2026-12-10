@@ -157,8 +157,9 @@ public static class Stage3SetupBuilder
 
     private static MedkitItem EnsureMedkitPrefab()
     {
+        GameObject importedModel = AssetLibraryUtility.FindBestModelAsset(AssetLibraryUtility.AssetCategory.Medkit);
         MedkitItem existing = AssetDatabase.LoadAssetAtPath<MedkitItem>(MedkitPrefabPath);
-        if (existing != null && existing.transform.Find("Visual") != null)
+        if (existing != null && existing.transform.Find("Visual") != null && importedModel == null)
             return existing;
 
         EnsureFolderExists(PrefabsFolder);
@@ -177,9 +178,16 @@ public static class Stage3SetupBuilder
 
         GameObject visual = new GameObject("Visual");
         visual.transform.SetParent(root.transform, false);
-        CreateDecorativeChild(visual.transform, "Body", Vector3.zero, new Vector3(0.38f, 0.22f, 0.30f), whiteMat);
-        CreateDecorativeChild(visual.transform, "Cross_A", new Vector3(0f, 0.115f, 0f), new Vector3(0.21f, 0.018f, 0.065f), redCrossMat);
-        CreateDecorativeChild(visual.transform, "Cross_B", new Vector3(0f, 0.115f, 0f), new Vector3(0.068f, 0.018f, 0.20f), redCrossMat);
+        if (importedModel != null)
+        {
+            AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+        }
+        else
+        {
+            CreateDecorativeChild(visual.transform, "Body", Vector3.zero, new Vector3(0.38f, 0.22f, 0.30f), whiteMat);
+            CreateDecorativeChild(visual.transform, "Cross_A", new Vector3(0f, 0.115f, 0f), new Vector3(0.21f, 0.018f, 0.065f), redCrossMat);
+            CreateDecorativeChild(visual.transform, "Cross_B", new Vector3(0f, 0.115f, 0f), new Vector3(0.068f, 0.018f, 0.20f), redCrossMat);
+        }
 
         MedkitItem medkit = root.AddComponent<MedkitItem>();
         SerializedObject so = new SerializedObject(medkit);

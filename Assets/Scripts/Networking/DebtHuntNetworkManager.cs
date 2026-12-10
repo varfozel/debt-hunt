@@ -39,8 +39,8 @@ public class DebtHuntNetworkManager : NetworkManager
         }
 
         float offsetX = (slotIndex % 2) == 0 ? -2f : 2f;
-        float offsetZ = slotIndex < 2 ? -5f : -7.5f;
-        position = new Vector3(offsetX, 1.05f, offsetZ);
+        float offsetZ = slotIndex < 2 ? -127f : -124.5f;
+        position = new Vector3(offsetX, 6.05f, offsetZ);
         rotation = Quaternion.identity;
     }
 

@@ -9,6 +9,9 @@ public static class BasePrototypeBuilder
     private const string RootObjectName = "Base_Prototype";
     private const string MaterialsFolder = "Assets/Materials/BasePrototype";
 
+    public static readonly Vector3 BaseWorldPosition = new Vector3(0f, 5.0f, -132f);
+    public static readonly Quaternion BaseWorldRotation = Quaternion.Euler(0f, 180f, 0f); // Gate faces NORTH (+Z) into the forest
+
     private const float BaseSize = 25f;
     private const float HalfSize = BaseSize * 0.5f;
     private const float FenceInset = 0.25f;
@@ -52,6 +55,7 @@ public static class BasePrototypeBuilder
 
         GameObject root = new GameObject(RootObjectName);
         Undo.RegisterCreatedObjectUndo(root, "Create Base Prototype Root");
+        root.transform.SetPositionAndRotation(BaseWorldPosition, BaseWorldRotation);
 
         BuildGround(root.transform, palette);
 
@@ -101,11 +105,12 @@ public static class BasePrototypeBuilder
 
     private static void BuildGround(Transform parent, Palette palette)
     {
+        // Top sits at local Y = +0.02 (world Y = 5.02) cleanly above the Y=5.0m Terrain plateau without z-fighting
         GameObject ground = CreatePrimitive(
             PrimitiveType.Cube,
             "Ground_25x25",
             parent,
-            new Vector3(0f, -0.25f, 0f),
+            new Vector3(0f, -0.23f, 0f),
             new Vector3(BaseSize, 0.5f, BaseSize),
             palette.Floor,
             keepCollider: true);
@@ -562,6 +567,7 @@ public static class BasePrototypeBuilder
         so.FindProperty("statusIndicatorRenderer").objectReferenceValue = indicatorObj.GetComponent<Renderer>();
         so.FindProperty("runningMaterial").objectReferenceValue = palette.GeneratorOn;
         so.FindProperty("stoppedMaterial").objectReferenceValue = palette.GeneratorOff;
+        so.FindProperty("baseCenter").vector3Value = BaseWorldPosition;
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(generator);
 
@@ -595,8 +601,16 @@ public static class BasePrototypeBuilder
         box.size = new Vector3(0.36f, 0.55f, 0.22f);
 
         Transform visual = CreateEmpty("Visual", canisterObj.transform);
-        CreatePrimitive(PrimitiveType.Cube, "Body", visual, Vector3.zero, new Vector3(0.36f, 0.55f, 0.22f), palette.Canister, keepCollider: false);
-        CreatePrimitive(PrimitiveType.Cylinder, "Cap", visual, new Vector3(0.08f, 0.30f, 0f), new Vector3(0.09f, 0.055f, 0.08f), palette.DarkMetal, keepCollider: false);
+        GameObject importedCanister = AssetLibraryUtility.FindBestModelAsset(AssetLibraryUtility.AssetCategory.FuelCanister);
+        if (importedCanister != null)
+        {
+            AssetLibraryUtility.InstantiateNormalizedVisual(importedCanister, visual, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+        }
+        else
+        {
+            CreatePrimitive(PrimitiveType.Cube, "Body", visual, Vector3.zero, new Vector3(0.36f, 0.55f, 0.22f), palette.Canister, keepCollider: false);
+            CreatePrimitive(PrimitiveType.Cylinder, "Cap", visual, new Vector3(0.08f, 0.30f, 0f), new Vector3(0.09f, 0.055f, 0.08f), palette.DarkMetal, keepCollider: false);
+        }
 
         FuelCanister canister = canisterObj.AddComponent<FuelCanister>();
         SerializedObject so = new SerializedObject(canister);

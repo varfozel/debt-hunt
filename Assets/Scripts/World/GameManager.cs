@@ -523,7 +523,7 @@ public class GameManager : NetworkBehaviour
             return;
         }
 
-        position = new Vector3(0f, 1.1f, -5f);
+        position = new Vector3(0f, 6.1f, -127f);
         rotation = Quaternion.identity;
     }
 

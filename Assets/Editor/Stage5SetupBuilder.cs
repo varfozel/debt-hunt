@@ -139,8 +139,9 @@ public static class Stage5SetupBuilder
 
     private static DefibrillatorItem EnsureDefibrillatorPrefab()
     {
+        GameObject importedModel = AssetLibraryUtility.FindBestModelAsset(AssetLibraryUtility.AssetCategory.Defibrillator);
         DefibrillatorItem existing = AssetDatabase.LoadAssetAtPath<DefibrillatorItem>(DefibrillatorPrefabPath);
-        if (existing != null && existing.transform.Find("Visual") != null)
+        if (existing != null && existing.transform.Find("Visual") != null && importedModel == null)
             return existing;
 
         EnsureFolderExists(PrefabsFolder);
@@ -160,10 +161,17 @@ public static class Stage5SetupBuilder
 
         GameObject visual = new GameObject("Visual");
         visual.transform.SetParent(root.transform, false);
-        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Body", Vector3.zero, new Vector3(0.40f, 0.24f, 0.30f), bodyMat);
-        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Paddle_Left", new Vector3(-0.10f, 0.135f, 0f), new Vector3(0.13f, 0.055f, 0.18f), padMat);
-        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Paddle_Right", new Vector3(0.10f, 0.135f, 0f), new Vector3(0.13f, 0.055f, 0.18f), padMat);
-        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Handle", new Vector3(0f, 0.05f, -0.155f), new Vector3(0.20f, 0.04f, 0.042f), darkMat);
+        if (importedModel != null)
+        {
+            AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+        }
+        else
+        {
+            CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Body", Vector3.zero, new Vector3(0.40f, 0.24f, 0.30f), bodyMat);
+            CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Paddle_Left", new Vector3(-0.10f, 0.135f, 0f), new Vector3(0.13f, 0.055f, 0.18f), padMat);
+            CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Paddle_Right", new Vector3(0.10f, 0.135f, 0f), new Vector3(0.13f, 0.055f, 0.18f), padMat);
+            CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Handle", new Vector3(0f, 0.05f, -0.155f), new Vector3(0.20f, 0.04f, 0.042f), darkMat);
+        }
 
         DefibrillatorItem item = root.AddComponent<DefibrillatorItem>();
         SerializedObject so = new SerializedObject(item);
@@ -181,8 +189,9 @@ public static class Stage5SetupBuilder
 
     private static FlareItem EnsureFlarePrefab()
     {
+        GameObject importedModel = AssetLibraryUtility.FindBestModelAsset(AssetLibraryUtility.AssetCategory.Flare);
         FlareItem existing = AssetDatabase.LoadAssetAtPath<FlareItem>(FlarePrefabPath);
-        if (existing != null && existing.transform.Find("Visual") != null)
+        if (existing != null && existing.transform.Find("Visual") != null && importedModel == null)
             return existing;
 
         EnsureFolderExists(PrefabsFolder);
@@ -202,8 +211,15 @@ public static class Stage5SetupBuilder
 
         GameObject visual = new GameObject("Visual");
         visual.transform.SetParent(root.transform, false);
-        CreateDecorativeChild(visual.transform, PrimitiveType.Cylinder, "Body", Vector3.zero, new Vector3(0.11f, 0.26f, 0.11f), flareRedMat);
-        CreateDecorativeChild(visual.transform, PrimitiveType.Cylinder, "FlareCap", new Vector3(0f, 0.27f, 0f), new Vector3(0.125f, 0.048f, 0.125f), capMat);
+        if (importedModel != null)
+        {
+            AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", new Vector3(0.14f, 0.52f, 0.14f), Vector3.zero, alignBottomToTargetY: false, stripInternalColliders: true);
+        }
+        else
+        {
+            CreateDecorativeChild(visual.transform, PrimitiveType.Cylinder, "Body", Vector3.zero, new Vector3(0.11f, 0.26f, 0.11f), flareRedMat);
+            CreateDecorativeChild(visual.transform, PrimitiveType.Cylinder, "FlareCap", new Vector3(0f, 0.27f, 0f), new Vector3(0.125f, 0.048f, 0.125f), capMat);
+        }
 
         FlareItem item = root.AddComponent<FlareItem>();
         SerializedObject so = new SerializedObject(item);
@@ -221,8 +237,9 @@ public static class Stage5SetupBuilder
 
     private static HuntingWeaponItem EnsureHuntingWeaponPrefab()
     {
+        GameObject importedModel = AssetLibraryUtility.FindBestModelAsset(AssetLibraryUtility.AssetCategory.HuntingWeapon);
         HuntingWeaponItem existing = AssetDatabase.LoadAssetAtPath<HuntingWeaponItem>(HuntingWeaponPrefabPath);
-        if (existing != null && existing.transform.Find("Visual") != null)
+        if (existing != null && existing.transform.Find("Visual") != null && importedModel == null)
             return existing;
 
         EnsureFolderExists(PrefabsFolder);
@@ -241,10 +258,17 @@ public static class Stage5SetupBuilder
 
         GameObject visual = new GameObject("Visual");
         visual.transform.SetParent(root.transform, false);
-        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Body", Vector3.zero, new Vector3(0.12f, 0.16f, 0.92f), metalMat);
-        CreateDecorativeChild(visual.transform, PrimitiveType.Cylinder, "Barrel", new Vector3(0f, 0.025f, 0.48f), new Vector3(0.055f, 0.16f, 0.055f), metalMat);
-        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "ElectroCoil_A", new Vector3(0f, 0.025f, 0.23f), new Vector3(0.15f, 0.088f, 0.075f), coilMat);
-        CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "ElectroCoil_B", new Vector3(0f, 0.025f, 0.39f), new Vector3(0.15f, 0.088f, 0.075f), coilMat);
+        if (importedModel != null)
+        {
+            AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+        }
+        else
+        {
+            CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "Body", Vector3.zero, new Vector3(0.12f, 0.16f, 0.92f), metalMat);
+            CreateDecorativeChild(visual.transform, PrimitiveType.Cylinder, "Barrel", new Vector3(0f, 0.025f, 0.48f), new Vector3(0.055f, 0.16f, 0.055f), metalMat);
+            CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "ElectroCoil_A", new Vector3(0f, 0.025f, 0.23f), new Vector3(0.15f, 0.088f, 0.075f), coilMat);
+            CreateDecorativeChild(visual.transform, PrimitiveType.Cube, "ElectroCoil_B", new Vector3(0f, 0.025f, 0.39f), new Vector3(0.15f, 0.088f, 0.075f), coilMat);
+        }
 
         HuntingWeaponItem item = root.AddComponent<HuntingWeaponItem>();
         SerializedObject so = new SerializedObject(item);
@@ -306,7 +330,7 @@ public static class Stage5SetupBuilder
         if (baseTerminal != null)
         {
             pointObj.transform.SetParent(baseTerminal.transform.parent, false);
-            pointObj.transform.position = baseTerminal.transform.position + new Vector3(1.55f, -0.75f, -0.25f);
+            pointObj.transform.position = baseTerminal.transform.position + baseTerminal.transform.TransformDirection(new Vector3(1.55f, -0.75f, -0.25f));
         }
         else
         {

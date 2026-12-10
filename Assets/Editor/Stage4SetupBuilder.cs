@@ -17,7 +17,7 @@ public static class Stage4SetupBuilder
     private const string NavSurfaceObjectName = "Navigation_NavMesh";
     private const string WerewolfRootName = "Werewolf_System";
 
-    private static readonly Vector3 LairPosition = new Vector3(-142f, 0f, 142f);
+    private static readonly Vector3 LairPosition = new Vector3(25f, 10f, 128f);
 
     [MenuItem("DebtHunt/Setup Stage 4 (Werewolf AI & NavMesh)")]
     public static void SetupStage4()
@@ -173,7 +173,17 @@ public static class Stage4SetupBuilder
         navSurface.collectObjects = CollectObjects.All;
         navSurface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
         navSurface.overrideVoxelSize = true;
-        navSurface.voxelSize = 0.16f; // Crisp detail for 1.8m house doorways & bunker ramp
+        navSurface.voxelSize = 0.20f; // Crisp detail for TerrainCollider, Bunker hole/ramp & 1.8m doorways
+
+        // Make sure active TerrainCollider is flushed & enabled so NavMesh bakes cleanly over Terrain + Holes
+        Terrain activeTerrain = Object.FindFirstObjectByType<Terrain>();
+        if (activeTerrain != null)
+        {
+            TerrainCollider tCol = activeTerrain.GetComponent<TerrainCollider>();
+            if (tCol != null)
+                tCol.enabled = true;
+            activeTerrain.Flush();
+        }
 
         // Temporarily disable ElectricFence colliders & NavMeshObstacles during baking
         // so the baked NavMesh stays continuous through the base gate when power is OFF.
@@ -226,12 +236,14 @@ public static class Stage4SetupBuilder
     private static WerewolfAI EnsureWerewolfPrefab()
     {
         AnimatorController animController = EnsureWerewolfAnimatorController();
+        GameObject importedWerewolf = AssetLibraryUtility.FindBestModelAsset(AssetLibraryUtility.AssetCategory.Werewolf);
 
         WerewolfAI existing = AssetDatabase.LoadAssetAtPath<WerewolfAI>(WerewolfPrefabPath);
         if (existing != null &&
             existing.transform.Find("Visual") != null &&
             existing.transform.Find("ShadowSmokeTrail") != null &&
-            existing.GetComponentInChildren<Animator>(true) != null)
+            existing.GetComponentInChildren<Animator>(true) != null &&
+            importedWerewolf == null)
         {
             return existing;
         }
@@ -270,7 +282,7 @@ public static class Stage4SetupBuilder
         audio.maxDistance = 36f;
         audio.rolloffMode = AudioRolloffMode.Linear;
 
-        // Tall ~2.4m hunched dark silhouette under Visual (safe to replace with final rigged 3D FBX model)
+        // Tall ~2.4m hunched dark silhouette under Visual (auto-replaces with imported 3D Werewolf model when present)
         GameObject visualRoot = new GameObject("Visual");
         visualRoot.transform.SetParent(root.transform, false);
 
@@ -278,27 +290,48 @@ public static class Stage4SetupBuilder
         animator.runtimeAnimatorController = animController;
         animator.applyRootMotion = false;
 
-        // Legs
-        CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Leg_Left", new Vector3(-0.24f, 0.55f, -0.04f), new Vector3(0.24f, 0.58f, 0.26f), Vector3.zero, bodyMat);
-        CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Leg_Right", new Vector3(0.24f, 0.55f, -0.04f), new Vector3(0.24f, 0.58f, 0.26f), Vector3.zero, bodyMat);
+        if (importedWerewolf != null)
+        {
+            GameObject modelInst = AssetLibraryUtility.InstantiateNormalizedVisual(
+                importedWerewolf,
+                visualRoot.transform,
+                "Werewolf_Model",
+                new Vector3(1.4f, 2.35f, 1.4f),
+                Vector3.zero,
+                alignBottomToTargetY: true,
+                stripInternalColliders: true);
 
-        // Torso & broad hunched shoulders
-        CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Torso", new Vector3(0f, 1.42f, 0.04f), new Vector3(0.68f, 0.58f, 0.48f), new Vector3(12f, 0f, 0f), bodyMat);
-        CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "HunchedShoulders", new Vector3(0f, 1.88f, 0.06f), new Vector3(0.95f, 0.56f, 0.62f), Vector3.zero, furAccentMat);
+            Animator modelAnim = modelInst != null ? modelInst.GetComponentInChildren<Animator>(true) : null;
+            if (modelAnim != null)
+            {
+                modelAnim.runtimeAnimatorController = animController;
+                animator = modelAnim;
+            }
+        }
+        else
+        {
+            // Legs
+            CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Leg_Left", new Vector3(-0.24f, 0.55f, -0.04f), new Vector3(0.24f, 0.58f, 0.26f), Vector3.zero, bodyMat);
+            CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Leg_Right", new Vector3(0.24f, 0.55f, -0.04f), new Vector3(0.24f, 0.58f, 0.26f), Vector3.zero, bodyMat);
 
-        // Long clawed arms reaching slightly forward
-        CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Arm_Left", new Vector3(-0.56f, 1.30f, 0.20f), new Vector3(0.20f, 0.64f, 0.20f), new Vector3(18f, 0f, 6f), bodyMat);
-        CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Arm_Right", new Vector3(0.56f, 1.30f, 0.20f), new Vector3(0.20f, 0.64f, 0.20f), new Vector3(18f, 0f, -6f), bodyMat);
+            // Torso & broad hunched shoulders
+            CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Torso", new Vector3(0f, 1.42f, 0.04f), new Vector3(0.68f, 0.58f, 0.48f), new Vector3(12f, 0f, 0f), bodyMat);
+            CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "HunchedShoulders", new Vector3(0f, 1.88f, 0.06f), new Vector3(0.95f, 0.56f, 0.62f), Vector3.zero, furAccentMat);
 
-        // Wolf Head, Snout, and Pointed Ears (~2.4m total height)
-        CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Head", new Vector3(0f, 2.12f, 0.24f), new Vector3(0.46f, 0.42f, 0.50f), Vector3.zero, bodyMat);
-        CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Snout", new Vector3(0f, 2.04f, 0.54f), new Vector3(0.22f, 0.20f, 0.34f), new Vector3(8f, 0f, 0f), bodyMat);
-        CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Ear_Left", new Vector3(-0.16f, 2.36f, 0.20f), new Vector3(0.09f, 0.24f, 0.10f), new Vector3(-10f, 0f, 14f), furAccentMat);
-        CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Ear_Right", new Vector3(0.16f, 2.36f, 0.20f), new Vector3(0.09f, 0.24f, 0.10f), new Vector3(-10f, 0f, -14f), furAccentMat);
+            // Long clawed arms reaching slightly forward
+            CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Arm_Left", new Vector3(-0.56f, 1.30f, 0.20f), new Vector3(0.20f, 0.64f, 0.20f), new Vector3(18f, 0f, 6f), bodyMat);
+            CreateLimb(visualRoot.transform, PrimitiveType.Capsule, "Arm_Right", new Vector3(0.56f, 1.30f, 0.20f), new Vector3(0.20f, 0.64f, 0.20f), new Vector3(18f, 0f, -6f), bodyMat);
 
-        // Two glowing red eyes visible in pitch darkness & Bloom
-        CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Eye_Left", new Vector3(-0.11f, 2.17f, 0.46f), new Vector3(0.075f, 0.065f, 0.065f), Vector3.zero, eyeGlowMat);
-        CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Eye_Right", new Vector3(0.11f, 2.17f, 0.46f), new Vector3(0.075f, 0.065f, 0.065f), Vector3.zero, eyeGlowMat);
+            // Wolf Head, Snout, and Pointed Ears (~2.4m total height)
+            CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Head", new Vector3(0f, 2.12f, 0.24f), new Vector3(0.46f, 0.42f, 0.50f), Vector3.zero, bodyMat);
+            CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Snout", new Vector3(0f, 2.04f, 0.54f), new Vector3(0.22f, 0.20f, 0.34f), new Vector3(8f, 0f, 0f), bodyMat);
+            CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Ear_Left", new Vector3(-0.16f, 2.36f, 0.20f), new Vector3(0.09f, 0.24f, 0.10f), new Vector3(-10f, 0f, 14f), furAccentMat);
+            CreateLimb(visualRoot.transform, PrimitiveType.Cube, "Ear_Right", new Vector3(0.16f, 2.36f, 0.20f), new Vector3(0.09f, 0.24f, 0.10f), new Vector3(-10f, 0f, -14f), furAccentMat);
+
+            // Two glowing red eyes visible in pitch darkness & Bloom
+            CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Eye_Left", new Vector3(-0.11f, 2.17f, 0.46f), new Vector3(0.075f, 0.065f, 0.065f), Vector3.zero, eyeGlowMat);
+            CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Eye_Right", new Vector3(0.11f, 2.17f, 0.46f), new Vector3(0.075f, 0.065f, 0.065f), Vector3.zero, eyeGlowMat);
+        }
 
         // Subtle red glow light near the eyes
         GameObject eyeLightObj = new GameObject("Eyes_RedGlow");
@@ -494,31 +527,39 @@ public static class Stage4SetupBuilder
 
         List<Transform> patrolList = new List<Transform>();
         List<Transform> perimeterList = new List<Transform>();
+        Terrain activeTerrain = Object.FindFirstObjectByType<Terrain>();
 
-        // 4 outer Base perimeter points (outside 25x25m fence line at +-17.5m)
-        Vector3[] basePerimeterCoords =
+        GameObject baseObj = GameObject.Find("Base_Prototype");
+        Vector3 baseCenter = baseObj != null ? baseObj.transform.position : BasePrototypeBuilder.BaseWorldPosition;
+
+        // 4 outer Base perimeter points around southern Base (0, 5, -132), snapped to Terrain height
+        Vector3[] basePerimeterOffsets =
         {
-            new Vector3(0f, 0f, -17.5f),
-            new Vector3(0f, 0f, 17.5f),
-            new Vector3(-17.5f, 0f, 0f),
-            new Vector3(17.5f, 0f, 0f)
+            new Vector3(0f, 0f, 17.5f),   // North gate approach
+            new Vector3(-17.5f, 0f, 0f),  // West perimeter
+            new Vector3(17.5f, 0f, 0f),   // East perimeter
+            new Vector3(0f, 0f, -17.5f)   // South perimeter
         };
 
-        for (int i = 0; i < basePerimeterCoords.Length; i++)
+        for (int i = 0; i < basePerimeterOffsets.Length; i++)
         {
-            Transform pt = CreateWaypoint($"BasePerimeter_{i + 1:00}", waypointsRoot, basePerimeterCoords[i]);
+            Vector3 worldPt = SnapToTerrain(activeTerrain, baseCenter + basePerimeterOffsets[i]);
+            Transform pt = CreateWaypoint($"BasePerimeter_{i + 1:00}", waypointsRoot, worldPt);
             perimeterList.Add(pt);
             patrolList.Add(pt);
         }
 
-        // 5 Forest Location patrol waypoints (auto-matched to scene locations if built, else default coordinates)
+        // Central forest crossroads patrol point
+        patrolList.Add(CreateWaypoint("Patrol_ForestCrossroads", waypointsRoot, SnapToTerrain(activeTerrain, new Vector3(0f, 5f, -34f))));
+
+        // 5 Forest Location patrol waypoints (auto-matched to scene locations, snapped to Terrain height)
         (string name, Vector3 fallbackPos)[] locationSpecs =
         {
-            ("Location_Sawmill", new Vector3(-72f, 0f, -54f)),
-            ("Location_Village", new Vector3(82f, 0f, -48f)),
-            ("Location_RangerStation", new Vector3(-68f, 0f, 74f)),
-            ("Location_Swamp", new Vector3(6f, 0f, -104f)),
-            ("Location_Bunker", new Vector3(74f, 0f, 76f)) // Approach outside Bunker entrance
+            ("Location_Sawmill", ForestPrototypeBuilder.SawmillPos),
+            ("Location_Village", ForestPrototypeBuilder.VillagePos),
+            ("Location_RangerStation", ForestPrototypeBuilder.RangerPos),
+            ("Location_Swamp", ForestPrototypeBuilder.SwampPos),
+            ("Location_Bunker", ForestPrototypeBuilder.BunkerPos + new Vector3(0f, 0f, -6f))
         };
 
         for (int i = 0; i < locationSpecs.Length; i++)
@@ -529,14 +570,18 @@ public static class Stage4SetupBuilder
             if (locationSpecs[i].name == "Location_Bunker" && foundLoc != null)
                 pos += new Vector3(0f, 0f, -6f);
 
+            pos = SnapToTerrain(activeTerrain, pos);
             Transform pt = CreateWaypoint($"Patrol_{locationSpecs[i].name}", waypointsRoot, pos);
             patrolList.Add(pt);
         }
 
+        // Northern rocky lair position (X = 25, Z = 128) snapped onto Terrain surface
+        Vector3 sampledLairPos = SnapToTerrain(activeTerrain, LairPosition);
+
         // Instantiate Werewolf prefab
         GameObject werewolfObj = (GameObject)PrefabUtility.InstantiatePrefab(werewolfPrefab.gameObject, systemRoot.transform);
         werewolfObj.name = "Werewolf";
-        werewolfObj.transform.position = LairPosition;
+        werewolfObj.transform.position = sampledLairPos;
 
         WerewolfAI ai = werewolfObj.GetComponent<WerewolfAI>();
         SerializedObject aiSo = new SerializedObject(ai);
@@ -545,7 +590,7 @@ public static class Stage4SetupBuilder
         aiSo.FindProperty("targetPlayerHealth").objectReferenceValue = playerHealth;
         aiSo.FindProperty("targetFlashlight").objectReferenceValue = playerFlashlight;
         aiSo.FindProperty("targetPlayerController").objectReferenceValue = playerController;
-        aiSo.FindProperty("lairPosition").vector3Value = LairPosition;
+        aiSo.FindProperty("lairPosition").vector3Value = sampledLairPos;
 
         AssignTransformList(aiSo.FindProperty("patrolPoints"), patrolList);
         AssignTransformList(aiSo.FindProperty("basePerimeterPoints"), perimeterList);
@@ -554,6 +599,15 @@ public static class Stage4SetupBuilder
         EditorUtility.SetDirty(ai);
 
         return ai;
+    }
+
+    private static Vector3 SnapToTerrain(Terrain terrain, Vector3 pos)
+    {
+        if (terrain == null)
+            return pos;
+
+        float y = terrain.SampleHeight(pos) + terrain.transform.position.y;
+        return new Vector3(pos.x, y, pos.z);
     }
 
     private static Transform CreateWaypoint(string name, Transform parent, Vector3 worldPos)

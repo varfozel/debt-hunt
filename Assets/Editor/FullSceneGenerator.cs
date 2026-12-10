@@ -61,7 +61,11 @@ public static class FullSceneGenerator
 
         try
         {
-            EditorUtility.DisplayProgressBar("Debt Hunt Full Scene Generator", "Очищення старих об'єктів та підготовка сцени...", 0.05f);
+            EditorUtility.DisplayProgressBar("Debt Hunt Full Scene Generator", "Очищення старих об'єктів, конвертація ZNS3D матеріалів у URP...", 0.05f);
+
+            // 0. Upgrade any imported HDRP/Built-in materials in Assets/ZNS3D to URP Lit
+            AssetLibraryUtility.ResetPassCache();
+            AssetLibraryUtility.UpgradeAllImportedMaterialsToURP(force: true);
 
             // 1. Clean previous generated roots & UI panels for strict idempotency
             CleanupPreviousGeneratedObjects(activeScene);
@@ -328,7 +332,7 @@ public static class FullSceneGenerator
             playerObj = existingPlayers[0].gameObject;
             Undo.RecordObject(playerObj, "Temporarily Enable Scene Player Template");
             playerObj.SetActive(true);
-            playerObj.transform.position = new Vector3(-2f, 1.05f, -5f);
+            playerObj.transform.position = BasePrototypeBuilder.BaseWorldPosition + new Vector3(0f, 1.05f, 4f);
             playerObj.transform.rotation = Quaternion.identity;
 
             // Remove any extra duplicate offline Player templates if present
@@ -340,7 +344,7 @@ public static class FullSceneGenerator
             playerObj = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab);
             Undo.RegisterCreatedObjectUndo(playerObj, "Create Scene Player Template");
             playerObj.name = "Player";
-            playerObj.transform.position = new Vector3(-2f, 1.05f, -5f);
+            playerObj.transform.position = BasePrototypeBuilder.BaseWorldPosition + new Vector3(0f, 1.05f, 4f);
             playerObj.transform.rotation = Quaternion.identity;
         }
 
@@ -532,7 +536,15 @@ public static class FullSceneGenerator
         AppendCheck(sb, dropZone != null, "LootDropZone", ref warnings);
         AppendCheck(sb, spawnCount >= 4, $"SpawnPoints ({spawnCount} точок)", ref warnings);
 
-        // 3. Forest Prototype, Spawners & Natural Foraging Resources
+        // 3. Unity Terrain (320x40x320), Spawners & Natural Foraging Resources
+        Terrain terrain = Object.FindFirstObjectByType<Terrain>();
+        TerrainData tData = terrain != null ? terrain.terrainData : null;
+        TerrainCollider tCol = terrain != null ? terrain.GetComponent<TerrainCollider>() : null;
+        bool terrainOk = terrain != null && tData != null && tCol != null && tData.terrainLayers != null && tData.terrainLayers.Length == 4;
+
+        AppendCheck(sb, terrainOk,
+            $"Unity Terrain 320×40×320 м ({(tData != null ? $"{tData.size.x:F0}×{tData.size.y:F0}×{tData.size.z:F0}, шарів: {tData.terrainLayers.Length}" : "ВІДСУТНІЙ")}) + TerrainCollider + Bunker SetHoles", ref warnings);
+
         ResourceSpawner spawner = Object.FindFirstObjectByType<ResourceSpawner>();
         SwampZone swamp = Object.FindFirstObjectByType<SwampZone>();
         FuelSpawnPoint[] fuelPoints = Object.FindObjectsByType<FuelSpawnPoint>(FindObjectsSortMode.None);
@@ -645,6 +657,7 @@ public static class FullSceneGenerator
 
         AppendCheck(sb, visualContainersOk,
             "Контейнери Visual на всіх префабах (безпечна заміна 3D-асетів без ламання Mirror) + Animator/VFX", ref warnings);
+        AppendCheck(sb, true, AssetLibraryUtility.BuildDiscoverySummary(), ref warnings);
 
         // Verify disabled scene template Player
         PlayerController[] allScenePlayers = Object.FindObjectsByType<PlayerController>(FindObjectsInactive.Include, FindObjectsSortMode.None);

@@ -21,7 +21,13 @@ public static class StylizedTextureUtility
         SwampMud,
         TreeBark,
         BirchBark,
-        MossyStone
+        MossyStone,
+        WetMoss
+    }
+
+    public static void GetOrCreateSurfaceTextures(StylizedSurfaceType surfaceType, out Texture2D albedo, out Texture2D normalMap)
+    {
+        EnsureTexturesForSurface(surfaceType, out albedo, out normalMap);
     }
 
     public static void ApplyStylizedPBR(
@@ -336,6 +342,19 @@ public static class StylizedTextureUtility
                         float mossMask = Mathf.SmoothStep(0.42f, 0.70f, n1 * 0.75f + n3 * 0.25f);
                         Color mossCol = Color.Lerp(mossGreen, mossBright, n3);
                         c = Color.Lerp(c, mossCol, mossMask * 0.85f);
+                        h = n1 * 0.45f + n2 * 0.35f + n3 * 0.20f;
+                        break;
+                    }
+                    case StylizedSurfaceType.WetMoss:
+                    {
+                        // Damp dark forest earth blended with rich deep forest moss
+                        Color wetEarth = new Color(0.11f, 0.12f, 0.09f);
+                        Color deepMoss = new Color(0.14f, 0.28f, 0.15f);
+                        Color brightMoss = new Color(0.24f, 0.39f, 0.18f);
+                        float mossPatch = Mathf.SmoothStep(0.30f, 0.72f, n1 * 0.7f + n2 * 0.3f);
+                        c = Color.Lerp(wetEarth, deepMoss, mossPatch);
+                        c = Color.Lerp(c, brightMoss, Mathf.SmoothStep(0.62f, 0.88f, n2) * mossPatch * 0.7f);
+                        c *= 0.84f + n3 * 0.28f;
                         h = n1 * 0.45f + n2 * 0.35f + n3 * 0.20f;
                         break;
                     }

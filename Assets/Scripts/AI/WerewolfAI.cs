@@ -37,7 +37,7 @@ public class WerewolfAI : NetworkBehaviour
     [SerializeField] private ParticleSystem shadowTrailParticles;
 
     [Header("Lair & Patrol Points")]
-    [SerializeField] private Vector3 lairPosition = new Vector3(-142f, 0f, 142f);
+    [SerializeField] private Vector3 lairPosition = new Vector3(25f, 10f, 128f);
     [SerializeField] private Transform[] patrolPoints;
     [SerializeField] private Transform[] basePerimeterPoints;
     [SerializeField] private float patrolArriveDistance = 2.2f;

@@ -124,6 +124,7 @@ public static class Stage6MultiplayerBuilder
         try
         {
             RemoveMissingScriptsRecursive(contents);
+            AssetLibraryUtility.EnsureRenderersUseURP(contents);
 
             if (contents.GetComponent<NetworkIdentity>() == null)
                 contents.AddComponent<NetworkIdentity>();
@@ -169,25 +170,40 @@ public static class Stage6MultiplayerBuilder
         cc.radius = 0.4f;
         cc.height = 1.8f;
 
-        // Visible body avatar for remote teammates under Visual (safe to swap with final 3D character mesh)
+        // Visible body avatar for remote teammates under Visual (auto-uses imported character model if present)
         GameObject bodyRoot = new GameObject("Visual");
         bodyRoot.transform.SetParent(root.transform, false);
 
-        GameObject bodyMesh = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        bodyMesh.name = "BodyCapsule";
-        bodyMesh.transform.SetParent(bodyRoot.transform, false);
-        bodyMesh.transform.localPosition = new Vector3(0f, 0.95f, 0f);
-        bodyMesh.transform.localScale = new Vector3(0.75f, 0.95f, 0.75f);
-        Object.DestroyImmediate(bodyMesh.GetComponent<Collider>());
-        bodyMesh.GetComponent<Renderer>().sharedMaterial = suitMat;
+        GameObject importedPlayerChar = AssetLibraryUtility.FindBestModelAsset(AssetLibraryUtility.AssetCategory.PlayerCharacter);
+        if (importedPlayerChar != null)
+        {
+            AssetLibraryUtility.InstantiateNormalizedVisual(
+                importedPlayerChar,
+                bodyRoot.transform,
+                "Character_Model",
+                new Vector3(0.85f, 1.80f, 0.85f),
+                Vector3.zero,
+                alignBottomToTargetY: true,
+                stripInternalColliders: true);
+        }
+        else
+        {
+            GameObject bodyMesh = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            bodyMesh.name = "BodyCapsule";
+            bodyMesh.transform.SetParent(bodyRoot.transform, false);
+            bodyMesh.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+            bodyMesh.transform.localScale = new Vector3(0.75f, 0.95f, 0.75f);
+            Object.DestroyImmediate(bodyMesh.GetComponent<Collider>());
+            bodyMesh.GetComponent<Renderer>().sharedMaterial = suitMat;
 
-        GameObject visorMesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        visorMesh.name = "Visor";
-        visorMesh.transform.SetParent(bodyRoot.transform, false);
-        visorMesh.transform.localPosition = new Vector3(0f, 1.56f, 0.32f);
-        visorMesh.transform.localScale = new Vector3(0.42f, 0.16f, 0.14f);
-        Object.DestroyImmediate(visorMesh.GetComponent<Collider>());
-        visorMesh.GetComponent<Renderer>().sharedMaterial = visorMat;
+            GameObject visorMesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            visorMesh.name = "Visor";
+            visorMesh.transform.SetParent(bodyRoot.transform, false);
+            visorMesh.transform.localPosition = new Vector3(0f, 1.56f, 0.32f);
+            visorMesh.transform.localScale = new Vector3(0.42f, 0.16f, 0.14f);
+            Object.DestroyImmediate(visorMesh.GetComponent<Collider>());
+            visorMesh.GetComponent<Renderer>().sharedMaterial = visorMat;
+        }
 
         // Camera + URP Post-Processing + AudioListener + Cool-White LED Flashlight + HandHoldPoint
         GameObject camObj = new GameObject("Main Camera");
