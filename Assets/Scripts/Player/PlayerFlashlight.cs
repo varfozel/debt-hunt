@@ -256,7 +256,11 @@ public class PlayerFlashlight : NetworkBehaviour
         if (clickAudioSource == null)
             return;
 
-        AudioClip clipToPlay = clickClip != null ? clickClip : generatedClickClip;
+        AudioClip clipToPlay = clickClip != null
+            ? clickClip
+            : (GameAudioLibrary.Instance != null && GameAudioLibrary.Instance.flashlightClickClip != null
+                ? GameAudioLibrary.Instance.flashlightClickClip
+                : generatedClickClip);
         if (clipToPlay != null)
             clickAudioSource.PlayOneShot(clipToPlay);
     }

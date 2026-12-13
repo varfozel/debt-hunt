@@ -144,6 +144,7 @@ MonoBehaviour:
   swaySpeed: 1.45
   gustStrength: 0.45
   nightWindMultiplier: 1.35
+  maxActiveDistance: 46
 --- !u!1 &1652085007125326460
 GameObject:
   m_ObjectHideFlags: 0

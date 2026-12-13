@@ -14,16 +14,16 @@ public class PoweredWindow : MonoBehaviour
     [SerializeField] private Material unlitMaterial;
     [SerializeField] private Light optionalWindowLight;
     [SerializeField] private bool keepDimEmberWhenUnpowered = false;
-
-    private float baseLightIntensity = 2.2f;
+    [SerializeField] private float fullLightIntensity = 4.2f;
+    [SerializeField] private float unpoweredEmberMultiplier = 0.48f;
 
     private void Awake()
     {
         if (targetRenderer == null)
             targetRenderer = GetComponent<Renderer>();
 
-        if (optionalWindowLight != null)
-            baseLightIntensity = optionalWindowLight.intensity;
+        if (optionalWindowLight != null && optionalWindowLight.intensity > 0.1f && fullLightIntensity <= 0.01f)
+            fullLightIntensity = optionalWindowLight.intensity;
     }
 
     private void OnEnable()
@@ -60,12 +60,12 @@ public class PoweredWindow : MonoBehaviour
             if (powered)
             {
                 optionalWindowLight.enabled = true;
-                optionalWindowLight.intensity = dimmedFlicker ? baseLightIntensity * 0.22f : baseLightIntensity;
+                optionalWindowLight.intensity = dimmedFlicker ? fullLightIntensity * 0.22f : fullLightIntensity;
             }
             else if (keepDimEmberWhenUnpowered)
             {
                 optionalWindowLight.enabled = true;
-                optionalWindowLight.intensity = baseLightIntensity * 0.30f;
+                optionalWindowLight.intensity = fullLightIntensity * unpoweredEmberMultiplier;
             }
             else
             {

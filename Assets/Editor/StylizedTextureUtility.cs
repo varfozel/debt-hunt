@@ -9,6 +9,7 @@ using UnityEngine;
 public static class StylizedTextureUtility
 {
     public const string TexturesFolder = "Assets/Textures/Stylized";
+    public const string PolyHavenTexturesFolder = "Assets/Art/Textures";
     public const string VfxMaterialsFolder = "Assets/Materials/VFX";
 
     public enum StylizedSurfaceType
@@ -27,7 +28,7 @@ public static class StylizedTextureUtility
 
     public static void GetOrCreateSurfaceTextures(StylizedSurfaceType surfaceType, out Texture2D albedo, out Texture2D normalMap)
     {
-        EnsureTexturesForSurface(surfaceType, out albedo, out normalMap);
+        EnsureTexturesForSurface(surfaceType, out albedo, out normalMap, out _);
     }
 
     public static void ApplyStylizedPBR(
@@ -41,7 +42,7 @@ public static class StylizedTextureUtility
         if (mat == null)
             return;
 
-        EnsureTexturesForSurface(surfaceType, out Texture2D albedo, out Texture2D normalMap);
+        EnsureTexturesForSurface(surfaceType, out Texture2D albedo, out Texture2D normalMap, out Texture2D aoMap);
 
         if (albedo != null)
         {
@@ -64,6 +65,13 @@ public static class StylizedTextureUtility
             mat.SetTextureScale("_BumpMap", tiling);
             if (mat.HasProperty("_BumpScale"))
                 mat.SetFloat("_BumpScale", bumpScale);
+        }
+
+        if (aoMap != null && mat.HasProperty("_OcclusionMap"))
+        {
+            mat.SetTexture("_OcclusionMap", aoMap);
+            if (mat.HasProperty("_OcclusionStrength"))
+                mat.SetFloat("_OcclusionStrength", 0.65f);
         }
 
         if (mat.HasProperty("_Smoothness"))
@@ -119,8 +127,70 @@ public static class StylizedTextureUtility
         return mat;
     }
 
-    private static void EnsureTexturesForSurface(StylizedSurfaceType type, out Texture2D albedo, out Texture2D normalMap)
+    private static bool TryLoadPolyHavenTextures(StylizedSurfaceType type, out Texture2D albedo, out Texture2D normalMap, out Texture2D aoMap)
     {
+        albedo = null;
+        normalMap = null;
+        aoMap = null;
+
+        if (!AssetDatabase.IsValidFolder(PolyHavenTexturesFolder))
+            return false;
+
+        string key = type.ToString();
+        albedo = LoadAndConfigureArtTexture($"{PolyHavenTexturesFolder}/PH_{key}_Albedo", isNormal: false, isSrgb: true);
+        normalMap = LoadAndConfigureArtTexture($"{PolyHavenTexturesFolder}/PH_{key}_Normal", isNormal: true, isSrgb: false);
+        aoMap = LoadAndConfigureArtTexture($"{PolyHavenTexturesFolder}/PH_{key}_AO", isNormal: false, isSrgb: false);
+
+        return albedo != null && normalMap != null;
+    }
+
+    private static Texture2D LoadAndConfigureArtTexture(string basePathWithoutExt, bool isNormal, bool isSrgb)
+    {
+        string[] exts = { ".jpg", ".png" };
+        for (int i = 0; i < exts.Length; i++)
+        {
+            string fullPath = basePathWithoutExt + exts[i];
+            if (!File.Exists(fullPath))
+                continue;
+
+            TextureImporter imp = AssetImporter.GetAtPath(fullPath) as TextureImporter;
+            if (imp != null)
+            {
+                bool dirty = false;
+                if (imp.wrapMode != TextureWrapMode.Repeat)
+                {
+                    imp.wrapMode = TextureWrapMode.Repeat;
+                    dirty = true;
+                }
+                if (isNormal && imp.textureType != TextureImporterType.NormalMap)
+                {
+                    imp.textureType = TextureImporterType.NormalMap;
+                    dirty = true;
+                }
+                else if (!isNormal && imp.sRGBTexture != isSrgb)
+                {
+                    imp.sRGBTexture = isSrgb;
+                    dirty = true;
+                }
+
+                if (dirty)
+                    imp.SaveAndReimport();
+            }
+
+            Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(fullPath);
+            if (tex != null)
+                return tex;
+        }
+
+        return null;
+    }
+
+    private static void EnsureTexturesForSurface(StylizedSurfaceType type, out Texture2D albedo, out Texture2D normalMap, out Texture2D aoMap)
+    {
+        if (TryLoadPolyHavenTextures(type, out albedo, out normalMap, out aoMap))
+            return;
+
+        aoMap = null;
         EnsureFolderExists("Assets/Textures");
         EnsureFolderExists(TexturesFolder);
 

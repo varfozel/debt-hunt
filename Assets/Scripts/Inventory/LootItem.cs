@@ -35,6 +35,10 @@ public class LootItem : NetworkBehaviour, IInteractable
     private Rigidbody cachedRigidbody;
     private bool localInInventory;
     private bool heldLocally;
+    private Vector3 originalLocalScale = Vector3.one;
+    private bool hasCachedOriginalScale;
+    private float pickupAnimTimer;
+    private const float PickupAnimDuration = 0.20f;
 
     protected bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
 
@@ -57,6 +61,30 @@ public class LootItem : NetworkBehaviour, IInteractable
         cachedRigidbody = GetComponent<Rigidbody>();
         maxStackSize = Mathf.Max(1, maxStackSize);
         stackCount = Mathf.Clamp(stackCount, 1, maxStackSize);
+        originalLocalScale = transform.localScale;
+        hasCachedOriginalScale = true;
+    }
+
+    private void LateUpdate()
+    {
+        if (pickupAnimTimer <= 0f)
+            return;
+
+        pickupAnimTimer = Mathf.Max(0f, pickupAnimTimer - Time.deltaTime);
+        float t = 1f - (pickupAnimTimer / PickupAnimDuration);
+        float ease = 1f - (1f - t) * (1f - t) * (1f - t); // Smooth cubic ease-out
+
+        if (heldLocally)
+        {
+            transform.localPosition = Vector3.Lerp(new Vector3(0.08f, -0.18f, 0.28f), Vector3.zero, ease);
+            transform.localScale = Vector3.Lerp(originalLocalScale * 0.55f, originalLocalScale, ease);
+        }
+        else
+        {
+            pickupAnimTimer = 0f;
+            if (hasCachedOriginalScale)
+                transform.localScale = originalLocalScale;
+        }
     }
 
     public override void OnStartClient()
@@ -173,6 +201,7 @@ public class LootItem : NetworkBehaviour, IInteractable
     /// </summary>
     public void AttachToLocalHolder(Transform holdParent, bool visibleInHand)
     {
+        bool wasAlreadyHeld = heldLocally;
         localInInventory = true;
         heldLocally = true;
         SetPhysicsEnabled(false);
@@ -184,6 +213,22 @@ public class LootItem : NetworkBehaviour, IInteractable
             transform.localRotation = Quaternion.identity;
         }
 
+        if (!wasAlreadyHeld && visibleInHand)
+        {
+            pickupAnimTimer = PickupAnimDuration;
+            transform.localPosition = new Vector3(0.08f, -0.18f, 0.28f);
+            if (hasCachedOriginalScale)
+                transform.localScale = originalLocalScale * 0.55f;
+
+            if (GameAudioLibrary.Instance != null)
+            {
+                AudioClip clip = IsStackable
+                    ? GameAudioLibrary.Instance.pickupForageClip
+                    : GameAudioLibrary.Instance.pickupLootClip;
+                GameAudioLibrary.Play2D(clip, 0.55f, 0.08f);
+            }
+        }
+
         SetRenderersEnabled(visibleInHand);
     }
 
@@ -193,6 +238,9 @@ public class LootItem : NetworkBehaviour, IInteractable
     public void DetachFromLocalHolder()
     {
         heldLocally = false;
+        pickupAnimTimer = 0f;
+        if (hasCachedOriginalScale)
+            transform.localScale = originalLocalScale;
         transform.SetParent(null);
     }
 

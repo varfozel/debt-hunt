@@ -186,6 +186,8 @@ public class PlayerHealth : NetworkBehaviour
 
         if (IsNetworkActive && isServer)
             RpcNotifyHurtFeedback(invulnerabilityDuration, adrenalineDuration);
+        else
+            TriggerLocalHurtFeedback();
 
         Debug.Log(
             $"[PlayerHealth] {name}: отримано удар (-{amount} серце)! Залишилось: {updated}/{maxHearts}. " +
@@ -201,6 +203,22 @@ public class PlayerHealth : NetworkBehaviour
             invulnerabilityTimer = invulnSec;
             adrenalineTimer = adrenSec;
         }
+
+        if (HasLocalControl)
+            TriggerLocalHurtFeedback();
+    }
+
+    private void TriggerLocalHurtFeedback()
+    {
+        PlayerCamera cam = GetComponentInChildren<PlayerCamera>();
+        if (cam != null)
+            cam.TriggerCameraShake(0.26f, 0.38f);
+
+        if (GameHUD.ActiveInstance != null)
+            GameHUD.ActiveInstance.TriggerDamageFlash(0.58f);
+
+        if (GameAudioLibrary.Instance != null && GameAudioLibrary.Instance.playerHurtClip != null)
+            GameAudioLibrary.Play2D(GameAudioLibrary.Instance.playerHurtClip, 0.82f, 0.06f);
     }
 
     public bool Heal(int amount = 1)
@@ -260,6 +278,8 @@ public class PlayerHealth : NetworkBehaviour
             SpawnDeathBackpack();
 
         ApplyLocalDeathLockState(dead: true);
+        if (HasLocalControl)
+            TriggerLocalHurtFeedback();
 
         if (IsNetworkActive && isServer)
             RpcApplyDeathLock();
@@ -285,6 +305,7 @@ public class PlayerHealth : NetworkBehaviour
             if (fuelCarrier != null && fuelCarrier.HasCanister)
                 fuelCarrier.DropCanister();
 
+            TriggerLocalHurtFeedback();
             ApplyLocalDeathLockState(dead: true);
         }
 

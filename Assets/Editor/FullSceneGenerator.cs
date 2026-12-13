@@ -16,6 +16,8 @@ public static class FullSceneGenerator
 {
     private const string PlayerNetworkedPrefabPath = "Assets/Prefabs/PlayerNetworked.prefab";
     private const string PostProcessProfilePath = "Assets/Settings/DebtHunt_PostProcessProfile.asset";
+    private const string BalanceConfigAssetPath = "Assets/Settings/GameBalanceConfig.asset";
+    private const string SkyboxMaterialPath = "Assets/Materials/Atmosphere/Mat_DebtHuntSkybox.mat";
     private const string SourceTtfPath = "Assets/TextMesh Pro/Fonts/LiberationSans.ttf";
     private const string DynamicFontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF Dynamic.asset";
 
@@ -28,7 +30,10 @@ public static class FullSceneGenerator
         "Global_PostProcess",
         "AmbientAudioManager",
         "TestMedkits",
-        "TerminalDeliveryPoint"
+        "TerminalDeliveryPoint",
+        "Player",
+        "Capsule",
+        "Cube"
     };
 
     private static readonly string[] GeneratedCanvasPanels =
@@ -104,7 +109,9 @@ public static class FullSceneGenerator
             EditorUtility.DisplayProgressBar("Debt Hunt Full Scene Generator", "Етап 7/7: Етап 6 — Mirror Networking, префаб гравця та LobbyUI...", 0.90f);
             Stage6MultiplayerBuilder.SetupStage6Mirror();
 
-            EditorUtility.DisplayProgressBar("Debt Hunt Full Scene Generator", "Атмосфера URP: Global_PostProcess, динамічний туман та AmbientAudioManager...", 0.96f);
+            EditorUtility.DisplayProgressBar("Debt Hunt Full Scene Generator", "Атмосфера URP: Global_PostProcess, баланс, звукова бібліотека та AmbientAudioManager...", 0.96f);
+            EnsureGameBalanceConfigWired();
+            EnsureGameAudioLibrary();
             EnsureGlobalPostProcessVolume();
             EnsureAmbientAudioManager();
             ApplyInitialEditModeFogPreview();
@@ -207,8 +214,8 @@ public static class FullSceneGenerator
 
         Light dirLight = lightObj.AddComponent<Light>();
         dirLight.type = LightType.Directional;
-        dirLight.color = new Color(0.561f, 0.686f, 0.722f); // #8FAFB8 cool overcast forest light
-        dirLight.intensity = 1.15f;
+        dirLight.color = new Color(0.784f, 0.863f, 0.890f); // #C8DCE3 cool-grey overcast daylight
+        dirLight.intensity = 1.2f;
         dirLight.shadows = LightShadows.Soft;
 
         RenderSettings.sun = dirLight;
@@ -315,31 +322,20 @@ public static class FullSceneGenerator
 
     private static void EnsureActivePlayerTemplateForBuild(InteractionUI interactionUI)
     {
-        // Step A: Guarantee PlayerNetworked.prefab exists from scratch if missing
-        GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerNetworkedPrefabPath);
-        if (playerPrefab == null)
-        {
-            DeathBackpack existingBag = AssetDatabase.LoadAssetAtPath<DeathBackpack>("Assets/Prefabs/DeathBackpack.prefab");
-            playerPrefab = Stage6MultiplayerBuilder.EnsurePlayerNetworkedPrefab(existingBag);
-        }
+        // Step A: Force-rebuild PlayerNetworked.prefab so any old blue capsule is replaced by HunterCharacter_Model
+        DeathBackpack existingBag = AssetDatabase.LoadAssetAtPath<DeathBackpack>("Assets/Prefabs/DeathBackpack.prefab");
+        GameObject playerPrefab = Stage6MultiplayerBuilder.EnsurePlayerNetworkedPrefab(existingBag);
 
-        // Step B: Find existing scene Player (even if disabled by a previous Stage 6 run) or instantiate one
+        // Step B: Destroy any legacy scene Player instances so we always instantiate a clean, up-to-date template
         PlayerController[] existingPlayers = Object.FindObjectsByType<PlayerController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        GameObject playerObj = null;
-
-        if (existingPlayers.Length > 0)
+        for (int i = 0; i < existingPlayers.Length; i++)
         {
-            playerObj = existingPlayers[0].gameObject;
-            Undo.RecordObject(playerObj, "Temporarily Enable Scene Player Template");
-            playerObj.SetActive(true);
-            playerObj.transform.position = BasePrototypeBuilder.BaseWorldPosition + new Vector3(0f, 1.05f, 4f);
-            playerObj.transform.rotation = Quaternion.identity;
-
-            // Remove any extra duplicate offline Player templates if present
-            for (int i = 1; i < existingPlayers.Length; i++)
+            if (existingPlayers[i] != null)
                 Undo.DestroyObjectImmediate(existingPlayers[i].gameObject);
         }
-        else if (playerPrefab != null)
+
+        GameObject playerObj = null;
+        if (playerPrefab != null)
         {
             playerObj = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab);
             Undo.RegisterCreatedObjectUndo(playerObj, "Create Scene Player Template");
@@ -482,23 +478,203 @@ public static class FullSceneGenerator
         }
 
         DayNightCycle cycle = Object.FindFirstObjectByType<DayNightCycle>();
+        SerializedObject so = new SerializedObject(manager);
         if (cycle != null)
-        {
-            SerializedObject so = new SerializedObject(manager);
             so.FindProperty("dayNightCycle").objectReferenceValue = cycle;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
+
+        AudioClip dayWind = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Music/Music_DayWind_Loop.wav");
+        AudioClip nightAmb = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Music/Music_NightAmbient_Loop.wav");
+        AudioClip chaseTheme = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Music/Music_ChaseTension_Loop.wav");
+        if (dayWind != null) so.FindProperty("dayWindLoopClip").objectReferenceValue = dayWind;
+        if (nightAmb != null) so.FindProperty("nightDroneLoopClip").objectReferenceValue = nightAmb;
+        if (chaseTheme != null) so.FindProperty("chaseMusicLoopClip").objectReferenceValue = chaseTheme;
+        so.ApplyModifiedPropertiesWithoutUndo();
 
         EditorUtility.SetDirty(manager);
     }
 
+    private static GameBalanceConfig EnsureGameBalanceConfigWired()
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Settings"))
+            AssetDatabase.CreateFolder("Assets", "Settings");
+
+        GameBalanceConfig cfg = AssetDatabase.LoadAssetAtPath<GameBalanceConfig>(BalanceConfigAssetPath);
+        if (cfg == null)
+        {
+            cfg = ScriptableObject.CreateInstance<GameBalanceConfig>();
+            AssetDatabase.CreateAsset(cfg, BalanceConfigAssetPath);
+            AssetDatabase.SaveAssets();
+        }
+
+        GameManager gm = Object.FindFirstObjectByType<GameManager>();
+        if (gm != null)
+        {
+            SerializedObject gmSo = new SerializedObject(gm);
+            SerializedProperty cfgProp = gmSo.FindProperty("balanceConfig");
+            if (cfgProp != null)
+            {
+                cfgProp.objectReferenceValue = cfg;
+                gmSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(gm);
+            }
+        }
+
+        return cfg;
+    }
+
+    private static void EnsureGameAudioLibrary()
+    {
+        GameAudioLibrary lib = Object.FindFirstObjectByType<GameAudioLibrary>();
+        if (lib == null)
+        {
+            GameObject host = GameObject.Find("Managers");
+            if (host == null)
+            {
+                GameManager gm = Object.FindFirstObjectByType<GameManager>();
+                host = gm != null ? gm.gameObject : new GameObject("Managers");
+            }
+            lib = Undo.AddComponent<GameAudioLibrary>(host);
+        }
+
+        lib.stepGroundClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Step_Ground.wav");
+        lib.stepWoodClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Step_Wood.wav");
+        lib.stepSwampClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Step_Swamp.wav");
+        lib.breathTiredClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Breath_Tired.wav");
+        lib.flashlightClickClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Flashlight_Click.wav");
+        lib.playerHurtClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Player_Hurt.wav");
+        lib.generatorHumLoopClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Generator_Hum.wav");
+        lib.fenceCrackleLoopClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Fence_Crackle.wav");
+        lib.pickupLootClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Pickup_Loot.wav");
+        lib.pickupForageClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Pickup_Forage.wav");
+        lib.sellCoinsClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Sell_Coins.wav");
+        lib.flareHissClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Flare_Hiss.wav");
+        lib.electroSpearShotClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_ElectroSpear_Shot.wav");
+        lib.defibZapClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Defib_Zap.wav");
+        lib.werewolfGrowlClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Werewolf_Growl.wav");
+        lib.werewolfRoarClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Werewolf_Roar.wav");
+        lib.werewolfStepClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Werewolf_Step.wav");
+        lib.werewolfStunClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Werewolf_Stun.wav");
+        lib.dayWindLoopClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Music/Music_DayWind_Loop.wav");
+        lib.nightAmbientLoopClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Music/Music_NightAmbient_Loop.wav");
+        lib.chaseTensionLoopClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Music/Music_ChaseTension_Loop.wav");
+
+        EditorUtility.SetDirty(lib);
+    }
+
     private static void ApplyInitialEditModeFogPreview()
     {
+        Material skyMat = EnsureDarkStylizedSkyboxMaterial();
+        if (skyMat != null)
+            RenderSettings.skybox = skyMat;
+
+        DayNightCycle cycle = Object.FindFirstObjectByType<DayNightCycle>();
+        if (cycle != null)
+        {
+            Undo.RecordObject(cycle, "Apply Canonical DayNightCycle Phase Preset");
+            cycle.ApplyCanonicalPhasePreset(RenderSettings.sun, skyMat);
+            EditorUtility.SetDirty(cycle);
+        }
+
+        // Default Edit-Mode preview to overcast Day (#C8DCE3 light, Skybox 0.85, #5E7882 Ambient, #4A6973 Fog @ 0.015)
+        ApplyAtmospherePreview(nightPreview: false);
+    }
+
+    [MenuItem("DebtHunt/Lighting/Preview Day Atmosphere (#C8DCE3 Light, #4A6973 Fog)")]
+    public static void MenuPreviewDayAtmosphere()
+    {
+        ApplyAtmospherePreview(nightPreview: false);
+        SceneView.RepaintAll();
+    }
+
+    [MenuItem("DebtHunt/Lighting/Preview Night Atmosphere (#0F222B Fog, #0A161E Ambient)")]
+    public static void MenuPreviewNightAtmosphere()
+    {
+        ApplyAtmospherePreview(nightPreview: true);
+        SceneView.RepaintAll();
+    }
+
+    private static void ApplyAtmospherePreview(bool nightPreview)
+    {
+        Material skyMat = EnsureDarkStylizedSkyboxMaterial();
+        if (skyMat != null)
+        {
+            RenderSettings.skybox = skyMat;
+            if (skyMat.HasProperty("_Exposure"))
+                skyMat.SetFloat("_Exposure", nightPreview ? 0.15f : 0.85f);
+            if (skyMat.HasProperty("_SkyTint"))
+                skyMat.SetColor("_SkyTint", nightPreview ? new Color(0.08f, 0.16f, 0.22f) : new Color(0.55f, 0.68f, 0.73f));
+            if (skyMat.HasProperty("_GroundColor"))
+                skyMat.SetColor("_GroundColor", nightPreview ? new Color(0.059f, 0.133f, 0.169f) : new Color(0.290f, 0.412f, 0.451f));
+            if (skyMat.HasProperty("_AtmosphereThickness"))
+                skyMat.SetFloat("_AtmosphereThickness", nightPreview ? 0.40f : 0.96f);
+            if (skyMat.HasProperty("_SunSize"))
+                skyMat.SetFloat("_SunSize", nightPreview ? 0.012f : 0.03f);
+            EditorUtility.SetDirty(skyMat);
+        }
+
+        RenderSettings.ambientMode = AmbientMode.Flat;
+        RenderSettings.ambientLight = nightPreview
+            ? new Color(0.039f, 0.086f, 0.118f)  // #0A161E night ambient
+            : new Color(0.369f, 0.471f, 0.510f); // #5E7882 overcast day ambient
+        RenderSettings.reflectionIntensity = nightPreview ? 0.12f : 0.65f;
+
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogColor = new Color(0.176f, 0.290f, 0.325f); // #2D4A53 Dark Stylized overcast teal-blue fog
-        RenderSettings.fogDensity = 0.018f;
-        RenderSettings.ambientLight = new Color(0.28f, 0.40f, 0.44f);
+        RenderSettings.fogColor = nightPreview
+            ? new Color(0.059f, 0.133f, 0.169f)  // #0F222B night fog
+            : new Color(0.290f, 0.412f, 0.451f); // #4A6973 overcast day fog
+        RenderSettings.fogDensity = nightPreview ? 0.042f : 0.015f;
+
+        Light sun = RenderSettings.sun;
+        if (sun != null)
+        {
+            sun.transform.rotation = nightPreview
+                ? Quaternion.Euler(26f, 120f, 0f)
+                : Quaternion.Euler(50f, -35f, 0f);
+            sun.color = nightPreview
+                ? new Color(0.227f, 0.361f, 0.459f)  // #3A5C75 cold moonlight
+                : new Color(0.784f, 0.863f, 0.890f); // #C8DCE3 cool-grey daylight
+            sun.intensity = nightPreview ? 0.12f : 1.20f;
+            EditorUtility.SetDirty(sun);
+        }
+    }
+
+    private static Material EnsureDarkStylizedSkyboxMaterial()
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Materials"))
+            AssetDatabase.CreateFolder("Assets", "Materials");
+        if (!AssetDatabase.IsValidFolder("Assets/Materials/Atmosphere"))
+            AssetDatabase.CreateFolder("Assets/Materials", "Atmosphere");
+
+        Material skyMat = AssetDatabase.LoadAssetAtPath<Material>(SkyboxMaterialPath);
+        Shader procShader = Shader.Find("Skybox/Procedural");
+        if (procShader == null)
+            return skyMat;
+
+        if (skyMat == null)
+        {
+            skyMat = new Material(procShader) { name = "Mat_DebtHuntSkybox" };
+            AssetDatabase.CreateAsset(skyMat, SkyboxMaterialPath);
+        }
+        else if (skyMat.shader != procShader)
+        {
+            skyMat.shader = procShader;
+        }
+
+        if (skyMat.HasProperty("_SunDisk"))
+            skyMat.SetFloat("_SunDisk", 0f); // Overcast sky without harsh sun disc
+        if (skyMat.HasProperty("_AtmosphereThickness"))
+            skyMat.SetFloat("_AtmosphereThickness", 0.96f);
+        if (skyMat.HasProperty("_Exposure"))
+            skyMat.SetFloat("_Exposure", 0.85f);
+        if (skyMat.HasProperty("_SkyTint"))
+            skyMat.SetColor("_SkyTint", new Color(0.55f, 0.68f, 0.73f));
+        if (skyMat.HasProperty("_GroundColor"))
+            skyMat.SetColor("_GroundColor", new Color(0.290f, 0.412f, 0.451f));
+
+        EditorUtility.SetDirty(skyMat);
+        AssetDatabase.SaveAssets();
+        return skyMat;
     }
 
     #endregion
@@ -638,8 +814,13 @@ public static class FullSceneGenerator
 
         AppendCheck(sb, globalVolume != null && globalVolume.isGlobal && globalVolume.sharedProfile != null && postCtrl != null,
             "Global_PostProcess (URP Global Volume: ACES, ColorAdjustments + Cool Shadows, Bloom, Vignette 0.25→0.48)", ref warnings);
+        GameBalanceConfig balanceCfg = AssetDatabase.LoadAssetAtPath<GameBalanceConfig>(BalanceConfigAssetPath);
+        GameAudioLibrary audioLib = Object.FindFirstObjectByType<GameAudioLibrary>();
+        AppendCheck(sb, balanceCfg != null, "GameBalanceConfig (Assets/Settings/GameBalanceConfig.asset)", ref warnings);
+        AppendCheck(sb, audioLib != null && audioLib.stepGroundClip != null && audioLib.chaseTensionLoopClip != null,
+            "GameAudioLibrary (18 SFX + 3 Music WAV із Assets/Audio/)", ref warnings);
         AppendCheck(sb, ambientAudio != null,
-            "AmbientAudioManager (денний вітер у кронах + нічний ембієнт із виттям і тріском гілок)", ref warnings);
+            "AmbientAudioManager (денний вітер + нічний ембієнт + динамічна музична тема погоні)", ref warnings);
         AppendCheck(sb, poweredWindows.Length >= 8,
             $"Теплі бурштинові вікна (#FF9B3D, реакція на BaseGenerator): {poweredWindows.Length} шт. (база + селище + станція лісника)", ref warnings);
 

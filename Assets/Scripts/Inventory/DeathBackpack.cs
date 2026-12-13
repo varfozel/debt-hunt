@@ -158,6 +158,11 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
         if (GameManager.Instance != null)
             GameManager.Instance.NotifyPlayerRevivedInField(fallen);
 
+        // Return stored items (preserving stackCount) back to the revived player on server
+        PlayerInventory revivedInventory = fallen.GetComponent<PlayerInventory>();
+        if (revivedInventory != null)
+            TransferItemsTo(revivedInventory);
+
         Vector3 flashPos = transform.position + Vector3.up * 0.8f;
         NoiseSystem.EmitNoise(flashPos, noiseRadius, "Defibrillator");
 
@@ -169,7 +174,11 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
     private void RpcBroadcastDefibNoise(Vector3 flashPos, float noiseRadius)
     {
         if (!isServer)
+        {
             NoiseSystem.EmitNoise(flashPos, noiseRadius, "Defibrillator");
+            if (GameAudioLibrary.Instance != null && GameAudioLibrary.Instance.defibZapClip != null)
+                GameAudioLibrary.Play3D(GameAudioLibrary.Instance.defibZapClip, flashPos, 0.85f, 32f);
+        }
     }
 
     public int TransferItemsTo(PlayerInventory targetInventory)

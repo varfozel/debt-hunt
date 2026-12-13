@@ -89,7 +89,19 @@ public class BaseTerminal : NetworkBehaviour, IInteractable
     public void CmdRequestPurchaseItem(int itemIndex, int price, Vector3 deliveryPosition)
     {
         GameManager gm = ResolveGameManager();
-        if (gm == null || !gm.SpendMoney(price))
+        if (gm == null)
+            return;
+
+        int authoritativePrice = price;
+        GameBalanceConfig cfg = gm.BalanceConfig;
+        if (cfg != null)
+        {
+            int cfgPrice = cfg.GetShopPrice(itemIndex);
+            if (cfgPrice > 0)
+                authoritativePrice = cfgPrice;
+        }
+
+        if (!gm.SpendMoney(authoritativePrice))
             return;
 
         GameObject prefabToSpawn = ResolvePrefabByIndex(itemIndex);

@@ -9,7 +9,9 @@ public enum WerewolfState
     Inactive,
     Patrol,
     Investigate,
+    Alert,
     Chase,
+    Search,
     RetreatAfterHit,
     Stunned
 }
@@ -50,26 +52,32 @@ public class WerewolfAI : NetworkBehaviour
     [SerializeField] private float chaseSpeed = 8.3f;
     [SerializeField] private float retreatSpeed = 8.0f;
 
-    [Header("Detection & Chase")]
+    [Header("Detection, Alert & Search")]
     [SerializeField] private float closeDetectionRadius = 3.5f;
     [SerializeField] private float flashlightDirectNoticeRadius = 26f;
     [SerializeField] private float flashlightBeamSpotNoticeRadius = 12f;
     [SerializeField] private float chaseMaintainSightRange = 18f;
     [SerializeField] private float loseTargetDuration = 4.5f;
     [SerializeField] private float investigateWaitDuration = 3.5f;
+    [SerializeField] private float alertTelegraphMinDuration = 0.65f;
+    [SerializeField] private float alertTelegraphMaxDuration = 0.85f;
+    [SerializeField] private float searchLookAroundDuration = 4.5f;
     [SerializeField] private LayerMask visionObstructionMask = ~0;
 
     [Header("Combat & 2-Heart Rule")]
     [SerializeField] private float attackRange = 2.3f;
     [SerializeField] private float minRetreatDuration = 10f;
     [SerializeField] private float maxRetreatDuration = 12f;
-    [SerializeField] private float retreatDistance = 28f;
+    [SerializeField] private float minRetreatDistance = 25f;
+    [SerializeField] private float maxRetreatDistance = 35f;
 
     [Header("Stun & Electric Fence Repel")]
     [SerializeField] private float repelStunDuration = 4f;
     [SerializeField] private float fenceExposedDuration = 6f;
 
     [Header("Stage 5 — Final Hunt Health & Exposure")]
+    [SerializeField] private float baseSinglePlayerHealth = 100f;
+    [SerializeField] private float healthPerAdditionalPlayer = 40f;
     [SerializeField] private float maxHealth = 100f;
     [SerializeField] private float currentHealth = 100f;
 
@@ -85,6 +93,9 @@ public class WerewolfAI : NetworkBehaviour
 
     [SyncVar]
     private int syncedState = (int)WerewolfState.Inactive;
+
+    [SyncVar(hook = nameof(OnSyncedMaxHealthChanged))]
+    private float syncedMaxHealth = 100f;
 
     [SyncVar(hook = nameof(OnSyncedHealthChanged))]
     private float syncedCurrentHealth = 100f;
@@ -107,9 +118,19 @@ public class WerewolfAI : NetworkBehaviour
     private float loseTargetTimer;
     private Vector3 investigateTarget;
     private Vector3 lastKnownPlayerPos;
+    private Vector3 alertLookTarget;
+    private float searchBaseYaw;
+    private float searchElapsed;
     private bool arrivedAtDestination;
     private float exposedTimer;
     private bool isDead;
+
+    // Anti-stuck navigation recovery & procedural visual locomotion
+    private Vector3 stuckCheckAnchor;
+    private float stuckCheckTimer;
+    private float stridePhase;
+    private float smoothedSpeed;
+    private float smoothedLeanAngle;
 
     private float growlTimer;
     private float footstepTimer;
@@ -130,10 +151,11 @@ public class WerewolfAI : NetworkBehaviour
 
     public WerewolfState CurrentState => IsNetworkActive ? (WerewolfState)syncedState : currentState;
     public bool IsActiveInWorld => !IsDead && CurrentState != WerewolfState.Inactive;
+    public bool IsChasingPlayer => !IsDead && (CurrentState == WerewolfState.Chase || CurrentState == WerewolfState.Alert);
     public bool IsDead => IsNetworkActive ? syncedIsDead : isDead;
-    public float MaxHealth => maxHealth;
+    public float MaxHealth => IsNetworkActive ? syncedMaxHealth : maxHealth;
     public float CurrentHealth => IsNetworkActive ? syncedCurrentHealth : currentHealth;
-    public float HealthNormalized => maxHealth > 0f ? Mathf.Clamp01(CurrentHealth / maxHealth) : 0f;
+    public float HealthNormalized => MaxHealth > 0f ? Mathf.Clamp01(CurrentHealth / MaxHealth) : 0f;
     public bool IsExposed => IsNetworkActive ? syncedIsExposed : (!isDead && (exposedTimer > 0f || currentState == WerewolfState.Stunned));
 
     private void Awake()
@@ -191,7 +213,9 @@ public class WerewolfAI : NetworkBehaviour
     {
         base.OnStartServer();
 
-        maxHealth = Mathf.Max(1f, maxHealth);
+        ApplyBalanceConfig();
+        int players = Mathf.Max(1, NetworkServer.connections.Count);
+        maxHealth = CalculateScaledHealth(players);
         currentHealth = maxHealth;
         isDead = false;
         SyncNetworkVariables();
@@ -228,7 +252,8 @@ public class WerewolfAI : NetworkBehaviour
         if (IsNetworkActive)
             return;
 
-        maxHealth = Mathf.Max(1f, maxHealth);
+        ApplyBalanceConfig();
+        maxHealth = Mathf.Max(1f, baseSinglePlayerHealth);
         currentHealth = maxHealth;
         isDead = false;
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
@@ -241,12 +266,8 @@ public class WerewolfAI : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsDead && CurrentState == WerewolfState.Stunned && visualRoot != null)
-            visualRoot.transform.localPosition = new Vector3(Random.Range(-0.04f, 0.04f), 0f, Random.Range(-0.04f, 0.04f));
-        else if (!IsDead && visualRoot != null && visualRoot.transform.localPosition != Vector3.zero)
-            visualRoot.transform.localPosition = Vector3.zero;
-
         UpdateAnimatorAndShadowTrail();
+        UpdateProceduralVisualMotion();
 
         if (!IsAuthoritative)
             return;
@@ -259,6 +280,8 @@ public class WerewolfAI : NetworkBehaviour
 
         SyncNetworkVariables();
         UpdateAmbientAudio();
+        UpdateSmoothFacing();
+        CheckAntiStuckRecovery();
 
         switch (currentState)
         {
@@ -268,8 +291,14 @@ public class WerewolfAI : NetworkBehaviour
             case WerewolfState.Investigate:
                 UpdateInvestigate();
                 break;
+            case WerewolfState.Alert:
+                UpdateAlert();
+                break;
             case WerewolfState.Chase:
                 UpdateChase();
+                break;
+            case WerewolfState.Search:
+                UpdateSearch();
                 break;
             case WerewolfState.RetreatAfterHit:
                 UpdateRetreatAfterHit();
@@ -278,6 +307,48 @@ public class WerewolfAI : NetworkBehaviour
                 UpdateStunned();
                 break;
         }
+    }
+
+    private void ApplyBalanceConfig()
+    {
+        GameBalanceConfig cfg = GameBalanceConfig.Active;
+        if (cfg == null)
+            return;
+
+        baseSinglePlayerHealth = cfg.werewolfBaseHealth;
+        healthPerAdditionalPlayer = cfg.werewolfHealthPerExtraPlayer;
+        alertTelegraphMinDuration = Mathf.Max(0.4f, cfg.werewolfAlertDuration - 0.1f);
+        alertTelegraphMaxDuration = cfg.werewolfAlertDuration + 0.1f;
+        searchLookAroundDuration = cfg.werewolfSearchDuration;
+        minRetreatDistance = cfg.werewolfRetreatMinDistance;
+        maxRetreatDistance = cfg.werewolfRetreatMaxDistance;
+    }
+
+    public float CalculateScaledHealth(int playerCount)
+    {
+        if (GameBalanceConfig.Active != null)
+            return GameBalanceConfig.Active.CalculateWerewolfHealthForPlayerCount(playerCount);
+
+        int clamped = Mathf.Clamp(playerCount, 1, 4);
+        return Mathf.Max(1f, baseSinglePlayerHealth + (clamped - 1) * healthPerAdditionalPlayer);
+    }
+
+    public void UpdateHealthForPlayerCount(int playerCount)
+    {
+        if (!IsAuthoritative || isDead)
+            return;
+
+        ApplyBalanceConfig();
+        float newMax = CalculateScaledHealth(playerCount);
+        if (Mathf.Approximately(newMax, maxHealth))
+            return;
+
+        float ratio = maxHealth > 0.01f ? Mathf.Clamp01(currentHealth / maxHealth) : 1f;
+        maxHealth = newMax;
+        currentHealth = Mathf.Clamp(Mathf.Round(newMax * ratio), 1f, newMax);
+        SyncNetworkVariables();
+        OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        Debug.Log($"[WerewolfAI] Масштабування HP монстра для {Mathf.Clamp(playerCount, 1, 4)} гравців: {currentHealth:F0}/{maxHealth:F0}.", this);
     }
 
     #region Public API & Mirror Commands
@@ -490,7 +561,7 @@ public class WerewolfAI : NetworkBehaviour
         if (distToNoise > radius)
             return;
 
-        if (currentState == WerewolfState.Chase)
+        if (currentState == WerewolfState.Chase || currentState == WerewolfState.Alert)
         {
             if (sourceTag != "GeneratorHum" && sourceTag != "ElectricFenceRepel")
                 lastKnownPlayerPos = noisePos;
@@ -507,6 +578,18 @@ public class WerewolfAI : NetworkBehaviour
             return;
         }
 
+        // Loud sudden sounds close enough trigger an Alert telegraph toward the sound source
+        if (radius >= 20f && distToNoise <= 22f &&
+            (sourceTag == "Defibrillator" || sourceTag == "HuntingWeapon" || sourceTag == "SignalFlare" || sourceTag == "Swamp"))
+        {
+            PlayerHealth near = FindNearestAlivePlayer(noisePos);
+            if (near != null && Vector3.Distance(near.transform.position, noisePos) < 12f)
+            {
+                EnterAlert(near, noisePos, $"гучний звук ({sourceTag})");
+                return;
+            }
+        }
+
         EnterInvestigate(noisePos, $"{sourceTag} ({radius:F0} м)");
     }
 
@@ -520,10 +603,17 @@ public class WerewolfAI : NetworkBehaviour
             return;
 
         syncedState = (int)currentState;
+        syncedMaxHealth = maxHealth;
         syncedCurrentHealth = currentHealth;
         syncedIsExposed = !isDead && (exposedTimer > 0f || currentState == WerewolfState.Stunned);
         syncedIsDead = isDead;
         syncedIsVisible = isDead || currentState != WerewolfState.Inactive;
+    }
+
+    private void OnSyncedMaxHealthChanged(float oldVal, float newVal)
+    {
+        maxHealth = newVal;
+        OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
     }
 
     private void OnSyncedVisibleChanged(bool oldVal, bool newVal)
@@ -687,6 +777,56 @@ public class WerewolfAI : NetworkBehaviour
         }
     }
 
+    private void EnterAlert(PlayerHealth target, Vector3 lookPos, string reason)
+    {
+        if (target == null)
+        {
+            EnterInvestigate(lookPos, reason);
+            return;
+        }
+
+        targetPlayerHealth = target;
+        targetFlashlight = target.GetComponent<PlayerFlashlight>();
+        targetPlayerController = target.GetComponent<PlayerController>();
+
+        currentState = WerewolfState.Alert;
+        alertLookTarget = lookPos;
+        lastKnownPlayerPos = target.transform.position;
+        stateTimer = Random.Range(alertTelegraphMinDuration, alertTelegraphMaxDuration);
+        loseTargetTimer = 0f;
+        SyncNetworkVariables();
+
+        if (agent != null && agent.enabled)
+        {
+            agent.ResetPath();
+            agent.isStopped = true;
+            agent.velocity = Vector3.zero;
+        }
+
+        BroadcastSound(SoundRoar, 0.92f);
+        Debug.LogWarning($"[WerewolfAI] ТРИВОГА / ТЕЛЕГРАФ ({reason}) — завмираю з риком на {stateTimer:F2} с перед ривком!", this);
+    }
+
+    private void EnterSearch(Vector3 searchPos)
+    {
+        currentState = WerewolfState.Search;
+        lastKnownPlayerPos = SampleNavMeshPoint(searchPos, 8f, searchPos);
+        arrivedAtDestination = false;
+        searchElapsed = 0f;
+        stateTimer = searchLookAroundDuration;
+        SyncNetworkVariables();
+
+        if (agent != null && agent.enabled)
+        {
+            agent.isStopped = false;
+            agent.speed = investigateSpeed;
+            SetDestinationSafe(lastKnownPlayerPos);
+        }
+
+        BroadcastSound(SoundGrowl, 0.55f);
+        Debug.Log($"[WerewolfAI] Search — перевіряю останню позицію гравця ({lastKnownPlayerPos}) і озираюся {searchLookAroundDuration:F1} с.", this);
+    }
+
     private void EnterRetreatAfterHit(Vector3 playerPos)
     {
         currentState = WerewolfState.RetreatAfterHit;
@@ -694,18 +834,7 @@ public class WerewolfAI : NetworkBehaviour
         loseTargetTimer = 0f;
         SyncNetworkVariables();
 
-        Vector3 awayDir = transform.position - playerPos;
-        awayDir.y = 0f;
-        if (awayDir.sqrMagnitude < 0.01f)
-            awayDir = -transform.forward;
-        awayDir.Normalize();
-
-        Quaternion sideOffset = Quaternion.Euler(0f, Random.Range(-35f, 35f), 0f);
-        Vector3 rawRetreatPoint = transform.position + (sideOffset * awayDir) * retreatDistance;
-        rawRetreatPoint.x = Mathf.Clamp(rawRetreatPoint.x, -150f, 150f);
-        rawRetreatPoint.z = Mathf.Clamp(rawRetreatPoint.z, -150f, 150f);
-
-        Vector3 safeRetreat = SampleNavMeshPoint(rawRetreatPoint, 14f, PickNextPatrolPosition());
+        Vector3 safeRetreat = FindValidatedRetreatPoint(playerPos);
 
         if (agent != null && agent.enabled)
         {
@@ -714,7 +843,43 @@ public class WerewolfAI : NetworkBehaviour
             SetDestinationSafe(safeRetreat);
         }
 
-        Debug.Log($"[WerewolfAI] Правило 2 сердець: гравець вижив — відступаю в тінь на {stateTimer:F1} с!", this);
+        Debug.Log($"[WerewolfAI] Правило 2 сердець: гравець вижив — відступаю в тінь на {Vector3.Distance(transform.position, safeRetreat):F0} м ({stateTimer:F1} с)!", this);
+    }
+
+    private Vector3 FindValidatedRetreatPoint(Vector3 threatPos)
+    {
+        Vector3 awayDir = transform.position - threatPos;
+        awayDir.y = 0f;
+        if (awayDir.sqrMagnitude < 0.01f)
+            awayDir = -transform.forward;
+        awayDir.Normalize();
+
+        float[] angleOffsets = { 0f, 30f, -30f, 65f, -65f, 110f, -110f };
+        NavMeshPath testPath = new NavMeshPath();
+
+        for (int i = 0; i < angleOffsets.Length; i++)
+        {
+            float dist = Random.Range(minRetreatDistance, maxRetreatDistance);
+            Vector3 dir = Quaternion.Euler(0f, angleOffsets[i], 0f) * awayDir;
+            Vector3 raw = transform.position + dir * dist;
+            raw.x = Mathf.Clamp(raw.x, -148f, 148f);
+            raw.z = Mathf.Clamp(raw.z, -148f, 148f);
+
+            if (NavMesh.SamplePosition(raw, out NavMeshHit hit, 12f, NavMesh.AllAreas))
+            {
+                if (agent != null && agent.enabled && agent.isOnNavMesh)
+                {
+                    if (agent.CalculatePath(hit.position, testPath) && testPath.status == NavMeshPathStatus.PathComplete)
+                        return hit.position;
+                }
+                else
+                {
+                    return hit.position;
+                }
+            }
+        }
+
+        return PickNextPatrolPosition();
     }
 
     #endregion
@@ -725,8 +890,20 @@ public class WerewolfAI : NetworkBehaviour
     {
         if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason))
         {
-            EnterChase(detected, detectReason);
+            EnterAlert(detected, detected.transform.position, detectReason);
             return;
+        }
+
+        // If prowling near base and generator just went offline, breach inside immediately!
+        BaseGenerator gen = baseGenerator != null ? baseGenerator : BaseGenerator.ActiveGenerator;
+        if (gen != null && !gen.IsRunning && Vector3.Distance(transform.position, gen.transform.position) < 28f)
+        {
+            PlayerHealth insidePlayer = FindNearestAlivePlayer(gen.transform.position);
+            if (insidePlayer != null && Vector3.Distance(insidePlayer.transform.position, gen.transform.position) < 20f)
+            {
+                EnterAlert(insidePlayer, insidePlayer.transform.position, "генератор бази заглух — прорив!");
+                return;
+            }
         }
 
         if (agent == null || !agent.enabled || agent.pathPending)
@@ -753,7 +930,7 @@ public class WerewolfAI : NetworkBehaviour
     {
         if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason))
         {
-            EnterChase(detected, detectReason);
+            EnterAlert(detected, detected.transform.position, detectReason);
             return;
         }
 
@@ -773,6 +950,61 @@ public class WerewolfAI : NetworkBehaviour
 
             if (stateTimer <= 0f)
                 EnterPatrol();
+        }
+    }
+
+    private void UpdateAlert()
+    {
+        if (targetPlayerHealth != null && !targetPlayerHealth.IsDead)
+            alertLookTarget = targetPlayerHealth.transform.position;
+
+        RotateTowardsPosition(alertLookTarget, 10f);
+
+        stateTimer -= Time.deltaTime;
+        if (stateTimer <= 0f)
+        {
+            if (targetPlayerHealth != null && !targetPlayerHealth.IsDead)
+                EnterChase(targetPlayerHealth, "телеграф завершено");
+            else
+                EnterSearch(alertLookTarget);
+        }
+    }
+
+    private void UpdateSearch()
+    {
+        if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason))
+        {
+            EnterChase(detected, $"виявлено під час огляду ({detectReason})");
+            return;
+        }
+
+        if (agent == null || !agent.enabled || agent.pathPending)
+            return;
+
+        if (!arrivedAtDestination)
+        {
+            if (agent.remainingDistance <= patrolArriveDistance + 0.4f)
+            {
+                arrivedAtDestination = true;
+                agent.isStopped = true;
+                searchBaseYaw = transform.eulerAngles.y;
+                searchElapsed = 0f;
+            }
+            return;
+        }
+
+        // Sweep head/body side to side looking for crouched players in the dark
+        searchElapsed += Time.deltaTime;
+        float sweepYaw = searchBaseYaw + Mathf.Sin(searchElapsed * 2.1f) * 62f;
+        Quaternion targetRot = Quaternion.Euler(0f, sweepYaw, 0f);
+        transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 4.5f);
+
+        stateTimer -= Time.deltaTime;
+        if (stateTimer <= 0f)
+        {
+            agent.isStopped = false;
+            Debug.Log("[WerewolfAI] Огляд завершено — нікого не знайдено, повертаюся до патрулювання.", this);
+            EnterPatrol();
         }
     }
 
@@ -824,8 +1056,8 @@ public class WerewolfAI : NetworkBehaviour
 
             if (loseTargetTimer >= loseTargetDuration)
             {
-                Debug.Log("[WerewolfAI] Втратив гравця у темряві — переходжу в Investigate до останньої позиції.", this);
-                EnterInvestigate(lastKnownPlayerPos, "втрачена ціль");
+                Debug.Log("[WerewolfAI] Втратив гравця у темряві — переходжу в Search (огляд останньої позиції).", this);
+                EnterSearch(lastKnownPlayerPos);
             }
         }
     }
@@ -897,13 +1129,14 @@ public class WerewolfAI : NetworkBehaviour
         }
 
         lastFramePos = transform.position;
+        smoothedSpeed = Mathf.Lerp(smoothedSpeed, speed, Time.deltaTime * 8f);
 
         WerewolfState state = CurrentState;
         bool activeInWorld = !IsDead && state != WerewolfState.Inactive;
 
         if (animator != null && animator.runtimeAnimatorController != null)
         {
-            animator.SetFloat(AnimSpeedHash, activeInWorld ? speed : 0f);
+            animator.SetFloat(AnimSpeedHash, activeInWorld ? smoothedSpeed : 0f);
             animator.SetBool(AnimIsChasingHash, state == WerewolfState.Chase || state == WerewolfState.RetreatAfterHit);
             animator.SetBool(AnimIsStunnedHash, state == WerewolfState.Stunned);
             animator.SetBool(AnimIsDeadHash, IsDead);
@@ -924,6 +1157,128 @@ public class WerewolfAI : NetworkBehaviour
                 shadowTrailParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             }
         }
+    }
+
+    private void UpdateProceduralVisualMotion()
+    {
+        if (visualRoot == null || IsDead)
+            return;
+
+        WerewolfState state = CurrentState;
+        if (state == WerewolfState.Inactive)
+            return;
+
+        if (state == WerewolfState.Stunned)
+        {
+            visualRoot.transform.localPosition = new Vector3(Random.Range(-0.045f, 0.045f), 0f, Random.Range(-0.045f, 0.045f));
+            visualRoot.transform.localRotation = Quaternion.Euler(-8f, 0f, Random.Range(-4f, 4f));
+            return;
+        }
+
+        if (state == WerewolfState.Alert)
+        {
+            // Rear back slightly with aggressive tremble during roar telegraph
+            float shake = Mathf.Sin(Time.time * 42f) * 2.5f;
+            visualRoot.transform.localPosition = Vector3.Lerp(visualRoot.transform.localPosition, new Vector3(0f, 0.06f, 0f), Time.deltaTime * 10f);
+            visualRoot.transform.localRotation = Quaternion.Slerp(visualRoot.transform.localRotation, Quaternion.Euler(-10f, 0f, shake), Time.deltaTime * 10f);
+            return;
+        }
+
+        // Procedural bipedal predator stride bob, roll sway, and forward sprint lean
+        float moveRatio = Mathf.Clamp01(smoothedSpeed / Mathf.Max(0.1f, chaseSpeed));
+        float strideFreq = Mathf.Lerp(2.2f, 9.5f, moveRatio);
+        if (smoothedSpeed > 0.25f)
+            stridePhase += Time.deltaTime * strideFreq;
+
+        float bobY = smoothedSpeed > 0.25f ? Mathf.Abs(Mathf.Sin(stridePhase)) * Mathf.Lerp(0.03f, 0.14f, moveRatio) : Mathf.Sin(Time.time * 1.8f) * 0.015f;
+        float swayRoll = smoothedSpeed > 0.25f ? Mathf.Sin(stridePhase) * Mathf.Lerp(1.8f, 6.0f, moveRatio) : 0f;
+        float targetLean = (state == WerewolfState.Chase || state == WerewolfState.RetreatAfterHit) ? 13f * moveRatio : 5f * moveRatio;
+        smoothedLeanAngle = Mathf.Lerp(smoothedLeanAngle, targetLean, Time.deltaTime * 7f);
+
+        visualRoot.transform.localPosition = Vector3.Lerp(visualRoot.transform.localPosition, new Vector3(0f, bobY, 0f), Time.deltaTime * 12f);
+        visualRoot.transform.localRotation = Quaternion.Slerp(visualRoot.transform.localRotation, Quaternion.Euler(smoothedLeanAngle, 0f, swayRoll), Time.deltaTime * 10f);
+    }
+
+    private void UpdateSmoothFacing()
+    {
+        if (agent == null || !agent.enabled || agent.isStopped)
+            return;
+
+        Vector3 vel = agent.desiredVelocity;
+        vel.y = 0f;
+        if (vel.sqrMagnitude > 0.25f)
+        {
+            Quaternion targetRot = Quaternion.LookRotation(vel.normalized);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 7.5f);
+        }
+    }
+
+    private void RotateTowardsPosition(Vector3 worldPos, float turnSpeed)
+    {
+        Vector3 dir = worldPos - transform.position;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.01f)
+            return;
+
+        Quaternion targetRot = Quaternion.LookRotation(dir.normalized);
+        transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * turnSpeed);
+    }
+
+    private void CheckAntiStuckRecovery()
+    {
+        bool shouldBeMoving =
+            agent != null &&
+            agent.enabled &&
+            agent.isOnNavMesh &&
+            !agent.isStopped &&
+            !agent.pathPending &&
+            !arrivedAtDestination &&
+            (currentState == WerewolfState.Patrol ||
+             currentState == WerewolfState.Investigate ||
+             currentState == WerewolfState.Chase ||
+             currentState == WerewolfState.RetreatAfterHit);
+
+        if (!shouldBeMoving)
+        {
+            stuckCheckTimer = 0f;
+            stuckCheckAnchor = transform.position;
+            return;
+        }
+
+        stuckCheckTimer += Time.deltaTime;
+        if (stuckCheckTimer < 1.45f)
+            return;
+
+        float moved = Vector3.Distance(transform.position, stuckCheckAnchor);
+        stuckCheckTimer = 0f;
+        stuckCheckAnchor = transform.position;
+
+        if (moved >= 0.40f)
+            return;
+
+        // Recover cleanly from terrain slope / fence corner / bunker ramp snag
+        if (currentState == WerewolfState.Chase && agent.pathStatus == NavMeshPathStatus.PathPartial)
+        {
+            // Target likely safe inside powered electric fence — prowl along outer base perimeter
+            EnterInvestigate(PickBasePerimeterPosition(), "бар'єр електропаркана");
+            return;
+        }
+
+        if (currentState == WerewolfState.RetreatAfterHit)
+        {
+            Vector3 threat = targetPlayerHealth != null ? targetPlayerHealth.transform.position : transform.position + transform.forward * 4f;
+            SetDestinationSafe(FindValidatedRetreatPoint(threat));
+            return;
+        }
+
+        if (currentState == WerewolfState.Chase)
+        {
+            Vector3 nudged = lastKnownPlayerPos + new Vector3(Random.Range(-2.5f, 2.5f), 0f, Random.Range(-2.5f, 2.5f));
+            SetDestinationSafe(nudged);
+            return;
+        }
+
+        SetDestinationSafe(PickNextPatrolPosition());
     }
 
     #endregion

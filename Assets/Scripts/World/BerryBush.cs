@@ -150,6 +150,8 @@ public class BerryBush : NetworkBehaviour, IInteractable
         }
 
         NoiseSystem.EmitNoise(transform.position, harvestNoiseRadius, "BerryBush");
+        if (GameAudioLibrary.Instance != null)
+            GameAudioLibrary.Play3D(GameAudioLibrary.Instance.pickupForageClip, transform.position, 0.65f, 12f);
     }
 
     private void HandleDayStarted(int dayNumber)
@@ -170,6 +172,8 @@ public class BerryBush : NetworkBehaviour, IInteractable
     private void OnHasBerriesChanged(bool oldValue, bool newValue)
     {
         ApplyBerriesVisual(newValue);
+        if (oldValue && !newValue && !isServer && GameAudioLibrary.Instance != null)
+            GameAudioLibrary.Play3D(GameAudioLibrary.Instance.pickupForageClip, transform.position, 0.6f, 12f);
     }
 
     private void ApplyBerriesVisual(bool show)

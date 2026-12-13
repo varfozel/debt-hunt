@@ -133,7 +133,10 @@ public class DefibrillatorItem : LootItem
         audio.spatialBlend = 1f;
         audio.minDistance = 4f;
         audio.maxDistance = 35f;
-        audio.PlayOneShot(CreateDischargeClip(), 0.95f);
+        AudioClip zapClip = GameAudioLibrary.Instance != null && GameAudioLibrary.Instance.defibZapClip != null
+            ? GameAudioLibrary.Instance.defibZapClip
+            : CreateDischargeClip();
+        audio.PlayOneShot(zapClip, 0.95f);
 
         DefibFlashRunner runner = fxObj.AddComponent<DefibFlashRunner>();
         runner.Play(flashLight, flashDuration);

@@ -7,14 +7,19 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
 
     [Header("Fuel Settings")]
     [SerializeField] private float maxFuel = 100f;
-    [SerializeField] private float currentFuel = 40f;
-    [SerializeField] private float fuelConsumptionPerSecond = 1f;
+    [SerializeField] private float currentFuel = 35f;
+    [SerializeField] private float fuelConsumptionPerSecond = 0.25f;
     [SerializeField] private bool isRunning = false;
 
     [Header("Controlled Systems")]
     [SerializeField] private ElectricFence[] electricFences;
     [SerializeField] private Light[] baseLights;
     [SerializeField] private PoweredWindow[] baseWindows;
+
+    [Header("VFX & Audio")]
+    [SerializeField] private ParticleSystem exhaustSmokeParticles;
+    [SerializeField] private AudioSource generatorAudioSource;
+    [SerializeField] private AudioClip generatorHumClip;
 
     [Header("Low Fuel Flicker")]
     [SerializeField] private float lowFuelWarningSeconds = 25f;
@@ -39,7 +44,7 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
     [SerializeField] private float generatorHumNoiseRadius = 55f;
 
     [SyncVar(hook = nameof(OnSyncedFuelChanged))]
-    private float syncedCurrentFuel = 40f;
+    private float syncedCurrentFuel = 35f;
 
     [SyncVar(hook = nameof(OnSyncedRunningChanged))]
     private bool syncedIsRunning;
@@ -67,6 +72,20 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
     {
         if (ActiveGenerator == null)
             ActiveGenerator = this;
+
+        if (GameBalanceConfig.Active != null)
+        {
+            maxFuel = GameBalanceConfig.Active.generatorMaxFuel;
+            currentFuel = GameBalanceConfig.Active.generatorStartingFuel;
+            fuelConsumptionPerSecond = GameBalanceConfig.Active.generatorFuelConsumptionPerSecond;
+            lowFuelWarningSeconds = GameBalanceConfig.Active.generatorLowFuelWarningSeconds;
+        }
+
+        if (exhaustSmokeParticles == null)
+            exhaustSmokeParticles = GetComponentInChildren<ParticleSystem>(true);
+
+        if (generatorAudioSource == null)
+            generatorAudioSource = GetComponent<AudioSource>();
 
         maxFuel = Mathf.Max(0.01f, maxFuel);
         currentFuel = Mathf.Clamp(currentFuel, 0f, maxFuel);
@@ -271,6 +290,9 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
         float actualAdded = currentFuel - previousFuel;
         Debug.Log($"[BaseGenerator] Заправлено +{actualAdded:F1} палива ({Mathf.RoundToInt(FuelPercent)}%).", this);
 
+        if (GameAudioLibrary.Instance != null)
+            GameAudioLibrary.Play3D(GameAudioLibrary.Instance.pickupLootClip, transform.position, 0.7f, 14f);
+
         if (IsRunning && wasFlickering && RemainingSeconds > lowFuelWarningSeconds)
             RestoreFullLighting();
     }
@@ -388,6 +410,47 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
             Material targetMaterial = running ? runningMaterial : stoppedMaterial;
             if (targetMaterial != null)
                 statusIndicatorRenderer.sharedMaterial = targetMaterial;
+        }
+
+        UpdateExhaustAndAudio(running);
+    }
+
+    private void UpdateExhaustAndAudio(bool running)
+    {
+        if (exhaustSmokeParticles != null)
+        {
+            var emission = exhaustSmokeParticles.emission;
+            emission.enabled = running;
+
+            if (running)
+            {
+                if (!exhaustSmokeParticles.isPlaying)
+                    exhaustSmokeParticles.Play();
+            }
+            else if (exhaustSmokeParticles.isPlaying)
+            {
+                exhaustSmokeParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+        }
+
+        if (generatorAudioSource != null && Application.isPlaying)
+        {
+            AudioClip hum = generatorHumClip != null
+                ? generatorHumClip
+                : (GameAudioLibrary.Instance != null ? GameAudioLibrary.Instance.generatorHumLoopClip : null);
+
+            if (running && hum != null)
+            {
+                if (generatorAudioSource.clip != hum)
+                    generatorAudioSource.clip = hum;
+                generatorAudioSource.loop = true;
+                if (!generatorAudioSource.isPlaying)
+                    generatorAudioSource.Play();
+            }
+            else if (!running && generatorAudioSource.isPlaying)
+            {
+                generatorAudioSource.Stop();
+            }
         }
     }
 

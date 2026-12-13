@@ -28,6 +28,12 @@ public class SwampZone : MonoBehaviour
             triggerCollider.isTrigger = true;
     }
 
+    private void Start()
+    {
+        if (GameBalanceConfig.Active != null)
+            playerSlowMultiplier = GameBalanceConfig.Active.swampSlowMultiplier;
+    }
+
     private void Update()
     {
         if (playersInside.Count == 0)

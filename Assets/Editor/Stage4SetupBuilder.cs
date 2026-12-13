@@ -301,6 +301,12 @@ public static class Stage4SetupBuilder
                 alignBottomToTargetY: true,
                 stripInternalColliders: true);
 
+            AssetLibraryUtility.ApplyGroupMaterials(modelInst, bodyMat);
+
+            // Keep menacing glowing crimson eyes visible in pitch darkness & Bloom
+            CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Eye_Left", new Vector3(-0.10f, 2.08f, 0.44f), new Vector3(0.07f, 0.06f, 0.06f), Vector3.zero, eyeGlowMat);
+            CreateLimb(visualRoot.transform, PrimitiveType.Sphere, "Eye_Right", new Vector3(0.10f, 2.08f, 0.44f), new Vector3(0.07f, 0.06f, 0.06f), Vector3.zero, eyeGlowMat);
+
             Animator modelAnim = modelInst != null ? modelInst.GetComponentInChildren<Animator>(true) : null;
             if (modelAnim != null)
             {
@@ -354,6 +360,14 @@ public static class Stage4SetupBuilder
         aiSo.FindProperty("shadowTrailParticles").objectReferenceValue = shadowTrail;
         aiSo.FindProperty("lairPosition").vector3Value = LairPosition;
         aiSo.FindProperty("audioSource").objectReferenceValue = audio;
+        AudioClip growlWav = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Werewolf_Growl.wav");
+        AudioClip stepWav = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Werewolf_Step.wav");
+        AudioClip roarWav = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Werewolf_Roar.wav");
+        AudioClip stunWav = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/SFX_Werewolf_Stun.wav");
+        if (growlWav != null) aiSo.FindProperty("growlClip").objectReferenceValue = growlWav;
+        if (stepWav != null) aiSo.FindProperty("footstepClip").objectReferenceValue = stepWav;
+        if (roarWav != null) aiSo.FindProperty("roarClip").objectReferenceValue = roarWav;
+        if (stunWav != null) aiSo.FindProperty("stunClip").objectReferenceValue = stunWav;
         aiSo.ApplyModifiedPropertiesWithoutUndo();
 
         GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, WerewolfPrefabPath);

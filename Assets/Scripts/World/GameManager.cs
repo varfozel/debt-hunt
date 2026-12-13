@@ -21,6 +21,9 @@ public class GameManager : NetworkBehaviour
 
     public static GameManager Instance { get; private set; }
 
+    [Header("Balance Config (Optional — auto-used if assigned)")]
+    [SerializeField] private GameBalanceConfig balanceConfig;
+
     [Header("Player")]
     [SerializeField] private PlayerController playerController;
     [SerializeField] private Inventory playerInventory;
@@ -79,6 +82,7 @@ public class GameManager : NetworkBehaviour
     public MoneyManager MoneyManager => moneyManager;
     public DebtManager DebtManager => debtManager;
 
+    public GameBalanceConfig BalanceConfig => balanceConfig != null ? balanceConfig : GameBalanceConfig.Active;
     public int CurrentMoney => IsNetworkActive ? syncedCurrentMoney : currentMoney;
     public int TargetDebt => IsNetworkActive ? syncedTargetDebt : targetDebt;
     public int ReviveCost => reviveCost;
@@ -94,6 +98,8 @@ public class GameManager : NetworkBehaviour
     {
         if (Instance == null)
             Instance = this;
+
+        ApplyBalanceConfig();
 
         if (dayNightCycle == null)
             dayNightCycle = GetComponent<DayNightCycle>();
@@ -162,8 +168,27 @@ public class GameManager : NetworkBehaviour
             OnEconomyChanged?.Invoke(currentMoney, targetDebt);
     }
 
+    private void ApplyBalanceConfig()
+    {
+        if (balanceConfig != null)
+            GameBalanceConfig.Active = balanceConfig;
+
+        GameBalanceConfig cfg = BalanceConfig;
+        if (cfg == null)
+            return;
+
+        baseSinglePlayerDebt = cfg.baseSinglePlayerDebt;
+        debtPerAdditionalPlayer = cfg.debtPerAdditionalPlayer;
+        reviveCost = cfg.reviveCost;
+        targetDebt = cfg.CalculateDebtForPlayerCount(1);
+    }
+
     public int CalculateDebtForPlayerCount(int playerCount)
     {
+        GameBalanceConfig cfg = BalanceConfig;
+        if (cfg != null)
+            return cfg.CalculateDebtForPlayerCount(playerCount);
+
         int clamped = Mathf.Clamp(playerCount, 1, 4);
         return baseSinglePlayerDebt + (clamped - 1) * debtPerAdditionalPlayer;
     }

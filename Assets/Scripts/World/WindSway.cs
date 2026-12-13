@@ -10,21 +10,41 @@ public class WindSway : MonoBehaviour
     [SerializeField] private float swaySpeed = 1.25f;
     [SerializeField] private float gustStrength = 0.45f;
     [SerializeField] private float nightWindMultiplier = 1.35f;
+    [SerializeField] private float maxActiveDistance = 46f;
+
+    private static Camera cachedCamera;
+    private static int cachedCamFrame = -1;
 
     private Quaternion baseLocalRotation;
     private float phaseOffset;
     private Vector3 swayAxis;
+    private Vector3 cachedWorldPos;
 
     private void Awake()
     {
         baseLocalRotation = transform.localRotation;
-        Vector3 pos = transform.position;
-        phaseOffset = pos.x * 0.37f + pos.z * 0.53f;
+        cachedWorldPos = transform.position;
+        phaseOffset = cachedWorldPos.x * 0.37f + cachedWorldPos.z * 0.53f;
         swayAxis = new Vector3(0.82f, 0f, 0.57f).normalized;
     }
 
     private void Update()
     {
+        if (Time.frameCount != cachedCamFrame)
+        {
+            cachedCamFrame = Time.frameCount;
+            cachedCamera = Camera.main;
+        }
+
+        if (cachedCamera != null)
+        {
+            Vector3 camPos = cachedCamera.transform.position;
+            float dx = camPos.x - cachedWorldPos.x;
+            float dz = camPos.z - cachedWorldPos.z;
+            if (dx * dx + dz * dz > maxActiveDistance * maxActiveDistance)
+                return;
+        }
+
         float time = Time.time * swaySpeed + phaseOffset;
         float nightBoost = (DayNightCycle.Active != null && DayNightCycle.Active.IsNight) ? nightWindMultiplier : 1f;
 

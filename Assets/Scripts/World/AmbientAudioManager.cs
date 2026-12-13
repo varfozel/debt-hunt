@@ -16,14 +16,18 @@ public class AmbientAudioManager : MonoBehaviour
     [Header("Optional Custom AudioClips (Synthesized if empty)")]
     [SerializeField] private AudioClip dayWindLoopClip;
     [SerializeField] private AudioClip nightDroneLoopClip;
+    [SerializeField] private AudioClip chaseMusicLoopClip;
     [SerializeField] private AudioClip[] nightHowlClips;
     [SerializeField] private AudioClip[] nightTwigSnapClips;
 
     [Header("Mix & Crossfade")]
     [SerializeField] [Range(0f, 1f)] private float dayWindVolume = 0.24f;
     [SerializeField] [Range(0f, 1f)] private float nightDroneVolume = 0.30f;
+    [SerializeField] [Range(0f, 1f)] private float chaseMusicVolume = 0.42f;
     [SerializeField] [Range(0f, 1f)] private float nightEventVolume = 0.26f;
     [SerializeField] private float crossfadeDuration = 3.5f;
+    [SerializeField] private float chaseFadeInDuration = 0.75f;
+    [SerializeField] private float chaseFadeOutDuration = 3.2f;
 
     [Header("Night Random Ambient Events")]
     [SerializeField] private float minNightEventInterval = 10f;
@@ -31,14 +35,17 @@ public class AmbientAudioManager : MonoBehaviour
 
     private AudioSource dayWindSource;
     private AudioSource nightDroneSource;
+    private AudioSource chaseMusicSource;
     private AudioSource nightEventSource;
 
     private AudioClip synthDayWind;
     private AudioClip synthNightDrone;
+    private AudioClip synthChaseMusic;
     private AudioClip synthHowl;
     private AudioClip synthTwigSnap;
 
     private float nightBlend;
+    private float chaseBlend;
     private float nextNightEventTimer;
 
     private void Awake()
@@ -76,6 +83,15 @@ public class AmbientAudioManager : MonoBehaviour
         float targetBlend = isNight ? 1f : 0f;
         float rate = crossfadeDuration > 0.05f ? (Time.deltaTime / crossfadeDuration) : 1f;
         nightBlend = Mathf.MoveTowards(nightBlend, targetBlend, rate);
+
+        WerewolfAI wolf = WerewolfAI.ActiveInstance;
+        bool isChased = wolf != null && wolf.IsChasingPlayer;
+        float chaseTarget = isChased ? 1f : 0f;
+        float chaseRate = isChased
+            ? (chaseFadeInDuration > 0.05f ? Time.deltaTime / chaseFadeInDuration : 1f)
+            : (chaseFadeOutDuration > 0.05f ? Time.deltaTime / chaseFadeOutDuration : 1f);
+        chaseBlend = Mathf.MoveTowards(chaseBlend, chaseTarget, chaseRate);
+
         ApplyLoopVolumes();
 
         if (isNight && nightBlend > 0.65f)
@@ -93,6 +109,7 @@ public class AmbientAudioManager : MonoBehaviour
     {
         dayWindSource = CreateChildAudioSource("Ambient_DayWind", loop: true);
         nightDroneSource = CreateChildAudioSource("Ambient_NightDrone", loop: true);
+        chaseMusicSource = CreateChildAudioSource("Ambient_ChaseTension", loop: true);
         nightEventSource = CreateChildAudioSource("Ambient_NightEvents", loop: false);
     }
 
@@ -121,6 +138,9 @@ public class AmbientAudioManager : MonoBehaviour
         if (nightDroneLoopClip == null)
             synthNightDrone = CreateNightDroneLoopClip();
 
+        if (chaseMusicLoopClip == null)
+            synthChaseMusic = CreateChaseTensionLoopClip();
+
         if (nightHowlClips == null || nightHowlClips.Length == 0)
             synthHowl = CreateDistantHowlClip();
 
@@ -130,7 +150,11 @@ public class AmbientAudioManager : MonoBehaviour
 
     private void StartLoops()
     {
-        AudioClip dayClip = dayWindLoopClip != null ? dayWindLoopClip : synthDayWind;
+        GameAudioLibrary lib = GameAudioLibrary.Instance;
+
+        AudioClip dayClip = dayWindLoopClip != null
+            ? dayWindLoopClip
+            : (lib != null && lib.dayWindLoopClip != null ? lib.dayWindLoopClip : synthDayWind);
         if (dayWindSource != null && dayClip != null)
         {
             dayWindSource.clip = dayClip;
@@ -138,22 +162,39 @@ public class AmbientAudioManager : MonoBehaviour
                 dayWindSource.Play();
         }
 
-        AudioClip nightClip = nightDroneLoopClip != null ? nightDroneLoopClip : synthNightDrone;
+        AudioClip nightClip = nightDroneLoopClip != null
+            ? nightDroneLoopClip
+            : (lib != null && lib.nightAmbientLoopClip != null ? lib.nightAmbientLoopClip : synthNightDrone);
         if (nightDroneSource != null && nightClip != null)
         {
             nightDroneSource.clip = nightClip;
             if (!nightDroneSource.isPlaying)
                 nightDroneSource.Play();
         }
+
+        AudioClip chaseClip = chaseMusicLoopClip != null
+            ? chaseMusicLoopClip
+            : (lib != null && lib.chaseTensionLoopClip != null ? lib.chaseTensionLoopClip : synthChaseMusic);
+        if (chaseMusicSource != null && chaseClip != null)
+        {
+            chaseMusicSource.clip = chaseClip;
+            if (!chaseMusicSource.isPlaying)
+                chaseMusicSource.Play();
+        }
     }
 
     private void ApplyLoopVolumes()
     {
+        float chaseDuck = 1f - chaseBlend * 0.45f;
+
         if (dayWindSource != null)
-            dayWindSource.volume = dayWindVolume * (1f - nightBlend * 0.72f);
+            dayWindSource.volume = dayWindVolume * (1f - nightBlend * 0.72f) * chaseDuck;
 
         if (nightDroneSource != null)
-            nightDroneSource.volume = nightDroneVolume * nightBlend;
+            nightDroneSource.volume = nightDroneVolume * nightBlend * chaseDuck;
+
+        if (chaseMusicSource != null)
+            chaseMusicSource.volume = chaseMusicVolume * chaseBlend;
     }
 
     private void PlayRandomNightOneShot()
@@ -328,6 +369,26 @@ public class AmbientAudioManager : MonoBehaviour
         }
 
         AudioClip clip = AudioClip.Create("ForestTwigSnap_Synth", totalSamples, 1, sampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    private static AudioClip CreateChaseTensionLoopClip()
+    {
+        const int sampleRate = 22050;
+        const int totalSamples = sampleRate * 4;
+        float[] data = new float[totalSamples];
+
+        for (int i = 0; i < totalSamples; i++)
+        {
+            float t = i / (float)sampleRate;
+            float beatU = (t * 2.0f) % 1.0f;
+            float kick = Mathf.Sin(2f * Mathf.PI * (82f - 48f * beatU) * beatU) * Mathf.Exp(-beatU * 9.5f) * 0.6f;
+            float pulse = Mathf.Sin(2f * Mathf.PI * 55f * t) * (0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * 2f * t)) * 0.35f;
+            data[i] = Mathf.Clamp((kick + pulse) * 0.65f, -0.85f, 0.85f);
+        }
+
+        AudioClip clip = AudioClip.Create("ChaseTension_Synth", totalSamples, 1, sampleRate, false);
         clip.SetData(data, 0);
         return clip;
     }

@@ -15,6 +15,13 @@ public class PlayerController : NetworkBehaviour
     [SerializeField] private float crouchCameraOffsetY = -0.45f;
     [SerializeField] private float crouchTransitionSpeed = 10f;
 
+    [Header("Stamina")]
+    [SerializeField] private float maxStamina = 100f;
+    [SerializeField] private float sprintStaminaDrainPerSecond = 22f;
+    [SerializeField] private float staminaRegenPerSecond = 16f;
+    [SerializeField] private float staminaRegenDelay = 0.75f;
+    [SerializeField] private float exhaustedLockDuration = 1.6f;
+
     [Header("Noise Radii (meters)")]
     [SerializeField] private float crouchNoiseRadius = 1.0f;
     [SerializeField] private float walkNoiseRadius = 6.0f;
@@ -32,6 +39,8 @@ public class PlayerController : NetworkBehaviour
 
     private CharacterController characterController;
     private Camera playerCamera;
+    private PlayerCamera playerCameraController;
+    private AudioSource footstepAudioSource;
     private Vector3 standingCameraLocalPos;
     private bool hasCachedCameraPos;
 
@@ -42,20 +51,33 @@ public class PlayerController : NetworkBehaviour
     private float adrenalineSpeedMultiplier = 1f;
     private float adrenalineTimer = 0f;
 
+    private float currentStamina = 100f;
+    private float staminaRegenDelayTimer;
+    private float exhaustedTimer;
+    private float tiredBreathCooldown;
+
     private bool movementEnabled = true;
     private bool isCrouching;
     private bool isSprinting;
+    private float currentCrouchOffsetY;
     private float stepNoiseTimer;
 
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
     private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
 
     public bool IsMoving => movementEnabled && characterController != null && new Vector2(characterController.velocity.x, characterController.velocity.z).magnitude > 0.1f;
+    public bool IsGrounded => isGrounded;
     public bool IsCrouching => IsNetworkActive ? syncedIsCrouching : isCrouching;
     public bool IsSprinting => isSprinting;
     public bool IsMovementEnabled => movementEnabled;
     public bool IsAdrenalineActive => adrenalineTimer > 0f;
     public float SpeedMultiplier => environmentSpeedMultiplier * adrenalineSpeedMultiplier;
+    public float CurrentHorizontalSpeed => characterController != null ? new Vector2(characterController.velocity.x, characterController.velocity.z).magnitude : 0f;
+    public float MaxStamina => maxStamina;
+    public float CurrentStamina => currentStamina;
+    public float StaminaNormalized => maxStamina > 0.01f ? Mathf.Clamp01(currentStamina / maxStamina) : 1f;
+    public bool IsExhausted => exhaustedTimer > 0f;
+    public float CurrentCrouchOffsetY => currentCrouchOffsetY;
 
     public float CurrentContinuousNoiseRadius
     {
@@ -75,11 +97,28 @@ public class PlayerController : NetworkBehaviour
     {
         characterController = GetComponent<CharacterController>();
         playerCamera = GetComponentInChildren<Camera>(true);
+        playerCameraController = GetComponentInChildren<PlayerCamera>(true);
         if (playerCamera != null)
         {
             standingCameraLocalPos = playerCamera.transform.localPosition;
             hasCachedCameraPos = true;
         }
+
+        if (GameBalanceConfig.Active != null)
+        {
+            maxStamina = GameBalanceConfig.Active.maxStamina;
+            sprintStaminaDrainPerSecond = GameBalanceConfig.Active.sprintStaminaDrainPerSecond;
+            staminaRegenPerSecond = GameBalanceConfig.Active.staminaRegenPerSecond;
+            staminaRegenDelay = GameBalanceConfig.Active.staminaRegenDelay;
+            exhaustedLockDuration = GameBalanceConfig.Active.exhaustedLockDuration;
+        }
+
+        currentStamina = maxStamina;
+
+        footstepAudioSource = gameObject.AddComponent<AudioSource>();
+        footstepAudioSource.playOnAwake = false;
+        footstepAudioSource.spatialBlend = 0.25f;
+        footstepAudioSource.volume = 0.55f;
     }
 
     public override void OnStartClient()
@@ -153,7 +192,8 @@ public class PlayerController : NetworkBehaviour
             move.Normalize();
 
         bool hasMoveInput = move.sqrMagnitude > 0.01f;
-        isSprinting = !isCrouching && hasMoveInput && Input.GetKey(KeyCode.LeftShift);
+        bool wantsSprint = !isCrouching && hasMoveInput && Input.GetKey(KeyCode.LeftShift);
+        UpdateStamina(wantsSprint);
 
         float baseSpeed = isCrouching ? crouchSpeed : (isSprinting ? runSpeed : walkSpeed);
         float finalSpeed = baseSpeed * environmentSpeedMultiplier * adrenalineSpeedMultiplier;
@@ -164,12 +204,103 @@ public class PlayerController : NetworkBehaviour
         {
             velocity.y = jumpForce;
             EmitPlayerNoise(transform.position, jumpLandNoiseRadius, "PlayerJump");
+            PlayFootstepAudio(volumeScale: 0.9f);
         }
 
         velocity.y -= gravity * Time.deltaTime;
         characterController.Move(velocity * Time.deltaTime);
 
         HandleFootstepNoise(hasMoveInput);
+    }
+
+    private void UpdateStamina(bool wantsSprint)
+    {
+        if (tiredBreathCooldown > 0f)
+            tiredBreathCooldown -= Time.deltaTime;
+
+        if (exhaustedTimer > 0f)
+            exhaustedTimer = Mathf.Max(0f, exhaustedTimer - Time.deltaTime);
+
+        bool canSprint = exhaustedTimer <= 0f && currentStamina > 1f;
+        isSprinting = wantsSprint && canSprint;
+
+        if (isSprinting)
+        {
+            // Adrenaline slightly reduces stamina burn so escaping the monster feels responsive
+            float drainScale = IsAdrenalineActive ? 0.55f : 1f;
+            currentStamina = Mathf.Max(0f, currentStamina - sprintStaminaDrainPerSecond * drainScale * Time.deltaTime);
+            staminaRegenDelayTimer = staminaRegenDelay;
+
+            if (currentStamina <= 0.01f)
+            {
+                currentStamina = 0f;
+                isSprinting = false;
+                exhaustedTimer = exhaustedLockDuration;
+                PlayTiredBreathAudio();
+            }
+        }
+        else
+        {
+            if (staminaRegenDelayTimer > 0f)
+            {
+                staminaRegenDelayTimer -= Time.deltaTime;
+            }
+            else if (currentStamina < maxStamina)
+            {
+                float regenScale = isCrouching ? 1.15f : 1f;
+                currentStamina = Mathf.Min(maxStamina, currentStamina + staminaRegenPerSecond * regenScale * Time.deltaTime);
+            }
+        }
+    }
+
+    private void PlayTiredBreathAudio()
+    {
+        if (tiredBreathCooldown > 0f || footstepAudioSource == null)
+            return;
+
+        if (GameAudioLibrary.Instance != null && GameAudioLibrary.Instance.breathTiredClip != null)
+        {
+            tiredBreathCooldown = 2.2f;
+            footstepAudioSource.pitch = Random.Range(0.95f, 1.06f);
+            footstepAudioSource.PlayOneShot(GameAudioLibrary.Instance.breathTiredClip, 0.65f);
+        }
+    }
+
+    private void PlayFootstepAudio(float volumeScale)
+    {
+        if (footstepAudioSource == null || GameAudioLibrary.Instance == null)
+            return;
+
+        AudioClip clip = ResolveSurfaceFootstepClip();
+        if (clip == null)
+            return;
+
+        footstepAudioSource.pitch = Random.Range(0.88f, 1.12f);
+        footstepAudioSource.PlayOneShot(clip, Mathf.Clamp01(volumeScale));
+    }
+
+    private AudioClip ResolveSurfaceFootstepClip()
+    {
+        GameAudioLibrary lib = GameAudioLibrary.Instance;
+        if (lib == null)
+            return null;
+
+        if (environmentSpeedMultiplier < 0.85f && lib.stepSwampClip != null)
+            return lib.stepSwampClip;
+
+        if (Physics.Raycast(transform.position + Vector3.up * 0.25f, Vector3.down, out RaycastHit hit, 1.8f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            string hitName = hit.collider != null ? hit.collider.name.ToLowerInvariant() : string.Empty;
+            if ((hitName.Contains("wood") || hitName.Contains("plank") || hitName.Contains("shelter") ||
+                 hitName.Contains("floor") || hitName.Contains("deck") || hitName.Contains("ramp") ||
+                 hitName.Contains("house") || hitName.Contains("porch")) &&
+                lib.stepWoodClip != null)
+            {
+                return lib.stepWoodClip;
+            }
+        }
+
+        return lib.stepGroundClip;
     }
 
     private void HandleFootstepNoise(bool hasMoveInput)
@@ -189,16 +320,19 @@ public class PlayerController : NetworkBehaviour
             stepNoiseTimer = crouchStepInterval;
             if (crouchNoiseRadius > 0.01f)
                 EmitPlayerNoise(transform.position, crouchNoiseRadius, "PlayerCrouch");
+            PlayFootstepAudio(0.24f);
         }
         else if (isSprinting)
         {
             stepNoiseTimer = sprintStepInterval;
             EmitPlayerNoise(transform.position, sprintNoiseRadius, "PlayerSprint");
+            PlayFootstepAudio(0.78f);
         }
         else
         {
             stepNoiseTimer = walkStepInterval;
             EmitPlayerNoise(transform.position, walkNoiseRadius, "PlayerWalk");
+            PlayFootstepAudio(0.50f);
         }
     }
 
@@ -224,14 +358,15 @@ public class PlayerController : NetworkBehaviour
 
     private void UpdateCrouchCameraVisual()
     {
-        if (!hasCachedCameraPos || playerCamera == null)
+        float targetOffset = isCrouching ? crouchCameraOffsetY : 0f;
+        currentCrouchOffsetY = Mathf.Lerp(currentCrouchOffsetY, targetOffset, Time.deltaTime * crouchTransitionSpeed);
+
+        // If PlayerCamera is present, it combines crouch offset + head-bob + camera shake cleanly in one place
+        if (playerCameraController != null || !hasCachedCameraPos || playerCamera == null)
             return;
 
-        Vector3 targetPos = standingCameraLocalPos + (isCrouching ? new Vector3(0f, crouchCameraOffsetY, 0f) : Vector3.zero);
-        playerCamera.transform.localPosition = Vector3.Lerp(
-            playerCamera.transform.localPosition,
-            targetPos,
-            Time.deltaTime * crouchTransitionSpeed);
+        Vector3 targetPos = standingCameraLocalPos + new Vector3(0f, currentCrouchOffsetY, 0f);
+        playerCamera.transform.localPosition = targetPos;
     }
 
     private void UpdateAdrenalineTimer()

@@ -13,6 +13,7 @@ using Object = UnityEngine.Object;
 public static class AssetLibraryUtility
 {
     public const string PrimaryAssetRoot = "Assets/ZNS3D";
+    public const string CustomArtModelsRoot = "Assets/Art/Models";
 
     public enum AssetCategory
     {
@@ -36,7 +37,16 @@ public static class AssetLibraryUtility
         Watchtower,
         SawmillCanopy,
         WoodenFence,
-        OldCart
+        OldCart,
+        BaseGenerator,
+        BaseTerminal,
+        LootDropCrates,
+        StreetLampPost,
+        DeathBackpack,
+        FallenMossyLog,
+        WoodenCrate,
+        MetalBarrel,
+        CampLantern
     }
 
     private static readonly string[] IgnoredAssetFolders =
@@ -131,7 +141,7 @@ public static class AssetLibraryUtility
             lowerName.Contains("foliage") ||
             lowerName.Contains("bush");
 
-        if (alreadyUrp && (!isFoliage || (mat.HasProperty("_AlphaClip") && mat.GetFloat("_AlphaClip") > 0.5f)))
+        if (alreadyUrp && mat.enableInstancing && (!isFoliage || (mat.HasProperty("_AlphaClip") && mat.GetFloat("_AlphaClip") > 0.5f)))
             return false;
 
         // Extract textures & colors BEFORE changing shader (SerializedObject preserves HDRP property values even when HDRP isn't installed!)
@@ -197,6 +207,8 @@ public static class AssetLibraryUtility
             mat.renderQueue = -1;
         }
 
+        // Enable GPU Instancing on all URP materials (critical for 900+ ZNS3D trees & Terrain Detail meshes!)
+        mat.enableInstancing = true;
         EditorUtility.SetDirty(mat);
         return true;
     }
@@ -245,18 +257,25 @@ public static class AssetLibraryUtility
         string[] excludeKeywords;
         GetCategoryKeywords(category, out includeKeywords, out excludeKeywords);
 
-        // 1. Search Assets/ZNS3D first (highest priority)
+        // 1. Search Assets/ZNS3D first (highest priority for vegetation/rocks/buildings)
         if (AssetDatabase.IsValidFolder(PrimaryAssetRoot))
             CollectMatchingModelsInFolder(PrimaryAssetRoot, includeKeywords, excludeKeywords, results);
 
-        // 2. Also scan other user-imported folders under Assets/ (excluding project built-ins & generated prefabs)
+        // Never fall back to procedural .obj models for trees — trees must come strictly from real imported 3D packs!
+        bool isTreeCategory = category == AssetCategory.PineTree || category == AssetCategory.DeciduousTree;
+
+        // 2. Search Assets/Art/Models (stylized low-poly props, items, generator, werewolf)
+        if (!isTreeCategory && results.Count == 0 && AssetDatabase.IsValidFolder(CustomArtModelsRoot))
+            CollectMatchingModelsInFolder(CustomArtModelsRoot, includeKeywords, excludeKeywords, results);
+
+        // 3. Also scan other user-imported folders under Assets/ (excluding project built-ins & generated prefabs)
         if (results.Count == 0)
         {
             string[] subFolders = AssetDatabase.GetSubFolders("Assets");
             for (int i = 0; i < subFolders.Length; i++)
             {
                 string folder = subFolders[i];
-                if (folder == PrimaryAssetRoot || IsIgnoredFolder(folder))
+                if (folder == PrimaryAssetRoot || folder == "Assets/Art" || IsIgnoredFolder(folder))
                     continue;
 
                 CollectMatchingModelsInFolder(folder, includeKeywords, excludeKeywords, results);
@@ -449,6 +468,33 @@ public static class AssetLibraryUtility
             case AssetCategory.OldCart:
                 include = new[] { "cart", "wagon", "barrow" };
                 break;
+            case AssetCategory.BaseGenerator:
+                include = new[] { "basegenerator", "generator" };
+                break;
+            case AssetCategory.BaseTerminal:
+                include = new[] { "baseterminal", "terminal_model" };
+                break;
+            case AssetCategory.LootDropCrates:
+                include = new[] { "lootdropcrates", "dropcrates" };
+                break;
+            case AssetCategory.StreetLampPost:
+                include = new[] { "streetlamppost", "lamppost" };
+                break;
+            case AssetCategory.DeathBackpack:
+                include = new[] { "deathbackpack_model", "rucksack" };
+                break;
+            case AssetCategory.FallenMossyLog:
+                include = new[] { "fallenmossylog", "fallen_log" };
+                break;
+            case AssetCategory.WoodenCrate:
+                include = new[] { "woodencrate", "crate" };
+                break;
+            case AssetCategory.MetalBarrel:
+                include = new[] { "metalbarrel", "barrel", "drum" };
+                break;
+            case AssetCategory.CampLantern:
+                include = new[] { "camplantern", "lantern" };
+                break;
             default:
                 include = Array.Empty<string>();
                 break;
@@ -574,6 +620,44 @@ public static class AssetLibraryUtility
         }
 
         return instance;
+    }
+
+    /// <summary>
+    /// Assigns URP materials to sub-meshes of an instantiated .obj/.fbx model by matching child GameObject names
+    /// (case-insensitive substring match against groupOverrides) with a clean defaultMaterial fallback.
+    /// </summary>
+    public static void ApplyGroupMaterials(
+        GameObject root,
+        Material defaultMaterial,
+        Dictionary<string, Material> groupOverrides = null)
+    {
+        if (root == null)
+            return;
+
+        Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null)
+                continue;
+
+            Material chosen = defaultMaterial;
+            if (groupOverrides != null)
+            {
+                string lower = r.gameObject.name.ToLowerInvariant();
+                foreach (KeyValuePair<string, Material> kv in groupOverrides)
+                {
+                    if (kv.Value != null && lower.Contains(kv.Key.ToLowerInvariant()))
+                    {
+                        chosen = kv.Value;
+                        break;
+                    }
+                }
+            }
+
+            if (chosen != null)
+                r.sharedMaterial = chosen;
+        }
     }
 
     public static void StripCollidersRecursive(GameObject root)

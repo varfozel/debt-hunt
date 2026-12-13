@@ -154,8 +154,11 @@ public static class Stage6MultiplayerBuilder
         EnsureFolderExists("Assets/Materials");
         EnsureFolderExists(MaterialsFolder);
 
-        Material suitMat = GetOrCreateMaterial("Mat_PlayerSuit", new Color(0.24f, 0.34f, 0.44f));
-        Material visorMat = GetOrCreateMaterial("Mat_PlayerVisor", new Color(0.85f, 0.92f, 0.98f), new Color(0.15f, 0.30f, 0.40f));
+        Material coatMat = GetOrCreateMaterial("Mat_PlayerCoat", new Color(0.18f, 0.22f, 0.20f));
+        StylizedTextureUtility.ApplyStylizedPBR(coatMat, StylizedTextureUtility.StylizedSurfaceType.WoodPlanks, new Vector2(2f, 2f), bumpScale: 0.35f, smoothness: 0.16f);
+        Material gearMat = GetOrCreateMaterial("Mat_PlayerGear", new Color(0.22f, 0.17f, 0.13f));
+        StylizedTextureUtility.ApplyStylizedPBR(gearMat, StylizedTextureUtility.StylizedSurfaceType.RustyMetal, new Vector2(1.5f, 1.5f), bumpScale: 0.45f, smoothness: 0.26f);
+        Material headMat = GetOrCreateMaterial("Mat_PlayerHat", new Color(0.15f, 0.16f, 0.15f));
 
         GameObject root = new GameObject("PlayerNetworked");
 
@@ -177,7 +180,7 @@ public static class Stage6MultiplayerBuilder
         GameObject importedPlayerChar = AssetLibraryUtility.FindBestModelAsset(AssetLibraryUtility.AssetCategory.PlayerCharacter);
         if (importedPlayerChar != null)
         {
-            AssetLibraryUtility.InstantiateNormalizedVisual(
+            GameObject charInst = AssetLibraryUtility.InstantiateNormalizedVisual(
                 importedPlayerChar,
                 bodyRoot.transform,
                 "Character_Model",
@@ -185,24 +188,25 @@ public static class Stage6MultiplayerBuilder
                 Vector3.zero,
                 alignBottomToTargetY: true,
                 stripInternalColliders: true);
+
+            AssetLibraryUtility.ApplyGroupMaterials(charInst, coatMat, new Dictionary<string, Material>
+            {
+                { "coat", coatMat },
+                { "boots", gearMat },
+                { "gear", gearMat },
+                { "head", headMat },
+                { "hat", headMat }
+            });
         }
         else
         {
             GameObject bodyMesh = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            bodyMesh.name = "BodyCapsule";
+            bodyMesh.name = "BodyCoat";
             bodyMesh.transform.SetParent(bodyRoot.transform, false);
             bodyMesh.transform.localPosition = new Vector3(0f, 0.95f, 0f);
-            bodyMesh.transform.localScale = new Vector3(0.75f, 0.95f, 0.75f);
+            bodyMesh.transform.localScale = new Vector3(0.68f, 0.92f, 0.68f);
             Object.DestroyImmediate(bodyMesh.GetComponent<Collider>());
-            bodyMesh.GetComponent<Renderer>().sharedMaterial = suitMat;
-
-            GameObject visorMesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            visorMesh.name = "Visor";
-            visorMesh.transform.SetParent(bodyRoot.transform, false);
-            visorMesh.transform.localPosition = new Vector3(0f, 1.56f, 0.32f);
-            visorMesh.transform.localScale = new Vector3(0.42f, 0.16f, 0.14f);
-            Object.DestroyImmediate(visorMesh.GetComponent<Collider>());
-            visorMesh.GetComponent<Renderer>().sharedMaterial = visorMat;
+            bodyMesh.GetComponent<Renderer>().sharedMaterial = coatMat;
         }
 
         // Camera + URP Post-Processing + AudioListener + Cool-White LED Flashlight + HandHoldPoint
@@ -212,6 +216,8 @@ public static class Stage6MultiplayerBuilder
         camObj.transform.localPosition = new Vector3(0f, 1.6f, 0f);
 
         Camera cam = camObj.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.Skybox;
+        cam.backgroundColor = new Color(0.075f, 0.161f, 0.200f); // #132933 dark teal fallback
         cam.nearClipPlane = 0.1f;
         cam.farClipPlane = 350f;
         UniversalAdditionalCameraData urpCamData = camObj.GetComponent<UniversalAdditionalCameraData>();

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -163,7 +164,12 @@ public static class Stage5SetupBuilder
         visual.transform.SetParent(root.transform, false);
         if (importedModel != null)
         {
-            AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+            GameObject inst = AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+            AssetLibraryUtility.ApplyGroupMaterials(inst, bodyMat, new Dictionary<string, Material>
+            {
+                { "paddle", padMat },
+                { "screen", darkMat }
+            });
         }
         else
         {
@@ -213,7 +219,12 @@ public static class Stage5SetupBuilder
         visual.transform.SetParent(root.transform, false);
         if (importedModel != null)
         {
-            AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", new Vector3(0.14f, 0.52f, 0.14f), Vector3.zero, alignBottomToTargetY: false, stripInternalColliders: true);
+            GameObject inst = AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", new Vector3(0.14f, 0.52f, 0.14f), Vector3.zero, alignBottomToTargetY: false, stripInternalColliders: true);
+            AssetLibraryUtility.ApplyGroupMaterials(inst, flareRedMat, new Dictionary<string, Material>
+            {
+                { "igniter", capMat },
+                { "tip", capMat }
+            });
         }
         else
         {
@@ -260,7 +271,12 @@ public static class Stage5SetupBuilder
         visual.transform.SetParent(root.transform, false);
         if (importedModel != null)
         {
-            AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+            GameObject inst = AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+            AssetLibraryUtility.ApplyGroupMaterials(inst, metalMat, new Dictionary<string, Material>
+            {
+                { "coil", coilMat },
+                { "prong", coilMat }
+            });
         }
         else
         {

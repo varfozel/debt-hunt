@@ -85,15 +85,11 @@ public static class Stage2SetupBuilder
         if (dayNightCycle == null)
             dayNightCycle = Undo.AddComponent<DayNightCycle>(managersObj);
 
-        // Wire Directional Light into DayNightCycle
+        // Wire Directional Light & force canonical Day/Dusk/Night lighting & fog preset into DayNightCycle
         Light dirLight = FindDirectionalLight();
-        if (dirLight != null)
-        {
-            SerializedObject cycleSo = new SerializedObject(dayNightCycle);
-            cycleSo.FindProperty("directionalLight").objectReferenceValue = dirLight;
-            cycleSo.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(dayNightCycle);
-        }
+        Undo.RecordObject(dayNightCycle, "Configure DayNightCycle Preset");
+        dayNightCycle.ApplyCanonicalPhasePreset(dirLight);
+        EditorUtility.SetDirty(dayNightCycle);
 
         return gm;
     }
@@ -194,8 +190,14 @@ public static class Stage2SetupBuilder
         Undo.RegisterCreatedObjectUndo(hudObj, "Create Stage2 HUD");
         StretchFull(hudObj.GetComponent<RectTransform>());
 
+        // Full-Screen Red Damage Flash Overlay (non-blocking raycast, transparent by default)
+        GameObject flashObj = CreatePanel("DamageFlashOverlay", hudObj.transform, new Color(0.72f, 0.04f, 0.06f, 0f));
+        StretchFull(flashObj.GetComponent<RectTransform>());
+        Image damageFlashOverlay = flashObj.GetComponent<Image>();
+        damageFlashOverlay.raycastTarget = false;
+
         // Top-Left Panel: Day & Phase Timer
-        GameObject topLeftPanel = CreatePanel("TopLeft_DayPanel", hudObj.transform, new Color(0.06f, 0.08f, 0.11f, 0.72f));
+        GameObject topLeftPanel = CreatePanel("TopLeft_DayPanel", hudObj.transform, new Color(0.05f, 0.07f, 0.10f, 0.80f));
         RectTransform tlRect = topLeftPanel.GetComponent<RectTransform>();
         tlRect.anchorMin = new Vector2(0f, 1f);
         tlRect.anchorMax = new Vector2(0f, 1f);
@@ -216,6 +218,39 @@ public static class Stage2SetupBuilder
         pttRect.anchorMax = new Vector2(1f, 0.5f);
         pttRect.offsetMin = new Vector2(16f, 10f);
         pttRect.offsetMax = new Vector2(-12f, -2f);
+
+        // Top-Left Sub-Panel: Base Generator Fuel Indicator
+        GameObject genPanel = CreatePanel("TopLeft_GeneratorPanel", hudObj.transform, new Color(0.05f, 0.07f, 0.10f, 0.78f));
+        RectTransform genRect = genPanel.GetComponent<RectTransform>();
+        genRect.anchorMin = new Vector2(0f, 1f);
+        genRect.anchorMax = new Vector2(0f, 1f);
+        genRect.pivot = new Vector2(0f, 1f);
+        genRect.anchoredPosition = new Vector2(24f, -124f);
+        genRect.sizeDelta = new Vector2(340f, 52f);
+
+        TextMeshProUGUI generatorStatusText = CreateText("GeneratorStatusText", genPanel.transform, font, "ГЕНЕРАТОР: ВИМК (35%)", 15, FontStyles.Bold, TextAlignmentOptions.Left);
+        RectTransform gstRect = generatorStatusText.GetComponent<RectTransform>();
+        gstRect.anchorMin = new Vector2(0f, 0.45f);
+        gstRect.anchorMax = new Vector2(1f, 1f);
+        gstRect.offsetMin = new Vector2(14f, 0f);
+        gstRect.offsetMax = new Vector2(-12f, -4f);
+
+        GameObject genBarBg = CreatePanel("GeneratorFuelBar_BG", genPanel.transform, new Color(0.16f, 0.18f, 0.22f, 0.9f));
+        RectTransform genBgRect = genBarBg.GetComponent<RectTransform>();
+        genBgRect.anchorMin = new Vector2(0f, 0f);
+        genBgRect.anchorMax = new Vector2(1f, 0f);
+        genBgRect.pivot = new Vector2(0.5f, 0f);
+        genBgRect.anchoredPosition = new Vector2(0f, 8f);
+        genBgRect.sizeDelta = new Vector2(-28f, 10f);
+
+        GameObject genBarFillObj = CreatePanel("GeneratorFuelBar_Fill", genBarBg.transform, new Color(0.45f, 0.95f, 0.65f, 1f));
+        StretchFull(genBarFillObj.GetComponent<RectTransform>());
+        Image generatorFuelBarFill = genBarFillObj.GetComponent<Image>();
+        generatorFuelBarFill.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        generatorFuelBarFill.type = Image.Type.Filled;
+        generatorFuelBarFill.fillMethod = Image.FillMethod.Horizontal;
+        generatorFuelBarFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        generatorFuelBarFill.fillAmount = 0.35f;
 
         // Top-Right Panel: Money / Target Debt
         GameObject topRightPanel = CreatePanel("TopRight_EconomyPanel", hudObj.transform, new Color(0.06f, 0.08f, 0.11f, 0.72f));
@@ -258,6 +293,7 @@ public static class Stage2SetupBuilder
         hlg.childControlHeight = true;
 
         Image[] slotBackgrounds = new Image[PlayerInventory.SlotCount];
+        Image[] slotAccentBars = new Image[PlayerInventory.SlotCount];
         TextMeshProUGUI[] slotItemTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
         TextMeshProUGUI[] slotValueTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
 
@@ -265,6 +301,16 @@ public static class Stage2SetupBuilder
         {
             GameObject slotObj = CreatePanel($"Slot_{i + 1}", hotbar.transform, new Color(0.10f, 0.12f, 0.16f, 0.78f));
             slotBackgrounds[i] = slotObj.GetComponent<Image>();
+
+            // Color-coded top category accent marker bar
+            GameObject accentObj = CreatePanel("CategoryAccentBar", slotObj.transform, new Color(0.22f, 0.25f, 0.30f, 0.6f));
+            RectTransform acRect = accentObj.GetComponent<RectTransform>();
+            acRect.anchorMin = new Vector2(0f, 1f);
+            acRect.anchorMax = new Vector2(1f, 1f);
+            acRect.pivot = new Vector2(0.5f, 1f);
+            acRect.anchoredPosition = Vector2.zero;
+            acRect.sizeDelta = new Vector2(0f, 5f);
+            slotAccentBars[i] = accentObj.GetComponent<Image>();
 
             // Slot number badge (1..4)
             TextMeshProUGUI keyBadge = CreateText("KeyNumber", slotObj.transform, font, $"{i + 1}", 14, FontStyles.Bold, TextAlignmentOptions.TopLeft);
@@ -297,14 +343,14 @@ public static class Stage2SetupBuilder
         }
 
         // Controls hint under hotbar
-        TextMeshProUGUI controlsHint = CreateText("ControlsHint", hudObj.transform, font, "[1-4 / Колесо] Слот   |   [G] Викинути", 13, FontStyles.Normal, TextAlignmentOptions.Center);
-        controlsHint.color = new Color(0.8f, 0.82f, 0.86f, 0.75f);
+        TextMeshProUGUI controlsHint = CreateText("ControlsHint", hudObj.transform, font, "[E] Взаєм.  |  [F] Ліхтарик  |  [Shift] Спринт  |  [Ctrl] Присід  |  [1-4] Слоти  |  [G / Shift+G] Викинути  |  [F9] Мережа", 13, FontStyles.Normal, TextAlignmentOptions.Center);
+        controlsHint.color = new Color(0.8f, 0.82f, 0.86f, 0.78f);
         RectTransform chRect = controlsHint.GetComponent<RectTransform>();
         chRect.anchorMin = new Vector2(0.5f, 0f);
         chRect.anchorMax = new Vector2(0.5f, 0f);
         chRect.pivot = new Vector2(0.5f, 0f);
         chRect.anchoredPosition = new Vector2(0f, 4f);
-        chRect.sizeDelta = new Vector2(400f, 20f);
+        chRect.sizeDelta = new Vector2(820f, 20f);
 
         GameHUD hud = hudObj.AddComponent<GameHUD>();
         SerializedObject hudSo = new SerializedObject(hud);
@@ -315,8 +361,12 @@ public static class Stage2SetupBuilder
         hudSo.FindProperty("phaseTimerText").objectReferenceValue = phaseTimerText;
         hudSo.FindProperty("economyText").objectReferenceValue = economyText;
         hudSo.FindProperty("statusText").objectReferenceValue = statusText;
+        hudSo.FindProperty("generatorStatusText").objectReferenceValue = generatorStatusText;
+        hudSo.FindProperty("generatorFuelBarFill").objectReferenceValue = generatorFuelBarFill;
+        hudSo.FindProperty("damageFlashOverlay").objectReferenceValue = damageFlashOverlay;
 
         AssignArray(hudSo.FindProperty("slotBackgrounds"), slotBackgrounds);
+        AssignArray(hudSo.FindProperty("slotAccentBars"), slotAccentBars);
         AssignArray(hudSo.FindProperty("slotItemTexts"), slotItemTexts);
         AssignArray(hudSo.FindProperty("slotValueTexts"), slotValueTexts);
 

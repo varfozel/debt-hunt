@@ -1,6 +1,7 @@
 using System;
 using Mirror;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public class DayNightCycle : NetworkBehaviour
 {
@@ -41,32 +42,44 @@ public class DayNightCycle : NetworkBehaviour
     [Header("Directional Light")]
     [SerializeField] private Light directionalLight;
     [SerializeField] private float sunYaw = -35f;
-    [SerializeField] private float sunrisePitch = 10f;
-    [SerializeField] private float noonPitch = 58f;
-    [SerializeField] private float duskPitch = 3f;
-    [SerializeField] private float moonPitch = 22f;
+    [SerializeField] private float sunrisePitch = 20f;
+    [SerializeField] private float noonPitch = 56f;
+    [SerializeField] private float duskPitch = 7f;
+    [SerializeField] private float moonPitch = 26f;
 
-    [Header("Light Colors & Intensities")]
-    [SerializeField] private Color dayLightColor = new Color(0.561f, 0.686f, 0.722f);     // #8FAFB8 cool diffused overcast light
-    [SerializeField] private Color duskLightColor = new Color(0.45f, 0.42f, 0.44f);
-    [SerializeField] private Color nightLightColor = new Color(0.220f, 0.353f, 0.439f);   // #385A70 low cold moonlight
-    [SerializeField] private float dayMaxIntensity = 1.15f;
-    [SerializeField] private float duskIntensity = 0.46f;
-    [SerializeField] private float nightIntensity = 0.16f;
+    [Header("Light Colors & Intensities (Day / Dusk / Night)")]
+    [SerializeField] private Color dayLightColor = new Color(0.784f, 0.863f, 0.890f);      // #C8DCE3 cool-grey overcast daylight
+    [SerializeField] private Color duskLightColor = new Color(0.478f, 0.580f, 0.639f);     // #7A94A3 cold twilight
+    [SerializeField] private Color nightLightColor = new Color(0.227f, 0.361f, 0.459f);    // #3A5C75 cold moonlight
+    [SerializeField] private float dayMinIntensity = 1.12f;                                // 1.1-1.3 daytime range
+    [SerializeField] private float dayMaxIntensity = 1.26f;
+    [SerializeField] private float duskIntensity = 0.45f;
+    [SerializeField] private float nightIntensity = 0.12f;
 
-    [Header("Ambient Lighting")]
+    [Header("Ambient Lighting (#5E7882 Day -> #0A161E Night)")]
     [SerializeField] private bool controlAmbientLight = true;
-    [SerializeField] private Color dayAmbientColor = new Color(0.28f, 0.40f, 0.44f);
-    [SerializeField] private Color duskAmbientColor = new Color(0.16f, 0.25f, 0.30f);
-    [SerializeField] private Color nightAmbientColor = new Color(0.05f, 0.10f, 0.14f);
+    [SerializeField] private Color dayAmbientColor = new Color(0.369f, 0.471f, 0.510f);    // #5E7882
+    [SerializeField] private Color duskAmbientColor = new Color(0.173f, 0.263f, 0.302f);   // #2C434D
+    [SerializeField] private Color nightAmbientColor = new Color(0.039f, 0.086f, 0.118f);  // #0A161E
+    [SerializeField] private float dayReflectionIntensity = 0.65f;
+    [SerializeField] private float nightReflectionIntensity = 0.12f;
 
-    [Header("Dark Stylized Realism Fog (ExponentialSquared)")]
+    [Header("Skybox Control (0.85 Day -> 0.42 Dusk -> 0.15 Night)")]
+    [SerializeField] private Material customSkyboxMaterial;
+    [SerializeField] private float daySkyboxExposure = 0.85f;
+    [SerializeField] private float duskSkyboxExposure = 0.42f;
+    [SerializeField] private float nightSkyboxExposure = 0.15f;
+    [SerializeField] private Color daySkyTint = new Color(0.55f, 0.68f, 0.73f);            // Bright overcast cool-grey sky (never black!)
+    [SerializeField] private Color duskSkyTint = new Color(0.24f, 0.37f, 0.43f);
+    [SerializeField] private Color nightSkyTint = new Color(0.08f, 0.16f, 0.22f);
+
+    [Header("ExponentialSquared Fog (#4A6973 0.015 Day -> #27414B 0.025 Dusk -> #0F222B 0.042 Night)")]
     [SerializeField] private bool controlFog = true;
-    [SerializeField] private Color dayFogColor = new Color(0.176f, 0.290f, 0.325f);       // #2D4A53 gloomy teal-blue forest
-    [SerializeField] private Color duskFogColor = new Color(0.122f, 0.212f, 0.251f);      // #1F3640 cold dusk
-    [SerializeField] private Color nightFogColor = new Color(0.043f, 0.090f, 0.118f);     // #0B171E dense dark-blue night
-    [SerializeField] private float dayFogDensity = 0.018f;
-    [SerializeField] private float duskFogDensity = 0.026f;
+    [SerializeField] private Color dayFogColor = new Color(0.290f, 0.412f, 0.451f);        // #4A6973
+    [SerializeField] private Color duskFogColor = new Color(0.153f, 0.255f, 0.294f);       // #27414B
+    [SerializeField] private Color nightFogColor = new Color(0.059f, 0.133f, 0.169f);      // #0F222B
+    [SerializeField] private float dayFogDensity = 0.015f;
+    [SerializeField] private float duskFogDensity = 0.025f;
     [SerializeField] private float nightFogDensity = 0.042f;
 
     public event Action<int> OnDayStarted;
@@ -97,6 +110,13 @@ public class DayNightCycle : NetworkBehaviour
     private bool isEndlessMode = false;
     private bool isPermanentNight = false;
     private float netSyncTimer;
+    private Material runtimeSkyboxInstance;
+
+    private static readonly int ExposureProp = Shader.PropertyToID("_Exposure");
+    private static readonly int SkyTintProp = Shader.PropertyToID("_SkyTint");
+    private static readonly int GroundColorProp = Shader.PropertyToID("_GroundColor");
+    private static readonly int AtmosphereThicknessProp = Shader.PropertyToID("_AtmosphereThickness");
+    private static readonly int SunSizeProp = Shader.PropertyToID("_SunSize");
 
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
     private bool IsAuthoritative => !IsNetworkActive || isServer;
@@ -111,6 +131,53 @@ public class DayNightCycle : NetworkBehaviour
     public float PhaseTimeRemaining => IsNetworkActive ? Mathf.Max(0f, syncedPhaseTimeRemaining) : Mathf.Max(0f, currentPhaseDuration - phaseElapsed);
     public float PhaseProgress => IsNetworkActive ? syncedPhaseProgress : (currentPhaseDuration > 0.001f ? Mathf.Clamp01(phaseElapsed / currentPhaseDuration) : 1f);
 
+    /// <summary>
+    /// Resets all serialized phase colors, intensities, skybox exposures, and fog densities to the canonical
+    /// Day (#C8DCE3 / #4A6973 0.015), Dusk (0.45 / #27414B 0.025), and Night (#3A5C75 0.12 / #0F222B 0.042) preset.
+    /// </summary>
+    public void ApplyCanonicalPhasePreset(Light sunLight = null, Material skyboxMat = null)
+    {
+        if (sunLight != null)
+            directionalLight = sunLight;
+        if (skyboxMat != null)
+            customSkyboxMaterial = skyboxMat;
+
+        sunrisePitch = 20f;
+        noonPitch = 56f;
+        duskPitch = 7f;
+        moonPitch = 26f;
+
+        dayLightColor = new Color(0.784f, 0.863f, 0.890f);      // #C8DCE3
+        duskLightColor = new Color(0.478f, 0.580f, 0.639f);     // #7A94A3
+        nightLightColor = new Color(0.227f, 0.361f, 0.459f);    // #3A5C75
+        dayMinIntensity = 1.12f;
+        dayMaxIntensity = 1.26f;
+        duskIntensity = 0.45f;
+        nightIntensity = 0.12f;
+
+        controlAmbientLight = true;
+        dayAmbientColor = new Color(0.369f, 0.471f, 0.510f);    // #5E7882
+        duskAmbientColor = new Color(0.173f, 0.263f, 0.302f);   // #2C434D
+        nightAmbientColor = new Color(0.039f, 0.086f, 0.118f);  // #0A161E
+        dayReflectionIntensity = 0.65f;
+        nightReflectionIntensity = 0.12f;
+
+        daySkyboxExposure = 0.85f;
+        duskSkyboxExposure = 0.42f;
+        nightSkyboxExposure = 0.15f;
+        daySkyTint = new Color(0.55f, 0.68f, 0.73f);
+        duskSkyTint = new Color(0.24f, 0.37f, 0.43f);
+        nightSkyTint = new Color(0.08f, 0.16f, 0.22f);
+
+        controlFog = true;
+        dayFogColor = new Color(0.290f, 0.412f, 0.451f);        // #4A6973
+        duskFogColor = new Color(0.153f, 0.255f, 0.294f);       // #27414B
+        nightFogColor = new Color(0.059f, 0.133f, 0.169f);      // #0F222B
+        dayFogDensity = 0.015f;
+        duskFogDensity = 0.025f;
+        nightFogDensity = 0.042f;
+    }
+
     private void Awake()
     {
         if (Active == null)
@@ -118,6 +185,7 @@ public class DayNightCycle : NetworkBehaviour
 
         EnsureDefaultSchedules();
         ResolveDirectionalLight();
+        EnsureRuntimeSkyboxInstance();
     }
 
     public override void OnStartServer()
@@ -142,6 +210,9 @@ public class DayNightCycle : NetworkBehaviour
     {
         if (Active == this)
             Active = null;
+
+        if (runtimeSkyboxInstance != null)
+            Destroy(runtimeSkyboxInstance);
     }
 
     private void Start()
@@ -327,7 +398,7 @@ public class DayNightCycle : NetworkBehaviour
             syncedPhaseProgress = 0f;
         }
 
-        UpdateLighting(0f);
+        UpdateLighting(0.2f);
         Debug.Log($"[DayNightCycle] Настала Ніч {currentDay}/{TotalDays} (тривалість: {GetFormattedTimeRemaining()}).", this);
         OnNightStarted?.Invoke(currentDay);
     }
@@ -392,84 +463,90 @@ public class DayNightCycle : NetworkBehaviour
     private void UpdateLighting(float progress)
     {
         if (directionalLight == null)
-            return;
+            ResolveDirectionalLight();
 
         bool nightNow = IsNight;
+        Color lightColor;
+        float intensity;
+        Color ambientColor;
+        Color fogColor;
+        float fogDensity;
+        float skyExposure;
+        Color skyTint;
+        float atmoThickness;
+        float reflectionInt;
 
         if (!nightNow)
         {
             float sunPitch;
-            Color lightColor;
-            float intensity;
-            Color ambientColor;
-            Color fogColor;
-            float fogDensity;
 
-            if (progress < 0.5f)
+            // Daytime (0.00 .. 0.80): full atmospheric overcast day (#C8DCE3 @ 1.1-1.3, Skybox 0.85, Ambient #5E7882, Fog #4A6973 @ 0.015)
+            // Dusk (0.80 .. 1.00): smooth transition into Dusk (0.45, Fog #27414B @ 0.025)
+            if (progress < 0.80f)
             {
-                float t = progress / 0.5f;
-                sunPitch = Mathf.Lerp(sunrisePitch, noonPitch, Mathf.SmoothStep(0f, 1f, t));
-                lightColor = Color.Lerp(Color.Lerp(duskLightColor, dayLightColor, 0.65f), dayLightColor, t);
-                intensity = Mathf.Lerp(dayMaxIntensity * 0.72f, dayMaxIntensity, t);
-                ambientColor = Color.Lerp(Color.Lerp(duskAmbientColor, dayAmbientColor, 0.7f), dayAmbientColor, t);
-                fogColor = Color.Lerp(Color.Lerp(duskFogColor, dayFogColor, 0.65f), dayFogColor, t);
-                fogDensity = Mathf.Lerp(Mathf.Lerp(duskFogDensity, dayFogDensity, 0.65f), dayFogDensity, t);
-            }
-            else if (progress < 0.75f)
-            {
-                float t = (progress - 0.5f) / 0.25f;
-                sunPitch = Mathf.Lerp(noonPitch, 22f, t);
-                lightColor = Color.Lerp(dayLightColor, Color.Lerp(dayLightColor, duskLightColor, 0.4f), t);
-                intensity = Mathf.Lerp(dayMaxIntensity, dayMaxIntensity * 0.8f, t);
-                ambientColor = Color.Lerp(dayAmbientColor, Color.Lerp(dayAmbientColor, duskAmbientColor, 0.35f), t);
-                fogColor = Color.Lerp(dayFogColor, Color.Lerp(dayFogColor, duskFogColor, 0.45f), t);
-                fogDensity = Mathf.Lerp(dayFogDensity, Mathf.Lerp(dayFogDensity, duskFogDensity, 0.45f), t);
+                float dayArc = Mathf.Sin((progress / 0.80f) * Mathf.PI); // 0 -> 1 at midday -> 0 late afternoon
+                sunPitch = Mathf.Lerp(sunrisePitch, noonPitch, dayArc);
+                lightColor = dayLightColor;
+                intensity = Mathf.Lerp(dayMinIntensity, dayMaxIntensity, dayArc);
+                ambientColor = dayAmbientColor;
+                fogColor = dayFogColor;
+                fogDensity = dayFogDensity;
+                skyExposure = daySkyboxExposure;
+                skyTint = daySkyTint;
+                atmoThickness = 0.96f;
+                reflectionInt = dayReflectionIntensity;
             }
             else
             {
-                float t = (progress - 0.75f) / 0.25f;
-                sunPitch = Mathf.Lerp(22f, duskPitch, t);
-                lightColor = Color.Lerp(Color.Lerp(dayLightColor, duskLightColor, 0.4f), duskLightColor, t);
-                intensity = Mathf.Lerp(dayMaxIntensity * 0.8f, duskIntensity, t);
-                ambientColor = Color.Lerp(Color.Lerp(dayAmbientColor, duskAmbientColor, 0.35f), duskAmbientColor, t);
-                fogColor = Color.Lerp(Color.Lerp(dayFogColor, duskFogColor, 0.45f), duskFogColor, t);
-                fogDensity = Mathf.Lerp(Mathf.Lerp(dayFogDensity, duskFogDensity, 0.45f), duskFogDensity, t);
+                float t = Mathf.SmoothStep(0f, 1f, (progress - 0.80f) / 0.20f);
+                sunPitch = Mathf.Lerp(sunrisePitch, duskPitch, t);
+                lightColor = Color.Lerp(dayLightColor, duskLightColor, t);
+                intensity = Mathf.Lerp(dayMinIntensity, duskIntensity, t);
+                ambientColor = Color.Lerp(dayAmbientColor, duskAmbientColor, t);
+                fogColor = Color.Lerp(dayFogColor, duskFogColor, t);
+                fogDensity = Mathf.Lerp(dayFogDensity, duskFogDensity, t);
+                skyExposure = Mathf.Lerp(daySkyboxExposure, duskSkyboxExposure, t);
+                skyTint = Color.Lerp(daySkyTint, duskSkyTint, t);
+                atmoThickness = Mathf.Lerp(0.96f, 0.70f, t);
+                reflectionInt = Mathf.Lerp(dayReflectionIntensity, 0.32f, t);
             }
 
-            directionalLight.transform.rotation = Quaternion.Euler(sunPitch, sunYaw + progress * 35f, 0f);
-            directionalLight.color = lightColor;
-            directionalLight.intensity = intensity;
+            if (directionalLight != null)
+            {
+                directionalLight.transform.rotation = Quaternion.Euler(sunPitch, sunYaw + progress * 35f, 0f);
+                directionalLight.color = lightColor;
+                directionalLight.intensity = intensity;
+            }
 
-            if (controlAmbientLight)
-                RenderSettings.ambientLight = ambientColor;
-
-            ApplyFog(fogColor, fogDensity);
+            ApplyAtmosphere(ambientColor, fogColor, fogDensity, skyExposure, skyTint, atmoThickness, reflectionInt);
         }
         else
         {
-            Color lightColor;
-            float intensity;
-            Color ambientColor;
-            Color fogColor;
-            float fogDensity;
-
-            if (progress < 0.12f)
+            if (progress < 0.12f && !IsPermanentNight)
             {
-                float t = progress / 0.12f;
+                float t = Mathf.SmoothStep(0f, 1f, progress / 0.12f);
                 lightColor = Color.Lerp(duskLightColor, nightLightColor, t);
                 intensity = Mathf.Lerp(duskIntensity, nightIntensity, t);
                 ambientColor = Color.Lerp(duskAmbientColor, nightAmbientColor, t);
                 fogColor = Color.Lerp(duskFogColor, nightFogColor, t);
                 fogDensity = Mathf.Lerp(duskFogDensity, nightFogDensity, t);
+                skyExposure = Mathf.Lerp(duskSkyboxExposure, nightSkyboxExposure, t);
+                skyTint = Color.Lerp(duskSkyTint, nightSkyTint, t);
+                atmoThickness = Mathf.Lerp(0.70f, 0.40f, t);
+                reflectionInt = Mathf.Lerp(0.32f, nightReflectionIntensity, t);
             }
             else if (progress > 0.90f && !IsPermanentNight)
             {
-                float t = (progress - 0.90f) / 0.10f;
-                lightColor = Color.Lerp(nightLightColor, duskLightColor * 0.75f, t);
-                intensity = Mathf.Lerp(nightIntensity, duskIntensity * 0.55f, t);
-                ambientColor = Color.Lerp(nightAmbientColor, duskAmbientColor * 0.75f, t);
-                fogColor = Color.Lerp(nightFogColor, duskFogColor, t * 0.75f);
-                fogDensity = Mathf.Lerp(nightFogDensity, duskFogDensity, t * 0.75f);
+                float t = Mathf.SmoothStep(0f, 1f, (progress - 0.90f) / 0.10f);
+                lightColor = Color.Lerp(nightLightColor, duskLightColor, t);
+                intensity = Mathf.Lerp(nightIntensity, duskIntensity, t);
+                ambientColor = Color.Lerp(nightAmbientColor, duskAmbientColor, t);
+                fogColor = Color.Lerp(nightFogColor, duskFogColor, t);
+                fogDensity = Mathf.Lerp(nightFogDensity, duskFogDensity, t);
+                skyExposure = Mathf.Lerp(nightSkyboxExposure, duskSkyboxExposure, t);
+                skyTint = Color.Lerp(nightSkyTint, duskSkyTint, t);
+                atmoThickness = Mathf.Lerp(0.40f, 0.70f, t);
+                reflectionInt = Mathf.Lerp(nightReflectionIntensity, 0.32f, t);
             }
             else
             {
@@ -478,28 +555,78 @@ public class DayNightCycle : NetworkBehaviour
                 ambientColor = nightAmbientColor;
                 fogColor = nightFogColor;
                 fogDensity = nightFogDensity;
+                skyExposure = nightSkyboxExposure;
+                skyTint = nightSkyTint;
+                atmoThickness = 0.40f;
+                reflectionInt = nightReflectionIntensity;
             }
 
-            directionalLight.transform.rotation = Quaternion.Euler(moonPitch, sunYaw + 145f + progress * 25f, 0f);
-            directionalLight.color = lightColor;
-            directionalLight.intensity = intensity;
+            if (directionalLight != null)
+            {
+                directionalLight.transform.rotation = Quaternion.Euler(moonPitch, sunYaw + 145f + progress * 25f, 0f);
+                directionalLight.color = lightColor;
+                directionalLight.intensity = intensity;
+            }
 
-            if (controlAmbientLight)
-                RenderSettings.ambientLight = ambientColor;
-
-            ApplyFog(fogColor, fogDensity);
+            ApplyAtmosphere(ambientColor, fogColor, fogDensity, skyExposure, skyTint, atmoThickness, reflectionInt);
         }
     }
 
-    private void ApplyFog(Color color, float density)
+    private void ApplyAtmosphere(
+        Color ambientColor,
+        Color fogColor,
+        float fogDensity,
+        float skyboxExposure,
+        Color skyTint,
+        float atmosphereThickness,
+        float reflectionIntensity)
     {
-        if (!controlFog)
+        if (controlAmbientLight)
+        {
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = ambientColor;
+            RenderSettings.reflectionIntensity = reflectionIntensity;
+        }
+
+        if (controlFog)
+        {
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = fogColor;
+            RenderSettings.fogDensity = fogDensity;
+        }
+
+        EnsureRuntimeSkyboxInstance();
+        if (runtimeSkyboxInstance != null)
+        {
+            if (runtimeSkyboxInstance.HasProperty(ExposureProp))
+                runtimeSkyboxInstance.SetFloat(ExposureProp, skyboxExposure);
+            if (runtimeSkyboxInstance.HasProperty(SkyTintProp))
+                runtimeSkyboxInstance.SetColor(SkyTintProp, skyTint);
+            if (runtimeSkyboxInstance.HasProperty(GroundColorProp))
+                runtimeSkyboxInstance.SetColor(GroundColorProp, fogColor);
+            if (runtimeSkyboxInstance.HasProperty(AtmosphereThicknessProp))
+                runtimeSkyboxInstance.SetFloat(AtmosphereThicknessProp, atmosphereThickness);
+            if (runtimeSkyboxInstance.HasProperty(SunSizeProp))
+                runtimeSkyboxInstance.SetFloat(SunSizeProp, IsNight ? 0.012f : 0.03f);
+        }
+    }
+
+    private void EnsureRuntimeSkyboxInstance()
+    {
+        if (!Application.isPlaying || runtimeSkyboxInstance != null)
             return;
 
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogColor = color;
-        RenderSettings.fogDensity = density;
+        Material source = customSkyboxMaterial != null ? customSkyboxMaterial : RenderSettings.skybox;
+        Shader proc = Shader.Find("Skybox/Procedural");
+
+        if (source != null && source.shader != null)
+            runtimeSkyboxInstance = new Material(source) { name = "DebtHunt_RuntimeSkybox" };
+        else if (proc != null)
+            runtimeSkyboxInstance = new Material(proc) { name = "DebtHunt_RuntimeSkybox" };
+
+        if (runtimeSkyboxInstance != null)
+            RenderSettings.skybox = runtimeSkyboxInstance;
     }
 
     private void ResolveDirectionalLight()

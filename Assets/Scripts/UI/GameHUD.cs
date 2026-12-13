@@ -4,6 +4,8 @@ using UnityEngine.UI;
 
 public class GameHUD : MonoBehaviour
 {
+    public static GameHUD ActiveInstance { get; private set; }
+
     [Header("References (Optional — auto-resolved if empty)")]
     [SerializeField] private GameManager gameManager;
     [SerializeField] private DayNightCycle dayNightCycle;
@@ -20,13 +22,23 @@ public class GameHUD : MonoBehaviour
     [SerializeField] private TextMeshProUGUI economyText;
     [SerializeField] private TextMeshProUGUI statusText;
 
-    [Header("Bottom-Left: Stage 3 Survival (Health, Flashlight, Noise)")]
+    [Header("Bottom-Left: Stage 3 Survival (Health, Stamina, Flashlight, Noise)")]
     [SerializeField] private Image[] heartIcons = new Image[2];
     [SerializeField] private TextMeshProUGUI healthStatusText;
+    [SerializeField] private TextMeshProUGUI staminaText;
+    [SerializeField] private Image staminaBarFill;
     [SerializeField] private TextMeshProUGUI flashlightText;
     [SerializeField] private TextMeshProUGUI noiseStatusText;
     [SerializeField] private Image noiseBarFill;
     [SerializeField] private float maxDisplayNoiseRadius = 16f;
+
+    [Header("Top-Left / Base Generator Status (Optional)")]
+    [SerializeField] private TextMeshProUGUI generatorStatusText;
+    [SerializeField] private Image generatorFuelBarFill;
+
+    [Header("Full-Screen Damage Flash (Optional)")]
+    [SerializeField] private Image damageFlashOverlay;
+    [SerializeField] private float damageFlashFadeSpeed = 1.45f;
 
     [Header("Top-Center: Stage 5 Final Hunt Boss Bar (Optional)")]
     [SerializeField] private GameObject werewolfBossPanel;
@@ -35,6 +47,7 @@ public class GameHUD : MonoBehaviour
 
     [Header("Bottom-Center: 4 Inventory Slots")]
     [SerializeField] private Image[] slotBackgrounds = new Image[PlayerInventory.SlotCount];
+    [SerializeField] private Image[] slotAccentBars = new Image[PlayerInventory.SlotCount];
     [SerializeField] private TextMeshProUGUI[] slotItemTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
     [SerializeField] private TextMeshProUGUI[] slotValueTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
 
@@ -50,6 +63,13 @@ public class GameHUD : MonoBehaviour
     [SerializeField] private Color emptyHeartColor = new Color(0.24f, 0.24f, 0.28f, 0.75f);
 
     private bool subscribed;
+    private float damageFlashAlpha;
+
+    private void Awake()
+    {
+        if (ActiveInstance == null)
+            ActiveInstance = this;
+    }
 
     private void Start()
     {
@@ -60,6 +80,9 @@ public class GameHUD : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (ActiveInstance == this)
+            ActiveInstance = null;
+
         UnsubscribeEvents();
     }
 
@@ -72,9 +95,18 @@ public class GameHUD : MonoBehaviour
         }
 
         UpdateDayAndTimerUI();
+        UpdateGeneratorStatusUI();
         UpdateHealthStatusDynamic();
+        UpdateStaminaUI();
         UpdateNoiseAndStealthUI();
         UpdateWerewolfBossBarUI();
+        UpdateDamageFlashUI();
+    }
+
+    public void TriggerDamageFlash(float peakAlpha = 0.55f)
+    {
+        damageFlashAlpha = Mathf.Max(damageFlashAlpha, Mathf.Clamp01(peakAlpha));
+        UpdateDamageFlashUI();
     }
 
     public void BindLocalPlayer(
@@ -98,9 +130,11 @@ public class GameHUD : MonoBehaviour
     public void RefreshAll()
     {
         UpdateDayAndTimerUI();
+        UpdateGeneratorStatusUI();
         UpdateEconomyUI();
         UpdateInventoryUI();
         UpdateHealthUI();
+        UpdateStaminaUI();
         UpdateFlashlightUI();
         UpdateNoiseAndStealthUI();
         UpdateWerewolfBossBarUI();
@@ -399,6 +433,100 @@ public class GameHUD : MonoBehaviour
         }
     }
 
+    private void UpdateStaminaUI()
+    {
+        if (staminaBarFill == null && staminaText == null)
+            return;
+
+        if (playerController == null)
+            return;
+
+        float norm = playerController.StaminaNormalized;
+        bool exhausted = playerController.IsExhausted;
+        Color barCol = exhausted
+            ? new Color(0.95f, 0.30f, 0.22f)
+            : (norm < 0.3f ? new Color(0.96f, 0.72f, 0.22f) : new Color(0.32f, 0.84f, 0.92f));
+
+        if (staminaBarFill != null)
+        {
+            staminaBarFill.fillAmount = norm;
+            staminaBarFill.color = barCol;
+        }
+
+        if (staminaText != null)
+        {
+            staminaText.text = exhausted
+                ? "Витривалість: ВИСНАЖЕННЯ"
+                : $"Витривалість: {Mathf.RoundToInt(norm * 100f)}%";
+            staminaText.color = barCol;
+        }
+    }
+
+    private void UpdateGeneratorStatusUI()
+    {
+        if (generatorStatusText == null && generatorFuelBarFill == null)
+            return;
+
+        BaseGenerator gen = BaseGenerator.ActiveGenerator;
+        if (gen == null)
+            return;
+
+        float norm = gen.FuelNormalized;
+        int pct = Mathf.RoundToInt(gen.FuelPercent);
+        Color col;
+        string label;
+
+        if (gen.IsLowFuel)
+        {
+            float pulse = 0.55f + 0.45f * Mathf.Sin(Time.time * 8f);
+            col = Color.Lerp(new Color(1f, 0.35f, 0.15f), new Color(1f, 0.85f, 0.25f), pulse);
+            label = $"ГЕНЕРАТОР: МАЛО ПАЛИВА! ({pct}%)";
+        }
+        else if (gen.IsRunning)
+        {
+            col = new Color(0.45f, 0.95f, 0.65f);
+            label = $"ГЕНЕРАТОР: УВІМК ({pct}%)";
+        }
+        else if (gen.CurrentFuel <= 0.01f)
+        {
+            col = new Color(0.95f, 0.34f, 0.28f);
+            label = "ГЕНЕРАТОР: ПОРОЖНІЙ (0%)";
+        }
+        else
+        {
+            col = new Color(0.75f, 0.80f, 0.86f);
+            label = $"ГЕНЕРАТОР: ВИМК ({pct}%)";
+        }
+
+        if (generatorStatusText != null)
+        {
+            generatorStatusText.text = label;
+            generatorStatusText.color = col;
+        }
+
+        if (generatorFuelBarFill != null)
+        {
+            generatorFuelBarFill.fillAmount = norm;
+            generatorFuelBarFill.color = col;
+        }
+    }
+
+    private void UpdateDamageFlashUI()
+    {
+        if (damageFlashOverlay == null)
+            return;
+
+        if (damageFlashAlpha > 0f)
+            damageFlashAlpha = Mathf.Max(0f, damageFlashAlpha - Time.deltaTime * damageFlashFadeSpeed);
+
+        Color c = damageFlashOverlay.color;
+        c.r = 0.72f;
+        c.g = 0.04f;
+        c.b = 0.06f;
+        c.a = damageFlashAlpha;
+        damageFlashOverlay.color = c;
+    }
+
     private void UpdateWerewolfBossBarUI()
     {
         if (werewolfBossPanel == null)
@@ -446,6 +574,20 @@ public class GameHUD : MonoBehaviour
 
             if (slotBackgrounds != null && i < slotBackgrounds.Length && slotBackgrounds[i] != null)
                 slotBackgrounds[i].color = isSelected ? selectedSlotColor : normalSlotColor;
+
+            if (slotAccentBars != null && i < slotAccentBars.Length && slotAccentBars[i] != null)
+            {
+                if (item == null)
+                    slotAccentBars[i].color = new Color(0.22f, 0.25f, 0.30f, 0.55f);
+                else if (item is MedkitItem || item is DefibrillatorItem)
+                    slotAccentBars[i].color = new Color(0.32f, 0.95f, 0.52f, 1f);
+                else if (item is FlareItem || item is HuntingWeaponItem)
+                    slotAccentBars[i].color = new Color(0.32f, 0.84f, 1.0f, 1f);
+                else if (item.IsStackable)
+                    slotAccentBars[i].color = new Color(0.68f, 0.90f, 0.34f, 1f);
+                else
+                    slotAccentBars[i].color = item.Rarity == LootRarity.Rare ? rareItemTextColor : new Color(0.75f, 0.78f, 0.82f, 1f);
+            }
 
             if (slotItemTexts != null && i < slotItemTexts.Length && slotItemTexts[i] != null)
             {

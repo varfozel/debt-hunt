@@ -12,8 +12,10 @@ public class ElectricFence : MonoBehaviour
     [SerializeField] private Material poweredMaterial;
     [SerializeField] private Material unpoweredMaterial;
 
-    [Header("VFX")]
+    [Header("VFX & Audio")]
     [SerializeField] private ParticleSystem sparkParticles;
+    [SerializeField] private AudioSource crackleAudioSource;
+    [SerializeField] private AudioClip crackleClip;
 
     [Header("Options")]
     [SerializeField] private bool disableVisualWhenUnpowered = false;
@@ -33,6 +35,9 @@ public class ElectricFence : MonoBehaviour
 
         if (sparkParticles == null)
             sparkParticles = GetComponentInChildren<ParticleSystem>(true);
+
+        if (crackleAudioSource == null)
+            crackleAudioSource = GetComponent<AudioSource>();
     }
 
     public void SetPowered(bool powered)
@@ -64,6 +69,26 @@ public class ElectricFence : MonoBehaviour
             else
             {
                 sparkParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+        }
+
+        if (crackleAudioSource != null && Application.isPlaying)
+        {
+            AudioClip clip = crackleClip != null
+                ? crackleClip
+                : (GameAudioLibrary.Instance != null ? GameAudioLibrary.Instance.fenceCrackleLoopClip : null);
+
+            if (powered && clip != null)
+            {
+                if (crackleAudioSource.clip != clip)
+                    crackleAudioSource.clip = clip;
+                crackleAudioSource.loop = true;
+                if (!crackleAudioSource.isPlaying)
+                    crackleAudioSource.Play();
+            }
+            else if (!powered && crackleAudioSource.isPlaying)
+            {
+                crackleAudioSource.Stop();
             }
         }
 

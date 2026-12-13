@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6385c820d976ddf42afa8022b8ac63f1, type: 3}
+  m_Name: GameBalanceConfig
+  m_EditorClassIdentifier: 
+  baseSinglePlayerDebt: 1000
+  debtPerAdditionalPlayer: 500
+  reviveCost: 150
+  medkitPrice: 60
+  fuelCanisterPrice: 80
+  flarePrice: 70
+  huntingWeaponPrice: 150
+  defibrillatorPrice: 200
+  naturalResourceMaxStack: 20
+  forestMushroomValue: 20
+  berryClusterValue: 25
+  swampMushroomValue: 50
+  generatorMaxFuel: 100
+  generatorStartingFuel: 35
+  canisterFuelAmount: 50
+  generatorFuelConsumptionPerSecond: 0.25
+  generatorLowFuelWarningSeconds: 25
+  playerMaxHearts: 2
+  maxStamina: 100
+  sprintStaminaDrainPerSecond: 22
+  staminaRegenPerSecond: 16
+  staminaRegenDelay: 0.75
+  exhaustedLockDuration: 1.6
+  swampSlowMultiplier: 0.5
+  werewolfBaseHealth: 100
+  werewolfHealthPerExtraPlayer: 40
+  werewolfAlertDuration: 0.75
+  werewolfSearchDuration: 4.5
+  werewolfRetreatMinDistance: 25
+  werewolfRetreatMaxDistance: 35

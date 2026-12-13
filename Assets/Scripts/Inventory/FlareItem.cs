@@ -75,12 +75,60 @@ public class FlareItem : LootItem
         audioSource.spatialBlend = 1f;
         audioSource.minDistance = 4f;
         audioSource.maxDistance = 32f;
-        audioSource.PlayOneShot(CreateFlareIgniteClip(), 0.75f);
+        AudioClip hiss = GameAudioLibrary.Instance != null && GameAudioLibrary.Instance.flareHissClip != null
+            ? GameAudioLibrary.Instance.flareHissClip
+            : CreateFlareIgniteClip();
+        audioSource.PlayOneShot(hiss, 0.8f);
+
+        SpawnFlareSparkParticles();
 
         NoiseSystem.EmitNoise(origin, flareNoiseRadius, "SignalFlare");
         Debug.Log($"[FlareItem] Запущено сигнальний фаєр! Радіус осліплення: {blindRadius:F0} м.", this);
 
         TryBlindWerewolf();
+    }
+
+    private void SpawnFlareSparkParticles()
+    {
+        GameObject psObj = new GameObject("FlareSparksVFX");
+        psObj.transform.SetParent(transform, false);
+        psObj.transform.localPosition = Vector3.up * 0.14f;
+
+        ParticleSystem ps = psObj.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true;
+        main.duration = burnDuration;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.6f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.14f);
+        main.startColor = new ParticleSystem.MinMaxGradient(
+            new Color(1.0f, 0.25f, 0.18f, 1f),
+            new Color(1.0f, 0.78f, 0.35f, 1f));
+        main.gravityModifier = 0.55f;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 90;
+
+        var emission = ps.emission;
+        emission.rateOverTime = 42f;
+
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 32f;
+        shape.radius = 0.04f;
+
+        ParticleSystemRenderer rend = psObj.GetComponent<ParticleSystemRenderer>();
+        if (rend != null)
+        {
+            Shader s = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
+            if (s != null)
+            {
+                Material m = new Material(s);
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1f, 0.45f, 0.3f, 1f));
+                rend.sharedMaterial = m;
+            }
+        }
+
+        ps.Play();
     }
 
     private void Update()

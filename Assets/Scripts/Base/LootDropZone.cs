@@ -66,6 +66,8 @@ public class LootDropZone : MonoBehaviour, IInteractable
             }
 
             gm.AddMoney(earned);
+            if (GameAudioLibrary.Instance != null)
+                GameAudioLibrary.Play2D(GameAudioLibrary.Instance.sellCoinsClip, 0.72f, 0.05f);
             Debug.Log($"[LootDropZone] Продано {soldCount} од. луту за ${earned}. Баланс: ${gm.CurrentMoney} / ${gm.TargetDebt}.", this);
         }
         else
@@ -78,6 +80,8 @@ public class LootDropZone : MonoBehaviour, IInteractable
             }
 
             gm.AddMoney(earned);
+            if (GameAudioLibrary.Instance != null)
+                GameAudioLibrary.Play2D(GameAudioLibrary.Instance.sellCoinsClip, 0.72f, 0.05f);
             string qtyText = soldCount > 1 ? $" x{soldCount}" : "";
             Debug.Log($"[LootDropZone] Продано '{soldName}{qtyText}' за ${earned}. Баланс: ${gm.CurrentMoney} / ${gm.TargetDebt}.", this);
         }

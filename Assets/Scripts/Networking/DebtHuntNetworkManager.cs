@@ -76,6 +76,8 @@ public class DebtHuntNetworkManager : NetworkManager
         int count = Mathf.Max(1, numPlayers);
         if (GameManager.Instance != null)
             GameManager.Instance.UpdateDebtForPlayerCount(count);
+        if (WerewolfAI.ActiveInstance != null)
+            WerewolfAI.ActiveInstance.UpdateHealthForPlayerCount(count);
 
         Debug.Log($"[DebtHuntNetworkManager] Гравець підключився (connId={conn.connectionId}). Усього гравців: {count}/{maxConnections}.", this);
         OnSessionUpdated?.Invoke();
@@ -88,6 +90,8 @@ public class DebtHuntNetworkManager : NetworkManager
         int count = Mathf.Max(1, numPlayers);
         if (GameManager.Instance != null)
             GameManager.Instance.UpdateDebtForPlayerCount(count);
+        if (WerewolfAI.ActiveInstance != null)
+            WerewolfAI.ActiveInstance.UpdateHealthForPlayerCount(count);
 
         Debug.Log($"[DebtHuntNetworkManager] Гравець відключився (connId={conn.connectionId}). Залишилось: {count}/{maxConnections}.", this);
         OnSessionUpdated?.Invoke();

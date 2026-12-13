@@ -4,7 +4,7 @@ using UnityEngine;
 public class FuelCanister : NetworkBehaviour, IInteractable
 {
     [Header("Fuel")]
-    [SerializeField] private float fuelAmount = 40f;
+    [SerializeField] private float fuelAmount = 50f;
     [SerializeField] private string canisterName = "каністру з паливом";
 
     [SyncVar(hook = nameof(OnSyncedCarriedChanged))]
@@ -17,7 +17,7 @@ public class FuelCanister : NetworkBehaviour, IInteractable
 
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
 
-    public float FuelAmount => fuelAmount;
+    public float FuelAmount => GameBalanceConfig.Active != null ? GameBalanceConfig.Active.canisterFuelAmount : fuelAmount;
     public bool IsCarried => IsNetworkActive ? syncedIsCarried : localIsCarried;
 
     private void Awake()
@@ -40,7 +40,7 @@ public class FuelCanister : NetworkBehaviour, IInteractable
         if (localCarrier != null && localCarrier.HasCanister)
             return "Руки зайняті (вже тримаєте каністру)";
 
-        return $"[E] Підібрати {canisterName} (+{Mathf.RoundToInt(fuelAmount)} палива)";
+        return $"[E] Підібрати {canisterName} (+{Mathf.RoundToInt(FuelAmount)} палива)";
     }
 
     public void Interact(GameObject interactor)
@@ -67,7 +67,17 @@ public class FuelCanister : NetworkBehaviour, IInteractable
         SetPhysicsEnabled(false);
 
         if (IsNetworkActive)
-            CmdSetCarriedState(true, Vector3.zero, Quaternion.identity);
+        {
+            if (isServer)
+            {
+                syncedIsCarried = true;
+                RpcSyncCanisterState(true, Vector3.zero, Quaternion.identity);
+            }
+            else
+            {
+                CmdSetCarriedState(true, Vector3.zero, Quaternion.identity);
+            }
+        }
 
         if (hideInSlot || holdPoint == null)
         {
@@ -93,7 +103,17 @@ public class FuelCanister : NetworkBehaviour, IInteractable
         SetPhysicsEnabled(true);
 
         if (IsNetworkActive)
-            CmdSetCarriedState(false, worldPosition, worldRotation);
+        {
+            if (isServer)
+            {
+                syncedIsCarried = false;
+                RpcSyncCanisterState(false, worldPosition, worldRotation);
+            }
+            else
+            {
+                CmdSetCarriedState(false, worldPosition, worldRotation);
+            }
+        }
     }
 
     public void OnConsumed()
@@ -102,7 +122,17 @@ public class FuelCanister : NetworkBehaviour, IInteractable
 
         if (IsNetworkActive)
         {
-            CmdConsumeCanister();
+            if (isServer)
+            {
+                if (NetworkServer.active)
+                    NetworkServer.Destroy(gameObject);
+                else
+                    Destroy(gameObject);
+            }
+            else
+            {
+                CmdConsumeCanister();
+            }
             return;
         }
 

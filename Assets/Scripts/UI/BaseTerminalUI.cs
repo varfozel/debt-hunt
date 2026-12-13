@@ -63,6 +63,7 @@ public class BaseTerminalUI : MonoBehaviour
     private void Start()
     {
         ResolveReferences();
+        SyncPricesFromBalanceConfig();
 
         if (closeButton != null) closeButton.onClick.AddListener(() => Close(relockCursor: true));
         if (payDebtButton != null) payDebtButton.onClick.AddListener(OnPayDebtClicked);
@@ -105,6 +106,7 @@ public class BaseTerminalUI : MonoBehaviour
             return;
 
         ResolveReferences();
+        SyncPricesFromBalanceConfig();
         activeInteractor = interactor;
 
         if (interactor != null)
@@ -174,6 +176,7 @@ public class BaseTerminalUI : MonoBehaviour
     private void OnPayDebtClicked()
     {
         ResolveReferences();
+        SyncPricesFromBalanceConfig();
         if (gameManager == null)
             return;
 
@@ -202,6 +205,7 @@ public class BaseTerminalUI : MonoBehaviour
     private void OnPayReviveClicked()
     {
         ResolveReferences();
+        SyncPricesFromBalanceConfig();
         if (gameManager == null)
             return;
 
@@ -223,6 +227,7 @@ public class BaseTerminalUI : MonoBehaviour
     private void TryBuyInventoryItem(int shopIndex, LootItem prefab, int price, string displayName)
     {
         ResolveReferences();
+        SyncPricesFromBalanceConfig();
         if (gameManager == null)
             return;
 
@@ -279,6 +284,7 @@ public class BaseTerminalUI : MonoBehaviour
     private void TryBuyFuelCanister()
     {
         ResolveReferences();
+        SyncPricesFromBalanceConfig();
         if (gameManager == null)
             return;
 
@@ -354,6 +360,7 @@ public class BaseTerminalUI : MonoBehaviour
     private void RefreshUI()
     {
         ResolveReferences();
+        SyncPricesFromBalanceConfig();
         if (gameManager == null)
             return;
 
@@ -409,6 +416,19 @@ public class BaseTerminalUI : MonoBehaviour
 
         feedbackText.text = message;
         feedbackText.color = color;
+    }
+
+    private void SyncPricesFromBalanceConfig()
+    {
+        GameBalanceConfig cfg = gameManager != null ? gameManager.BalanceConfig : GameBalanceConfig.Active;
+        if (cfg == null)
+            return;
+
+        medkitPrice = cfg.medkitPrice;
+        fuelCanisterPrice = cfg.fuelCanisterPrice;
+        defibrillatorPrice = cfg.defibrillatorPrice;
+        flarePrice = cfg.flarePrice;
+        huntingWeaponPrice = cfg.huntingWeaponPrice;
     }
 
     private void ResolveReferences()

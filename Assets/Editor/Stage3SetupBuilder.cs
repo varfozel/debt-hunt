@@ -167,8 +167,9 @@ public static class Stage3SetupBuilder
         EnsureFolderExists("Assets/Materials");
         EnsureFolderExists(MaterialsFolder);
 
-        Material whiteMat = GetOrCreateMaterial("Mat_MedkitWhite", new Color(0.92f, 0.94f, 0.95f));
-        Material redCrossMat = GetOrCreateMaterial("Mat_MedkitCrossRed", new Color(0.88f, 0.14f, 0.16f), new Color(0.35f, 0.04f, 0.04f));
+        Material whiteMat = GetOrCreateMaterial("Mat_MedkitWhite", new Color(0.82f, 0.84f, 0.83f));
+        StylizedTextureUtility.ApplyStylizedPBR(whiteMat, StylizedTextureUtility.StylizedSurfaceType.RustyMetal, new Vector2(1f, 1f), bumpScale: 0.35f, smoothness: 0.36f, metallic: 0.18f);
+        Material redCrossMat = GetOrCreateMaterial("Mat_MedkitCrossRed", new Color(0.78f, 0.14f, 0.15f), new Color(0.28f, 0.04f, 0.04f));
 
         // Root holds BoxCollider + MedkitItem; all mesh geometry lives inside child Visual
         GameObject root = new GameObject("Medkit");
@@ -180,7 +181,11 @@ public static class Stage3SetupBuilder
         visual.transform.SetParent(root.transform, false);
         if (importedModel != null)
         {
-            AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+            GameObject inst = AssetLibraryUtility.InstantiateNormalizedVisual(importedModel, visual.transform, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+            AssetLibraryUtility.ApplyGroupMaterials(inst, whiteMat, new Dictionary<string, Material>
+            {
+                { "cross", redCrossMat }
+            });
         }
         else
         {
@@ -206,28 +211,39 @@ public static class Stage3SetupBuilder
 
     private static DeathBackpack EnsureDeathBackpackPrefab()
     {
-        DeathBackpack existing = AssetDatabase.LoadAssetAtPath<DeathBackpack>(DeathBackpackPrefabPath);
-        if (existing != null && existing.transform.Find("Visual") != null)
-            return existing;
-
+        GameObject backpackModel = AssetLibraryUtility.FindBestModelAsset(AssetLibraryUtility.AssetCategory.DeathBackpack);
         EnsureFolderExists(PrefabsFolder);
         EnsureFolderExists("Assets/Materials");
         EnsureFolderExists(MaterialsFolder);
 
-        Material bagMat = GetOrCreateMaterial("Mat_DeathBackpack", new Color(0.24f, 0.28f, 0.20f));
-        Material strapMat = GetOrCreateMaterial("Mat_DeathBackpackStrap", new Color(0.85f, 0.52f, 0.14f), new Color(0.25f, 0.14f, 0.02f));
+        Material bagMat = GetOrCreateMaterial("Mat_DeathBackpack", new Color(0.24f, 0.27f, 0.22f));
+        StylizedTextureUtility.ApplyStylizedPBR(bagMat, StylizedTextureUtility.StylizedSurfaceType.WoodPlanks, new Vector2(2f, 2f), bumpScale: 0.45f, smoothness: 0.16f);
+        Material strapMat = GetOrCreateMaterial("Mat_DeathBackpackStrap", new Color(0.48f, 0.30f, 0.16f));
+        StylizedTextureUtility.ApplyStylizedPBR(strapMat, StylizedTextureUtility.StylizedSurfaceType.RustyMetal, new Vector2(1.5f, 1.5f), bumpScale: 0.5f, smoothness: 0.28f);
 
         // Root holds BoxCollider + DeathBackpack; all mesh geometry lives inside child Visual
         GameObject root = new GameObject("DeathBackpack");
         BoxCollider box = root.AddComponent<BoxCollider>();
         box.center = Vector3.zero;
-        box.size = new Vector3(0.55f, 0.45f, 0.34f);
+        box.size = new Vector3(0.55f, 0.48f, 0.36f);
 
         GameObject visual = new GameObject("Visual");
         visual.transform.SetParent(root.transform, false);
-        CreateDecorativeChild(visual.transform, "Body", Vector3.zero, new Vector3(0.55f, 0.45f, 0.34f), bagMat);
-        CreateDecorativeChild(visual.transform, "Pocket", new Vector3(0f, -0.045f, 0.175f), new Vector3(0.37f, 0.21f, 0.06f), strapMat);
-        CreateDecorativeChild(visual.transform, "TopFlap", new Vector3(0f, 0.20f, 0.03f), new Vector3(0.52f, 0.08f, 0.32f), strapMat);
+        if (backpackModel != null)
+        {
+            GameObject inst = AssetLibraryUtility.InstantiateNormalizedVisual(backpackModel, visual.transform, "Model", box.size, box.center, alignBottomToTargetY: false, stripInternalColliders: true);
+            AssetLibraryUtility.ApplyGroupMaterials(inst, bagMat, new Dictionary<string, Material>
+            {
+                { "canvas", bagMat },
+                { "strap", strapMat }
+            });
+        }
+        else
+        {
+            CreateDecorativeChild(visual.transform, "Body", Vector3.zero, new Vector3(0.55f, 0.45f, 0.34f), bagMat);
+            CreateDecorativeChild(visual.transform, "Pocket", new Vector3(0f, -0.045f, 0.175f), new Vector3(0.37f, 0.21f, 0.06f), strapMat);
+            CreateDecorativeChild(visual.transform, "TopFlap", new Vector3(0f, 0.20f, 0.03f), new Vector3(0.52f, 0.08f, 0.32f), strapMat);
+        }
 
         root.AddComponent<DeathBackpack>();
 
@@ -298,14 +314,14 @@ public static class Stage3SetupBuilder
         if (existing != null)
             Undo.DestroyObjectImmediate(existing.gameObject);
 
-        GameObject panel = CreatePanel(SurvivalPanelName, hudTransform, new Color(0.06f, 0.08f, 0.11f, 0.78f));
+        GameObject panel = CreatePanel(SurvivalPanelName, hudTransform, new Color(0.05f, 0.07f, 0.10f, 0.82f));
         Undo.RegisterCreatedObjectUndo(panel, "Create Survival HUD Panel");
         RectTransform panelRect = panel.GetComponent<RectTransform>();
         panelRect.anchorMin = new Vector2(0f, 0f);
         panelRect.anchorMax = new Vector2(0f, 0f);
         panelRect.pivot = new Vector2(0f, 0f);
         panelRect.anchoredPosition = new Vector2(24f, 24f);
-        panelRect.sizeDelta = new Vector2(310f, 134f);
+        panelRect.sizeDelta = new Vector2(316f, 174f);
 
         // Row 1: 2 Heart Icons + Health Status Text
         Image[] heartIcons = new Image[2];
@@ -332,23 +348,49 @@ public static class Stage3SetupBuilder
         htRect.anchoredPosition = new Vector2(84f, -14f);
         htRect.sizeDelta = new Vector2(-96f, 26f);
 
-        // Row 2: Flashlight Status ([F])
-        TextMeshProUGUI flashlightText = CreateText("FlashlightStatusText", panel.transform, font, "[F] Ліхтарик: ВИМК", 16, FontStyles.Bold, TextAlignmentOptions.Left);
+        // Row 2: Stamina Bar
+        TextMeshProUGUI staminaText = CreateText("StaminaText", panel.transform, font, "Витривалість: 100%", 14, FontStyles.Normal, TextAlignmentOptions.Left);
+        RectTransform stTextRect = staminaText.GetComponent<RectTransform>();
+        stTextRect.anchorMin = new Vector2(0f, 1f);
+        stTextRect.anchorMax = new Vector2(1f, 1f);
+        stTextRect.pivot = new Vector2(0f, 1f);
+        stTextRect.anchoredPosition = new Vector2(14f, -44f);
+        stTextRect.sizeDelta = new Vector2(-28f, 20f);
+
+        GameObject stamBg = CreatePanel("StaminaBar_BG", panel.transform, new Color(0.16f, 0.18f, 0.22f, 0.9f));
+        RectTransform stamBgRect = stamBg.GetComponent<RectTransform>();
+        stamBgRect.anchorMin = new Vector2(0f, 1f);
+        stamBgRect.anchorMax = new Vector2(1f, 1f);
+        stamBgRect.pivot = new Vector2(0.5f, 1f);
+        stamBgRect.anchoredPosition = new Vector2(0f, -66f);
+        stamBgRect.sizeDelta = new Vector2(-28f, 10f);
+
+        GameObject stamFillObj = CreatePanel("StaminaBar_Fill", stamBg.transform, new Color(0.32f, 0.84f, 0.92f, 1f));
+        StretchFull(stamFillObj.GetComponent<RectTransform>());
+        Image staminaBarFill = stamFillObj.GetComponent<Image>();
+        staminaBarFill.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        staminaBarFill.type = Image.Type.Filled;
+        staminaBarFill.fillMethod = Image.FillMethod.Horizontal;
+        staminaBarFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        staminaBarFill.fillAmount = 1f;
+
+        // Row 3: Flashlight Status ([F])
+        TextMeshProUGUI flashlightText = CreateText("FlashlightStatusText", panel.transform, font, "[F] Ліхтарик: ВИМК", 15, FontStyles.Bold, TextAlignmentOptions.Left);
         RectTransform ftRect = flashlightText.GetComponent<RectTransform>();
         ftRect.anchorMin = new Vector2(0f, 1f);
         ftRect.anchorMax = new Vector2(1f, 1f);
         ftRect.pivot = new Vector2(0f, 1f);
-        ftRect.anchoredPosition = new Vector2(14f, -48f);
-        ftRect.sizeDelta = new Vector2(-28f, 24f);
+        ftRect.anchoredPosition = new Vector2(14f, -86f);
+        ftRect.sizeDelta = new Vector2(-28f, 22f);
 
-        // Row 3: Noise / Stealth label + fill bar
-        TextMeshProUGUI noiseText = CreateText("NoiseStatusText", panel.transform, font, "Скритність: ТИХО (0 м)", 15, FontStyles.Normal, TextAlignmentOptions.Left);
+        // Row 4: Noise / Stealth label + fill bar
+        TextMeshProUGUI noiseText = CreateText("NoiseStatusText", panel.transform, font, "Скритність: ТИХО (0 м)", 14, FontStyles.Normal, TextAlignmentOptions.Left);
         RectTransform ntRect = noiseText.GetComponent<RectTransform>();
         ntRect.anchorMin = new Vector2(0f, 1f);
         ntRect.anchorMax = new Vector2(1f, 1f);
         ntRect.pivot = new Vector2(0f, 1f);
-        ntRect.anchoredPosition = new Vector2(14f, -78f);
-        ntRect.sizeDelta = new Vector2(-28f, 22f);
+        ntRect.anchoredPosition = new Vector2(14f, -114f);
+        ntRect.sizeDelta = new Vector2(-28f, 20f);
 
         GameObject barBg = CreatePanel("NoiseBar_BG", panel.transform, new Color(0.16f, 0.18f, 0.22f, 0.9f));
         RectTransform bgRect = barBg.GetComponent<RectTransform>();
@@ -382,6 +424,8 @@ public static class Stage3SetupBuilder
             heartsProp.GetArrayElementAtIndex(i).objectReferenceValue = heartIcons[i];
 
         hudSo.FindProperty("healthStatusText").objectReferenceValue = healthText;
+        hudSo.FindProperty("staminaText").objectReferenceValue = staminaText;
+        hudSo.FindProperty("staminaBarFill").objectReferenceValue = staminaBarFill;
         hudSo.FindProperty("flashlightText").objectReferenceValue = flashlightText;
         hudSo.FindProperty("noiseStatusText").objectReferenceValue = noiseText;
         hudSo.FindProperty("noiseBarFill").objectReferenceValue = noiseBarFill;
