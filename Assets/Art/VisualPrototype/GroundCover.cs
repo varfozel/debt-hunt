@@ -20,6 +20,9 @@ namespace DebtHunt.Art
         public Terrain terrain;
         public Material material;
         public Patch[] patches;
+#if UNITY_EDITOR
+        [HideInInspector] public Transform[] generated;
+#endif
 
         sealed class Cell
         {
@@ -50,7 +53,7 @@ namespace DebtHunt.Art
                     if (!groups.TryGetValue(key, out var list)) groups[key] = list = new();
                     var pos = new Vector3(p.x,0,p.y);
                     pos.y = terrain.SampleHeight(pos) + terrain.transform.position.y;
-                    var normal = terrain.terrainData.GetInterpolatedNormal(.5f+p.x*.01f,.5f+p.y*.01f);
+                    var normal = terrain.terrainData.GetInterpolatedNormal(.5f+p.x/terrain.terrainData.size.x,.5f+p.y/terrain.terrainData.size.z);
                     var rot = Quaternion.FromToRotation(Vector3.up,normal)*Quaternion.Euler(0,p.z,0);
                     list.Add(Matrix4x4.TRS(pos,rot,Vector3.one*p.w));
                 }
@@ -80,7 +83,11 @@ namespace DebtHunt.Art
                 if (cell.bounds.SqrDistance(cam.transform.position)>cell.rangeSquared ||
                     !GeometryUtility.TestPlanesAABB(planes,cell.bounds)) continue;
                 rp.worldBounds=cell.bounds;
-                Graphics.RenderMeshInstanced(rp,cell.mesh,0,cell.instances);
+                if (material.enableInstancing && SystemInfo.supportsInstancing)
+                    Graphics.RenderMeshInstanced(rp,cell.mesh,0,cell.instances);
+                else
+                    foreach (var matrix in cell.instances)
+                        Graphics.RenderMesh(rp,cell.mesh,0,matrix);
             }
         }
     }

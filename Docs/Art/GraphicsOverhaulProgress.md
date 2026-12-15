@@ -87,3 +87,13 @@ Open only the saved `Assets/Scenes/SceneForCodex.unity` in Edit Mode. The assets
 - `DebtHunt/Art/Rebuild SceneForCodex forest` uses seed 8651, replaces the generated subtree and terrain layers, updates local assets, adjusts the visual dressing and lighting, then saves the scene. Preserve any hand edits to generated content before rebuilding.
 
 Await art direction approval before moving any assets into gameplay scenes.
+
+## 2026-12-15 — Playable prototype
+
+Use **Debt Hunt → Scene Builders → Build Visual Prototype**, then press Play. [Setup and controls](PlayableVisualPrototype.md) · [Player camera](Captures/playable-0.jpg)
+
+The saved demo uses the existing PlayerNetworked prefab in offline mode. The local session activates the player in Start after Mirror prepares scene identities. The generated environment includes cabin floor, porch, rock, log and prop collisions. The review camera and listener switch off when the player is enabled.
+
+Repeated builds and restoration after a 120 m preset produced the same placement hash with 435 trees, 168 background trees and 24,094 ground placements. The saved default uses seed 8651. A manual child inside the generated group blocked replacement as intended.
+
+In Play Mode the character grounded, the cursor locked and a CharacterController movement probe entered the cabin and stopped against a wall and a trunk. The stationary Game view at 1366 × 583 averaged 118.2 FPS over 300 samples, with CPU frame time 8.45 ms and GPU frame time 3.55 ms. Keyboard, mouse and visual review remain with the user. Additional isolated testing was stopped on request.

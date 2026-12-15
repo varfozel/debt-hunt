@@ -122,11 +122,11 @@ namespace DebtHunt.Art
         {
             var rockRoot=Node("Outcrops",root).transform;
             var rand=random;
-            random=new System.Random(783);
+            random=new System.Random(settings.generationSeed ^ 8651 ^ 783);
             var anchors=new[]{new Vector2(-7.85f,-32),new Vector2(3.8f,-27),new Vector2(-8,-16),
                 new Vector2(1.3f,-10),new Vector2(18,5),new Vector2(10,15),new Vector2(-13,-21),new Vector2(-19,-12)};
             foreach(var a in anchors)
-            for(int i=0;i<5;i++)
+            for(int i=0;i<RoundToInt(5*settings.rockDensity);i++)
             {
                 float x=a.x+R(-1.32f,1.32f), z=a.y+R(-1.2f,1.2f);
                 if(Edge(x,z)<.46f)continue;
@@ -136,7 +136,7 @@ namespace DebtHunt.Art
                 rock.transform.SetPositionAndRotation(Ground(x,z,-.18f*scale),Quaternion.Euler(R(-12,12),R(0,360),R(-15,15)));
                 rock.transform.localScale=new Vector3(scale,scale*R(.74f,1.23f),scale);
             }
-            var hut=GameObject.Find("Abandoned_Ranger_Cabin").transform;
+            var hut=root.parent.Find("Props/Abandoned_Ranger_Cabin");
             var trim=Node("Joinery",root).transform;
             trim.SetPositionAndRotation(hut.position,hut.rotation);
             trim.localScale=hut.localScale;
@@ -186,7 +186,7 @@ namespace DebtHunt.Art
             porch.color=new Color(1,.63f,.31f);
             porch.intensity=3.3f;
             var border=Node("Outer forest",root).transform;
-            for(int i=0;i<168;i++)
+            for(int i=0;i<RoundToInt(168*settings.backgroundForestDensity);i++)
             {
                 float angle=i*2.4f;
                 var p=DirAt(angle);
@@ -208,7 +208,7 @@ namespace DebtHunt.Art
             var cover=Node("Field layer",root).AddComponent<GroundCover>();
             cover.terrain=Terrain.activeTerrain;
             cover.material=Asset("Meadow.mat",()=>new Material(Shader.Find("DebtHunt/Forest litter")));
-            cover.material.enableInstancing=true;
+            cover.material.enableInstancing=settings.enableGPUInstancing;
             cover.material.SetTexture("_LitterMap",Map("ForestFloor","Albedo"));
             cover.patches=new GroundCover.Patch[8];
             for(int k=0;k<8;k++)
@@ -216,7 +216,8 @@ namespace DebtHunt.Art
                 var mesh=CoverMesh(k);
                 var items=new List<Vector4>();
                 int total=new[]{12300,12900,3600,1350,720,4600,380,5100}[k];
-                for(int i=0;i<total;i++)
+                float density=k<3?settings.grassDensity:k==5?settings.rockDensity:settings.undergrowthDensity;
+                for(int i=0;i<RoundToInt(total*Max(1,density));i++)
                 {
                     float x=R(-48,48),z=R(-48,48);
                     if(i%3==0)x=Road(z)+R(-6,6);
@@ -232,7 +233,8 @@ namespace DebtHunt.Art
                     if(k<3)scale*=Lerp(.43f,1.31f,n)*Lerp(.3f,1,Ease(-.15f,.86f,edge));
                     if(k==3||k==4)scale*=.82f;
                     if(k==5)scale*=edge<0?.46f:1.35f;
-                    items.Add(new Vector4(x,z,R(0,360),scale));
+                    float yaw=R(0,360);
+                    if(Keep(i,density))items.Add(new Vector4(x*Scale,z*Scale,yaw,scale));
                 }
                 cover.patches[k]=new GroundCover.Patch{mesh=mesh,placements=items.ToArray(),distance=k<5?28:13};
             }

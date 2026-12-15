@@ -17,6 +17,9 @@ namespace DebtHunt.Art
         const string Root = "Assets/Art/VisualPrototype/";
         const string Dir = Root + "Canopy/";
         static System.Random random;
+        static VisualPrototypeSettings settings;
+        static float Scale => data.size.x / 100f;
+        static bool Keep(int index,float density) => density>=1 || Mathf.Repeat(index*.618034f+.31f,1)<density;
         static float R(float a=0, float b=1) => a+(float)random.NextDouble()*(b-a);
         static float N(float x,float z) => PerlinNoise(x+103.51f,z+63.12f);
         static float Ease(float a,float b,float x) => SmoothStep(0,1,InverseLerp(a,b,x));
@@ -59,7 +62,7 @@ namespace DebtHunt.Art
             var mat=Asset(name+".mat",()=>new Material(Shader.Find("Universal Render Pipeline/Lit")));
             mat.SetColor("_BaseColor",tint);
             mat.SetFloat("_Smoothness",.17f);
-            mat.enableInstancing=true;
+            mat.enableInstancing=settings.enableGPUInstancing;
             if(texture!=null)
             {
                 mat.SetTexture("_BaseMap",Map(texture,"Albedo"));
@@ -73,13 +76,13 @@ namespace DebtHunt.Art
         }
         static TerrainData data;
         static float Y(float x,float z)=>data.GetInterpolatedHeight(x*.01f+.5f,z*.01f+.5f);
-        static Vector3 Ground(float x,float z,float lift=0)=>new Vector3(x,Y(x,z)+lift,z);
+        static Vector3 Ground(float x,float z,float lift=0)=>new Vector3(x*Scale,Y(x,z)+lift,z*Scale);
         static void Landscape(Terrain terrain)
         {
             data=terrain.terrainData;
             data.heightmapResolution=513;
             data.alphamapResolution=512;
-            data.size=new Vector3(100,24,100);
+            data.size=new Vector3(settings.terrainSize,24,settings.terrainSize);
             var height=new float[513,513];
             var paint=new float[512,512,4];
             var layers=new TerrainLayer[4];
@@ -124,7 +127,8 @@ namespace DebtHunt.Art
             EditorUtility.SetDirty(data);
             terrain.materialTemplate=Asset("ForestTerrain.mat",()=>new Material(Shader.Find("Universal Render Pipeline/Terrain/Lit")));
             terrain.heightmapPixelError=2;
-            terrain.basemapDistance=120;
+            terrain.basemapDistance=Max(120,settings.terrainSize);
+            terrain.drawInstanced=settings.enableGPUInstancing;
             terrain.drawHeightmap=true;
             terrain.Flush();
         }
@@ -169,6 +173,7 @@ namespace DebtHunt.Art
                 foliage.SetFloat("_Smoothness",.04f);
                 foliage.SetTexture("_EmissionMap",Load<Texture2D>(path));
                 foliage.SetColor("_EmissionColor",new Color(.023f,.028f,.026f));
+                foliage.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;
                 foliage.EnableKeyword("_EMISSION");
                 foliage.SetFloat("_SpecularHighlights",0);
                 foliage.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
@@ -201,16 +206,30 @@ namespace DebtHunt.Art
             var places=new List<Vector2>();
             void Tree(float x,float z,float scale,int id)
             {
+                bool keep=Keep(places.Count,settings.treeDensity);
+                places.Add(new Vector2(x,z));
+                if (!keep) return;
                 var tree=(GameObject)PrefabUtility.InstantiatePrefab(library[id],root);
                 tree.transform.position=Ground(x,z,-.09f);
                 tree.transform.rotation=Quaternion.Euler(R(-3,3),R(0,360),R(-3,3));
                 tree.transform.localScale=Vector3.one*scale;
-                places.Add(new Vector2(x,z));
+                if(!settings.enableLOD)
+                {
+                    var group=tree.GetComponent<LODGroup>();
+                    group.enabled=false;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(group);
+                    for(int k=1;k<3;k++)
+                    {
+                        var tier=tree.transform.GetChild(k).gameObject;
+                        tier.SetActive(false);
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(tier);
+                    }
+                }
             }
             Tree(-8.3f,-33,1.26f,6);
             Tree(4.1f,-30,1.18f,9);
             Tree(-9.2f,-28,.6f,3);
-            for(int i=0;i<165;i++)
+            for(int i=0;i<RoundToInt(165*Max(1,settings.treeDensity));i++)
             {
                 float cx=R(-50,50),cz=R(-50,50);
                 for(int j=0;j<7;j++)
@@ -234,23 +253,31 @@ namespace DebtHunt.Art
             var wood=Lit("Timber",new Color(.85f,.77f,.63f),"WoodPlanks");
             var iron=Lit("Oxide",new Color(.67f,.61f,.51f),"RustyMetal");
             var amber=Lit("Honey",new Color(1,.58f,.18f));
+            amber.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;
             amber.EnableKeyword("_EMISSION");
             amber.SetColor("_EmissionColor",new Color(3.7f,1.23f,.22f));
+            var template=Load<GameObject>(VisualPrototypeBuilder.Foundation).transform;
             foreach(Transform t in world.Find("Vegetation"))
             {
-                var p=t.position;
-                t.gameObject.SetActive(!t.name.StartsWith("Tree") && Edge(p.x,p.z)>.45f && Hut(p.x,p.z)>6);
+                var source=template.Find("Vegetation/"+t.name);
+                if (!source) continue;
+                var p=source.localPosition;
+                t.gameObject.SetActive(Keep(t.GetSiblingIndex(),settings.undergrowthDensity) && !t.name.StartsWith("Tree") && Edge(p.x,p.z)>.45f && Hut(p.x,p.z)>6);
                 t.position=Ground(p.x,p.z,-.06f);
             }
             foreach(Transform t in world.Find("Environment"))
             {
-                var p=t.position;
+                var source=template.Find("Environment/"+t.name);
+                if (!source) continue;
+                var p=source.localPosition;
                 t.position=Ground(p.x,p.z,-.16f);
-                t.gameObject.SetActive(Edge(p.x,p.z)>1);
+                t.gameObject.SetActive(Keep(t.GetSiblingIndex(),settings.rockDensity) && Edge(p.x,p.z)>1);
             }
             foreach(Transform t in world.Find("Props"))
             {
-                var p=t.position;
+                var source=template.Find("Props/"+t.name);
+                if (!source) continue;
+                var p=source.localPosition;
                 t.position=Ground(p.x,p.z);
                 if(t.name=="Abandoned_Ranger_Cabin")
                 {
@@ -281,7 +308,7 @@ namespace DebtHunt.Art
             var sun=world.Find("Lighting/Warm_Sun").GetComponent<Light>();
             sun.transform.rotation=Quaternion.Euler(32,135,0);
             sun.color=new Color(1,.83f,.6f);
-            sun.intensity=2.32f;
+            sun.intensity=settings.lightingProfile switch { SkyPreset.Dusk=>1.08f, SkyPreset.Daylight=>3.5f, _=>2.32f };
             sun.shadowStrength=.6f;
             sun.shadowNormalBias=.25f;
             sun.shadowBias=.08f;
@@ -297,7 +324,9 @@ namespace DebtHunt.Art
             RenderSettings.ambientGroundColor=new Color(.24f,.27f,.23f);
             RenderSettings.fogMode=FogMode.ExponentialSquared;
             RenderSettings.fogColor=new Color(.48f,.609f,.639f);
-            RenderSettings.fogDensity=.0165f;
+            RenderSettings.sun=sun;
+            RenderSettings.fog=settings.fogDensity>0;
+            RenderSettings.fogDensity=settings.fogDensity;
             var sky=Asset("Haze.mat",()=>new Material(Shader.Find("DebtHunt/Overcast")));
             sky.shader=Shader.Find("DebtHunt/Overcast");
             RenderSettings.skybox=sky;
@@ -321,39 +350,46 @@ namespace DebtHunt.Art
             Effect<Bloom>().intensity.Override(.14f);
             Effect<Vignette>().intensity.Override(.19f);
             v.sharedProfile=profile;
-            var cam=world.GetComponentInChildren<Camera>();
+            var cam=world.Find("VisualPrototype_ReviewCamera").GetComponent<Camera>();
             cam.GetUniversalAdditionalCameraData().antialiasing=AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             cam.GetUniversalAdditionalCameraData().antialiasingQuality=AntialiasingQuality.High;
             cam.transform.position=Ground(-5,-38,1.64f);
-            cam.transform.LookAt(new Vector3(5,3.85f,9));
+            cam.transform.LookAt(new Vector3(5*Scale,3.85f,9*Scale));
         }
 
         [MenuItem("DebtHunt/Art/Rebuild SceneForCodex forest")]
-        public static void Build()
+        public static void Build() => VisualPrototypeBuilder.Run(BuildStep.RebuildVegetation);
+
+        internal static void Generate(Transform world, Terrain terrain, VisualPrototypeSettings config, BuildStep step)
         {
-            var scene=SceneManager.GetActiveScene();
-            if(scene.path!="Assets/Scenes/SceneForCodex.unity" || scene.isDirty || Application.isPlaying || SceneManager.sceneCount!=1)
-                throw new InvalidOperationException("Open only saved SceneForCodex in Edit Mode");
-            var world=GameObject.Find("VisualPrototype_World").transform;
-            var terrain=GameObject.Find("VisualPrototype_Terrain_100m").GetComponent<Terrain>();
-            if(AssetDatabase.GetAssetPath(terrain.terrainData)!=Root+"VisualPrototypeTerrain.asset")throw new Exception("Unexpected terrain");
-            random=new System.Random(8651);
-            var lib=Library();
-            foreach(var g in scene.GetRootGameObjects())
-                if(g.name=="VisualPrototype_PBRForestFloor"||g.name=="VisualPrototype_PBRTrail")g.SetActive(false);
-            var old=world.Find("Boreal_Generated");
-            if(old)Object.DestroyImmediate(old.gameObject);
-            var root=Node("Boreal_Generated",world).transform;
-            Landscape(terrain);
-            Forest(Node("Conifers",root).transform,lib);
-            Dress(world);
-            LightRig(world);
-            Details(root);
+            settings=config;
+            data=terrain.terrainData;
+            var full=step==BuildStep.BuildFullScene;
+            var resize=!Approximately(data.size.x,settings.terrainSize);
+            if (full || step==BuildStep.RebuildTerrain)
+            {
+                terrain.transform.position=new Vector3(-.5f*settings.terrainSize,0,-.5f*settings.terrainSize);
+                Landscape(terrain);
+            }
+            if (full || step==BuildStep.RebuildVegetation || (step==BuildStep.RebuildTerrain && resize))
+            {
+                random=new System.Random(settings.generationSeed);
+                var lib=Library();
+                var old=world.Find("Boreal_Generated");
+                if(old) Object.DestroyImmediate(old.gameObject);
+                var root=Node("Boreal_Generated",world).transform;
+                Forest(Node("Conifers",root).transform,lib);
+                Dress(world);
+                Details(root);
+                var cover=root.GetComponentInChildren<GroundCover>();
+                cover.generated=root.GetComponentsInChildren<Transform>(true);
+                VisualPrototypeBuilder.Solids(world,terrain,settings);
+            }
+            if (full || step==BuildStep.RebuildLighting || (step==BuildStep.RebuildTerrain && resize))
+                LightRig(world);
             foreach(var id in AssetDatabase.FindAssets("",new[]{Dir.TrimEnd('/')}))
                 AssetDatabase.SaveAssetIfDirty(new GUID(id));
             AssetDatabase.SaveAssetIfDirty(data);
-            EditorSceneManager.MarkSceneDirty(scene);
-            if(!EditorSceneManager.SaveScene(scene))throw new Exception("Save failed");
         }
         static partial void Details(Transform root);
     }
