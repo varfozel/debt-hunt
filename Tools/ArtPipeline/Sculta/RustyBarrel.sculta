@@ -1,0 +1,11 @@
+# Rolled steel drum. Hollow chines and reinforcing hoops share a 32-sided profile.
+units("m")
+def band(z) = revolve([(0.286,0),(0.294,0),(0.30,0.006),(0.30,0.021),(0.294,0.027),(0.286,0.027),(0.286,0)],segs=32) | smooth(angle=34) | mat("Iron",color=(0.32,0.30,0.26),metallic=0.72,roughness=0.51) | unwrap() | move(0,0,z)
+shellBody = revolve([(0.268,0.009),(0.2859,0.014),(0.2859,0.872),(0.27,0.879)],segs=32) | smooth(angle=35) | mat("Oxide",color=(0.71,0.32,0.14),metallic=0.43,roughness=0.77) | unwrap()
+baseRing = band(0)
+lowerHoop = band(0.277)
+upperHoop = band(0.578)
+rim = band(0.863)
+lid = cyl(0.264,0.004,segs=32,z0=0.879) | smooth(angle=30) | mat("Oxide",color=(0.71,0.32,0.14),metallic=0.43,roughness=0.77) | unwrap()
+bung = cyl(0.041,0.012,segs=12,at=(-0.167,-0.018,0.889)) | mat("Iron",color=(0.32,0.30,0.26),metallic=0.72,roughness=0.51) | unwrap()
+plug = cyl(0.028,0.005,segs=6,at=(-0.167,-0.018,0.8975)) | mat("Brass",color=(0.65,0.43,0.19),metallic=0.78,roughness=0.42) | unwrap()
