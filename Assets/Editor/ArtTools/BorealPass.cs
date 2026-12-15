@@ -37,6 +37,8 @@ namespace DebtHunt.Art
             float hills=4.6f*(N(x*.064f,z*.064f)-.34f)+.68f*N(x*.2f,z*.2f);
             float h=baseY+Ease(1.5f,10,Min(d,Spur(x,z)+1))*hills;
             h+=rim*(3+12*N(x*.051f,z*.056f))+Ease(23,44,z)*4;
+            // Break up the skyline outside the last ground-cover samples.
+            h+=Ease(48.65f,50,Max(Abs(x),Abs(z)))*(1.15f+1.35f*N(x*.18f,z*.18f));
             h+=.15f*(N(x*.67f,z*.67f)-.5f)-.087f*Ease(.34f,.04f,Abs(d-.84f));
             return Max(.09f,Lerp(1.32f,h,Ease(5,10,Hut(x,z))));
         }
@@ -150,10 +152,14 @@ namespace DebtHunt.Art
         {
             string path=Dir+"Spray.png";
             var imp=(TextureImporter)AssetImporter.GetAtPath(path);
-            if(!imp.alphaIsTransparency||!imp.mipMapsPreserveCoverage||!Approximately(imp.alphaTestReferenceValue,.46f))
+            if(!imp.alphaIsTransparency || !imp.mipmapEnabled || !imp.mipMapsPreserveCoverage ||
+                !Approximately(imp.alphaTestReferenceValue,.46f) || imp.filterMode!=FilterMode.Trilinear ||
+                !Approximately(imp.mipMapBias,.25f) || imp.anisoLevel!=2 || imp.wrapMode!=TextureWrapMode.Clamp)
             {
                 imp.alphaIsTransparency=true;
                 imp.mipmapEnabled=true;
+                imp.mipMapBias=.25f;
+                imp.anisoLevel=2;
                 imp.mipMapsPreserveCoverage=true;
                 imp.alphaTestReferenceValue=.46f;
                 imp.filterMode=FilterMode.Trilinear;
@@ -191,6 +197,8 @@ namespace DebtHunt.Art
                     lod[k]=new LOD(new[]{1f,.58f,.08f}[k],new Renderer[]{r});
                 }
                 var group=root.AddComponent<LODGroup>();
+                group.fadeMode=LODFadeMode.CrossFade;
+                group.animateCrossFading=true;
                 group.SetLODs(lod);
                 group.RecalculateBounds();
                 group.size*=.65f;
@@ -323,7 +331,7 @@ namespace DebtHunt.Art
             RenderSettings.ambientEquatorColor=new Color(.48f,.58f,.62f);
             RenderSettings.ambientGroundColor=new Color(.24f,.27f,.23f);
             RenderSettings.fogMode=FogMode.ExponentialSquared;
-            RenderSettings.fogColor=new Color(.48f,.609f,.639f);
+            RenderSettings.fogColor=new Color(.509f,.603f,.616f);
             RenderSettings.sun=sun;
             RenderSettings.fog=settings.fogDensity>0;
             RenderSettings.fogDensity=settings.fogDensity;

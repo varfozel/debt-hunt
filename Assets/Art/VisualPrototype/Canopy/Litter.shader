@@ -9,6 +9,7 @@ Shader "DebtHunt/Forest litter"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         TEXTURE2D(_LitterMap);
         SAMPLER(sampler_LitterMap);
+        float _CoverDistance;
         struct Input
         {
             float4 position : POSITION;
@@ -26,11 +27,17 @@ Shader "DebtHunt/Forest litter"
         {
             UNITY_SETUP_INSTANCE_ID(v);
             Output o;
-            float3 p = TransformObjectToWorld(v.position.xyz);
-            p.xz += float2(.035,.013) * v.color.a * sin(dot(p.xz,float2(.76,1.12)) + _Time.y*1.8);
+            // Use the instance origin in all passes, so clumps disappear before cell culling.
+            float range = max(_CoverDistance, 1.0);
+            float distance01 = distance(GetObjectToWorldMatrix()._m03_m13_m23, _WorldSpaceCameraPos) / range;
+            float fade = 1.0 - smoothstep(.82, 1.0, distance01);
+            float3 p = TransformObjectToWorld(v.position.xyz * fade);
+            float wind = fade * (1.0 - smoothstep(.28, .9, distance01));
+            p.xz += float2(.035,.013) * v.color.a * wind * sin(dot(p.xz,float2(.76,1.12)) + _Time.y*1.8);
             o.world = p;
             o.position = TransformWorldToHClip(p);
-            o.color = v.color.rgb;
+            half green = saturate((v.color.g - v.color.r) * 12.0);
+            o.color = lerp(v.color.rgb, Luminance(v.color.rgb).xxx, .16h * green);
             o.fog = ComputeFogFactor(o.position.z);
             return o;
         }
@@ -52,7 +59,7 @@ Shader "DebtHunt/Forest litter"
                 half3 diffuse = SampleSH(half3(0,1,0))*.85 + sun.color * sun.shadowAttenuation *
                     (.24 + .62*abs(dot(n,sun.direction)));
                 float2 uv = (i.world.xz + i.world.y * float2(.65,-.54)) * .85;
-                half grain = SAMPLE_TEXTURE2D(_LitterMap,sampler_LitterMap,uv).g;
+                half grain = SAMPLE_TEXTURE2D_BIAS(_LitterMap,sampler_LitterMap,uv,.35).g;
                 half relief = .75 + .73*saturate(grain*3.5);
                 return half4(MixFog(i.color*diffuse*relief,i.fog),1);
             }

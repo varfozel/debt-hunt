@@ -30,6 +30,7 @@ namespace DebtHunt.Art
             public Bounds bounds;
             public Matrix4x4[] instances;
             public float rangeSquared;
+            public MaterialPropertyBlock properties;
         }
         readonly List<Cell> cells = new();
         readonly Plane[] planes = new Plane[6];
@@ -46,6 +47,8 @@ namespace DebtHunt.Art
         {
             foreach (var patch in patches)
             {
+                var properties = new MaterialPropertyBlock();
+                properties.SetFloat("_CoverDistance", patch.distance);
                 var groups = new Dictionary<Vector2Int,List<Matrix4x4>>();
                 foreach (Vector4 p in patch.placements)
                 {
@@ -64,7 +67,7 @@ namespace DebtHunt.Art
                     var bounds = new Bounds(instances[0].GetColumn(3), Vector3.zero);
                     foreach (var m in instances) bounds.Encapsulate((Vector3)m.GetColumn(3));
                     bounds.Expand(4f);
-                    cells.Add(new Cell { mesh=patch.mesh, instances=instances, bounds=bounds,
+                    cells.Add(new Cell { properties=properties, mesh=patch.mesh, instances=instances, bounds=bounds,
                         rangeSquared=patch.distance*patch.distance });
                 }
             }
@@ -83,6 +86,7 @@ namespace DebtHunt.Art
                 if (cell.bounds.SqrDistance(cam.transform.position)>cell.rangeSquared ||
                     !GeometryUtility.TestPlanesAABB(planes,cell.bounds)) continue;
                 rp.worldBounds=cell.bounds;
+                rp.matProps=cell.properties;
                 if (material.enableInstancing && SystemInfo.supportsInstancing)
                     Graphics.RenderMeshInstanced(rp,cell.mesh,0,cell.instances);
                 else

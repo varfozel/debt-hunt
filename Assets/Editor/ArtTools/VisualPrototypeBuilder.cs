@@ -197,8 +197,19 @@ namespace DebtHunt.Art
             camera.allowHDR=source.allowHDR;
             var urp=camera.GetUniversalAdditionalCameraData();
             urp.renderPostProcessing=true;
+            // Wind-driven cover has no motion vector pass. Keep the spatial resolve.
             urp.antialiasing=AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             urp.antialiasingQuality=AntialiasingQuality.High;
+            // Absolute local overrides keep rebuilds independent of previous head bob settings.
+            using (var view=new SerializedObject(camera.GetComponent<PlayerCamera>()))
+            {
+                view.FindProperty("walkBobAmplitudeY").floatValue=.026f;
+                view.FindProperty("walkBobAmplitudeX").floatValue=.014f;
+                view.FindProperty("sprintBobAmplitudeY").floatValue=.046f;
+                view.FindProperty("sprintBobAmplitudeX").floatValue=.025f;
+                view.FindProperty("crouchBobAmplitudeY").floatValue=.013f;
+                view.ApplyModifiedPropertiesWithoutUndo();
+            }
             var spawn=new Vector3(-5,0,-38)*(terrain.terrainData.size.x/100);
             spawn.y=terrain.SampleHeight(spawn)+terrain.transform.position.y+.08f;
             player.transform.SetPositionAndRotation(spawn,Quaternion.Euler(0,review.eulerAngles.y,0));
