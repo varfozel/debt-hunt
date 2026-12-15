@@ -31,7 +31,8 @@ Shader "DebtHunt/Moving Needles"
             float phase = dot(origin.xz,float2(.24,.39)) + .36*p.y + _Time.y*1.36;
             float3 delta = origin - _WorldSpaceCameraPos;
             float strength = saturate(1.0-dot(delta,delta)*.00082);
-            float sway = .025 * v * v * strength * sin(phase);
+            float gust = .72 + .28 * sin(dot(origin.xz,float2(.083,.056)) + _Time.y*.62);
+            float sway = .024 * v * v * strength * gust * sin(phase);
             return p + TransformWorldToObjectDir(float3(sway,sway*.22,sway*.46),false);
         }
         ENDHLSL

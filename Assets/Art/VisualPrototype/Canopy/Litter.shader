@@ -33,7 +33,8 @@ Shader "DebtHunt/Forest litter"
             float fade = 1.0 - smoothstep(.82, 1.0, distance01);
             float3 p = TransformObjectToWorld(v.position.xyz * fade);
             float wind = fade * (1.0 - smoothstep(.28, .9, distance01));
-            p.xz += float2(.035,.013) * v.color.a * wind * sin(dot(p.xz,float2(.76,1.12)) + _Time.y*1.8);
+            float gust = .72 + .28 * sin(dot(p.xz,float2(.083,.056)) + _Time.y*.62);
+            p.xz += float2(.029,.012) * v.color.a * wind * gust * sin(dot(p.xz,float2(.76,1.12)) + _Time.y*1.8);
             o.world = p;
             o.position = TransformWorldToHClip(p);
             half green = saturate((v.color.g - v.color.r) * 12.0);

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ba1396e861504443b264ddebe35bbe3, type: 3}
+  m_Name: Stone
+  m_EditorClassIdentifier: 
+  clips:
+  - {fileID: 8300000, guid: 8b4887cb4165829498db5e9eb0cf4d37, type: 3}
+  - {fileID: 8300000, guid: 51f2067716f7a1547945d5bbcf28ddce, type: 3}
+  - {fileID: 8300000, guid: 5ce67c4298c995043884b6156ecab3fc, type: 3}
+  - {fileID: 8300000, guid: 7c02f73edce80ce48b41901f0ac1e20c, type: 3}
+  - {fileID: 8300000, guid: 3f2901d979e029949a055138a43148b4, type: 3}
+  - {fileID: 8300000, guid: 75239618e82a85c44900272fe1f16fb4, type: 3}
+  gain: 0.65
+  pitch: {x: 0.94, y: 1.065}

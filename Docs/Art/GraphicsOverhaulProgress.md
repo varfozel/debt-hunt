@@ -103,3 +103,7 @@ In Play Mode the character grounded, the cursor locked and a CharacterController
 The cabin, service shelter and camp use 27 new Sculta-Pipe models alongside the existing catalogue. The interior has warm practical lights and open sight lines through glazed wall panels. The builder replaces the generated groups together, preserves the original disabled room blocks, and leaves gameplay code unchanged. The 100 m layout retains 435 primary trees and 168 distant trees, with 23,977 instanced ground placements after path exclusions. Wind bends the tips of needle sprays in the URP lighting, depth, normals and shadow passes.
 
 One Edit Mode review covered the [stove and pantry](Captures/camp-0.jpg), [workbench](Captures/camp-1.jpg), [porch and shed](Captures/camp-2.jpg), [fire ring](Captures/camp-3.jpg) and [forest approach](Captures/camp-4.jpg). The previous Play Mode timing predates this pass. Motion and 1080p performance remain unmeasured.
+
+## Pass 4 — Environmental audio
+
+Added five surface profiles, a five-bus mixer, pooled forest sounds, cabin acoustics and state-driven prop loops to the builder. The saved scene retains the Pass 3 tree and ground placement counts. See [audio setup and sources](EnvironmentalAudio.md). Manual listening is pending.

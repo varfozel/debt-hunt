@@ -42,6 +42,7 @@ namespace DebtHunt.Art
         {
             Require(config.terrainSize>=80 && config.terrainSize<=200,"Terrain size must be 80–200 m.");
             BorealPass.CheckCabinKit();
+            EnvironmentAudioBuilder.Preflight();
             var template=Need<GameObject>(Foundation);
             Require(template.transform.Find("Props/Abandoned_Ranger_Cabin") &&
                 template.transform.Find("VisualPrototype_ReviewCamera"), "Incomplete foundation prefab.");
@@ -158,6 +159,7 @@ namespace DebtHunt.Art
                 Setup(world,terrain,player,config);
             if(string.IsNullOrEmpty(scene.path))
                 Require(!File.Exists(ScenePath),"Scene already exists.");
+            EnvironmentAudioBuilder.Bind(world);
             Undo.FlushUndoRecordObjects();
             EditorSceneManager.MarkSceneDirty(scene);
             Validate(scene,world,terrain,false);
@@ -264,6 +266,11 @@ namespace DebtHunt.Art
             T[] All<T>() where T:Component => roots.SelectMany(g=>g.GetComponentsInChildren<T>(true)).ToArray();
             Require(All<Camera>().Count(c=>c.isActiveAndEnabled)==1 && All<AudioListener>().Count(a=>a.isActiveAndEnabled)==1,
                 "Expected one active camera and one AudioListener.");
+            var managers=All<DebtHunt.Sound.AudioManager>();
+            Require(managers.Length==1 && All<DebtHunt.Sound.AudioZone>().Length==1 &&
+                managers[0].cabin && managers[0].mixer && managers[0].listener && managers[0].listener.isActiveAndEnabled &&
+                All<DebtHunt.Sound.FootstepController>().Length==1 && All<DebtHunt.Sound.AmbienceController>().Length==1 &&
+                All<DebtHunt.Sound.SpatialAudioEmitter>().Length==3,"Invalid environment audio setup.");
             var players=All<PlayerController>();
             Require(players.Length<=1,"Duplicate players.");
             var local=players.SingleOrDefault(p=>p.isActiveAndEnabled);

@@ -405,6 +405,7 @@ namespace DebtHunt.Art
                 Glades(root);
                 Furnish(root);
                 Camp(root);
+                EnvironmentAudioBuilder.Create(root,terrain);
                 var cover=root.GetComponentInChildren<GroundCover>();
                 cover.generated=root.GetComponentsInChildren<Transform>(true);
                 VisualPrototypeBuilder.Solids(world,terrain,settings);
