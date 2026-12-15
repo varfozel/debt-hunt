@@ -43,7 +43,7 @@ GameObject:
   - component: {fileID: 553959396156841373}
   - component: {fileID: 4558358062273822465}
   - component: {fileID: 5762674910569196229}
-  - component: {fileID: 5015912419894676360}
+  - component: {fileID: 4476468154280383745}
   m_Layer: 0
   m_Name: Defibrillator
   m_TagString: Untagged
@@ -114,7 +114,7 @@ MonoBehaviour:
   dischargeNoiseRadius: 28
   flashLightIntensity: 42
   flashDuration: 0.55
---- !u!114 &5015912419894676360
+--- !u!114 &4476468154280383745
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

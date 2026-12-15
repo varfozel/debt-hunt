@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 8943426236538196221}
   - component: {fileID: 6419334020767559392}
   - component: {fileID: 6145170450172488336}
-  - component: {fileID: 4465262743196618945}
+  - component: {fileID: 6877243284910109427}
   m_Layer: 0
   m_Name: HuntingWeapon
   m_TagString: Untagged
@@ -83,7 +83,7 @@ MonoBehaviour:
   normalDamage: 10
   exposedCriticalDamage: 40
   shotNoiseRadius: 26
---- !u!114 &4465262743196618945
+--- !u!114 &6877243284910109427
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
