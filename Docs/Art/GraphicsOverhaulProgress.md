@@ -97,3 +97,9 @@ The saved demo uses the existing PlayerNetworked prefab in offline mode. The loc
 Repeated builds and restoration after a 120 m preset produced the same placement hash with 435 trees, 168 background trees and 24,094 ground placements. The saved default uses seed 8651. A manual child inside the generated group blocked replacement as intended.
 
 In Play Mode the character grounded, the cursor locked and a CharacterController movement probe entered the cabin and stopped against a wall and a trunk. The stationary Game view at 1366 × 583 averaged 118.2 FPS over 300 samples, with CPU frame time 8.45 ms and GPU frame time 3.55 ms. Keyboard, mouse and visual review remain with the user. Additional isolated testing was stopped on request.
+
+## Environment Quality Pass 3
+
+The cabin, service shelter and camp use 27 new Sculta-Pipe models alongside the existing catalogue. The interior has warm practical lights and open sight lines through glazed wall panels. The builder replaces the generated groups together, preserves the original disabled room blocks, and leaves gameplay code unchanged. The 100 m layout retains 435 primary trees and 168 distant trees, with 23,977 instanced ground placements after path exclusions. Wind bends the tips of needle sprays in the URP lighting, depth, normals and shadow passes.
+
+One Edit Mode review covered the [stove and pantry](Captures/camp-0.jpg), [workbench](Captures/camp-1.jpg), [porch and shed](Captures/camp-2.jpg), [fire ring](Captures/camp-3.jpg) and [forest approach](Captures/camp-4.jpg). The previous Play Mode timing predates this pass. Motion and 1080p performance remain unmeasured.

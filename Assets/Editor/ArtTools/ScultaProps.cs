@@ -36,10 +36,12 @@ namespace DebtHunt.Art
         [MenuItem("Debt Hunt/Art/Import Sculta Props")]
         public static void ImportAll() => Debug.Log(Import());
 
-        public static string Import()
+        public static string Import(bool missingOnly=false)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Use Edit Mode.");
-            return string.Join("\n",Directory.GetFiles(Root,"*.glb").OrderBy(p=>p).Select(Bake));
+            return string.Join("\n",Directory.GetFiles(Root,"*.glb")
+                .Where(p=>!missingOnly || !File.Exists(Path.ChangeExtension(p,".prefab")))
+                .OrderBy(p=>p).Select(Bake));
         }
 
         static void Check(bool valid,string error)
@@ -63,6 +65,9 @@ namespace DebtHunt.Art
         static Material MakeMaterial(Surface s)
         {
             Check(s.name.Length>0 && s.name.All(c=>char.IsLetterOrDigit(c) || c=='_'),"Bad surface name");
+            // Surfaces are shared across the catalogue. Preserve the artist's material edits.
+            var saved=AssetDatabase.LoadAssetAtPath<Material>(Root+s.name+".mat");
+            if(saved) return saved;
             var mat=Asset(Root+s.name+".mat",()=>new Material(Shader.Find("Universal Render Pipeline/Lit")));
             var p=s.pbrMetallicRoughness;
             var rgba=p.baseColorFactor;
@@ -71,6 +76,9 @@ namespace DebtHunt.Art
             {
                 "Oak" or "Heartwood" or "ShadowWood"=>"WoodPlanks",
                 "Oxide" or "Iron"=>"RustyMetal",
+                "Granite"=>"WeatheredConcrete",
+                "Bark"=>"TreeBark",
+                "Moss"=>"ForestFloor",
                 _=>null
             };
             if (maps!=null)
@@ -85,6 +93,27 @@ namespace DebtHunt.Art
                 mat.EnableKeyword("_OCCLUSIONMAP");
                 tint=Color.Lerp(tint,Color.white,s.name=="ShadowWood" ? .12f : .48f);
             }
+            if(s.name=="Ember")
+            {
+                mat.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor",new Color(4.1f,1.24f,.16f));
+            }
+            if(s.name=="Glazing")
+            {
+                mat.SetFloat("_Surface",1);
+                mat.SetOverrideTag("RenderType","Transparent");
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.SetFloat("_SrcBlend",(float)BlendMode.SrcAlpha);
+                mat.SetFloat("_DstBlend",(float)BlendMode.OneMinusSrcAlpha);
+                mat.SetFloat("_ZWrite",0);
+                mat.SetShaderPassEnabled("ShadowCaster",false);
+                mat.SetShaderPassEnabled("DepthOnly",false);
+                mat.SetShaderPassEnabled("DepthNormals",false);
+                mat.renderQueue=(int)RenderQueue.Transparent;
+                tint.a=.18f;
+            }
+            mat.SetColor("_Color",tint);
             mat.SetColor("_BaseColor",tint);
             mat.SetFloat("_Metallic",p.metallicFactor);
             mat.SetFloat("_Smoothness",1-p.roughnessFactor);
@@ -185,7 +214,9 @@ namespace DebtHunt.Art
             {
                 go.GetComponent<MeshFilter>().sharedMesh=mesh;
                 go.GetComponent<MeshRenderer>().sharedMaterials=materials;
-                if(name=="RustyBarrel")
+                if(name=="Woodshed" || name=="RoofTruss" || name=="SplitFence" || name=="TrestleTable")
+                    go.AddComponent<MeshCollider>().sharedMesh=mesh;
+                else if(name=="RustyBarrel")
                 {
                     var collider=go.AddComponent<MeshCollider>();
                     collider.sharedMesh=DrumHull(mesh.bounds);
@@ -196,6 +227,8 @@ namespace DebtHunt.Art
                     var box=go.AddComponent<BoxCollider>();
                     box.center=mesh.bounds.center;
                     box.size=mesh.bounds.size;
+                    if(name=="Stump") box.size=new Vector3(.49f,mesh.bounds.size.y,.49f);
+                    if(name=="Deadfall" || name=="Runner") box.isTrigger=true;
                 }
                 var result=PrefabUtility.SaveAsPrefabAsset(go,Root+name+".prefab");
                 Check(result && result.GetComponent<Collider>() && result.GetComponent<MeshFilter>().sharedMesh==mesh &&

@@ -41,6 +41,7 @@ namespace DebtHunt.Art
         static void Preflight(VisualPrototypeSettings config)
         {
             Require(config.terrainSize>=80 && config.terrainSize<=200,"Terrain size must be 80–200 m.");
+            BorealPass.CheckCabinKit();
             var template=Need<GameObject>(Foundation);
             Require(template.transform.Find("Props/Abandoned_Ranger_Cabin") &&
                 template.transform.Find("VisualPrototype_ReviewCamera"), "Incomplete foundation prefab.");
@@ -250,7 +251,7 @@ namespace DebtHunt.Art
                     while(top.parent && top.parent!=group) top=top.parent;
                     if(!Need<GameObject>(Foundation).transform.Find(group.name+"/"+top.name)) continue;
                 }
-                col.enabled=settings.generateColliders;
+                col.enabled=settings.generateColliders && !col.isTrigger;
                 if(PrefabUtility.IsPartOfPrefabInstance(col)) PrefabUtility.RecordPrefabInstancePropertyModifications(col);
             }
             var session=world.GetComponent<PrototypeLocalSession>();

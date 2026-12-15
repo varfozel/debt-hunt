@@ -1,0 +1,10 @@
+# Bound field notebook with linen leaves and pencil | metres, Z up, -Y front
+units("m")
+bindingL = box(0.25, 0.173, 0.005) | bevel(vertical, 0.005) | move(0, 0, 0.0025)
+  | mat("Canvas", color=(0.23, 0.32, 0.27), metallic=0, roughness=0.88) | unwrap()
+bindingR = box(0.25, 0.173, 0.005) | bevel(vertical, 0.005) | move(0, 0, 0.0355)
+  | mat("Canvas", color=(0.23, 0.32, 0.27), metallic=0, roughness=0.88) | unwrap()
+pages = box(0.243, 0.168, 0.028) | move(0, 0, 0.019)
+  | mat("Linen", color=(0.83, 0.73, 0.52), metallic=0, roughness=0.89) | unwrap()
+pencil = cyl(0.005, 0.18, axis=x, segs=6) | rot(0, 0, 15) | move(0.011, 0.018, 0.043)
+  | mat("Oak", color=(0.79, 0.59, 0.38), metallic=0, roughness=0.76) | unwrap()

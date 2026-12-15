@@ -1,0 +1,12 @@
+# Weathered limbs and snapped twigs | metres, Z up, -Y front
+units("m")
+branch0 = cyl(0.017, 1.44, axis=x, segs=7) | rot(0, 3, -15) | move(0, 0, 0.045)
+  | mat("Bark", color=(0.47, 0.36, 0.22), metallic=0, roughness=0.94) | unwrap()
+branch1 = cyl(0.022, 1.298, axis=x, segs=7) | rot(0, 3, -3) | move(0.069, 0.12029, 0.053)
+  | mat("Bark", color=(0.47, 0.36, 0.22), metallic=0, roughness=0.94) | unwrap()
+branch2 = cyl(0.027, 1.156, axis=x, segs=7) | rot(0, 3, 9) | move(0.138, 0.19052, 0.061)
+  | mat("Bark", color=(0.47, 0.36, 0.22), metallic=0, roughness=0.94) | unwrap()
+branch3 = cyl(0.032, 1.014, axis=x, segs=7) | rot(0, 3, 21) | move(0.207, 0.18148, 0.069)
+  | mat("Bark", color=(0.47, 0.36, 0.22), metallic=0, roughness=0.94) | unwrap()
+branch4 = cyl(0.037, 0.872, axis=x, segs=7) | rot(0, 3, 33) | move(0.276, 0.09692, 0.077)
+  | mat("Bark", color=(0.47, 0.36, 0.22), metallic=0, roughness=0.94) | unwrap()

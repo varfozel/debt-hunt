@@ -1,0 +1,12 @@
+# Stove pipe with banded seams | metres, Z up, -Y front
+units("m")
+pipeBody = cyl(0.095, 3.42, axis=z, segs=16) | smooth(angle=38) | move(0, 0, 1.71)
+  | mat("Iron", color=(0.32, 0.3, 0.26), metallic=0.72, roughness=0.51) | unwrap()
+joint0 = cyl(0.107, 0.045, axis=z, segs=16) | smooth(angle=38) | move(0, 0, 0.28)
+  | mat("Iron", color=(0.32, 0.3, 0.26), metallic=0.72, roughness=0.51) | unwrap()
+joint1 = cyl(0.107, 0.045, axis=z, segs=16) | smooth(angle=38) | move(0, 0, 1.13)
+  | mat("Iron", color=(0.32, 0.3, 0.26), metallic=0.72, roughness=0.51) | unwrap()
+joint2 = cyl(0.107, 0.045, axis=z, segs=16) | smooth(angle=38) | move(0, 0, 1.98)
+  | mat("Iron", color=(0.32, 0.3, 0.26), metallic=0.72, roughness=0.51) | unwrap()
+joint3 = cyl(0.107, 0.045, axis=z, segs=16) | smooth(angle=38) | move(0, 0, 2.83)
+  | mat("Iron", color=(0.32, 0.3, 0.26), metallic=0.72, roughness=0.51) | unwrap()

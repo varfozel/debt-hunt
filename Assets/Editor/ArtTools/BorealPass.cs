@@ -38,9 +38,16 @@ namespace DebtHunt.Art
             float h=baseY+Ease(1.5f,10,Min(d,Spur(x,z)+1))*hills;
             h+=rim*(3+12*N(x*.051f,z*.056f))+Ease(23,44,z)*4;
             // Break up the skyline outside the last ground-cover samples.
-            h+=Ease(48.65f,50,Max(Abs(x),Abs(z)))*(1.15f+1.35f*N(x*.18f,z*.18f));
+            h+=Ease(48.65f,50,Max(Abs(x),Abs(z)))*(1.22f+1.65f*N(x*.18f,z*.18f));
             h+=.15f*(N(x*.67f,z*.67f)-.5f)-.087f*Ease(.34f,.04f,Abs(d-.84f));
-            return Max(.09f,Lerp(1.32f,h,Ease(5,10,Hut(x,z))));
+            float dist=Hut(x,z);
+            if (dist<11)
+            {
+                var p=Yard(x,z);
+                float yard=Max(Abs(p.x)-7.97f,Abs(p.y)-4.52f);
+                h=Lerp(1.32f,h,Ease(0,2.02f,yard));
+            }
+            return Max(.09f,Lerp(1.32f,h,Ease(5,10,dist)));
         }
 
         static T Load<T>(string path) where T:Object =>
@@ -117,7 +124,10 @@ namespace DebtHunt.Art
                 float noise=N(x*.65f,z*.65f);
                 float track=Ease(.42f,.05f,Abs(Bend(x,z)-.84f));
                 float road=Ease(.68f,-.52f,Edge(x,z)+1.5f*(noise-.5f));
+                float wear=YardWear(x,z);
+                road=Max(road,wear*(.71f+.19f*noise));
                 float mud=road*Clamp01(track*.74f+.68f*Ease(.51f,.8f,N(x*.33f,z*.34f)));
+                mud=Min(road,mud+.085f*wear);
                 float moss=(1-road)*Ease(.28f,.73f,N(x*.21f,z*.21f)+.42f*(noise-.5f));
                 paint[j,i,0]=1-road-moss;
                 paint[j,i,1]=road-mud;
@@ -172,6 +182,7 @@ namespace DebtHunt.Art
             {
                 var name=(i<5?"Fir":"Pine")+i%5;
                 var foliage=Lit("Needles"+i%3,new[]{new Color(.62f,.75f,.71f),new Color(.71f,.79f,.64f),new Color(.55f,.67f,.66f)}[i%3]);
+                foliage.shader=Shader.Find("DebtHunt/Moving Needles");
                 foliage.SetTexture("_BaseMap",Load<Texture2D>(path));
                 foliage.SetFloat("_AlphaClip",1);
                 foliage.SetFloat("_Cutoff",.46f);
@@ -270,7 +281,7 @@ namespace DebtHunt.Art
                 var source=template.Find("Vegetation/"+t.name);
                 if (!source) continue;
                 var p=source.localPosition;
-                t.gameObject.SetActive(Keep(t.GetSiblingIndex(),settings.undergrowthDensity) && !t.name.StartsWith("Tree") && Edge(p.x,p.z)>.45f && Hut(p.x,p.z)>6);
+                t.gameObject.SetActive(Keep(t.GetSiblingIndex(),settings.undergrowthDensity) && !t.name.StartsWith("Tree") && Edge(p.x,p.z)>.45f && Hut(p.x,p.z)>8.9f);
                 t.position=Ground(p.x,p.z,-.06f);
             }
             foreach(Transform t in world.Find("Environment"))
@@ -279,7 +290,7 @@ namespace DebtHunt.Art
                 if (!source) continue;
                 var p=source.localPosition;
                 t.position=Ground(p.x,p.z,-.16f);
-                t.gameObject.SetActive(Keep(t.GetSiblingIndex(),settings.rockDensity) && Edge(p.x,p.z)>1);
+                t.gameObject.SetActive(Keep(t.GetSiblingIndex(),settings.rockDensity) && Edge(p.x,p.z)>1 && Hut(p.x,p.z)>9);
             }
             foreach(Transform t in world.Find("Props"))
             {
@@ -300,6 +311,8 @@ namespace DebtHunt.Art
                 if(t.name.StartsWith("Fallen"))
                 {
                     if(t.name=="FallenLog_0")p=new Vector3(-5.3f,0,-25.7f);
+                    if(t.name=="FallenLog_1")p=new Vector3(-23.9f,0,7.63f);
+                    if(t.name=="FallenLog_2")p=new Vector3(15.43f,0,-18.91f);
                     if(t.name=="FallenLog_5")p=new Vector3(5.5f,0,-20);
                     if(Edge(p.x,p.z)<1.8f)p.x-=5;
                     t.position=Ground(p.x,p.z,-.1f);
@@ -317,15 +330,15 @@ namespace DebtHunt.Art
             sun.transform.rotation=Quaternion.Euler(32,135,0);
             sun.color=new Color(1,.83f,.6f);
             sun.intensity=settings.lightingProfile switch { SkyPreset.Dusk=>1.08f, SkyPreset.Daylight=>3.5f, _=>2.32f };
-            sun.shadowStrength=.6f;
+            sun.shadowStrength=.63f;
             sun.shadowNormalBias=.25f;
             sun.shadowBias=.08f;
             sun.shadows=LightShadows.Soft;
             var lamp=world.Find("Lighting/Cabin_Warm_Practical").GetComponent<Light>();
             lamp.transform.position=Ground(13.5f,9.1f,1.95f);
             lamp.shadows=LightShadows.None;
-            lamp.intensity=3;
-            lamp.range=6;
+            lamp.intensity=2.35f;
+            lamp.range=4.6f;
             RenderSettings.ambientMode=AmbientMode.Trilight;
             RenderSettings.ambientSkyColor=new Color(.73f,.82f,.91f);
             RenderSettings.ambientEquatorColor=new Color(.48f,.58f,.62f);
@@ -354,7 +367,7 @@ namespace DebtHunt.Art
             var grade=Effect<ColorAdjustments>();
             grade.postExposure.Override(.79f);
             grade.contrast.Override(7);
-            grade.saturation.Override(-8);
+            grade.saturation.Override(-10);
             Effect<Bloom>().intensity.Override(.14f);
             Effect<Vignette>().intensity.Override(.19f);
             v.sharedProfile=profile;
@@ -389,6 +402,9 @@ namespace DebtHunt.Art
                 Forest(Node("Conifers",root).transform,lib);
                 Dress(world);
                 Details(root);
+                Glades(root);
+                Furnish(root);
+                Camp(root);
                 var cover=root.GetComponentInChildren<GroundCover>();
                 cover.generated=root.GetComponentsInChildren<Transform>(true);
                 VisualPrototypeBuilder.Solids(world,terrain,settings);

@@ -8,6 +8,8 @@ Use Sculta-Pipe for new procedural static props by default. Keep the existing Bl
 
 The importer handles Sculta's static GLB 2 scenes with flat nodes, translation and rotation, packed float positions, normals and UV0, indexed triangles, and named PBR surfaces. Bake scale and hierarchy before export. It converts handedness, flips UV V and winding, merges instances into material submeshes, recalculates tangents and puts the pivot at bottom centre. Unity uses Y up, local −Z front and one unit per metre. Known surfaces reuse project PBR maps. The default collider is a box. The drum uses a dedicated convex hull.
 
+The ranger cabin kit adds 27 Sculta sources. The importer keeps existing materials by name and uses static mesh colliders for open structures. The scene builder consumes the saved prefabs directly. Use **Debt Hunt → Scene Builders → Build Visual Prototype** to regenerate the cabin, yard, terrain paths and forest together. Edit placements in `Assets/Editor/ArtTools/BorealCabin.cs`. Keep manual additions outside `Boreal_Generated`.
+
 | Prefab | X × Y × Z in metres | Triangles |
 | --- | --- | ---: |
 | WoodenCrate | 1.000 × 0.900 × 0.812 | 840 |

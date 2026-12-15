@@ -124,12 +124,12 @@ namespace DebtHunt.Art
             var rand=random;
             random=new System.Random(settings.generationSeed ^ 8651 ^ 783);
             var anchors=new[]{new Vector2(-7.85f,-32),new Vector2(3.8f,-27),new Vector2(-8,-16),
-                new Vector2(1.3f,-10),new Vector2(18,5),new Vector2(10,15),new Vector2(-13,-21),new Vector2(-19,-12)};
+                new Vector2(1.3f,-10),new Vector2(21.3f,3.17f),new Vector2(7.7f,18.13f),new Vector2(-13,-21),new Vector2(-19,-12)};
             foreach(var a in anchors)
             for(int i=0;i<RoundToInt(5*settings.rockDensity);i++)
             {
                 float x=a.x+R(-1.32f,1.32f), z=a.y+R(-1.2f,1.2f);
-                if(Edge(x,z)<.46f)continue;
+                if(Edge(x,z)<.46f || Hut(x,z)<8.6f)continue;
                 var rock=(GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(
                     "Assets/ZNS3D/FREE_VEGETATION_PACK/PREFABS/Rock_"+(1+i%3)+".prefab"),rockRoot);
                 float scale=i==0?1.28f:R(.32f,1.06f);
@@ -164,12 +164,20 @@ namespace DebtHunt.Art
                 Beam(sill,1.51f*s,.15f,4.19f,.2f,.35f,.2f);
                 Beam(wood,1.18f*s,2.27f,4.19f,.87f,.105f,.12f,42*s);
                 Beam(trimMat,1.93f*s,4.16f,3.38f,4.3f,.17f,.16f,-22*s);
-                for(int j=0;j<2;j++)
+                Beam(sill,3.49f*s,1.7f,-2.82f,.211f,3.41f,.244f);
+                Beam(wood,3.48f*s,3.32f,0,.229f,.215f,5.79f);
+                Beam(sill,4.095f*s,3.228f,0,.161f,.202f,6.97f);
+                Beam(sill,3.6f*s,.139f,0,.177f,.278f,5.91f);
+                Beam(trimMat,1.93f*s,4.16f,-3.38f,4.3f,.17f,.16f,-22*s);
+                for(int j=0;j<5;j++)
                 {
-                    Beam(trimMat,2.2f*s,1.39f+.91f*j,3,1.13f,.096f,.15f);
-                    Beam(wood,2.2f*s+(j-.5f)*.99f,1.85f,3,.115f,.91f,.17f);
+                    float z=-2.58f+j*1.29f;
+                    Beam(wood,3.805f*s,3.135f,z,.86f,.122f,.136f,-22*s);
+                    Beam(sill,3.676f*s,.26f,z,.103f,.524f,.243f);
                 }
-                Beam(sill,2.2f*s,1.68f,3.09f,1.16f,.112f,.066f,s*12);
+                // Return rail and short step leave a full-width walkable centre.
+                Beam(wood,1.516f*s,.997f,3.536f,.115f,.107f,1.203f);
+                for(int j=0;j<4;j++) Beam(sill,1.517f*s,.515f,3.174f+.239f*j,.053f,.84f,.053f);
                 Beam(wood,2.26f*s,.28f,2.99f,2.54f,.34f,.135f);
                 for(int i=0;i<4;i++)Beam(sill,s*(1.3f+i*.57f),.87f,3,.056f,.85f,.07f);
             }
@@ -179,12 +187,18 @@ namespace DebtHunt.Art
             Beam(metal,0,2.85f,3.66f,3.89f,.13f,1.84f,0,12);
             for(int i=0;i<9;i++)Beam(wood,0,.044f,3.05f+i*.184f,3.55f,.119f,.175f);
             Beam(sill,0,-.03f,4.62f,3.6f,.24f,.11f);
+            Beam(sill,0,.142f,-2.93f,7.02f,.325f,.184f);
+            Beam(wood,0,.027f,4.82f,3.48f,.083f,.344f);
+            Beam(metal,0,5.122f,0,.31f,.095f,7.095f);
+            Beam(sill,0,3.325f,-2.695f,6.785f,.165f,.171f);
+            Beam(metal,1.08f,2.48f,3.8f,.026f,.586f,.026f);
+            Prop(trim,"StormLamp",1.08f,1.778f,3.8f);
             var porch=Node("Lamp spill",trim).AddComponent<Light>();
             porch.transform.localPosition=new Vector3(1.08f,1.67f,3.8f);
             porch.type=LightType.Point;
             porch.range=5;
             porch.color=new Color(1,.63f,.31f);
-            porch.intensity=3.3f;
+            porch.intensity=2.23f;
             var border=Node("Outer forest",root).transform;
             for(int i=0;i<RoundToInt(168*settings.backgroundForestDensity);i++)
             {
@@ -234,7 +248,7 @@ namespace DebtHunt.Art
                     if(k==3||k==4)scale*=.82f;
                     if(k==5)scale*=edge<0?.46f:1.35f;
                     float yaw=R(0,360);
-                    if(Keep(i,density))items.Add(new Vector4(x*Scale,z*Scale,yaw,scale));
+                    if(Keep(i,density) && YardWear(x,z)<.36f && !InsideServiceArea(x,z))items.Add(new Vector4(x*Scale,z*Scale,yaw,scale));
                 }
                 cover.patches[k]=new GroundCover.Patch{mesh=mesh,placements=items.ToArray(),distance=k<5?28:13};
             }
