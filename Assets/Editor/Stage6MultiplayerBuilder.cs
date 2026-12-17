@@ -176,6 +176,7 @@ public static class Stage6MultiplayerBuilder
         // Visible body avatar for remote teammates under Visual (auto-uses imported character model if present)
         GameObject bodyRoot = new GameObject("Visual");
         bodyRoot.transform.SetParent(root.transform, false);
+        NetworkPlayerSetup.EnsureItemSocket(bodyRoot.transform);
 
         GameObject importedPlayerChar = AssetLibraryUtility.FindBestModelAsset(AssetLibraryUtility.AssetCategory.PlayerCharacter);
         if (importedPlayerChar != null)
@@ -257,6 +258,7 @@ public static class Stage6MultiplayerBuilder
         root.AddComponent<PlayerInteraction>();
 
         PlayerInventory inv = root.AddComponent<PlayerInventory>();
+        inv.syncMode = SyncMode.Owner;
         SerializedObject invSo = new SerializedObject(inv);
         invSo.FindProperty("itemHoldPoint").objectReferenceValue = lootHold.transform;
         invSo.ApplyModifiedPropertiesWithoutUndo();

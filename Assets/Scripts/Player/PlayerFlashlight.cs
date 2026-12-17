@@ -25,6 +25,13 @@ public class PlayerFlashlight : NetworkBehaviour
 
     [SyncVar(hook = nameof(OnSyncedIsOnChanged))]
     private bool syncedIsOn;
+    [SyncVar] private short aimPitch;
+    private Light remoteBeam;
+    private PlayerController motor;
+    private PlayerHealth health;
+    private float nextAim, refreshAim;
+    private short sentPitch;
+    private bool IsRemote => IsNetworkActive && !isLocalPlayer && !isOwned;
 
     private bool localIsOn;
     private bool controlEnabled = true;
@@ -33,15 +40,19 @@ public class PlayerFlashlight : NetworkBehaviour
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
     private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
 
-    public bool IsOn => (IsNetworkActive ? syncedIsOn : localIsOn) && spotLight != null && spotLight.enabled;
+    public bool IsOn => IsNetworkActive ? syncedIsOn : localIsOn && spotLight && spotLight.enabled;
     public float LightRange => spotLight != null ? spotLight.range : 0f;
     public float SpotAngle => spotLight != null ? spotLight.spotAngle : 0f;
-    public Vector3 LightOrigin => spotLight != null ? spotLight.transform.position : transform.position;
-    public Vector3 LightDirection => spotLight != null ? spotLight.transform.forward : transform.forward;
+    private Vector3 Shoulder => transform.TransformPoint(-.21f, motor && motor.IsCrouching ? 1.02f : 1.47f, .26f);
+    private Quaternion Aim => transform.rotation * Quaternion.Euler(aimPitch * .1f, 0, 0);
+    public Vector3 LightOrigin => IsRemote ? Shoulder : spotLight.transform.position;
+    public Vector3 LightDirection => IsRemote ? Aim * Vector3.forward : spotLight.transform.forward;
 
     private void Awake()
     {
         ResolveSpotLight();
+        motor = GetComponent<PlayerController>();
+        health = GetComponent<PlayerHealth>();
         EnsureClickAudio();
     }
 
@@ -79,6 +90,7 @@ public class PlayerFlashlight : NetworkBehaviour
     {
         base.OnStartLocalPlayer();
         LocalFlashlight = this;
+        ApplyLightState(syncedIsOn);
     }
 
     public override void OnStopLocalPlayer()
@@ -119,7 +131,7 @@ public class PlayerFlashlight : NetworkBehaviour
             if (isServer)
                 ApplyServerFlashlightState(state, emitNoiseAndLog);
             else if (isLocalPlayer)
-                CmdSetFlashlight(state, emitNoiseAndLog);
+                CmdSetFlashlight(state, emitNoiseAndLog, ReadPitch());
             return;
         }
 
@@ -137,13 +149,62 @@ public class PlayerFlashlight : NetworkBehaviour
     }
 
     [Command]
-    private void CmdSetFlashlight(bool state, bool emitNoiseAndLog)
+    private void CmdSetFlashlight(bool state, bool emitNoiseAndLog, short pitch)
     {
+        if (state && health && health.IsDead) return;
+        aimPitch = (short)Mathf.Clamp((int)pitch,-900,900);
         ApplyServerFlashlightState(state, emitNoiseAndLog);
+    }
+
+    private short ReadPitch() => (short)Mathf.RoundToInt(
+        -Mathf.Asin(Mathf.Clamp(spotLight.transform.forward.y,-1f,1f)) * Mathf.Rad2Deg * 10f);
+
+    [Command(channel = Channels.Unreliable)]
+    private void CmdAim(short pitch)
+    {
+        if (syncedIsOn) aimPitch = (short)Mathf.Clamp((int)pitch,-900,900);
+    }
+
+    private void LateUpdate()
+    {
+        if (!IsNetworkActive || !syncedIsOn) return;
+        if (isLocalPlayer)
+        {
+            // NetworkTransform already carries yaw. Refresh a stationary aim after packet loss.
+            if (Time.unscaledTime < nextAim) return;
+            nextAim = Time.unscaledTime + .08334f;
+            short pitch = ReadPitch();
+            if (Mathf.Abs(pitch-sentPitch)<5 && Time.unscaledTime < refreshAim) return;
+            sentPitch = pitch;
+            refreshAim = Time.unscaledTime + .5f;
+            if (isServer) aimPitch = pitch;
+            else CmdAim(pitch);
+            return;
+        }
+        if (!isClient || !IsRemote) return;
+        if (!remoteBeam)
+        {
+            var mount = new GameObject("ThirdPersonFlashlight");
+            mount.transform.SetParent(transform.Find("Visual") ?? transform,false);
+            remoteBeam = mount.AddComponent<Light>();
+            remoteBeam.type = LightType.Spot;
+            remoteBeam.color = spotLight.color;
+            remoteBeam.intensity = spotLight.intensity;
+            remoteBeam.range = spotLight.range;
+            remoteBeam.spotAngle = spotLight.spotAngle;
+            remoteBeam.innerSpotAngle = spotLight.innerSpotAngle;
+            remoteBeam.shadows = LightShadows.None;
+            remoteBeam.enabled = false;
+        }
+        var beam = remoteBeam.transform;
+        beam.SetPositionAndRotation(Shoulder, remoteBeam.enabled
+            ? Quaternion.Slerp(beam.rotation,Aim,1f-Mathf.Exp(-18f*Time.deltaTime)) : Aim);
+        remoteBeam.enabled = true;
     }
 
     private void ApplyServerFlashlightState(bool state, bool emitNoiseAndLog)
     {
+        if (state && isLocalPlayer) aimPitch = ReadPitch();
         syncedIsOn = state;
         ApplyLightState(state);
 
@@ -199,7 +260,8 @@ public class PlayerFlashlight : NetworkBehaviour
     private void ApplyLightState(bool state)
     {
         if (spotLight != null)
-            spotLight.enabled = state;
+            spotLight.enabled = state && !IsRemote;
+        if (remoteBeam && (!state || !IsRemote)) remoteBeam.enabled = false;
     }
 
     private void ResolveSpotLight()

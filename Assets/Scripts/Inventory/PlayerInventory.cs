@@ -92,6 +92,8 @@ public class PlayerInventory : NetworkBehaviour
 
     private void Awake()
     {
+        // Only the server and this player's client need the slot list.
+        syncMode = SyncMode.Owner;
         fuelCarrier = GetComponent<FuelCarrier>();
     }
 
@@ -437,8 +439,15 @@ public class PlayerInventory : NetworkBehaviour
             return;
 
         selectedSlotIndex = index;
+        if (isLocalPlayer && !isServer && IsNetworkActive) CmdSelectSlot((byte)index);
         RefreshHeldVisuals();
         OnSelectedSlotChanged?.Invoke(selectedSlotIndex);
+    }
+
+    [Command]
+    private void CmdSelectSlot(byte index)
+    {
+        if (index < SlotCount) SelectSlot(index);
     }
 
     public bool DropSelectedItem(bool dropWholeStack = true)
@@ -670,6 +679,14 @@ public class PlayerInventory : NetworkBehaviour
 
             if (!ReferenceEquals(slots[i], resolved))
             {
+                // A death backpack keeps the item spawned but removes it from the owner's hand.
+                var previous = slots[i];
+                if (isLocalPlayer && !isServer && previous && previous.IsInInventory &&
+                    itemHoldPoint && previous.transform.parent == itemHoldPoint)
+                {
+                    previous.SetHeldVisualActive(false);
+                    previous.DetachFromLocalHolder();
+                }
                 SetLocalSlotReference(i, resolved);
                 changed = true;
             }

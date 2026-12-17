@@ -23,5 +23,11 @@ Baseline `feature/stylized-realism` at `692930b`. [Working rules](../../AGENTS.m
 
 - Play with player generation enabled. Choose solo, host or join by host IP and UDP port (7777 by default). F10 returns to the menu and ends the session for everyone if the host leaves. No relay, host migration or persistence.
 - PrototypeNetworkManager extends DebtHuntNetworkManager. PrototypeTrade validates the sender at the cabin. Host owns clock, weather seed, debt, loot, navigation, wolf and dawn revival. A departing teammate drops inventory. Extra cases and bars cover the four-player debt. Keep the same builder settings and build on all peers.
-- Unity Roslyn compiled runtime and editor assemblies. Verified 12 catalogue GUIDs and root references. Editor reimport, Mirror weaving, standalone builds and multi-peer play remain unverified.
+- Pass 8 two-player manual checks confirmed connection, separate inventories, sales and shared balance. Initial remote flashlight and held item visuals were missing.
 - Test with **Debt Hunt → Scene Builders → Build Co-op Windows Player** into a separate output folder. Host in Editor and join from Player at 127.0.0.1 or LAN IP. Check 2–4 players, fifth rejection, one listener per client, concurrent pickup, sale, items, night, death, backpack, dawn, late join, disconnect and payment. Verify before Pass 9 scaling.
+
+## Pass 8.1 — remote equipment
+
+- Use the same updated build on every peer. PlayerInventory sends slots only to the owner. NetworkPlayerSetup publishes the server-selected item ID and copies render geometry to Visual/ThirdPersonItemSocket. PlayerFlashlight reuses body yaw, sends quantized pitch at up to 12 Hz over the unreliable channel and interpolates a shadowless remote spot. No separate flashlight mesh was available.
+- Windows x64 Mono build succeeded with 0 errors and one Terrain detail shader warning. Verified Mirror-generated pitch and slot commands, SyncVar serializers, unchanged prefab root and one NetworkIdentity.
+- Manual check pending in both directions. Toggle F, look up/down, join mid-beam, pick up, switch to empty, drop, sell, die and disconnect. Verify no stale model, double light or second pickup.

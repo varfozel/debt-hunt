@@ -66,6 +66,8 @@ namespace DebtHunt.Art
                 Require(catalogue && catalogue.playerPrefab==player && catalogue.backpackPrefab &&
                     catalogue.backpackPrefab.GetComponent<Mirror.NetworkIdentity>(), "Missing BorealCoop network catalogue.");
                 Require(player.GetComponent<PlayerController>() && player.GetComponent<CharacterController>() &&
+                    player.GetComponent<NetworkPlayerSetup>() && player.GetComponent<PlayerFlashlight>() &&
+                    player.transform.Find("Visual/ThirdPersonItemSocket") &&
                     player.GetComponent<PlayerInteraction>() && player.GetComponentInChildren<PlayerCamera>(true) &&
                     player.GetComponentInChildren<AudioListener>(true) && player.transform.Find("Visual"),
                     "PlayerNetworked is missing local player components.");

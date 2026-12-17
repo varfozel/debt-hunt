@@ -25,7 +25,7 @@ public class LootItem : NetworkBehaviour, IInteractable
     [SyncVar(hook = nameof(OnSyncedInventoryChanged))]
     private bool syncedInInventory;
 
-    [SyncVar(hook = nameof(OnSyncedOwnerChanged))]
+    // Ownership is private. The owner's SyncList resolves late spawns in PlayerInventory.
     private uint syncedOwnerNetId;
 
     public event Action<LootItem> OnStackChanged;
@@ -94,8 +94,6 @@ public class LootItem : NetworkBehaviour, IInteractable
         if (syncedInInventory && !heldLocally)
             SetRemoteHidden(true);
 
-        if (syncedInInventory && syncedOwnerNetId != 0)
-            NotifyOwnerInventoryToSync();
     }
 
     public virtual string GetInteractionPrompt()
@@ -188,7 +186,7 @@ public class LootItem : NetworkBehaviour, IInteractable
             syncedOwnerNetId = inInventory ? ownerNetId : 0u;
             if (inInventory && !heldLocally)
                 SetRemoteHidden(true);
-            RpcSyncInventoryVisibility(inInventory, ownerNetId);
+            RpcSyncInventoryVisibility(inInventory);
         }
         else if (!IsNetworkActive)
         {
@@ -358,7 +356,7 @@ public class LootItem : NetworkBehaviour, IInteractable
     }
 
     [ClientRpc]
-    private void RpcSyncInventoryVisibility(bool inInventory, uint ownerNetId)
+    private void RpcSyncInventoryVisibility(bool inInventory)
     {
         if (heldLocally)
         {
@@ -370,8 +368,6 @@ public class LootItem : NetworkBehaviour, IInteractable
         if (inInventory)
         {
             SetRemoteHidden(true);
-            if (ownerNetId != 0)
-                NotifyOwnerInventoryToSync();
         }
         else
         {
@@ -419,25 +415,6 @@ public class LootItem : NetworkBehaviour, IInteractable
 
         if (!heldLocally)
             SetRemoteHidden(newVal);
-    }
-
-    private void OnSyncedOwnerChanged(uint oldVal, uint newVal)
-    {
-        if (newVal != 0 && syncedInInventory)
-            NotifyOwnerInventoryToSync();
-    }
-
-    private void NotifyOwnerInventoryToSync()
-    {
-        if (syncedOwnerNetId == 0)
-            return;
-
-        if (NetworkClient.spawned.TryGetValue(syncedOwnerNetId, out NetworkIdentity ownerIdentity) && ownerIdentity != null)
-        {
-            PlayerInventory inv = ownerIdentity.GetComponent<PlayerInventory>();
-            if (inv != null)
-                inv.RefreshSlotsFromNetwork();
-        }
     }
 
     private void SetRemoteHidden(bool hidden)
