@@ -63,6 +63,26 @@ namespace DebtHunt.Art
             NavMeshBuilder.CollectSources(bounds, ~0, NavMeshCollectGeometry.PhysicsColliders, 0,
                 new List<NavMeshBuildMarkup>(), sources);
             sources.RemoveAll(s => s.component is Collider c && (c.isTrigger || c.transform.IsChildOf(health.transform)));
+            // Player builds cannot read vertex buffers from GPU-only meshes. Keep those
+            // obstacles in the bake without changing the imported mesh or physics collider.
+            for (int i = 0; i < sources.Count; i++)
+            {
+                var source = sources[i];
+                if (source.shape != NavMeshBuildSourceShape.Mesh ||
+                    source.sourceObject is not Mesh geometry || geometry.isReadable) continue;
+
+                var local = geometry.bounds;
+                var matrix = source.transform;
+                var extent = Vector3.Scale(local.size, matrix.lossyScale);
+                sources[i] = new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    area = 1, // Not Walkable, including the flat top of the proxy
+                    transform = Matrix4x4.TRS(matrix.MultiplyPoint3x4(local.center), matrix.rotation, Vector3.one),
+                    size = Vector3.Max(Vector3.one * .01f, new Vector3(
+                        Mathf.Abs(extent.x), Mathf.Abs(extent.y), Mathf.Abs(extent.z)))
+                };
+            }
             // Leave the wolf's entire melee reach outside the cabin, even through thin walls.
             sources.Add(new NavMeshBuildSource {
                 shape = NavMeshBuildSourceShape.Box, area = 1,
