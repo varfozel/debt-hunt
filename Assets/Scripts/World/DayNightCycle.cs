@@ -178,6 +178,30 @@ public class DayNightCycle : NetworkBehaviour
         nightFogDensity = 0.042f;
     }
 
+    // Opt-in for scenes with an authored daytime light rig. Fullscene keeps its preset.
+    private bool useSceneDay;
+    private Color sky, horizon, ground;
+    public void CaptureSceneDay(Light sun)
+    {
+        useSceneDay = true;
+        directionalLight = sun;
+        sunYaw = sun.transform.eulerAngles.y;
+        sunrisePitch = sun.transform.eulerAngles.x;
+        dayLightColor = sun.color;
+        dayMinIntensity = sun.intensity;
+        dayMaxIntensity = sun.intensity * 1.12f;
+        sky = RenderSettings.ambientSkyColor;
+        horizon = RenderSettings.ambientEquatorColor;
+        ground = RenderSettings.ambientGroundColor;
+        dayAmbientColor = sky;
+        dayReflectionIntensity = RenderSettings.reflectionIntensity;
+        dayFogDensity = RenderSettings.fog ? RenderSettings.fogDensity : 0;
+        dayFogColor = RenderSettings.fogColor;
+        var material = RenderSettings.skybox;
+        if (material && material.HasProperty(ExposureProp)) daySkyboxExposure = material.GetFloat(ExposureProp);
+        if (material && material.HasProperty(SkyTintProp)) daySkyTint = material.GetColor(SkyTintProp);
+    }
+
     private void Awake()
     {
         if (Active == null)
@@ -511,6 +535,19 @@ public class DayNightCycle : NetworkBehaviour
                 reflectionInt = Mathf.Lerp(dayReflectionIntensity, 0.32f, t);
             }
 
+            if (useSceneDay && CurrentDay > 1 && progress < .1f)
+            {
+                float dawn = Mathf.SmoothStep(0, 1, progress * 10);
+                sunPitch = Mathf.Lerp(duskPitch, sunPitch, dawn);
+                intensity = Mathf.Lerp(duskIntensity, intensity, dawn);
+                lightColor = Color.Lerp(duskLightColor, lightColor, dawn);
+                ambientColor = Color.Lerp(duskAmbientColor, ambientColor, dawn);
+                fogColor = Color.Lerp(duskFogColor, fogColor, dawn);
+                fogDensity = Mathf.Lerp(duskFogDensity, fogDensity, dawn);
+                skyExposure = Mathf.Lerp(duskSkyboxExposure, skyExposure, dawn);
+                skyTint = Color.Lerp(duskSkyTint, skyTint, dawn);
+                reflectionInt = Mathf.Lerp(.32f, reflectionInt, dawn);
+            }
             if (directionalLight != null)
             {
                 directionalLight.transform.rotation = Quaternion.Euler(sunPitch, sunYaw + progress * 35f, 0f);
@@ -583,8 +620,20 @@ public class DayNightCycle : NetworkBehaviour
     {
         if (controlAmbientLight)
         {
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = ambientColor;
+            if (useSceneDay)
+            {
+                float daylight = Mathf.InverseLerp(duskAmbientColor.maxColorComponent, sky.maxColorComponent,
+                    ambientColor.maxColorComponent);
+                RenderSettings.ambientMode = AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = ambientColor;
+                RenderSettings.ambientEquatorColor = Color.Lerp(ambientColor, horizon, daylight);
+                RenderSettings.ambientGroundColor = Color.Lerp(ambientColor * .6f, ground, daylight);
+            }
+            else
+            {
+                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientLight = ambientColor;
+            }
             RenderSettings.reflectionIntensity = reflectionIntensity;
         }
 

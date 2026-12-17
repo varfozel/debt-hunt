@@ -158,6 +158,12 @@ public class WerewolfAI : NetworkBehaviour
     public float HealthNormalized => MaxHealth > 0f ? Mathf.Clamp01(CurrentHealth / MaxHealth) : 0f;
     public bool IsExposed => IsNetworkActive ? syncedIsExposed : (!isDead && (exposedTimer > 0f || currentState == WerewolfState.Stunned));
 
+    public void ConfigurePatrol(Vector3 lair, Transform[] points)
+    {
+        lairPosition = lair;
+        patrolPoints = points;
+    }
+
     private void Awake()
     {
         if (ActiveInstance == null)

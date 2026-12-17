@@ -192,6 +192,11 @@ namespace DebtHunt.Art
             session.leather=Need<Material>("Assets/Art/ProceduralProps/ShadowWood.mat");
             session.trim=Need<Material>("Assets/Art/ProceduralProps/Brass.mat");
             session.terrain=terrain;
+            session.predator=Need<GameObject>("Assets/Prefabs/Werewolf.prefab").GetComponent<WerewolfAI>();
+            session.rainMaterial=Need<Material>("Assets/Materials/VFX/Mat_Particle_SmokeSoft.mat");
+            session.weatherSeed=config.generationSeed;
+            Require(session.predator && session.predator.GetComponent<UnityEngine.AI.NavMeshAgent>() &&
+                world.Find("Lighting/Warm_Sun") && player.GetComponent<PlayerHealth>(), "Missing survival dependencies.");
             PrototypeLocalSession.Pickup Pickup(string name,float x,float z) => new PrototypeLocalSession.Pickup
             {
                 prefab=Need<GameObject>("Assets/Prefabs/Loot/"+name+".prefab").GetComponent<LootItem>(),

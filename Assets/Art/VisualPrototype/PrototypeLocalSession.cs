@@ -16,6 +16,9 @@ namespace DebtHunt.Art
             public Vector2 point;
         }
         public Terrain terrain;
+        public WerewolfAI predator;
+        public Material rainMaterial;
+        public int weatherSeed;
         public Pickup[] pickups;
 
         bool Local => player && !NetworkServer.active && !NetworkClient.active;

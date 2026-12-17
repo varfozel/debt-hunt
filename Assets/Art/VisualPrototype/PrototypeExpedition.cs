@@ -27,9 +27,13 @@ namespace DebtHunt.Art
                 host.SetActive(false);
                 host.transform.SetParent(world, false);
                 host.AddComponent<NetworkIdentity>();
+                host.AddComponent<DayNightCycle>().CaptureSceneDay(world.Find("Lighting/Warm_Sun").GetComponent<Light>());
                 manager = host.AddComponent<GameManager>();
                 host.SetActive(true);
             }
+
+            var survival = session.gameObject.AddComponent<PrototypeSurvival>();
+            survival.Setup(session, manager, room);
 
             // A small margin makes the full tabletop targetable even on slatted meshes.
             Counter(bench, "Sell inventory").AddComponent<LootDropZone>();
@@ -51,7 +55,7 @@ namespace DebtHunt.Art
                 var collider = item.GetComponent<Collider>();
                 item.transform.position += Vector3.up * (p.y - collider.bounds.min.y + .008f);
             }
-            BuildHud(session, manager);
+            BuildHud(session, manager, survival);
         }
 
         static GameObject Counter(Transform furniture, string label)
@@ -66,7 +70,7 @@ namespace DebtHunt.Art
             return counter;
         }
 
-        static void BuildHud(PrototypeLocalSession session, GameManager manager)
+        static void BuildHud(PrototypeLocalSession session, GameManager manager, PrototypeSurvival survival)
         {
             var canvas = new GameObject("Expedition HUD", typeof(Canvas), typeof(CanvasScaler));
             canvas.transform.SetParent(session.transform, false);
@@ -112,6 +116,9 @@ namespace DebtHunt.Art
             var top = Rect(root,"Account",0,-47,720,72,1);
             Panel(top);
             var balance = Label(Rect(top,"Balance",0,14,700,30),"",22);
+            var strip = Rect(root,"Survival",0,-105,720,36,1);
+            Panel(strip);
+            survival.status = Label(Rect(strip,"Conditions",0,0,710,34),"",17);
             var hint = Label(Rect(top,"Objective",0,-15,704,28),"",17);
             hint.color = amber;
             void Objective(int cash, int debt)

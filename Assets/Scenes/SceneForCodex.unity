@@ -84832,6 +84832,9 @@ MonoBehaviour:
   leather: {fileID: 2100000, guid: a4f8ee06f9e5ce94b854212facee7c02, type: 2}
   trim: {fileID: 2100000, guid: 24ef3e077d2eb50479c4e32a2318a56c, type: 2}
   terrain: {fileID: 154168328}
+  predator: {fileID: 2860013785055671528, guid: e0e127545b55dcf42b76c357f475b033, type: 3}
+  rainMaterial: {fileID: 2100000, guid: bd04f3befc70b2b4d9f715a705e30ebf, type: 2}
+  weatherSeed: 8651
   pickups:
   - prefab: {fileID: 6445605365250206753, guid: beb6ae5f003a2a44cb459e0d06e68662, type: 3}
     point: {x: -2.441275, y: -35}

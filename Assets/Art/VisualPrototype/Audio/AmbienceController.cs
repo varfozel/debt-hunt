@@ -10,6 +10,7 @@ namespace DebtHunt.Sound
         public AudioSource[] pool;
         public AudioClip[] birds,distant;
         public AudioClip branch;
+        public float storm;
         readonly System.Random random=new();
         readonly float[] next=new float[3];
         readonly float[] gain=new float[3];
@@ -43,7 +44,7 @@ namespace DebtHunt.Sound
             float t=Time.time+phase;
             float gust=Mathf.PerlinNoise(t*.062f,.42f);
             var step=1-Mathf.Exp(-dt*1.35f);
-            breeze.volume=Mathf.Lerp(breeze.volume,(.12f+.09f*gust)*Mathf.Lerp(1,.21f,indoor),step);
+            breeze.volume=Mathf.Lerp(breeze.volume,(.12f+.09f*gust+.19f*storm)*Mathf.Lerp(1,.21f,indoor),step);
             canopy.volume=Mathf.Lerp(canopy.volume,(.19f+.12f*Mathf.PerlinNoise(.85f,t*.097f))*Mathf.Lerp(1,.28f,indoor),step);
             if(Mathf.Abs(lastFilter-indoor)>.012f)
             {
@@ -57,6 +58,7 @@ namespace DebtHunt.Sound
                 next[i]-=dt;
                 if(source.isPlaying) source.volume=gain[i]*Mathf.Lerp(1,.23f,indoor);
                 if(next[i]>0 || gap>0 || source.isPlaying) continue;
+                if(i==0 && (storm>.45f || (DayNightCycle.Active && DayNightCycle.Active.IsNight))) continue;
                 var choices=i==0?birds:distant;
                 int j=random.Next(choices.Length);
                 if(choices[j]==previous[i]) j=(j+1)%choices.Length;
