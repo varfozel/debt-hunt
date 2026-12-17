@@ -77,6 +77,14 @@ namespace DebtHunt.World
             regions.Clear();
         }
 
+        void LateUpdate()
+        {
+            var cam=Camera.main;
+            var grid=GetComponent<WorldGrid>();
+            if(!Application.isPlaying || !cam || grid.locations==null) return;
+            foreach(var site in grid.locations) if(site) site.Stream(cam.transform.position,distance);
+        }
+
         void Prepare()
         {
             if(regions.Count>0) return;

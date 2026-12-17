@@ -21,6 +21,8 @@ namespace DebtHunt.World
         public float relief;
         public bool roads;
         public Vector3[] sites;
+        public Vector3[] roadside,roadsideLinks;
+        public WorldPoi[] library,locations;
         public Route[] routes;
         public WorldChunk[] chunks;
         public int Side => size/chunkSize;
@@ -71,6 +73,7 @@ namespace DebtHunt.World
                     tile.surface.Flush();
                 }
                 Connect();
+                WorldPoi.Place(this,field);
                 stream.distance=settings.streaming;
                 stream.vegetation=settings.vegetation;
                 stream.lodScale=settings.lod;

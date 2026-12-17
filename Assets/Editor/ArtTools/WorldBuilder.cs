@@ -49,6 +49,7 @@ namespace DebtHunt.Art
             s.vegetation=EditorGUILayout.Slider("Vegetation Density",s.vegetation,0,2);
             s.streaming=EditorGUILayout.Slider("Streaming Distance (m)",s.streaming,150,600);
             s.lod=EditorGUILayout.Slider("LOD Distance Scale",s.lod,.5f,1.5f);
+            if(GUILayout.Button("Build POIs")) RebuildLocations();
             if(GUILayout.Button("Build Vegetation")) Generate(s,null,true);
             EditorGUILayout.HelpBox("Roads reshape the terrain. Both operations refresh heights and layer weights. Building a single tile requires the saved layout.",MessageType.Info);
             if(GUILayout.Button("Build Terrain")) Generate(s,null);
@@ -130,6 +131,7 @@ namespace DebtHunt.Art
             }
             Validate(grid);
             Vegetation(grid,landscape,s,selected);
+            BindLocations(grid,landscape);
             EditorUtility.SetDirty(grid);
             EditorSceneManager.MarkSceneDirty(scene);
             AssetDatabase.SaveAssets();

@@ -24,6 +24,8 @@ namespace DebtHunt.World
         public WorldLandscape(WorldGrid world)
         {
             grid=world;
+            grid.roadside=null;
+            grid.roadsideLinks=null;
             scale=world.size/1000f;
             var rng=new System.Random(grid.recipe.Stream(Domain.Terrain));
             offset=new Vector2(rng.Next(20,4000),rng.Next(20,4000));
@@ -37,8 +39,8 @@ namespace DebtHunt.World
             for(int attempt=0;attempt<12;attempt++)
             {
                 if(!Place(attempt)) continue;
-                if(!grid.roads) { grid.routes=System.Array.Empty<Route>(); return; }
-                if(Connect(attempt)) return;
+                if(!grid.roads) { grid.routes=System.Array.Empty<Route>(); grid.roadside=System.Array.Empty<Vector3>(); return; }
+                if(Connect(attempt)) { Roadside(); return; }
             }
             throw new System.InvalidOperationException($"No accessible layout for seed {grid.seed}");
         }
@@ -281,6 +283,8 @@ namespace DebtHunt.World
             float meadow=(1-Fade(.28f,.48f,canopy))*(1-danger);
             float dense=Max(danger,Fade(.55f,.78f,canopy));
             float rock=Fade(36,51,(height-5)/(grid.relief*Min(1,scale))+Noise(q,41)*11)*(1-danger);
+            foreach(var stop in grid.roadside)
+                clear=Min(clear,Fade(6,9,Vector2.Distance(p,new Vector2(stop.x,stop.z))));
             float margin=clear*Fade(.8f,2.4f,shoulder);
             forest=margin*(.52f+.44f*dense)*(1-.97f*meadow)*(1-.78f*rock)*(1-.9f*industrial)*(1-.94f*wet);
             stone=margin*(.024f+.4f*rock)*(1-.74f*wet);
@@ -323,6 +327,12 @@ namespace DebtHunt.World
                     float edge=Vector2.Distance(point,locations[i]*scale)-pads[i]*scale;
                     dirt*=Fade(-2,0,edge);
                     influence*=Fade(0,5,edge);
+                }
+            if(grid.roadside!=null)
+                foreach(var stop in grid.roadside)
+                {
+                    var delta=point-new Vector2(stop.x,stop.z);
+                    if(delta.sqrMagnitude<100) h=Lerp(stop.y,h,Fade(6,10,delta.magnitude));
                 }
             mud=Clamp01(wet*(.81f+Noise(point,9)*.6f))*(1-dirt);
             return weight>0 ? Lerp(h,bed/weight,influence) : h;

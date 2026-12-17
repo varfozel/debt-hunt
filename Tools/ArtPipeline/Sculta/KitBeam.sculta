@@ -1,0 +1,8 @@
+# Metres, Z up, -Y front. Shared Debt Hunt PBR palette.
+units("m")
+p0 = box(3.00000, 0.05500, 0.24000) | move(0.00000, 0.00000, 0.15000)
+  | mat("Oxide", color=(0.52, 0.4, 0.28), metallic=0.2, roughness=0.78) | unwrap()
+p1 = box(3.00000, 0.19000, 0.04000) | move(0.00000, 0.00000, 0.02000)
+  | mat("Iron", color=(0.52, 0.4, 0.28), metallic=0.2, roughness=0.78) | unwrap()
+p2 = box(3.00000, 0.19000, 0.04000) | move(0.00000, 0.00000, 0.28000)
+  | mat("Iron", color=(0.52, 0.4, 0.28), metallic=0.2, roughness=0.78) | unwrap()

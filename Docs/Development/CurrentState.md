@@ -39,7 +39,7 @@ Baseline `feature/stylized-realism` at `692930b`. [Working rules](../../AGENTS.m
 
 ## Pass 9.2 — biomes and streaming
 
-- Build Full World, Build Vegetation and selected chunk rebuilds bake per-tile habitat masks and placements. Seed 8651 gives 22,833 conifers and 3,432 rocks across pine forest, dense forest, rocky hills, meadow, wetlands and industrial clearings.
+- Build Full World, Build Vegetation and selected chunk rebuilds bake per-tile habitat masks and placements. Seed 8651 gives 22,805 conifers and 3,428 rocks after the 9.3 roadside clearings across pine forest, dense forest, rocky hills, meadow, wetlands and industrial clearings.
 - World Settings controls densities, streaming distance (350 m) and LOD scale. Terrain, compact placement data and static collisions stay resident for all players. The viewing camera streams instanced detail in 16 m cells with prefetch and hysteresis. Ground cover fades by 28 m.
 - Unity batch validation passed 24 seams, 16 obstacle meshes and near/far cache loading and eviction. Visual quality, frame rate and multiplayer remain manual checks.
 
@@ -48,6 +48,13 @@ Baseline `feature/stylized-realism` at `692930b`. [Working rules](../../AGENTS.m
 - World Settings accepts a seed or Randomize Seed. Build Full World saves Layout.json. WorldRecipe drives shared Editor and runtime terrain, marsh, biome, site, road and vegetation generation. Fixed pad sizes reserve space for prefab entrances. The planner rejects blocked or steep connections and retries bounded layouts.
 - WorldCampaign.Create(template, optionalSeed), Save/Load (JSON) and WorldGrid.Begin support one campaign per scene with a compatible grid. Collected socket IDs live outside streamed geometry. The caller owns storage and campaign startup. Generation is synchronous.
 - Validate World Seeds checked eight seeds for repeatable layouts after JSON reload, independence from grass density and consumed spawn persistence. Seed 8651 passed seam and cache checks. Verify traversal and runtime performance in play.
-- **9.3** Place modular POIs and props on reserved pads, align access points and verify paths with buildings. Keep the base layout fixed.
+
+## Pass 9.3 — modular locations
+
+- **Build Full World** places saved prefabs. **Build POIs** reimports the 19 Kit GLBs (14 construction modules and 5 equipment/vehicle models), refreshes the 16 prefabs in Assets/Art/WorldLocations and rebuilds the saved world. Sculta sources use metres, 3 m bays and base-centred pivots. The base copies static cabin and camp geometry from SceneForCodex.
+- One fixed base, two layouts each for sawmill, radio, settlement, storage and deep forest, plus five roadside sites. WorldPoi stores local road links, entrances, decor bounds, interaction, audio, loot and AI anchors. Use its stable Socket key for campaign state. Rendering follows camera range and LOD, colliders stay resident.
+- Unity batch checks on seeds 8651 and 8976 found 11 sites each, 13 and 14 clear modular doorways respectively, and no duplicates on repeat placement. Manual first-person traversal, base access, visual review and FPS remain pending.
+
+## Next passes
 - **9.4** Connect campaign saves, server seed/version/settings handshake, authoritative spawn IDs, loot, AI and gameplay. Test reconnects and distant peers.
 - **9.5** Finish builder and campaign UI, version compatibility checks, profiling and traversal regression checks.
