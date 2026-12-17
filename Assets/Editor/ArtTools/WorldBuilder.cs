@@ -15,33 +15,16 @@ namespace DebtHunt.Art
         const string Target="Assets/Scenes/DebtHuntWorld.unity";
         const string Folder="Assets/Terrain/DebtHuntWorld";
         const string Palette="Assets/Art/VisualPrototype/Canopy/";
-        [Serializable]
-        sealed class Options
-        {
-            public int seed=8651, size=1000, chunk=250, resolution=257;
-            public float relief=1;
-            public bool roads=true;
-            public float biomes=1,trees=1,vegetation=1,streaming=350,lod=1;
-
-            public bool Matches(WorldGrid g) => g.size==size && g.chunkSize==chunk && g.seed==seed &&
-                g.resolution==resolution && g.roads==roads && Approximately(g.relief,relief);
-            public void Apply(WorldGrid g)
-            {
-                g.seed=seed; g.size=size; g.chunkSize=chunk; g.resolution=resolution;
-                g.roads=roads; g.relief=relief;
-            }
-        }
-
-        [SerializeField] Options settings=new Options();
+        [SerializeField] WorldRecipe settings=new WorldRecipe();
         [MenuItem("Debt Hunt/Scene Builders/World Settings")]
         static void Open() => GetWindow<WorldBuilder>("World Settings");
 
-        static Options Read()
+        static WorldRecipe Read()
         {
             var grid=AssetDatabase.LoadAssetAtPath<SceneAsset>(Target);
-            if(!grid) return new Options();
+            if(!grid) return new WorldRecipe();
             string path=Folder+"/Layout.json";
-            var saved=new Options();
+            var saved=new WorldRecipe();
             if(File.Exists(path)) JsonUtility.FromJsonOverwrite(File.ReadAllText(path),saved);
             return saved;
         }
@@ -53,6 +36,8 @@ namespace DebtHunt.Art
             var s=settings;
             EditorGUILayout.LabelField("Debt Hunt   /   Landscape",EditorStyles.boldLabel);
             s.seed=EditorGUILayout.IntField("World Seed",s.seed);
+            if(GUILayout.Button("Randomize Seed")) s.seed=WorldRecipe.RandomSeed();
+            if(GUILayout.Button("Reload Saved Settings")) { settings=Read(); return; }
             s.size=EditorGUILayout.IntField("World Size (m)",s.size);
             s.chunk=EditorGUILayout.IntField("Chunk Size (m)",s.chunk);
             s.resolution=EditorGUILayout.IntPopup("Terrain Resolution",s.resolution,
@@ -83,7 +68,7 @@ namespace DebtHunt.Art
         static T Need<T>(string path) where T:UnityEngine.Object =>
             AssetDatabase.LoadAssetAtPath<T>(path) ?? throw new InvalidOperationException("Missing "+path);
 
-        static void Generate(Options s,WorldChunk selected,bool plantsOnly=false)
+        static void Generate(WorldRecipe s,WorldChunk selected,bool plantsOnly=false)
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage()!=null)
                 throw new InvalidOperationException("Leave Play Mode and Prefab Mode before building.");
@@ -138,6 +123,11 @@ namespace DebtHunt.Art
             }
             grid.Connect();
             if(fresh) Preview(grid,landscape);
+            else if(!plantsOnly && !selected)
+            {
+                var overview=scene.GetRootGameObjects().FirstOrDefault(o=>o.name=="World overview" && o.GetComponent<Camera>());
+                if(overview) overview.transform.position=grid.sites[0]+new Vector3(0,64,-65);
+            }
             Validate(grid);
             Vegetation(grid,landscape,s,selected);
             EditorUtility.SetDirty(grid);
@@ -152,6 +142,46 @@ namespace DebtHunt.Art
                 AssetDatabase.ImportAsset(layout);
             }
             if(!Application.isBatchMode) Selection.activeGameObject=selected ? selected.gameObject : grid.gameObject;
+        }
+
+        [MenuItem("Debt Hunt/Scene Builders/Validate World Seeds")]
+        public static void ValidateSeeds()
+        {
+            var obj=new GameObject("Layout check") {hideFlags=HideFlags.HideAndDontSave};
+            try
+            {
+                var grid=obj.AddComponent<WorldGrid>();
+                var template=Read();
+                template.roads=true;
+                string previous=null;
+                foreach(int seed in new[]{template.seed,0,1,-1,int.MinValue,42,1217,987654})
+                {
+                    var campaign=WorldCampaign.Create(template,seed);
+                    var id=WorldCampaign.SpawnId(WorldGrid.Site.Storage,"shelf-01");
+                    campaign.Take(id);
+                    campaign.recipe.Apply(grid);
+                    _=new WorldLandscape(grid);
+                    string layout=JsonUtility.ToJson(grid);
+                    string sites=string.Join("|",grid.sites.Select(p=>p.ToString("F2")));
+                    if(sites==previous) throw new InvalidDataException("Identical sites across seeds");
+                    previous=sites;
+                    var restored=WorldCampaign.Load(campaign.Save());
+                    if(restored.Take(id)) throw new InvalidDataException("Collected spawn restored");
+                    restored.recipe.vegetation=0;
+                    restored.recipe.Apply(grid);
+                    _=new WorldLandscape(grid);
+                    grid.recipe.vegetation=template.vegetation;
+                    if(layout!=JsonUtility.ToJson(grid)) throw new InvalidDataException("Unstable layout");
+                    Debug.Log($"Validated seed {seed}, {grid.routes.Length} routes");
+                }
+            }
+            finally { DestroyImmediate(obj); }
+        }
+
+        public static void ValidateAndBuild()
+        {
+            ValidateSeeds();
+            Build();
         }
 
         static TerrainLayer[] Layers(int metres)
@@ -180,32 +210,7 @@ namespace DebtHunt.Art
             var data=AssetDatabase.LoadAssetAtPath<TerrainData>(path);
             bool create=!data;
             if(create) data=new TerrainData {name=tile.Id};
-            int n=g.resolution-1, metres=g.chunkSize;
-            if(data.heightmapResolution!=n+1) data.heightmapResolution=n+1;
-            data.size=new Vector3(metres,WorldLandscape.HeightRange,metres);
-            if(data.alphamapResolution!=n) data.alphamapResolution=n;
-            data.baseMapResolution=n;
-            data.terrainLayers=layers;
-            var heights=new float[n+1,n+1];
-            var weights=new float[n,n,4];
-            var origin=(Vector2)tile.index*metres-Vector2.one*(g.size*.5f);
-            for(int z=0;z<=n;z++)
-            for(int x=0;x<=n;x++)
-            {
-                var p=origin+new Vector2(x,z)*(metres/(float)n);
-                heights[z,x]=field.Sample(p,out _,out _)/WorldLandscape.HeightRange;
-                if(x==n || z==n) continue;
-                p=origin+new Vector2(x*metres/(float)(n-1),z*metres/(float)(n-1));
-                float h=field.Sample(p,out float road,out float wet);
-                float dry=Max(0,1-road-wet);
-                float rock=dry*SmoothStep(.05f,.95f,InverseLerp(25,46,h/(g.relief*Min(1,g.size/1000f))));
-                weights[z,x,0]=dry-rock;
-                weights[z,x,1]=road;
-                weights[z,x,2]=wet;
-                weights[z,x,3]=rock;
-            }
-            data.SetHeights(0,0,heights);
-            data.SetAlphamaps(0,0,weights);
+            var origin=field.Paint(tile,data,layers);
             if(create) AssetDatabase.CreateAsset(data,path);
             EditorUtility.SetDirty(data);
             tile.transform.position=new Vector3(origin.x,0,origin.y);

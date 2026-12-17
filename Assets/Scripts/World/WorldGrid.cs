@@ -6,7 +6,7 @@ namespace DebtHunt.World
     [DisallowMultipleComponent]
     public sealed class WorldGrid : MonoBehaviour
     {
-        public enum Site { Base, Sawmill, RadioTower, Settlement, Storage, DeepForest, Junction }
+        public enum Site { Base=0, Sawmill=1, RadioTower=2, Settlement=3, Storage=4, DeepForest=5, Junction=6 }
 
         [System.Serializable]
         public struct Route
@@ -16,6 +16,7 @@ namespace DebtHunt.World
             public Vector3[] points;
         }
 
+        public WorldRecipe recipe;
         public int seed, size, chunkSize, resolution;
         public float relief;
         public bool roads;
@@ -39,6 +40,43 @@ namespace DebtHunt.World
                 c.surface.SetNeighbors(At(x-1,z)?.surface,At(x,z+1)?.surface,
                     At(x+1,z)?.surface,At(x,z-1)?.surface);
             }
+        }
+
+        public WorldCampaign Campaign { get; private set; }
+
+        // Called once by the campaign owner before gameplay. Never regenerate on chunk activation.
+        public void Begin(WorldCampaign campaign)
+        {
+            if(!Application.IsPlaying(gameObject) || Campaign!=null)
+                throw new System.InvalidOperationException("Start a campaign once per world scene");
+            var settings=campaign.recipe;
+            if(settings.size!=size || settings.chunk!=chunkSize || !settings.roads ||
+                settings.resolution!=resolution || settings.version!=WorldRecipe.Version)
+                throw new System.InvalidOperationException("Campaign requires a compatible world grid");
+            var stream=GetComponent<WorldStreamingController>();
+            if(JsonUtility.ToJson(recipe)!=JsonUtility.ToJson(settings))
+            {
+                settings.Apply(this);
+                var field=new WorldLandscape(this);
+                stream.enabled=false;
+                int trees=0,rocks=0;
+                var counts=new int[6];
+                foreach(var tile in chunks)
+                {
+                    var data=new TerrainData();
+                    field.Paint(tile,data,tile.surface.terrainData.terrainLayers);
+                    tile.generated=field.Plants(tile,data,counts,ref trees,ref rocks);
+                    tile.surface.terrainData=data;
+                    tile.GetComponent<TerrainCollider>().terrainData=data;
+                    tile.surface.Flush();
+                }
+                Connect();
+                stream.distance=settings.streaming;
+                stream.vegetation=settings.vegetation;
+                stream.lodScale=settings.lod;
+                stream.enabled=true;
+            }
+            Campaign=campaign;
         }
 
         void Awake() => Connect();

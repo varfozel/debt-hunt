@@ -34,11 +34,20 @@ Baseline `feature/stylized-realism` at `692930b`. [Working rules](../../AGENTS.m
 
 ## Pass 9.1 — world terrain and roads
 
-- **Debt Hunt → Scene Builders → Build Full World** creates or updates Assets/Scenes/DebtHuntWorld.unity. World Settings defaults to seed 8651 and a 1000 m square with 16 linked 250 m chunks. Ten routes connect six reserved sites via a junction. SceneForCodex remains separate.
+- **Debt Hunt → Scene Builders → Build Full World** creates or updates Assets/Scenes/DebtHuntWorld.unity. World Settings defaults to seed 8651 and a 1000 m square with 16 linked 250 m chunks. Seeded routes connect six reserved sites and a junction. SceneForCodex remains separate.
 - Two Unity runs passed all 24 height and paint seam checks. Scene, layout and GUIDs matched across runs. Binary TerrainData hashes differed. Visual and performance checks remain manual.
 
 ## Pass 9.2 — biomes and streaming
 
-- Build Full World, Build Vegetation and selected chunk rebuilds bake per-tile habitat masks and placements. Seed 8651 gives 23,033 conifers and 3,555 rocks across pine forest, dense forest, rocky hills, meadow, wetlands and industrial clearings.
+- Build Full World, Build Vegetation and selected chunk rebuilds bake per-tile habitat masks and placements. Seed 8651 gives 22,833 conifers and 3,432 rocks across pine forest, dense forest, rocky hills, meadow, wetlands and industrial clearings.
 - World Settings controls densities, streaming distance (350 m) and LOD scale. Terrain, compact placement data and static collisions stay resident for all players. The viewing camera streams instanced detail in 16 m cells with prefetch and hysteresis. Ground cover fades by 28 m.
-- Unity batch validation passed 24 seams, 16 obstacle meshes and near/far cache loading and eviction. Visual quality, frame rate and multiplayer remain manual checks. Next is Pass 9.3 (POIs and modular buildings).
+- Unity batch validation passed 24 seams, 16 obstacle meshes and near/far cache loading and eviction. Visual quality, frame rate and multiplayer remain manual checks.
+
+## Pass 9.2 — procedural campaign worlds (generator v2)
+
+- World Settings accepts a seed or Randomize Seed. Build Full World saves Layout.json. WorldRecipe drives shared Editor and runtime terrain, marsh, biome, site, road and vegetation generation. Fixed pad sizes reserve space for prefab entrances. The planner rejects blocked or steep connections and retries bounded layouts.
+- WorldCampaign.Create(template, optionalSeed), Save/Load (JSON) and WorldGrid.Begin support one campaign per scene with a compatible grid. Collected socket IDs live outside streamed geometry. The caller owns storage and campaign startup. Generation is synchronous.
+- Validate World Seeds checked eight seeds for repeatable layouts after JSON reload, independence from grass density and consumed spawn persistence. Seed 8651 passed seam and cache checks. Verify traversal and runtime performance in play.
+- **9.3** Place modular POIs and props on reserved pads, align access points and verify paths with buildings. Keep the base layout fixed.
+- **9.4** Connect campaign saves, server seed/version/settings handshake, authoritative spawn IDs, loot, AI and gameplay. Test reconnects and distant peers.
+- **9.5** Finish builder and campaign UI, version compatibility checks, profiling and traversal regression checks.

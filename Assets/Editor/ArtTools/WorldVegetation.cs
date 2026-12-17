@@ -11,7 +11,7 @@ namespace DebtHunt.Art
 {
     public sealed partial class WorldBuilder
     {
-        static void Vegetation(WorldGrid grid,WorldLandscape field,Options options,WorldChunk selected)
+        static void Vegetation(WorldGrid grid,WorldLandscape field,WorldRecipe options,WorldChunk selected)
         {
             var stream=grid.GetComponent<WorldStreamingController>();
             if(!stream) stream=grid.gameObject.AddComponent<WorldStreamingController>();
@@ -46,60 +46,8 @@ namespace DebtHunt.Art
             foreach(var tile in grid.chunks)
             {
                 if(selected && selected!=tile) continue;
-                int size=grid.chunkSize;
-                var terrain=tile.surface.terrainData;
-                var origin=new Vector2(tile.transform.position.x,tile.transform.position.z);
-                var rng=new System.Random(unchecked(grid.seed*397 ^ tile.index.x*73856093 ^ tile.index.y*19349663));
-                float Rand() => (float)rng.NextDouble();
-                using var buffer=new MemoryStream();
-                using var writer=new BinaryWriter(buffer);
-                // High three bits store habitat, low five bits encode expected clumps per square metre.
-                for(int z=0;z<size;z++)
-                for(int x=0;x<size;x++)
-                {
-                    var p=origin+new Vector2(x+.5f,z+.5f);
-                    var habitat=field.Habitat(p,options.biomes,out _,out _,out float density);
-                    biomes[(int)habitat]++;
-                    writer.Write((byte)(((int)habitat<<5)|Clamp(RoundToInt(density*10),0,31)));
-                }
-                for(int z=0;z<size;z+=CellSize)
-                for(int x=0;x<size;x+=CellSize)
-                {
-                    long header=buffer.Position;
-                    ushort count=0;
-                    writer.Write(count);
-                    // Jittered 4 m lattice gives neighbouring cells a shared minimum spacing.
-                    int width=Min(size-x,CellSize),depth=Min(size-z,CellSize);
-                    int cols=(width+1)/4,rows=(depth+1)/4;
-                    for(int dz=0;dz<rows;dz++)
-                    for(int dx=0;dx<cols;dx++)
-                    {
-                        float w=width/(float)cols,h=depth/(float)rows;
-                        var local=new Vector2(x+dx*w+.85f+Rand()*(w-1.7f),z+dz*h+.85f+Rand()*(h-1.7f));
-                        var p=origin+local;
-                        var habitat=field.Habitat(p,options.biomes,out float forest,out float stone,out _);
-                        float roll=Rand(),species=Rand(),scale=Rand(),yaw=Rand()*360;
-                        float u=local.x/size,v=local.y/size;
-                        int variant=rng.Next(15);
-                        bool rock=roll<stone;
-                        if(!rock && (roll>=stone+forest*options.trees || terrain.GetSteepness(u,v)>39)) continue;
-                        bool fir=species<(habitat==Biome.DenseForest ? .8f : .38f);
-                        int model=rock ? Trees+variant%3 : (fir?0:5)+variant%5;
-                        float height=terrain.GetInterpolatedHeight(u,v);
-                        float factor=rock ? .48f+scale*1.1f : scale<.13f ? .35f+scale*2 : .68f+scale*.59f;
-                        writer.Write((byte)model);
-                        writer.Write(p.x);writer.Write(height-(rock ? .18f : .09f)*factor);writer.Write(p.y);
-                        writer.Write(factor);writer.Write(yaw);
-                        count++;
-                        if(rock) rocks++; else trees++;
-                    }
-                    long end=buffer.Position;
-                    buffer.Position=header;
-                    writer.Write(count);
-                    buffer.Position=end;
-                }
+                var bytes=field.Plants(tile,tile.surface.terrainData,biomes,ref trees,ref rocks);
                 string path=Folder+"/"+tile.Id+".bytes";
-                var bytes=buffer.ToArray();
                 if(!File.Exists(path) || !File.ReadAllBytes(path).SequenceEqual(bytes))
                 {
                     File.WriteAllBytes(path,bytes);

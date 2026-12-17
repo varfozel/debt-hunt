@@ -1,4 +1,5 @@
 {
+    "version": 2,
     "seed": 8651,
     "size": 1000,
     "chunk": 250,

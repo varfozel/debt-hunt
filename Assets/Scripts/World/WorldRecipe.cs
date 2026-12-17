@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+namespace DebtHunt.World
+{
+    [Serializable]
+    public sealed class WorldRecipe
+    {
+        public const int Version=2;
+        public int version=Version;
+        public int seed=8651, size=1000, chunk=250, resolution=257;
+        public float relief=1;
+        public bool roads=true;
+        public float biomes=1,trees=1,vegetation=1,streaming=350,lod=1;
+
+        public bool Matches(WorldGrid g) => g.recipe!=null && g.recipe.version==version && g.recipe.biomes==biomes && g.size==size && g.chunkSize==chunk && g.seed==seed &&
+            g.resolution==resolution && g.roads==roads && Approximately(g.relief,relief);
+        public void Apply(WorldGrid g)
+        {
+            if(version!=Version) throw new InvalidOperationException("Unsupported world generator version");
+            g.recipe=(WorldRecipe)MemberwiseClone();
+            g.seed=seed; g.size=size; g.chunkSize=chunk; g.resolution=resolution;
+            g.roads=roads; g.relief=relief;
+        }
+
+        public static int RandomSeed() => BitConverter.ToInt32(Guid.NewGuid().ToByteArray(),0);
+
+        // Domain values are part of the versioned world format.
+        public enum Domain { Terrain=1, Water=2, Biomes=3, Sites=4, Roads=5, Forest=6, Grass=7, Props=8, Loot=9 }
+        public int Stream(Domain domain,int x=0,int z=0,int cell=0)
+        {
+            unchecked
+            {
+                uint h=(uint)seed;
+                Mix(ref h,(uint)version);
+                Mix(ref h,(uint)domain);
+                Mix(ref h,(uint)x);
+                Mix(ref h,(uint)z);
+                Mix(ref h,(uint)cell);
+                return (int)(h&0x7fffffff);
+            }
+        }
+
+        static void Mix(ref uint h,uint value)
+        {
+            unchecked
+            {
+                h=(h^value)*0x9e3779b1u;
+                h=(h^(h>>16))*0x85ebca6bu;
+                h^=h>>13;
+            }
+        }
+    }
+
+    // Saved by the campaign owner, never by a streamed cell.
+    [Serializable]
+    public sealed class WorldCampaign
+    {
+        public WorldRecipe recipe;
+        public List<string> collected=new();
+        public static string SpawnId(WorldGrid.Site site,string socket) => $"poi/{(int)site}/{socket}";
+        public bool Take(string id)
+        {
+            if(collected.Contains(id)) return false;
+            collected.Add(id);
+            return true;
+        }
+
+        public static WorldCampaign Create(WorldRecipe template,int? seed=null)
+        {
+            var recipe=JsonUtility.FromJson<WorldRecipe>(JsonUtility.ToJson(template));
+            recipe.seed=seed??WorldRecipe.RandomSeed();
+            return new WorldCampaign { recipe=recipe };
+        }
+
+        public string Save() => JsonUtility.ToJson(this);
+        public static WorldCampaign Load(string json)
+        {
+            var state=JsonUtility.FromJson<WorldCampaign>(json);
+            if(state?.recipe?.version!=WorldRecipe.Version || state.collected==null)
+                throw new InvalidOperationException("Incompatible campaign");
+            return state;
+        }
+    }
+}

@@ -86,8 +86,8 @@ namespace DebtHunt.World
             int size=grid.chunkSize;
             foreach(var tile in grid.chunks)
             {
-                if(!tile.forest) throw new InvalidDataException(tile.Id);
-                using var reader=new BinaryReader(new MemoryStream(tile.forest.bytes));
+                if(tile.generated==null && !tile.forest) throw new InvalidDataException(tile.Id);
+                using var reader=new BinaryReader(new MemoryStream(tile.generated??tile.forest.bytes));
                 var r=new Region {tile=tile, mask=reader.ReadBytes(size*size)};
                 int side=CeilToInt(size/(float)CellSize);
                 r.cells=new Cell[side*side];
@@ -96,7 +96,7 @@ namespace DebtHunt.World
                 for(int i=0;i<r.cells.Length;i++)
                 {
                     var cell=r.cells[i]=new Cell { x=i%side*CellSize,z=i/side*CellSize,
-                        seed=unchecked(grid.seed*397 ^ tile.index.x*73856093 ^ tile.index.y*19349663 ^ i*83492791) };
+                        seed=grid.recipe.Stream(WorldRecipe.Domain.Grass,tile.index.x,tile.index.y,i) };
                     var centre=origin+new Vector3(cell.x+8,0,cell.z+8);
                     centre.y=tile.surface.SampleHeight(centre)+5;
                     cell.bounds=new Bounds(centre,new Vector3(20,32,20));
