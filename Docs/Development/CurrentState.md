@@ -30,4 +30,10 @@ Baseline `feature/stylized-realism` at `692930b`. [Working rules](../../AGENTS.m
 
 - Use the same updated build on every peer. PlayerInventory sends slots only to the owner. NetworkPlayerSetup publishes the server-selected item ID and copies render geometry to Visual/ThirdPersonItemSocket. PlayerFlashlight reuses body yaw, sends quantized pitch at up to 12 Hz over the unreliable channel and interpolates a shadowless remote spot. No separate flashlight mesh was available.
 - Windows x64 Mono build succeeded with 0 errors and one Terrain detail shader warning. Verified Mirror-generated pitch and slot commands, SyncVar serializers, unchanged prefab root and one NetworkIdentity.
-- Manual check pending in both directions. Toggle F, look up/down, join mid-beam, pick up, switch to empty, drop, sell, die and disconnect. Verify no stale model, double light or second pickup.
+- Two-player manual testing of Pass 8 and 8.1 passed.
+
+## Pass 9.1 — world terrain and roads
+
+- **Debt Hunt → Scene Builders → Build Full World** creates or updates Assets/Scenes/DebtHuntWorld.unity. World Settings defaults to seed 8651 and a 1000 m square with 16 linked 250 m chunks. Ten routes connect six reserved sites via a junction. SceneForCodex remains separate.
+- Two Unity runs passed all 24 height and paint seam checks. Scene, layout and GUIDs matched across runs. Binary TerrainData hashes differed. Visual and performance checks remain manual.
+- Pass 9.2 (biomes, vegetation and streaming) awaits confirmation.
