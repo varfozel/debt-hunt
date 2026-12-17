@@ -123,15 +123,11 @@ namespace DebtHunt.Art
                 tile.GetComponent<TerrainCollider>().enabled=false;
             }
             grid.Connect();
-            if(fresh) Preview(grid,landscape);
-            else if(!plantsOnly && !selected)
-            {
-                var overview=scene.GetRootGameObjects().FirstOrDefault(o=>o.name=="World overview" && o.GetComponent<Camera>());
-                if(overview) overview.transform.position=grid.sites[0]+new Vector3(0,64,-65);
-            }
+            if(fresh) Preview();
             Validate(grid);
             Vegetation(grid,landscape,s,selected);
             BindLocations(grid,landscape);
+            SetupExplorer(grid);
             EditorUtility.SetDirty(grid);
             EditorSceneManager.MarkSceneDirty(scene);
             AssetDatabase.SaveAssets();
@@ -230,7 +226,7 @@ namespace DebtHunt.Art
             surface.Flush();
         }
 
-        static void Preview(WorldGrid grid, WorldLandscape field)
+        static void Preview()
         {
             var sun=new GameObject("Overcast sun").AddComponent<Light>();
             sun.type=LightType.Directional;
@@ -244,13 +240,6 @@ namespace DebtHunt.Art
             RenderSettings.fogMode=FogMode.ExponentialSquared;
             RenderSettings.fogColor=new Color(.49f,.6f,.64f);
             RenderSettings.fogDensity=.0038f;
-            var camera=new GameObject("World overview").AddComponent<Camera>();
-            camera.tag="MainCamera";
-            camera.gameObject.AddComponent<AudioListener>();
-            var p=grid.sites[(int)WorldGrid.Site.Base];
-            camera.transform.position=p+new Vector3(0,64,-65);
-            camera.transform.LookAt(p+Vector3.forward*95);
-            camera.farClipPlane=grid.size*1.6f;
         }
 
         static void Validate(WorldGrid grid)

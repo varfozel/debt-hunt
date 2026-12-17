@@ -55,6 +55,12 @@ Baseline `feature/stylized-realism` at `692930b`. [Working rules](../../AGENTS.m
 - One fixed base, two layouts each for sawmill, radio, settlement, storage and deep forest, plus five roadside sites. WorldPoi stores local road links, entrances, decor bounds, interaction, audio, loot and AI anchors. Use its stable Socket key for campaign state. Rendering follows camera range and LOD, colliders stay resident.
 - Unity batch checks on seeds 8651 and 8976 found 11 sites each, 13 and 14 clear modular doorways respectively, and no duplicates on repeat placement. Manual first-person traversal, base access, visual review and FPS remain pending.
 
+## Pass 9.3.1 — solo world exploration
+
+- Build Full World places one PlayerNetworked scene instance facing the cabin. Press Play directly for offline FPS controls. WorldExplorer checks terrain slope, capsule clearance and access to the entrance and road, including after WorldGrid.Begin changes the seed.
+- Look down in front of the spawn for one offline tools pickup. Use E to collect it, 1–4 to select a slot and G to drop it. Hands, HUD and interaction prompts reuse the prototype code. No campaign trade or network startup here.
+- Two rebuilds placed the same rig. Headless Play Mode verified the FPS camera, listener, hands, HUD, grounding, controller displacement, pickup ray, inventory and relocation from seed 8651 to 8976. Keyboard and mouse feel and Space jump remain manual checks.
+
 ## Next passes
 - **9.4** Connect campaign saves, server seed/version/settings handshake, authoritative spawn IDs, loot, AI and gameplay. Test reconnects and distant peers.
 - **9.5** Finish builder and campaign UI, version compatibility checks, profiling and traversal regression checks.

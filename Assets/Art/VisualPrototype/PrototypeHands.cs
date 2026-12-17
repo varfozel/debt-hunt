@@ -17,13 +17,16 @@ namespace DebtHunt.Art
         float cycle, stride, sprint, crouch, lift, landing;
         bool grounded;
 
-        public void Setup(PrototypeLocalSession session)
+        public void Setup(PrototypeLocalSession session) =>
+            Setup(session.player, session.sleeve, session.leather, session.trim);
+
+        public void Setup(PlayerController player, Material sleeve, Material leather, Material trim)
         {
-            motor = session.player;
+            motor = player;
             inventory = motor.GetComponent<PlayerInventory>();
             previous = transform.rotation;
             glove = FieldGlove.Build();
-            var materials = new[] {session.sleeve, session.leather, session.trim};
+            var materials = new[] {sleeve, leather, trim};
             Transform Hand(string label, float side)
             {
                 var hand = new GameObject(label).transform;

@@ -62,7 +62,7 @@ namespace DebtHunt.Art
                 ledger.SetActive(true);
             }
             if (!NetworkClient.active || NetworkServer.active) Populate(session);
-            BuildHud(session, manager, survival);
+            BuildHud(session.transform, session.player, manager, survival);
         }
 
         static void Populate(PrototypeLocalSession session)
@@ -101,10 +101,10 @@ namespace DebtHunt.Art
             return counter;
         }
 
-        static void BuildHud(PrototypeLocalSession session, GameManager manager, PrototypeSurvival survival)
+        internal static void BuildHud(Transform owner, PlayerController player, GameManager manager=null, PrototypeSurvival survival=null)
         {
             var canvas = new GameObject("Expedition HUD", typeof(Canvas), typeof(CanvasScaler));
-            canvas.transform.SetParent(session.transform, false);
+            canvas.transform.SetParent(owner, false);
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvas.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -144,22 +144,26 @@ namespace DebtHunt.Art
             }
 
             var root = canvas.transform;
-            var top = Rect(root,"Account",0,-47,720,72,1);
-            Panel(top);
-            var balance = Label(Rect(top,"Balance",0,14,700,30),"",22);
-            var strip = Rect(root,"Survival",0,-105,720,36,1);
-            Panel(strip);
-            survival.status = Label(Rect(strip,"Conditions",0,0,710,34),"",17);
-            var hint = Label(Rect(top,"Objective",0,-15,704,28),"",17);
-            hint.color = amber;
-            void Objective(int cash, int debt)
+            TextMeshProUGUI balance = null;
+            if (manager && survival)
             {
-                hint.text = manager.IsDebtPaid ? "Експедицію завершено. Борг погашено." :
-                    cash >= debt ? "Хатина  /  Наведіть приціл на обідній стіл і натисніть E, щоб сплатити борг." :
-                    "Зберіть лут уздовж дороги. На розвилці праворуч — хатина. Продаж на верстаку.";
+                var top = Rect(root,"Account",0,-47,720,72,1);
+                Panel(top);
+                balance = Label(Rect(top,"Balance",0,14,700,30),"",22);
+                var strip = Rect(root,"Survival",0,-105,720,36,1);
+                Panel(strip);
+                survival.status = Label(Rect(strip,"Conditions",0,0,710,34),"",17);
+                var hint = Label(Rect(top,"Objective",0,-15,704,28),"",17);
+                hint.color = amber;
+                void Objective(int cash, int debt)
+                {
+                    hint.text = manager.IsDebtPaid ? "Експедицію завершено. Борг погашено." :
+                        cash >= debt ? "Хатина  /  Наведіть приціл на обідній стіл і натисніть E, щоб сплатити борг." :
+                        "Зберіть лут уздовж дороги. На розвилці праворуч — хатина. Продаж на верстаку.";
+                }
+                manager.OnEconomyChanged += Objective;
+                Objective(manager.CurrentMoney, manager.TargetDebt);
             }
-            manager.OnEconomyChanged += Objective;
-            Objective(manager.CurrentMoney, manager.TargetDebt);
 
             var slots = new Image[PlayerInventory.SlotCount];
             var names = new TextMeshProUGUI[slots.Length];
@@ -178,7 +182,7 @@ namespace DebtHunt.Art
             prompt.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1,-2);
             var ui = canvas.AddComponent<InteractionUI>();
             ui.BindPrompt(prompt);
-            session.player.GetComponent<PlayerInteraction>().SetInteractionUI(ui);
+            player.GetComponent<PlayerInteraction>().SetInteractionUI(ui);
         }
     }
 }
