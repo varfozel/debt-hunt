@@ -188,6 +188,13 @@ namespace DebtHunt.Art
             if(!player) player=(GameObject)PrefabUtility.InstantiatePrefab(Need<GameObject>(Player));
             player.name=Rig;
             session.player=player.GetComponent<PlayerController>();
+            session.sleeve=Need<Material>("Assets/Art/ProceduralProps/Canvas.mat");
+            session.leather=Need<Material>("Assets/Art/ProceduralProps/ShadowWood.mat");
+            session.trim=Need<Material>("Assets/Art/ProceduralProps/Brass.mat");
+            session.starterKit=new[]{"Medkit","Flare","ForestMushroom"}
+                .Select(name=>Need<GameObject>("Assets/Prefabs/Loot/"+name+".prefab").GetComponent<LootItem>()).ToArray();
+            Require(player.GetComponent<PlayerInventory>() && session.starterKit.All(item=>item),
+                "Missing inventory or starter item component.");
             player.SetActive(true);
             var visual=player.transform.Find("Visual").gameObject;
             visual.SetActive(false);

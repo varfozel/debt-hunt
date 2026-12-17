@@ -84828,6 +84828,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   player: {fileID: 1487794049}
+  sleeve: {fileID: 2100000, guid: 6cba71d35bbfc984f9264df21e133505, type: 2}
+  leather: {fileID: 2100000, guid: a4f8ee06f9e5ce94b854212facee7c02, type: 2}
+  trim: {fileID: 2100000, guid: 24ef3e077d2eb50479c4e32a2318a56c, type: 2}
+  starterKit:
+  - {fileID: 8258598232710587949, guid: fb36a24e25f3a5d48bac728d6caf528f, type: 3}
+  - {fileID: 2084652009399968519, guid: 92542c2bee2cb0e4b83005002ee4d3b1, type: 3}
+  - {fileID: 6187892813230789598, guid: 180b72b51e5784140993c09fea528d49, type: 3}
 --- !u!1001 &1391936567
 PrefabInstance:
   m_ObjectHideFlags: 0

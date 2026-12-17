@@ -8,12 +8,18 @@ namespace DebtHunt.Art
     public sealed class PrototypeLocalSession : MonoBehaviour
     {
         public PlayerController player;
+        public Material sleeve, leather, trim;
+        public LootItem[] starterKit;
 
         bool Local => player && !NetworkServer.active && !NetworkClient.active;
 
         void Start()
         {
-            if (Local) player.gameObject.SetActive(true);
+            if (!Local) return;
+            player.gameObject.SetActive(true);
+            var camera = player.GetComponentInChildren<Camera>();
+            if (!camera || !sleeve || !leather || !trim || camera.TryGetComponent<PrototypeHands>(out _)) return;
+            camera.gameObject.AddComponent<PrototypeHands>().Setup(this);
         }
 
         void Update()
