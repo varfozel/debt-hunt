@@ -71,6 +71,16 @@ public class GameHUD : MonoBehaviour
             ActiveInstance = this;
     }
 
+    // Runtime layout for scenes without a serialized HUD. Bind before Start.
+    public void ConfigureEconomyView(TextMeshProUGUI balance, Image[] slots,
+        TextMeshProUGUI[] names, TextMeshProUGUI[] values)
+    {
+        economyText = balance;
+        slotBackgrounds = slots;
+        slotItemTexts = names;
+        slotValueTexts = values;
+    }
+
     private void Start()
     {
         ResolveReferences();

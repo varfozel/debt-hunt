@@ -84831,10 +84831,32 @@ MonoBehaviour:
   sleeve: {fileID: 2100000, guid: 6cba71d35bbfc984f9264df21e133505, type: 2}
   leather: {fileID: 2100000, guid: a4f8ee06f9e5ce94b854212facee7c02, type: 2}
   trim: {fileID: 2100000, guid: 24ef3e077d2eb50479c4e32a2318a56c, type: 2}
-  starterKit:
-  - {fileID: 8258598232710587949, guid: fb36a24e25f3a5d48bac728d6caf528f, type: 3}
-  - {fileID: 2084652009399968519, guid: 92542c2bee2cb0e4b83005002ee4d3b1, type: 3}
-  - {fileID: 6187892813230789598, guid: 180b72b51e5784140993c09fea528d49, type: 3}
+  terrain: {fileID: 154168328}
+  pickups:
+  - prefab: {fileID: 6445605365250206753, guid: beb6ae5f003a2a44cb459e0d06e68662, type: 3}
+    point: {x: -2.441275, y: -35}
+  - prefab: {fileID: 6187892813230789598, guid: 180b72b51e5784140993c09fea528d49, type: 3}
+    point: {x: -1.246142, y: -31}
+  - prefab: {fileID: 3808972990998757679, guid: 101ab2817d1e3494382466224205a98c, type: 3}
+    point: {x: 1.818997, y: -26}
+  - prefab: {fileID: 6187892813230789598, guid: 180b72b51e5784140993c09fea528d49, type: 3}
+    point: {x: 1.451508, y: -23}
+  - prefab: {fileID: 4002318086929224976, guid: 4c126d224383f9b479751ebe33f8b270, type: 3}
+    point: {x: -2.506584, y: -18}
+  - prefab: {fileID: 3819762510271932000, guid: 1a5be5a1cc7ab5e4fa0f237019622346, type: 3}
+    point: {x: -4.936127, y: -11}
+  - prefab: {fileID: 6056303346081358184, guid: 18aae2f826f8e4040a1d6c2b6a30b8ed, type: 3}
+    point: {x: -8.272551, y: -5}
+  - prefab: {fileID: 4330548170908757192, guid: e4afe70ddad8f0144a3e64410e2b643b, type: 3}
+    point: {x: 3, y: 0.6}
+  - prefab: {fileID: 8258598232710587949, guid: fb36a24e25f3a5d48bac728d6caf528f, type: 3}
+    point: {x: 8, y: 4.85}
+  - prefab: {fileID: 2084652009399968519, guid: 92542c2bee2cb0e4b83005002ee4d3b1, type: 3}
+    point: {x: 11, y: 6.5}
+  - prefab: {fileID: 4002318086929224976, guid: 4c126d224383f9b479751ebe33f8b270, type: 3}
+    point: {x: -2.362313, y: 10}
+  - prefab: {fileID: 4330548170908757192, guid: e4afe70ddad8f0144a3e64410e2b643b, type: 3}
+    point: {x: -7.079385, y: 23}
 --- !u!1001 &1391936567
 PrefabInstance:
   m_ObjectHideFlags: 0

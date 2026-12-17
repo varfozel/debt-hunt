@@ -5,6 +5,12 @@ public class InteractionUI : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI promptText;
 
+    public void BindPrompt(TextMeshProUGUI label)
+    {
+        promptText = label;
+        HidePrompt();
+    }
+
     private void Start()
     {
         HidePrompt();

@@ -9,7 +9,14 @@ namespace DebtHunt.Art
     {
         public PlayerController player;
         public Material sleeve, leather, trim;
-        public LootItem[] starterKit;
+        [System.Serializable]
+        public struct Pickup
+        {
+            public LootItem prefab;
+            public Vector2 point;
+        }
+        public Terrain terrain;
+        public Pickup[] pickups;
 
         bool Local => player && !NetworkServer.active && !NetworkClient.active;
 
@@ -17,6 +24,8 @@ namespace DebtHunt.Art
         {
             if (!Local) return;
             player.gameObject.SetActive(true);
+            if (terrain && pickups != null && pickups.Length > 0)
+                PrototypeExpedition.Begin(this);
             var camera = player.GetComponentInChildren<Camera>();
             if (!camera || !sleeve || !leather || !trim || camera.TryGetComponent<PrototypeHands>(out _)) return;
             camera.gameObject.AddComponent<PrototypeHands>().Setup(this);

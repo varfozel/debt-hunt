@@ -191,10 +191,26 @@ namespace DebtHunt.Art
             session.sleeve=Need<Material>("Assets/Art/ProceduralProps/Canvas.mat");
             session.leather=Need<Material>("Assets/Art/ProceduralProps/ShadowWood.mat");
             session.trim=Need<Material>("Assets/Art/ProceduralProps/Brass.mat");
-            session.starterKit=new[]{"Medkit","Flare","ForestMushroom"}
-                .Select(name=>Need<GameObject>("Assets/Prefabs/Loot/"+name+".prefab").GetComponent<LootItem>()).ToArray();
-            Require(player.GetComponent<PlayerInventory>() && session.starterKit.All(item=>item),
-                "Missing inventory or starter item component.");
+            session.terrain=terrain;
+            PrototypeLocalSession.Pickup Pickup(string name,float x,float z) => new PrototypeLocalSession.Pickup
+            {
+                prefab=Need<GameObject>("Assets/Prefabs/Loot/"+name+".prefab").GetComponent<LootItem>(),
+                point=new Vector2(x,z)
+            };
+            PrototypeLocalSession.Pickup Roadside(string name,float z,float offset) =>
+                Pickup(name,BorealPass.Road(z)+offset,z);
+            session.pickups=new[]{
+                Roadside("Loot_CopperCoil",-35,.25f), Roadside("ForestMushroom",-31,-1),
+                Roadside("Loot_OldTools",-26,.9f), Roadside("ForestMushroom",-23,1),
+                Roadside("Loot_MilitaryCase",-18,-.65f), Roadside("Loot_ScrapMetal",-11,1),
+                Roadside("Loot_SwampArtifact",-5,-.7f), Pickup("Loot_GoldBar",3,.6f),
+                Pickup("Medkit",8,4.85f), Pickup("Flare",11,6.5f),
+                Roadside("Loot_MilitaryCase",10,1), Roadside("Loot_GoldBar",23,-.9f)
+            };
+            Require(player.GetComponent<PlayerInventory>() && session.pickups.All(p=>p.prefab && p.prefab.GetComponent<Collider>()),
+                "Missing inventory, loot or pickup collider.");
+            var room=world.Find("Boreal_Generated/Ranger quarters");
+            Require(room && room.Find("RepairBench") && room.Find("TrestleTable"),"Missing trading stations.");
             player.SetActive(true);
             var visual=player.transform.Find("Visual").gameObject;
             visual.SetActive(false);

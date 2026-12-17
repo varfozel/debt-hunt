@@ -23,7 +23,7 @@ namespace DebtHunt.Art
         static float R(float a=0, float b=1) => a+(float)random.NextDouble()*(b-a);
         static float N(float x,float z) => PerlinNoise(x+103.51f,z+63.12f);
         static float Ease(float a,float b,float x) => SmoothStep(0,1,InverseLerp(a,b,x));
-        static float Road(float z) => -5 + 4*Sin((z+38)*.149f) + 2.5f*Sin((z+38)*.078f);
+        internal static float Road(float z) => -5 + 4*Sin((z+38)*.149f) + 2.5f*Sin((z+38)*.078f);
         static float Bend(float x,float z) => Abs(x-Road(z));
         static float Spur(float x,float z) => new Vector2(x-Clamp(x, -3,15),z- (.76f*Clamp(x,-3,15)-1.5f)).magnitude;
         static float Width(float z) => 1.72f+.31f*Cos(z*.36f)+.23f*Sin(z*.63f);

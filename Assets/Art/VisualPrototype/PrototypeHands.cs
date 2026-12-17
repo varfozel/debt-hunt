@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -40,13 +39,6 @@ namespace DebtHunt.Art
             right = Hand("Right glove", 1);
             socket = new GameObject("Grip").transform;
             socket.SetParent(right, false);
-            if (inventory.HasAnyLoot || session.starterKit == null) return;
-            foreach (var prefab in session.starterKit)
-            {
-                if (!prefab) continue;
-                var item = Instantiate(prefab);
-                if (!inventory.TryAddItem(item)) Destroy(item.gameObject);
-            }
         }
 
         // Copy only visible geometry. The inventory still owns pickup, use, physics and drop.
