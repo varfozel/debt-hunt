@@ -5,10 +5,24 @@ using UnityEngine.UI;
 
 namespace DebtHunt.Art
 {
-    // Only the offline session creates these objects, once on Play. Scene identities are
-    // deliberately not baked into the replaceable art hierarchy.
     internal static class PrototypeExpedition
     {
+        public static GameObject CreateWorld(PrototypeLocalSession session, bool coop)
+        {
+            var host = new GameObject("Expedition");
+            host.SetActive(false);
+            host.AddComponent<NetworkIdentity>();
+            host.AddComponent<DayNightCycle>().CaptureSceneDay(session.transform.Find("Lighting/Warm_Sun").GetComponent<Light>());
+            host.AddComponent<GameManager>();
+            if (coop)
+            {
+                var trade = host.AddComponent<PrototypeTrade>();
+                if (NetworkServer.active) trade.weatherSeed = session.weatherSeed;
+            }
+            host.SetActive(true);
+            return host;
+        }
+
         public static void Begin(PrototypeLocalSession session)
         {
             var world = session.transform;
@@ -21,41 +35,58 @@ namespace DebtHunt.Art
                 return;
             }
             var manager = GameManager.Instance;
-            if (!manager)
-            {
-                var host = new GameObject("Offline expedition");
-                host.SetActive(false);
-                host.transform.SetParent(world, false);
-                host.AddComponent<NetworkIdentity>();
-                host.AddComponent<DayNightCycle>().CaptureSceneDay(world.Find("Lighting/Warm_Sun").GetComponent<Light>());
-                manager = host.AddComponent<GameManager>();
-                host.SetActive(true);
-            }
+            if (!manager) manager = CreateWorld(session,false).GetComponent<GameManager>();
 
             var survival = session.gameObject.AddComponent<PrototypeSurvival>();
             survival.Setup(session, manager, room);
 
             // A small margin makes the full tabletop targetable even on slatted meshes.
-            Counter(bench, "Sell inventory").AddComponent<LootDropZone>();
+            var sale = Counter(bench, "Sell inventory");
             var ledger = Counter(table, "Debt ledger");
-            ledger.SetActive(false);
-            ledger.AddComponent<NetworkIdentity>();
-            ledger.AddComponent<BaseTerminal>();
-            ledger.SetActive(true);
+            if (manager.TryGetComponent<PrototypeTrade>(out var trade))
+            {
+                trade.bench = sale.transform;
+                trade.ledger = ledger.transform;
+                trade.sales = manager.gameObject.AddComponent<LootDropZone>();
+                sale.AddComponent<TradeCounter>().world = trade;
+                var payment = ledger.AddComponent<TradeCounter>();
+                payment.world = trade;
+                payment.ledger = true;
+            }
+            else
+            {
+                sale.AddComponent<LootDropZone>();
+                ledger.SetActive(false);
+                ledger.AddComponent<NetworkIdentity>();
+                ledger.AddComponent<BaseTerminal>();
+                ledger.SetActive(true);
+            }
+            if (!NetworkClient.active || NetworkServer.active) Populate(session);
+            BuildHud(session, manager, survival);
+        }
 
+        static void Populate(PrototypeLocalSession session)
+        {
             var terrain = session.terrain;
             var scale = terrain.terrainData.size.x / 100f;
+            void Place(LootItem prefab, Vector2 point)
+            {
+                var p = new Vector3(point.x, 0, point.y) * scale;
+                p.y = terrain.SampleHeight(p) + terrain.transform.position.y;
+                var rotation = Quaternion.Euler(0, point.y * 31, 0);
+                var item = Object.Instantiate(prefab, p, rotation);
+                var collider = item.GetComponent<Collider>();
+                item.transform.position += Vector3.up * (p.y - collider.bounds.min.y + .008f);
+                if (NetworkServer.active) NetworkServer.Spawn(item.gameObject);
+            }
             foreach (var pickup in session.pickups)
             {
                 if (!pickup.prefab) continue;
-                var p = new Vector3(pickup.point.x, 0, pickup.point.y) * scale;
-                p.y = terrain.SampleHeight(p) + terrain.transform.position.y;
-                var rotation = Quaternion.Euler(0, pickup.point.y * 31, 0);
-                var item = Object.Instantiate(pickup.prefab, p, rotation);
-                var collider = item.GetComponent<Collider>();
-                item.transform.position += Vector3.up * (p.y - collider.bounds.min.y + .008f);
+                Place(pickup.prefab,pickup.point);
+                // Reserve enough value for a four-player debt even if teammates join late.
+                if (NetworkServer.active && pickup.prefab.Value >= 300)
+                    Place(pickup.prefab,pickup.point + new Vector2(.85f,1.4f));
             }
-            BuildHud(session, manager, survival);
         }
 
         static GameObject Counter(Transform furniture, string label)

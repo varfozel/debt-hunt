@@ -154,6 +154,7 @@ public class LootItem : NetworkBehaviour, IInteractable
     [Command(requiresAuthority = false)]
     private void CmdSetStackCount(int newCount)
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         int clamped = Mathf.Clamp(newCount, 1, MaxStackSize);
         stackCount = clamped;
         OnStackChanged?.Invoke(this);
@@ -349,6 +350,7 @@ public class LootItem : NetworkBehaviour, IInteractable
     [Command(requiresAuthority = false)]
     private void CmdSyncInventoryState(bool inInventory, Vector3 dropPos, Quaternion dropRot)
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         syncedInInventory = inInventory;
         if (!inInventory)
             syncedOwnerNetId = 0u;
@@ -398,6 +400,7 @@ public class LootItem : NetworkBehaviour, IInteractable
     [Command(requiresAuthority = false)]
     private void CmdDespawnItem()
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         if (NetworkServer.active)
             NetworkServer.Destroy(gameObject);
         else

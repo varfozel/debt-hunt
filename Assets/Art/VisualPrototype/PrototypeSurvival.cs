@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DebtHunt.Sound;
+using Mirror;
 using TMPro;
 using UnityEngine;
 using UnityEngine.AI;
@@ -37,14 +38,27 @@ namespace DebtHunt.Art
             facing = health.transform.rotation;
             cabin = room.GetComponent<AudioZone>();
             ambience = GetComponentInChildren<AmbienceController>();
-            seed = session.weatherSeed;
+            seed = game.TryGetComponent<PrototypeTrade>(out var trade) ? trade.weatherSeed : session.weatherSeed;
             clock.OnDayStarted += Dawn;
             CreateRain(session.rainMaterial);
-            BuildHuntingGround(session, room);
+            if (!NetworkClient.active || NetworkServer.active) BuildHuntingGround(session, room);
         }
 
         void Dawn(int day)
         {
+            if (NetworkClient.active)
+            {
+                if (!NetworkServer.active || game.IsDebtPaid) return;
+                int slot = 0;
+                foreach (var teammate in PlayerHealth.AllPlayers)
+                {
+                    if (!teammate || !teammate.IsDead) continue;
+                    DebtHuntNetworkManager.DebtSingleton.GetSpawnTransform(slot++,out var p,out var rot);
+                    game.NotifyPlayerRevivedInField(teammate);
+                    teammate.Respawn(p,rot);
+                }
+                return;
+            }
             if (health.IsDead && !game.IsDebtPaid)
             {
                 game.NotifyPlayerRevivedInField(health);
@@ -62,7 +76,7 @@ namespace DebtHunt.Art
             Physics.SyncTransforms();
             NavMeshBuilder.CollectSources(bounds, ~0, NavMeshCollectGeometry.PhysicsColliders, 0,
                 new List<NavMeshBuildMarkup>(), sources);
-            sources.RemoveAll(s => s.component is Collider c && (c.isTrigger || c.transform.IsChildOf(health.transform)));
+            sources.RemoveAll(s => s.component is Collider c && (c.isTrigger || c.GetComponentInParent<PlayerController>()));
             // Player builds cannot read vertex buffers from GPU-only meshes. Keep those
             // obstacles in the bake without changing the imported mesh or physics collider.
             for (int i = 0; i < sources.Count; i++)
@@ -115,6 +129,7 @@ namespace DebtHunt.Art
             var lair = route[route.Count-1].position;
             wolf = Instantiate(session.predator,lair,Quaternion.identity);
             wolf.ConfigurePatrol(lair,route.ToArray());
+            if (NetworkServer.active) NetworkServer.Spawn(wolf.gameObject);
         }
 
         void CreateRain(Material material)
@@ -147,7 +162,9 @@ namespace DebtHunt.Art
         void LateUpdate()
         {
             if (finished) return;
-            if (game.IsDebtPaid || clock.IsCycleFinished)
+            if (!game || !health || !clock) return;
+            if (!wolf) wolf = WerewolfAI.ActiveInstance;
+            if (game.IsDebtPaid || clock.IsCycleFinished || game.CurrentRunState == GameManager.RunState.Defeated)
             {
                 finished = true;
                 clock.SetPaused(true);

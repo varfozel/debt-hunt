@@ -279,7 +279,7 @@ public class DayNightCycle : NetworkBehaviour
 
     private void HandleDebugHotkeys()
     {
-        if (!enableDebugHotkeys)
+        if (!enableDebugHotkeys || !IsAuthoritative)
             return;
 
         if (forceNightKey != KeyCode.None && Input.GetKeyDown(forceNightKey))
@@ -306,6 +306,7 @@ public class DayNightCycle : NetworkBehaviour
     [Command(requiresAuthority = false)]
     private void CmdForceStartNight()
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ForceStartNight();
     }
 
@@ -331,6 +332,7 @@ public class DayNightCycle : NetworkBehaviour
     [Command(requiresAuthority = false)]
     private void CmdForceStartNextDay()
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ForceStartNextDay();
     }
 

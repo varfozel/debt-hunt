@@ -26,6 +26,19 @@ namespace DebtHunt.Art
         [MenuItem("Debt Hunt/Scene Builders/Build Visual Prototype")]
         public static void Build() => Run(BuildStep.BuildFullScene);
 
+        [MenuItem("Debt Hunt/Scene Builders/Build Co-op Windows Player")]
+        public static void BuildCoopPlayer()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode ||
+                !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var path=EditorUtility.SaveFilePanel("Build SceneForCodex", "", "DebtHunt", "exe");
+            if (string.IsNullOrEmpty(path)) return;
+            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+                scenes=new[]{ScenePath}, locationPathName=path, target=BuildTarget.StandaloneWindows64
+            });
+            Debug.Log($"Co-op player: {report.summary.result} ({report.summary.totalErrors} errors)");
+        }
+
         static void Require(bool ok, string message)
         {
             if (!ok) throw new InvalidOperationException(message);
@@ -49,6 +62,9 @@ namespace DebtHunt.Art
             if(config.spawnPlayer)
             {
                 var player=Need<GameObject>(Player);
+                var catalogue=CoopCatalogue.Load();
+                Require(catalogue && catalogue.playerPrefab==player && catalogue.backpackPrefab &&
+                    catalogue.backpackPrefab.GetComponent<Mirror.NetworkIdentity>(), "Missing BorealCoop network catalogue.");
                 Require(player.GetComponent<PlayerController>() && player.GetComponent<CharacterController>() &&
                     player.GetComponent<PlayerInteraction>() && player.GetComponentInChildren<PlayerCamera>(true) &&
                     player.GetComponentInChildren<AudioListener>(true) && player.transform.Find("Visual"),
@@ -214,6 +230,17 @@ namespace DebtHunt.Art
             };
             Require(player.GetComponent<PlayerInventory>() && session.pickups.All(p=>p.prefab && p.prefab.GetComponent<Collider>()),
                 "Missing inventory, loot or pickup collider.");
+            Require(session.pickups.All(p=>p.prefab.GetComponent<Mirror.NetworkIdentity>()) &&
+                session.pickups.Sum(p=>p.prefab.CanBeSold ? p.prefab.Value*(p.prefab.Value>=300 ? 2 : 1) : 0)>=2500,
+                "Co-op needs network loot and enough value for a full team.");
+            var registry=CoopCatalogue.Load();
+            var entries=registry.identities;
+            Require(entries.All(e=>e.prefab && e.prefab.GetComponent<Mirror.NetworkIdentity>() &&
+                    AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(e.prefab))==e.guid) &&
+                entries.Select(e=>e.guid).Distinct().Count()==entries.Length &&
+                session.pickups.Select(p=>p.prefab.gameObject)
+                    .Concat(new[]{registry.playerPrefab,registry.backpackPrefab,session.predator.gameObject})
+                    .All(prefab=>entries.Any(e=>e.prefab==prefab)), "Invalid co-op spawn catalogue.");
             var room=world.Find("Boreal_Generated/Ranger quarters");
             Require(room && room.Find("RepairBench") && room.Find("TrestleTable"),"Missing trading stations.");
             player.SetActive(true);
