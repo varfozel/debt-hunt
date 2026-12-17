@@ -152,6 +152,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 0, y: 2}
   surface: {fileID: 3846852}
+  forest: {fileID: 4900000, guid: 01e014d5aa7502346babad6fd5f0e836, type: 3}
 --- !u!218 &3846852
 Terrain:
   m_ObjectHideFlags: 0
@@ -260,6 +261,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 0, y: 0}
   surface: {fileID: 60107962}
+  forest: {fileID: 4900000, guid: 411636903aefd0e49aab17e454571ff6, type: 3}
 --- !u!218 &60107962
 Terrain:
   m_ObjectHideFlags: 0
@@ -557,6 +559,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 2, y: 0}
   surface: {fileID: 508036896}
+  forest: {fileID: 4900000, guid: 680e093758c6b374e88a08eb23aa35ed, type: 3}
 --- !u!218 &508036896
 Terrain:
   m_ObjectHideFlags: 0
@@ -665,6 +668,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 0, y: 1}
   surface: {fileID: 529316432}
+  forest: {fileID: 4900000, guid: e53a8706039987844857d9df06c973c7, type: 3}
 --- !u!218 &529316432
 Terrain:
   m_ObjectHideFlags: 0
@@ -773,6 +777,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 1, y: 2}
   surface: {fileID: 601614330}
+  forest: {fileID: 4900000, guid: 6b6c541ac9957784192820fe68989009, type: 3}
 --- !u!218 &601614330
 Terrain:
   m_ObjectHideFlags: 0
@@ -881,6 +886,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 2, y: 2}
   surface: {fileID: 845853235}
+  forest: {fileID: 4900000, guid: 85288514bba0b7347aaff69bf000a8f5, type: 3}
 --- !u!218 &845853235
 Terrain:
   m_ObjectHideFlags: 0
@@ -989,6 +995,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 2, y: 1}
   surface: {fileID: 921532516}
+  forest: {fileID: 4900000, guid: ad18d64ecc8224d4e91bfd5b838e3efc, type: 3}
 --- !u!218 &921532516
 Terrain:
   m_ObjectHideFlags: 0
@@ -1097,6 +1104,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 2, y: 3}
   surface: {fileID: 941470862}
+  forest: {fileID: 4900000, guid: 510bfbb19b9c736468e79d4444ffa38f, type: 3}
 --- !u!218 &941470862
 Terrain:
   m_ObjectHideFlags: 0
@@ -1205,6 +1213,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 3, y: 0}
   surface: {fileID: 1136351589}
+  forest: {fileID: 4900000, guid: e0ec06eb1d53819479a4c048693324e6, type: 3}
 --- !u!218 &1136351589
 Terrain:
   m_ObjectHideFlags: 0
@@ -1313,6 +1322,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 0, y: 3}
   surface: {fileID: 1197249476}
+  forest: {fileID: 4900000, guid: 4e3b3c9da692859459be528e544d4d49, type: 3}
 --- !u!218 &1197249476
 Terrain:
   m_ObjectHideFlags: 0
@@ -1421,6 +1431,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 1, y: 1}
   surface: {fileID: 1249226082}
+  forest: {fileID: 4900000, guid: 224b4bf37c67bcf43a04147607f52d7f, type: 3}
 --- !u!218 &1249226082
 Terrain:
   m_ObjectHideFlags: 0
@@ -1529,6 +1540,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 3, y: 1}
   surface: {fileID: 1366401865}
+  forest: {fileID: 4900000, guid: 24ae633c6431c3e43af04ba36c313ddd, type: 3}
 --- !u!218 &1366401865
 Terrain:
   m_ObjectHideFlags: 0
@@ -1637,6 +1649,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 3, y: 3}
   surface: {fileID: 1441706644}
+  forest: {fileID: 4900000, guid: fce2b38caa5e30649b3bf091c4cfadf2, type: 3}
 --- !u!218 &1441706644
 Terrain:
   m_ObjectHideFlags: 0
@@ -1745,6 +1758,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 3, y: 2}
   surface: {fileID: 1736889243}
+  forest: {fileID: 4900000, guid: 7e8bb44643d1b0b47983b65626adfe69, type: 3}
 --- !u!218 &1736889243
 Terrain:
   m_ObjectHideFlags: 0
@@ -1853,6 +1867,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 1, y: 3}
   surface: {fileID: 1870646265}
+  forest: {fileID: 4900000, guid: 5e698947dbeba7541a2f68c9b11c10bb, type: 3}
 --- !u!218 &1870646265
 Terrain:
   m_ObjectHideFlags: 0
@@ -1938,6 +1953,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2004614662}
   - component: {fileID: 2004614661}
+  - component: {fileID: 2004614663}
   m_Layer: 0
   m_Name: DebtHuntWorld
   m_TagString: Untagged
@@ -2644,6 +2660,114 @@ Transform:
   - {fileID: 1441706646}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2004614663
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004614660}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fdb34f8789f63394a8784be97b602ccd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  models:
+  - tiers:
+    - {fileID: 1442016787587763486, guid: c77355c5d78b06549a7d9bb188fd1b80, type: 3}
+    - {fileID: -6603787885215438926, guid: c77355c5d78b06549a7d9bb188fd1b80, type: 3}
+    - {fileID: 846089933190805262, guid: c77355c5d78b06549a7d9bb188fd1b80, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+    - {fileID: 2100000, guid: 28fcf2e43856268449674d6ea91dfc97, type: 2}
+  - tiers:
+    - {fileID: -3871791135221931659, guid: f145e0a175cf3ed49bb13e2dee5c390c, type: 3}
+    - {fileID: -1972367816230400820, guid: f145e0a175cf3ed49bb13e2dee5c390c, type: 3}
+    - {fileID: -987439709411854073, guid: f145e0a175cf3ed49bb13e2dee5c390c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+    - {fileID: 2100000, guid: b101aabd471b16d48a55881759ea505a, type: 2}
+  - tiers:
+    - {fileID: -2655612389477453391, guid: 2f4a831f39c830641a548ba03e0a5c40, type: 3}
+    - {fileID: -1223052347267288760, guid: 2f4a831f39c830641a548ba03e0a5c40, type: 3}
+    - {fileID: -7752191229364984834, guid: 2f4a831f39c830641a548ba03e0a5c40, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+    - {fileID: 2100000, guid: 03c2230317accae46aac7a1816becfc8, type: 2}
+  - tiers:
+    - {fileID: -2164517451991753026, guid: 913954bf5e9d1b943b7e6219428e4fde, type: 3}
+    - {fileID: 5989550875676989149, guid: 913954bf5e9d1b943b7e6219428e4fde, type: 3}
+    - {fileID: 8446044836288639660, guid: 913954bf5e9d1b943b7e6219428e4fde, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+    - {fileID: 2100000, guid: 28fcf2e43856268449674d6ea91dfc97, type: 2}
+  - tiers:
+    - {fileID: 7387040902903555214, guid: 7b9be54c30c4cb946902667739bcb664, type: 3}
+    - {fileID: 5652890938871471826, guid: 7b9be54c30c4cb946902667739bcb664, type: 3}
+    - {fileID: 5033698421777326249, guid: 7b9be54c30c4cb946902667739bcb664, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+    - {fileID: 2100000, guid: b101aabd471b16d48a55881759ea505a, type: 2}
+  - tiers:
+    - {fileID: 7686267840916329156, guid: e770947308c66a04ca4c4ca3a7ef6fb6, type: 3}
+    - {fileID: 6083960063681827228, guid: e770947308c66a04ca4c4ca3a7ef6fb6, type: 3}
+    - {fileID: -3902481206002848507, guid: e770947308c66a04ca4c4ca3a7ef6fb6, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+    - {fileID: 2100000, guid: 03c2230317accae46aac7a1816becfc8, type: 2}
+  - tiers:
+    - {fileID: -2670999855801771427, guid: ea6ff3a85ba047749a108f8369d854dd, type: 3}
+    - {fileID: 6816163778149003102, guid: ea6ff3a85ba047749a108f8369d854dd, type: 3}
+    - {fileID: -6129793422141247592, guid: ea6ff3a85ba047749a108f8369d854dd, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+    - {fileID: 2100000, guid: 28fcf2e43856268449674d6ea91dfc97, type: 2}
+  - tiers:
+    - {fileID: 616170988429800244, guid: 914aece990e49894dbc2f28885892326, type: 3}
+    - {fileID: 3011079718836138236, guid: 914aece990e49894dbc2f28885892326, type: 3}
+    - {fileID: -5371633454931719303, guid: 914aece990e49894dbc2f28885892326, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+    - {fileID: 2100000, guid: b101aabd471b16d48a55881759ea505a, type: 2}
+  - tiers:
+    - {fileID: 3401578887798773874, guid: 062b69c7ee3e0784ea1491898bfa79b0, type: 3}
+    - {fileID: -1447792874482813512, guid: 062b69c7ee3e0784ea1491898bfa79b0, type: 3}
+    - {fileID: 2579929817449195040, guid: 062b69c7ee3e0784ea1491898bfa79b0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+    - {fileID: 2100000, guid: 03c2230317accae46aac7a1816becfc8, type: 2}
+  - tiers:
+    - {fileID: -884811850594856323, guid: 463635a7ccfec3c4490a53f9017f4606, type: 3}
+    - {fileID: 8295554646745067477, guid: 463635a7ccfec3c4490a53f9017f4606, type: 3}
+    - {fileID: 6932735155233711193, guid: 463635a7ccfec3c4490a53f9017f4606, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+    - {fileID: 2100000, guid: 28fcf2e43856268449674d6ea91dfc97, type: 2}
+  - tiers:
+    - {fileID: -2605931710798131250, guid: 5c1b1f3cb75bed84ba1e0a5bbd84bdf9, type: 3}
+    materials:
+    - {fileID: 2100000, guid: bf0c7b5e970aeb14e997bb31dd0d16ae, type: 2}
+  - tiers:
+    - {fileID: -317926821362609642, guid: 5ffbebea9a6a2ad41b6a5c6a9511bfe1, type: 3}
+    materials:
+    - {fileID: 2100000, guid: bf0c7b5e970aeb14e997bb31dd0d16ae, type: 2}
+  - tiers:
+    - {fileID: -2848527799758999487, guid: d59c3ce92ac912a4cb790822a204dc85, type: 3}
+    materials:
+    - {fileID: 2100000, guid: bf0c7b5e970aeb14e997bb31dd0d16ae, type: 2}
+  cover:
+  - {fileID: 4300000, guid: c12840e463213694ca75c0c9173d43a4, type: 2}
+  - {fileID: 4300000, guid: 518cde12da1b6bf4aab87db96767b0b2, type: 2}
+  - {fileID: 4300000, guid: 171c174ffbb43364bae629a928243092, type: 2}
+  - {fileID: 4300000, guid: 3d66362d2c8879247bd50b007d941f12, type: 2}
+  - {fileID: 4300000, guid: b08eca164cd035b44b18cf5eb7c6090e, type: 2}
+  - {fileID: 4300000, guid: 3340ac928b580e14ebdbdce573da71f6, type: 2}
+  - {fileID: 4300000, guid: be697058ef2692548b5515cfa8adecde, type: 2}
+  - {fileID: 4300000, guid: 1eb7b49e9ab009341bcdab1db1bbd936, type: 2}
+  litter: {fileID: 2100000, guid: 1628452cd880b854e898570fa3711b5c, type: 2}
+  distance: 350
+  lodScale: 1
+  vegetation: 1
 --- !u!1 &2033301274
 GameObject:
   m_ObjectHideFlags: 0
@@ -2677,6 +2801,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   index: {x: 1, y: 0}
   surface: {fileID: 2033301276}
+  forest: {fileID: 4900000, guid: 2ecac0b41737fc04eb1df1399012db34, type: 3}
 --- !u!218 &2033301276
 Terrain:
   m_ObjectHideFlags: 0

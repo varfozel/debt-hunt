@@ -36,4 +36,9 @@ Baseline `feature/stylized-realism` at `692930b`. [Working rules](../../AGENTS.m
 
 - **Debt Hunt → Scene Builders → Build Full World** creates or updates Assets/Scenes/DebtHuntWorld.unity. World Settings defaults to seed 8651 and a 1000 m square with 16 linked 250 m chunks. Ten routes connect six reserved sites via a junction. SceneForCodex remains separate.
 - Two Unity runs passed all 24 height and paint seam checks. Scene, layout and GUIDs matched across runs. Binary TerrainData hashes differed. Visual and performance checks remain manual.
-- Pass 9.2 (biomes, vegetation and streaming) awaits confirmation.
+
+## Pass 9.2 — biomes and streaming
+
+- Build Full World, Build Vegetation and selected chunk rebuilds bake per-tile habitat masks and placements. Seed 8651 gives 23,033 conifers and 3,555 rocks across pine forest, dense forest, rocky hills, meadow, wetlands and industrial clearings.
+- World Settings controls densities, streaming distance (350 m) and LOD scale. Terrain, compact placement data and static collisions stay resident for all players. The viewing camera streams instanced detail in 16 m cells with prefetch and hysteresis. Ground cover fades by 28 m.
+- Unity batch validation passed 24 seams, 16 obstacle meshes and near/far cache loading and eviction. Visual quality, frame rate and multiplayer remain manual checks. Next is Pass 9.3 (POIs and modular buildings).

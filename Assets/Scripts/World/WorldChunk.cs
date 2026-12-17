@@ -7,6 +7,7 @@ namespace DebtHunt.World
     {
         public Vector2Int index;
         public Terrain surface;
+        public TextAsset forest;
         public string Id => $"Tile_{index.x:D2}_{index.y:D2}";
     }
 }

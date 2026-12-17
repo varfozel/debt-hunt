@@ -150,8 +150,39 @@ namespace DebtHunt.Art
             }
         }
 
-        internal float Sample(Vector2 point,out float dirt,out float mud)
+        internal Biome Habitat(Vector2 p,float density,out float forest,out float stone,out float cover)
         {
+            float height=Sample(p,out var road,out var wet,out var shoulder);
+            var q=p/scale;
+            float clear=1,industrial=0,danger=0;
+            for(int i=0;i<locations.Length;i++)
+            {
+                float d=Vector2.Distance(q,locations[i]);
+                clear=Min(clear,Fade(pads[i]+1,pads[i]+12,d));
+                if(i==(int)Site.DeepForest) danger=1-Fade(45,145,d);
+                if(i==(int)Site.Sawmill || i==(int)Site.Storage || i==(int)Site.RadioTower)
+                    industrial=Max(industrial,1-Fade(pads[i]+10,pads[i]+56,d+Noise(q,26)*16));
+            }
+            float n=Noise(q,104)+.42f*Noise(q,34)+.16f*Noise(q,9);
+            float canopy=Clamp01(.52f+n+(density-1)*.3f);
+            float meadow=(1-Fade(.28f,.48f,canopy))*(1-danger);
+            float dense=Max(danger,Fade(.55f,.78f,canopy));
+            float rock=Fade(36,51,(height-5)/(grid.relief*Min(1,scale))+Noise(q,41)*11)*(1-danger);
+            float margin=clear*Fade(.8f,2.4f,shoulder);
+            forest=margin*(.52f+.44f*dense)*(1-.97f*meadow)*(1-.78f*rock)*(1-.9f*industrial)*(1-.94f*wet);
+            stone=margin*(.024f+.4f*rock)*(1-.74f*wet);
+            cover=clear*(1-road)*Fade(.05f,.9f,shoulder)*(1-.72f*industrial)*(1-.54f*rock)*
+                (1.65f+meadow+.35f*wet)*Fade(-.4f,.08f,Noise(q,6));
+            return industrial>.48f ? Biome.IndustrialArea : wet>.34f ? Biome.Wetlands :
+                rock>.48f ? Biome.RockyHills : meadow>.5f ? Biome.Meadow :
+                dense>.44f ? Biome.DenseForest : Biome.PineForest;
+        }
+
+        internal float Sample(Vector2 point,out float dirt,out float mud) => Sample(point,out dirt,out mud,out _);
+
+        float Sample(Vector2 point,out float dirt,out float mud,out float shoulder)
+        {
+            shoulder=12;
             float h=Land(point,out float wet);
             float bed=0,weight=0,influence=0;
             dirt=0;
@@ -163,6 +194,7 @@ namespace DebtHunt.Art
                     var delta=point-seg.a;
                     float along=Clamp(Vector2.Dot(delta,seg.dir),0,seg.length);
                     float edge=(delta-seg.dir*along).magnitude-seg.radius;
+                    shoulder=Min(shoulder,edge);
                     if(edge>12) continue;
                     float f=1-Fade(0,seg.radius>2?12:7,edge);
                     float w=f*f/(1+Max(0,edge)*Max(0,edge));

@@ -10,7 +10,7 @@ using static UnityEngine.Mathf;
 
 namespace DebtHunt.Art
 {
-    public sealed class WorldBuilder : EditorWindow
+    public sealed partial class WorldBuilder : EditorWindow
     {
         const string Target="Assets/Scenes/DebtHuntWorld.unity";
         const string Folder="Assets/Terrain/DebtHuntWorld";
@@ -21,6 +21,7 @@ namespace DebtHunt.Art
             public int seed=8651, size=1000, chunk=250, resolution=257;
             public float relief=1;
             public bool roads=true;
+            public float biomes=1,trees=1,vegetation=1,streaming=350,lod=1;
 
             public bool Matches(WorldGrid g) => g.size==size && g.chunkSize==chunk && g.seed==seed &&
                 g.resolution==resolution && g.roads==roads && Approximately(g.relief,relief);
@@ -40,7 +41,9 @@ namespace DebtHunt.Art
             var grid=AssetDatabase.LoadAssetAtPath<SceneAsset>(Target);
             if(!grid) return new Options();
             string path=Folder+"/Layout.json";
-            return File.Exists(path) ? JsonUtility.FromJson<Options>(File.ReadAllText(path)) : new Options();
+            var saved=new Options();
+            if(File.Exists(path)) JsonUtility.FromJsonOverwrite(File.ReadAllText(path),saved);
+            return saved;
         }
 
         void OnEnable() => settings=Read();
@@ -56,6 +59,12 @@ namespace DebtHunt.Art
                 new[]{"129","257","513"},new[]{129,257,513});
             s.relief=EditorGUILayout.Slider("Relief",s.relief,.6f,1.15f);
             s.roads=EditorGUILayout.Toggle("Road Generation",s.roads);
+            s.biomes=EditorGUILayout.Slider("Biome Density",s.biomes,.5f,1.5f);
+            s.trees=EditorGUILayout.Slider("Tree Density",s.trees,0,1.5f);
+            s.vegetation=EditorGUILayout.Slider("Vegetation Density",s.vegetation,0,2);
+            s.streaming=EditorGUILayout.Slider("Streaming Distance (m)",s.streaming,150,600);
+            s.lod=EditorGUILayout.Slider("LOD Distance Scale",s.lod,.5f,1.5f);
+            if(GUILayout.Button("Build Vegetation")) Generate(s,null,true);
             EditorGUILayout.HelpBox("Roads reshape the terrain. Both operations refresh heights and layer weights. Building a single tile requires the saved layout.",MessageType.Info);
             if(GUILayout.Button("Build Terrain")) Generate(s,null);
             if(GUILayout.Button("Build Roads")) { s.roads=true; Generate(s,null); }
@@ -68,10 +77,13 @@ namespace DebtHunt.Art
         [MenuItem("Debt Hunt/Scene Builders/Build Full World")]
         public static void Build() => Generate(Read(),null);
 
+        [MenuItem("Debt Hunt/Scene Builders/Build Vegetation")]
+        public static void BuildVegetation() => Generate(Read(),null,true);
+
         static T Need<T>(string path) where T:UnityEngine.Object =>
             AssetDatabase.LoadAssetAtPath<T>(path) ?? throw new InvalidOperationException("Missing "+path);
 
-        static void Generate(Options s,WorldChunk selected)
+        static void Generate(Options s,WorldChunk selected,bool plantsOnly=false)
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage()!=null)
                 throw new InvalidOperationException("Leave Play Mode and Prefab Mode before building.");
@@ -88,12 +100,14 @@ namespace DebtHunt.Art
             var grid=scene.GetRootGameObjects().Select(g=>g.GetComponent<WorldGrid>()).SingleOrDefault(g=>g);
             if(!fresh && !grid) throw new InvalidOperationException("Unowned scene at "+Target);
             if(fresh) grid=new GameObject("DebtHuntWorld").AddComponent<WorldGrid>();
-            if(selected && (!s.Matches(grid) || !grid.chunks.Contains(selected)))
+            var saved=Read();
+            if((plantsOnly || selected) && !s.Matches(grid) || selected && (!grid.chunks.Contains(selected) ||
+                saved.trees!=s.trees || saved.biomes!=s.biomes))
                 throw new InvalidOperationException("Layout changed. Rebuild the full world first.");
             if(!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Terrain","DebtHuntWorld");
             s.Apply(grid);
             var landscape=new WorldLandscape(grid);
-            var layers=Layers(s.chunk);
+            var layers=plantsOnly ? null : Layers(s.chunk);
             var material=Need<Material>(Palette+"ForestTerrain.mat");
             var existing=grid.GetComponentsInChildren<WorldChunk>(true).ToDictionary(c=>c.index);
             int side=grid.Side;
@@ -113,7 +127,7 @@ namespace DebtHunt.Art
                 }
                 existing.Remove(id);
                 grid.chunks[z*side+x]=tile;
-                if(!selected || selected==tile) Bake(tile,grid,landscape,layers,material);
+                if(!plantsOnly && (!selected || selected==tile)) Bake(tile,grid,landscape,layers,material);
             }
             // Retain unused tiles, GUIDs and any hand-authored children when resizing.
             foreach(var tile in existing.Values)
@@ -125,6 +139,7 @@ namespace DebtHunt.Art
             grid.Connect();
             if(fresh) Preview(grid,landscape);
             Validate(grid);
+            Vegetation(grid,landscape,s,selected);
             EditorUtility.SetDirty(grid);
             EditorSceneManager.MarkSceneDirty(scene);
             AssetDatabase.SaveAssets();
