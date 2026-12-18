@@ -269,7 +269,7 @@ public class PlayerInventory : NetworkBehaviour
     public bool ServerTryAddItem(LootItem item, int preferredSlot, out bool fullyConsumed)
     {
         fullyConsumed = false;
-        if (item == null)
+        if (item == null || (item.IsInInventory && item.OwnerNetId != 0))
             return false;
 
         EnsureSyncListInitializedServer();

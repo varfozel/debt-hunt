@@ -241,7 +241,7 @@ public class DayNightCycle : NetworkBehaviour
 
     private void Start()
     {
-        if (!IsNetworkActive)
+        if (!IsNetworkActive && !restored)
             BeginDay(1);
     }
 
@@ -385,6 +385,23 @@ public class DayNightCycle : NetworkBehaviour
         int minutes = totalSeconds / 60;
         int seconds = totalSeconds % 60;
         return $"{minutes:00}:{seconds:00}";
+    }
+
+    bool restored;
+    internal void RestoreCampaign(DebtHunt.World.WorldCampaign save)
+    {
+        if (IsNetworkActive && !isServer) return;
+        restored=true;
+        BeginDay(Mathf.Clamp(save.day,1,TotalDays));
+        if (save.permanent) { EnterPermanentNight(); return; }
+        if (save.night) BeginNight();
+        phaseElapsed=Mathf.Clamp01(save.progress)*currentPhaseDuration;
+        if (isServer)
+        {
+            syncedPhaseProgress=Mathf.Clamp01(save.progress);
+            syncedPhaseTimeRemaining=currentPhaseDuration-phaseElapsed;
+        }
+        UpdateLighting(Mathf.Clamp01(save.progress));
     }
 
     private void BeginDay(int dayNumber)

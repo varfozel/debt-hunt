@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace DebtHunt.Art
 {
-    public sealed class PrototypeNetworkManager : DebtHuntNetworkManager
+    public class PrototypeNetworkManager : DebtHuntNetworkManager
     {
         const uint WorldId = 0xD3070008;
         PrototypeLocalSession session;
@@ -34,7 +34,10 @@ namespace DebtHunt.Art
             SetSpawnPoints(starts);
         }
 
-        void Register(CoopCatalogue.Entry entry)
+        protected virtual GameObject Predator => session.predator.gameObject;
+        protected virtual GameObject CreateSharedWorld() => PrototypeExpedition.CreateWorld(session,true);
+
+        protected void Register(CoopCatalogue.Entry entry)
         {
             var prefab = entry.prefab;
             if (spawnPrefabs.Contains(prefab)) return;
@@ -44,13 +47,13 @@ namespace DebtHunt.Art
                 NetworkClient.RegisterPrefab(prefab,NetworkIdentity.AssetGuidToUint(new System.Guid(entry.guid)));
                 NetworkClient.UnregisterPrefab(prefab);
             }
-            if (prefab != playerPrefab && prefab != session.predator.gameObject) spawnPrefabs.Add(prefab);
+            if (prefab != playerPrefab && prefab != Predator) spawnPrefabs.Add(prefab);
         }
 
         public override void OnStartServer()
         {
             base.OnStartServer();
-            var world = PrototypeExpedition.CreateWorld(session,true);
+            var world = CreateSharedWorld();
             NetworkServer.Spawn(world,WorldId);
         }
 
@@ -58,10 +61,10 @@ namespace DebtHunt.Art
         {
             base.OnStartClient();
             NetworkClient.RegisterSpawnHandler(WorldId,
-                (SpawnMessage _) => PrototypeExpedition.CreateWorld(session,true), obj => Destroy(obj));
+                (SpawnMessage _) => CreateSharedWorld(), obj => Destroy(obj));
             if (!NetworkServer.active)
             {
-                var prefab = session.predator.gameObject;
+                var prefab = Predator;
                 NetworkClient.RegisterSpawnHandler(prefab.GetComponent<NetworkIdentity>().assetId,
                     (SpawnMessage msg) =>
                     {
@@ -79,7 +82,7 @@ namespace DebtHunt.Art
 
         public override void OnServerDisconnect(NetworkConnectionToClient conn)
         {
-            if (conn.identity && conn.identity.TryGetComponent<PlayerInventory>(out var inventory))
+            if (session && conn.identity && conn.identity.TryGetComponent<PlayerInventory>(out var inventory))
             {
                 var origin = inventory.transform.position;
                 int i = 0;

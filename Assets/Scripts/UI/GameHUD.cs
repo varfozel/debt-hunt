@@ -81,6 +81,13 @@ public class GameHUD : MonoBehaviour
         slotValueTexts = values;
     }
 
+    internal void ConfigureCampaignView(TextMeshProUGUI day, TextMeshProUGUI timer, Image[] hearts)
+    {
+        dayPhaseText = day;
+        phaseTimerText = timer;
+        heartIcons = hearts;
+    }
+
     private void Start()
     {
         ResolveReferences();

@@ -310,8 +310,11 @@ public class LootItem : NetworkBehaviour, IInteractable
         }
     }
 
+    internal event Action Sold;
+
     public void OnSold()
     {
+        if (!IsNetworkActive || isServer) Sold?.Invoke();
         localInInventory = false;
         heldLocally = false;
 

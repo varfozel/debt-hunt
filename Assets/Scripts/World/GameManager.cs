@@ -168,6 +168,23 @@ public class GameManager : NetworkBehaviour
             OnEconomyChanged?.Invoke(currentMoney, targetDebt);
     }
 
+    internal void RestoreCampaign(DebtHunt.World.WorldCampaign save)
+    {
+        if (IsNetworkActive && !isServer) return;
+        currentMoney = Mathf.Max(0,save.balance);
+        targetDebt = save.debt>0 ? save.debt : CalculateDebtForPlayerCount(1);
+        localIsDebtPaid = save.paid;
+        localRunState = save.state;
+        if (isServer)
+        {
+            syncedCurrentMoney=currentMoney;
+            syncedTargetDebt=targetDebt;
+            syncedIsDebtPaid=localIsDebtPaid;
+            syncedRunState=(int)localRunState;
+        }
+        OnEconomyChanged?.Invoke(CurrentMoney,TargetDebt);
+    }
+
     private void ApplyBalanceConfig()
     {
         if (balanceConfig != null)

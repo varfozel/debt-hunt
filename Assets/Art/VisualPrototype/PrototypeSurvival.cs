@@ -66,12 +66,8 @@ namespace DebtHunt.Art
             }
         }
 
-        // Collect before spawning loot. Neither pickups nor the FPS capsule should carve the road.
-        void BuildHuntingGround(PrototypeLocalSession session, Transform room)
+        internal static List<NavMeshBuildSource> CollectObstacles(Bounds bounds)
         {
-            var terrain = session.terrain;
-            var size = terrain.terrainData.size;
-            var bounds = new Bounds(terrain.transform.position + size*.5f, size + Vector3.up*30);
             var sources = new List<NavMeshBuildSource>();
             Physics.SyncTransforms();
             NavMeshBuilder.CollectSources(bounds, ~0, NavMeshCollectGeometry.PhysicsColliders, 0,
@@ -97,6 +93,16 @@ namespace DebtHunt.Art
                         Mathf.Abs(extent.x), Mathf.Abs(extent.y), Mathf.Abs(extent.z)))
                 };
             }
+            return sources;
+        }
+
+        // Collect before spawning loot. Neither pickups nor the FPS capsule should carve the road.
+        void BuildHuntingGround(PrototypeLocalSession session, Transform room)
+        {
+            var terrain = session.terrain;
+            var size = terrain.terrainData.size;
+            var bounds = new Bounds(terrain.transform.position + size*.5f, size + Vector3.up*30);
+            var sources = CollectObstacles(bounds);
             // Leave the wolf's entire melee reach outside the cabin, even through thin walls.
             sources.Add(new NavMeshBuildSource {
                 shape = NavMeshBuildSourceShape.Box, area = 1,

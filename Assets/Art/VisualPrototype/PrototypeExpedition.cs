@@ -145,18 +145,26 @@ namespace DebtHunt.Art
 
             var root = canvas.transform;
             TextMeshProUGUI balance = null;
-            if (manager && survival)
+            if (manager)
             {
                 var top = Rect(root,"Account",0,-47,720,72,1);
                 Panel(top);
                 balance = Label(Rect(top,"Balance",0,14,700,30),"",22);
-                var strip = Rect(root,"Survival",0,-105,720,36,1);
-                Panel(strip);
-                survival.status = Label(Rect(strip,"Conditions",0,0,710,34),"",17);
+                if (survival)
+                {
+                    var strip = Rect(root,"Survival",0,-105,720,36,1);
+                    Panel(strip);
+                    survival.status = Label(Rect(strip,"Conditions",0,0,710,34),"",17);
+                }
                 var hint = Label(Rect(top,"Objective",0,-15,704,28),"",17);
                 hint.color = amber;
                 void Objective(int cash, int debt)
                 {
+                    if (!survival && !manager.IsDebtPaid)
+                    {
+                        hint.text = "E — взаємодія   /   Продаж на верстаку   /   Сплата боргу за столом   /   F10 — меню";
+                        return;
+                    }
                     hint.text = manager.IsDebtPaid ? "Експедицію завершено. Борг погашено." :
                         cash >= debt ? "Хатина  /  Наведіть приціл на обідній стіл і натисніть E, щоб сплатити борг." :
                         "Зберіть лут уздовж дороги. На розвилці праворуч — хатина. Продаж на верстаку.";
@@ -176,7 +184,18 @@ namespace DebtHunt.Art
                 names[i] = Label(Rect(cell,"Item",9,12,177,30),"",17);
                 values[i] = Label(Rect(cell,"Value",9,-13,177,23),"",15);
             }
-            canvas.AddComponent<GameHUD>().ConfigureEconomyView(balance,slots,names,values);
+            var hud = canvas.AddComponent<GameHUD>();
+            hud.ConfigureEconomyView(balance,slots,names,values);
+            if (manager && !survival)
+            {
+                var strip = Rect(root,"Campaign",0,-105,640,36,1);
+                Panel(strip);
+                var hearts = new Image[player.GetComponent<PlayerHealth>().MaxHearts];
+                for (int i=0;i<hearts.Length;i++)
+                    hearts[i] = Panel(Rect(strip,"Health "+i,222+32*i,0,26,12));
+                hud.ConfigureCampaignView(Label(Rect(strip,"Phase",-175,0,272,32),"",17),
+                    Label(Rect(strip,"Remaining",76,0,218,32),"",17),hearts);
+            }
             Panel(Rect(root,"Aim",0,0,5,5)).color = Color.white;
             var prompt = Label(Rect(root,"Interact",0,-62,920,58),"",21);
             prompt.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1,-2);

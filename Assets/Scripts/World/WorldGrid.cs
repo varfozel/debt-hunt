@@ -78,7 +78,6 @@ namespace DebtHunt.World
                 stream.vegetation=settings.vegetation;
                 stream.lodScale=settings.lod;
                 stream.enabled=true;
-                if(TryGetComponent<WorldExplorer>(out var solo)) solo.Relocate();
             }
             Campaign=campaign;
         }

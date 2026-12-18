@@ -100,9 +100,11 @@ public class PlayerFlashlight : NetworkBehaviour
         base.OnStopLocalPlayer();
     }
 
+    private bool offlineLightSet;
+
     private void Start()
     {
-        if (!IsNetworkActive)
+        if (!IsNetworkActive && !offlineLightSet)
         {
             localIsOn = startOn;
             ApplyLightState(localIsOn);
@@ -135,6 +137,7 @@ public class PlayerFlashlight : NetworkBehaviour
             return;
         }
 
+        offlineLightSet = true;
         localIsOn = state;
         ApplyLightState(localIsOn);
 

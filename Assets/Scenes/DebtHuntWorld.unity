@@ -3720,7 +3720,6 @@ MonoBehaviour:
   sleeve: {fileID: 2100000, guid: 6cba71d35bbfc984f9264df21e133505, type: 2}
   leather: {fileID: 2100000, guid: a4f8ee06f9e5ce94b854212facee7c02, type: 2}
   trim: {fileID: 2100000, guid: 24ef3e077d2eb50479c4e32a2318a56c, type: 2}
-  sample: {fileID: 3808972990998757679, guid: 101ab2817d1e3494382466224205a98c, type: 3}
 --- !u!1 &2033301274
 GameObject:
   m_ObjectHideFlags: 0

@@ -89,6 +89,21 @@ public class PlayerHealth : NetworkBehaviour
             LocalPlayer = null;
     }
 
+    internal void RestoreHearts(int hearts)
+    {
+        if (IsNetworkActive && !isServer) return;
+        currentHearts=Mathf.Clamp(hearts,0,maxHearts);
+        if (currentHearts==0)
+        {
+            localIsDead=true;
+            ApplyLocalDeathLockState(true);
+            GameManager.Instance.RegisterDeadPlayer(this);
+            if (isServer) { syncedIsDead=true; RpcApplyDeathLock(); }
+        }
+        if (isServer) syncedHearts=currentHearts;
+        OnHealthChanged?.Invoke(currentHearts,maxHearts);
+    }
+
     public override void OnStartServer()
     {
         base.OnStartServer();

@@ -58,6 +58,26 @@ namespace DebtHunt.World
     [Serializable]
     public sealed class WorldCampaign
     {
+        [Serializable] public class Item
+        {
+            public string id, prefab;
+            public Vector3 position;
+            public int slot, count;
+        }
+        [Serializable] public class Survivor
+        {
+            public string key;
+            public int hearts, selected;
+            public bool light;
+            public List<Item> items=new();
+        }
+        public int format=1, balance, debt, day=1;
+        public bool paid, night, permanent;
+        public float progress;
+        public GameManager.RunState state;
+        public List<string> open=new();
+        public List<Item> dropped=new();
+        public List<Survivor> survivors=new();
         public WorldRecipe recipe;
         public List<string> collected=new();
         public static string SpawnId(WorldGrid.Site site,string socket) => $"poi/{(int)site}/{socket}";
@@ -79,8 +99,13 @@ namespace DebtHunt.World
         public static WorldCampaign Load(string json)
         {
             var state=JsonUtility.FromJson<WorldCampaign>(json);
-            if(state?.recipe?.version!=WorldRecipe.Version || state.collected==null)
+            if(state?.recipe?.version!=WorldRecipe.Version || state.collected==null || state.format<0 || state.format>1)
                 throw new InvalidOperationException("Incompatible campaign");
+            // Early v2 snapshots contained only the recipe and consumed sockets.
+            state.format=1;
+            state.open??=new();
+            state.dropped??=new();
+            state.survivors??=new();
             return state;
         }
     }

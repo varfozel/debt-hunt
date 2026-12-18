@@ -71,7 +71,7 @@ namespace DebtHunt.World
             RenderPipelineManager.beginCameraRendering-=Draw;
             foreach(var r in regions)
             {
-                if(r.collider) Destroy(r.collider);
+                if(r.collider) { r.collider.enabled=false; Destroy(r.collider); }
                 if(r.collision) Destroy(r.collision);
             }
             regions.Clear();

@@ -61,6 +61,28 @@ Baseline `feature/stylized-realism` at `692930b`. [Working rules](../../AGENTS.m
 - Look down in front of the spawn for one offline tools pickup. Use E to collect it, 1–4 to select a slot and G to drop it. Hands, HUD and interaction prompts reuse the prototype code. No campaign trade or network startup here.
 - Two rebuilds placed the same rig. Headless Play Mode verified the FPS camera, listener, hands, HUD, grounding, controller displacement, pickup ray, inventory and relocation from seed 8651 to 8976. Keyboard and mouse feel and Space jump remain manual checks.
 
-## Next passes
-- **9.4** Connect campaign saves, server seed/version/settings handshake, authoritative spawn IDs, loot, AI and gameplay. Test reconnects and distant peers.
+## Pass 9.4 — playable procedural campaigns (2026-12-18)
+
+- Build Full World → Play now opens Solo / Host / Join. Pick a seed or randomize. Existing seeds resume automatically. Join uses the host IP and UDP port (7777 by default). F10 leaves. **Build World Windows Player** packages DebtHuntWorld alone. Keep the separate SceneForCodex build for the prototype.
+- E picks up items, toggles cabin and residential doors, searches wooden crates once, sells carried valuables at the cabin repair bench or pays at the dining table. The first tools are outside the cabin. The existing team debt scales with party size.
+- WorldNetworkManager reuses the prototype KCP catalogue and authority guards. Before Ready/AddPlayer, the host sends the v2 recipe and checks a SHA-256 digest over recipe, heights, vegetation payloads, routes, sites, variants and sockets. Matching builds are required. Static decor has no NetworkIdentity. CampaignState replicates sparse device changes on the shared clock/economy identity. Only the host rolls weighted POI loot and owns saves. Inventory remains owner-only.
+- One JSON per seed in Application.persistentDataPath/world-v2-<seed>.json. Snapshot on changes, periodically and on leave. Saves include phase, debt, money, consumed IDs, door/crate states, dropped loot and private slots, hearts and light. Reconnect at base via a per-install PlayerPrefs token (trusted LAN only, no account authentication). Death backpack contents restore as loose items. NPC positions and combat progress are not persisted.
+- Host/solo builds physics navigation and starts the existing wolf only on a connected route away from home. Moving doors carve obstacles. The hunt follows the shared clock. Unpaid dead players revive at dawn.
+
+### Checks and limits
+
+- Repeated full generation passed 24 seams and a single FPS rig. One Windows Mono x64 diagnostic build succeeded in 20 s with one URP terrain detail warning. Subsequent fixes used script-only compilation. No changes to vendor code. A temporary headless driver exercised live processes via game APIs, including moving test avatars to stations. Test code and saves were removed from the project and active campaigns.
+- Seeds 8651 (solo), 8976 (host/client) and 42 (solo and host/client). Two local Windows processes matched world digests on 8976 and 42. Both had one camera and listener. Contested pickup produced a single owner, remote held mesh and light state replicated, both sales matched shared cash, cabin door toggled and a second crate search gave no reward. Reconnect restored inventory and device state. Restart restored solo inventory/night and host balance, collected IDs and device state.
+- Headless measurements with 40 FPS test cap, no rendering. Baked seed 8651 preparation 66 ms. Fresh generation with hash 6.75–7.72 s, host navigation 1.60–1.74 s. Client launch request to local avatar 7.0–7.4 s. Four-second idle sample on 8976 measured host/client CPU 7.4%/3.1% of one logical core, working set 362/260 MiB. Not a GPU or FPS benchmark. Synchronous generation temporarily stalls the joining client.
+- Unverified manually: real input, visuals, separate PCs, 3–4 players, full debt payoff, death/revival and extended combat. Unity Version Control still reports a malformed local client.conf. Standalone script compilation also reports legacy Mirror Rigidbody2D warnings.
+
+### Next passes
+- **9.4.1 — long-distance AI routing.** Local paths crossed 13/13, 14/14 and 15/15 modular doors respectively. Only 3/13, 2/14 and 7/15 had a complete single path from the lair. Far destinations need route segmentation along the road network and recovery around closed doors. Only reachable patrol marks were used. Full-map pursuit remains unverified.
 - **9.5** Finish builder and campaign UI, version compatibility checks, profiling and traversal regression checks.
+
+### 9.4 changed files
+
+- Assets/Scripts/World: CampaignHunt.cs, CampaignState.cs, WorldDevice.cs, WorldNetworkManager.cs and their meta files, WorldExplorer.cs, WorldGrid.cs, WorldRecipe.cs, WorldStreamingController.cs, GameManager.cs, DayNightCycle.cs.
+- Assets/Scripts: Inventory/LootItem.cs, Inventory/PlayerInventory.cs, Player/PlayerFlashlight.cs, Player/PlayerHealth.cs, UI/GameHUD.cs.
+- Assets/Art/VisualPrototype: PrototypeExpedition.cs, PrototypeNetworkManager.cs, PrototypeSurvival.cs.
+- Assets/Editor/ArtTools: WorldExplorerBuilder.cs, WorldPlayerBuild.cs and its meta file. Assets/Scenes/DebtHuntWorld.unity and Docs/Development/CurrentState.md.

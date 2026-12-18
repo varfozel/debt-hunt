@@ -23,7 +23,6 @@ namespace DebtHunt.Art
             explorer.sleeve=Need<Material>(Props+"Canvas.mat");
             explorer.leather=Need<Material>(Props+"ShadowWood.mat");
             explorer.trim=Need<Material>(Props+"Brass.mat");
-            explorer.sample=Need<GameObject>("Assets/Prefabs/Loot/Loot_OldTools.prefab").GetComponent<LootItem>();
 
             // Migrate the original generated overview without touching hand-built scene roots.
             var overview=roots.SingleOrDefault(o=>o.name=="World overview" && o.GetComponent<Camera>());
