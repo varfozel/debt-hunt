@@ -106,6 +106,24 @@ namespace DebtHunt.World
             state.open??=new();
             state.dropped??=new();
             state.survivors??=new();
+            // Legacy snapshots can contain a carried/drop record without its consumed socket.
+            // Reserve the ID before the POI tables run. Ambiguous ownership cannot be restored safely.
+            var owned=new HashSet<string>(StringComparer.Ordinal);
+            var profiles=new HashSet<string>(StringComparer.Ordinal);
+            void Reserve(Item item)
+            {
+                if(item==null || string.IsNullOrEmpty(item.id) || !owned.Add(item.id))
+                    throw new InvalidOperationException("Invalid or duplicate saved item: "+item?.id);
+                state.Take(item.id);
+            }
+            foreach(var item in state.dropped) Reserve(item);
+            foreach(var profile in state.survivors)
+            {
+                if(profile==null || string.IsNullOrEmpty(profile.key) || !profiles.Add(profile.key))
+                    throw new InvalidOperationException("Invalid or duplicate player profile");
+                profile.items??=new();
+                foreach(var item in profile.items) Reserve(item);
+            }
             return state;
         }
     }

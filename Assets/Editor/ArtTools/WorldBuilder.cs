@@ -57,7 +57,10 @@ namespace DebtHunt.Art
             var tile=Selection.activeGameObject ? Selection.activeGameObject.GetComponent<WorldChunk>() : null;
             using(new EditorGUI.DisabledScope(!tile || tile.gameObject.scene.path!=Target))
                 if(GUILayout.Button("Rebuild Selected Chunk")) Generate(s,tile);
-            if(GUILayout.Button("Build Full World")) Generate(s,null);
+            using(new EditorGUI.DisabledScope(!s.roads))
+                if(GUILayout.Button("Build Full World")) Generate(s,null);
+            if(!s.roads) EditorGUILayout.HelpBox("Playable campaigns require roads.",MessageType.Warning);
+            if(GUILayout.Button("Validate Open World")) ValidateOpenWorld();
         }
 
         [MenuItem("Debt Hunt/Scene Builders/Build Full World")]
@@ -73,6 +76,8 @@ namespace DebtHunt.Art
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage()!=null)
                 throw new InvalidOperationException("Leave Play Mode and Prefab Mode before building.");
+            if(!s.roads)
+                throw new InvalidOperationException("Enable roads in World Settings before generating a playable campaign.");
             if(s.size<500 || s.size>2000 || s.chunk<100 || s.chunk>500 || s.size%s.chunk!=0 ||
                 s.size/s.chunk>8 || !new[]{129,257,513}.Contains(s.resolution) ||
                 s.relief<.6f || s.relief>1.15f)
@@ -127,6 +132,7 @@ namespace DebtHunt.Art
             Validate(grid);
             Vegetation(grid,landscape,s,selected);
             BindLocations(grid,landscape);
+            CheckLocations(grid);
             SetupExplorer(grid);
             EditorUtility.SetDirty(grid);
             EditorSceneManager.MarkSceneDirty(scene);
@@ -140,6 +146,38 @@ namespace DebtHunt.Art
                 AssetDatabase.ImportAsset(layout);
             }
             if(!Application.isBatchMode) Selection.activeGameObject=selected ? selected.gameObject : grid.gameObject;
+        }
+
+        [MenuItem("Debt Hunt/Scene Builders/Validate Open World")]
+        public static void ValidateOpenWorld()
+        {
+            var scene=SceneManager.GetActiveScene();
+            if(scene.path!=Target || EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage()!=null)
+                throw new InvalidOperationException("Open DebtHuntWorld in Edit Mode first.");
+            var roots=scene.GetRootGameObjects();
+            var grid=roots.Select(o=>o.GetComponent<WorldGrid>()).Single(g=>g);
+            if(!grid.recipe.roads || grid.chunks.Length!=grid.Side*grid.Side ||
+                grid.chunks.Any(t=>!t || !t.forest || t.GetComponent<TerrainCollider>().terrainData!=t.surface.terrainData))
+                throw new InvalidDataException("Incomplete terrain, vegetation or road configuration");
+            Validate(grid);
+            CheckLocations(grid);
+            var reachable=new System.Collections.Generic.HashSet<WorldGrid.Site> {WorldGrid.Site.Base};
+            for(int i=0;i<grid.sites.Length;i++)
+                foreach(var edge in grid.routes)
+                {
+                    if(edge.points.Length<2) throw new InvalidDataException("Empty route "+edge.from);
+                    if(reachable.Contains(edge.from)) reachable.Add(edge.to);
+                    if(reachable.Contains(edge.to)) reachable.Add(edge.from);
+                }
+            if(reachable.Count!=grid.sites.Length) throw new InvalidDataException("Disconnected main road network");
+            var rig=grid.GetComponent<WorldExplorer>();
+            if(!rig || !rig.player || roots.Sum(r=>r.GetComponentsInChildren<PlayerController>(true).Length)!=1 ||
+                roots.Sum(r=>r.GetComponentsInChildren<Camera>().Count(c=>c.enabled))!=1 ||
+                roots.Sum(r=>r.GetComponentsInChildren<AudioListener>().Count(c=>c.enabled))!=1)
+                throw new InvalidDataException("Expected a single playable FPS rig");
+            Debug.Log($"Campaign {grid.seed} v{grid.recipe.version}: {grid.locations.Length} sites, "+
+                $"{grid.locations.Sum(p=>p.loot.Length)} authored loot sockets, "+
+                $"{grid.chunks.Sum(t=>t.forest.bytes.Length)} vegetation bytes, digest {WorldNetworkManager.Fingerprint(grid)}");
         }
 
         [MenuItem("Debt Hunt/Scene Builders/Validate World Seeds")]
@@ -165,6 +203,11 @@ namespace DebtHunt.Art
                     previous=sites;
                     var restored=WorldCampaign.Load(campaign.Save());
                     if(restored.Take(id)) throw new InvalidDataException("Collected spawn restored");
+                    var drop=new WorldCampaign.Item {id="poi/1/loot/0",prefab="Loot_OldTools",count=1};
+                    var recovery=WorldCampaign.Load(campaign.Save());
+                    recovery.dropped.Add(drop);
+                    if(WorldCampaign.Load(recovery.Save()).Take(drop.id))
+                        throw new InvalidDataException("Restored drop duplicated at its socket");
                     restored.recipe.vegetation=0;
                     restored.recipe.Apply(grid);
                     _=new WorldLandscape(grid);

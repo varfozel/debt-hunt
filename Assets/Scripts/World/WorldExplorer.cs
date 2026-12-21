@@ -76,15 +76,22 @@ namespace DebtHunt.World
         {
             if(mode!="solo") Destroy(player.gameObject);
             yield return null;
-            try
+            if(mode!="join")
             {
-                if(mode!="join")
+                WorldCampaign campaign;
+                try
                 {
-                    var campaign=System.IO.File.Exists(SavePath) ?
+                    campaign=System.IO.File.Exists(SavePath) ?
                         WorldCampaign.Load(System.IO.File.ReadAllText(SavePath)) :
                         WorldCampaign.Create(Grid.recipe,int.Parse(seed));
-                    Generate(campaign);
+                    if(campaign.recipe.seed!=int.Parse(seed)) throw new InvalidOperationException("Seed mismatch in save");
                 }
+                catch(Exception e) { Fail(e.Message); Debug.LogException(e); yield break; }
+                yield return Generate(campaign);
+                if(leaving || Digest==null) yield break;
+            }
+            try
+            {
                 if(mode=="solo")
                 {
                     var pose=Spawn();
@@ -114,12 +121,30 @@ namespace DebtHunt.World
             catch(Exception e) { Fail(e.Message); Debug.LogException(e); }
         }
 
-        public void Generate(WorldCampaign campaign)
+        internal System.Collections.IEnumerator Generate(WorldCampaign campaign)
         {
             var sw=System.Diagnostics.Stopwatch.StartNew();
-            Grid.Begin(campaign);
-            Digest=WorldNetworkManager.Fingerprint(Grid);
-            Debug.Log($"World seed {Grid.seed} ready in {sw.ElapsedMilliseconds} ms, digest {Digest}");
+            using var steps=Grid.Generate(campaign).GetEnumerator();
+            while(!leaving)
+            {
+                long start=sw.ElapsedMilliseconds;
+                try
+                {
+                    do
+                    {
+                        if(!steps.MoveNext())
+                        {
+                            Digest=WorldNetworkManager.Fingerprint(Grid);
+                            Debug.Log($"World seed {Grid.seed} ready in {sw.ElapsedMilliseconds} ms, digest {Digest}");
+                            message="Синхронізація…";
+                            yield break;
+                        }
+                        message=steps.Current;
+                    } while(sw.ElapsedMilliseconds-start<14);
+                }
+                catch(Exception e) { Fail(e.Message); Debug.LogException(e); yield break; }
+                yield return null;
+            }
         }
 
         public GameObject CreateState()

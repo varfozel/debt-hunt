@@ -1,4 +1,5 @@
 using System.IO;
+using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Mathf;
 using static DebtHunt.World.WorldStreamingController;
@@ -9,6 +10,15 @@ namespace DebtHunt.World
     {
         public Vector2 Paint(WorldChunk tile,TerrainData data,TerrainLayer[] layers)
         {
+            foreach(var _ in PaintRows(tile,data,layers)) { }
+            return Origin(tile);
+        }
+
+        Vector2 Origin(WorldChunk tile) => (Vector2)tile.index*grid.chunkSize-Vector2.one*(grid.size*.5f);
+
+        // The editor drains the same rows synchronously. A runtime frame boundary never resets RNG.
+        internal IEnumerable<int> PaintRows(WorldChunk tile,TerrainData data,TerrainLayer[] layers)
+        {
             int n=grid.resolution-1, metres=grid.chunkSize;
             if(data.heightmapResolution!=n+1) data.heightmapResolution=n+1;
             data.size=new Vector3(metres,WorldLandscape.HeightRange,metres);
@@ -17,10 +27,11 @@ namespace DebtHunt.World
             data.terrainLayers=layers;
             var heights=new float[n+1,n+1];
             var weights=new float[n,n,4];
-            var origin=(Vector2)tile.index*metres-Vector2.one*(grid.size*.5f);
+            var origin=Origin(tile);
             for(int z=0;z<=n;z++)
             for(int x=0;x<=n;x++)
             {
+                if(x==0 && z%8==0) yield return z;
                 var p=origin+new Vector2(x,z)*(metres/(float)n);
                 heights[z,x]=Sample(p,out _,out _)/WorldLandscape.HeightRange;
                 if(x==n || z==n) continue;
@@ -35,10 +46,26 @@ namespace DebtHunt.World
             }
             data.SetHeights(0,0,heights);
             data.SetAlphamaps(0,0,weights);
-            return origin;
         }
 
         public byte[] Plants(WorldChunk tile,TerrainData data,int[] biomes,ref int trees,ref int rocks)
+        {
+            var batch=new PlantBatch(biomes);
+            foreach(var _ in PlantRows(tile,data,batch)) { }
+            trees+=batch.trees;
+            rocks+=batch.rocks;
+            return batch.bytes;
+        }
+
+        internal sealed class PlantBatch
+        {
+            public readonly int[] biomes;
+            public int trees,rocks;
+            public byte[] bytes;
+            public PlantBatch(int[] counts) => biomes=counts;
+        }
+
+        internal IEnumerable<int> PlantRows(WorldChunk tile,TerrainData data,PlantBatch batch)
         {
             int size=grid.chunkSize;
             var terrain=data;
@@ -51,14 +78,16 @@ namespace DebtHunt.World
             for(int z=0;z<size;z++)
             for(int x=0;x<size;x++)
             {
+                if(x==0 && z%8==0) yield return z;
                 var p=origin+new Vector2(x+.5f,z+.5f);
                 var habitat=Habitat(p,out _,out _,out float density);
-                biomes[(int)habitat]++;
+                batch.biomes[(int)habitat]++;
                 writer.Write((byte)(((int)habitat<<5)|Clamp(RoundToInt(density*10),0,31)));
             }
             for(int z=0;z<size;z+=CellSize)
             for(int x=0;x<size;x+=CellSize)
             {
+                if(x==0) yield return z;
                 long header=buffer.Position;
                 ushort count=0;
                 writer.Write(count);
@@ -85,14 +114,14 @@ namespace DebtHunt.World
                     writer.Write(p.x);writer.Write(height-(rock ? .18f : .09f)*factor);writer.Write(p.y);
                     writer.Write(factor);writer.Write(yaw);
                     count++;
-                    if(rock) rocks++; else trees++;
+                    if(rock) batch.rocks++; else batch.trees++;
                 }
                 long end=buffer.Position;
                 buffer.Position=header;
                 writer.Write(count);
                 buffer.Position=end;
             }
-            return buffer.ToArray();
+            batch.bytes=buffer.ToArray();
         }
     }
 }

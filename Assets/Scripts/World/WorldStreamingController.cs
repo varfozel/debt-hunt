@@ -63,7 +63,8 @@ namespace DebtHunt.World
         void OnEnable()
         {
             RenderPipelineManager.beginCameraRendering+=Draw;
-            if(Application.IsPlaying(gameObject)) Prepare();
+            // A lobby may switch away from the baked seed. Only cook the selected terrain.
+            if(Application.IsPlaying(gameObject) && GetComponent<WorldGrid>().Campaign!=null) Prepare();
         }
 
         void OnDisable()
@@ -87,7 +88,12 @@ namespace DebtHunt.World
 
         void Prepare()
         {
-            if(regions.Count>0) return;
+            foreach(var _ in PrepareTiles()) { }
+        }
+
+        internal IEnumerable<string> PrepareTiles()
+        {
+            if(regions.Count>0) yield break;
             var grid=GetComponent<WorldGrid>();
             properties=new MaterialPropertyBlock();
             properties.SetFloat("_CoverDistance",28);
@@ -130,21 +136,25 @@ namespace DebtHunt.World
                     if(r.collision) r.collider=tile.gameObject.AddComponent<MeshCollider>();
                     if(r.collider) r.collider.sharedMesh=r.collision;
                 }
+                yield return $"Колізії {regions.Count}/{grid.chunks.Length}";
             }
         }
 
         // One static mesh per tile instead of a GameObject and collider for each trunk.
         Mesh Collision(Region region)
         {
-            var vertices=new List<Vector3>();
-            var indices=new List<int>();
+            int count=0;
+            foreach(var c in region.cells) count+=c.objects.Length;
+            var vertices=new List<Vector3>(12*count);
+            var indices=new List<int>(60*count);
             foreach(var cell in region.cells)
             foreach(var item in cell.objects)
             {
                 bool tree=item.model<Trees;
                 var box=models[item.model].tiers[0].bounds;
                 var origin=item.position-region.tile.transform.position;
-                if(!tree) origin+=item.Matrix.MultiplyVector(box.center);
+                var matrix=item.Matrix;
+                if(!tree) origin+=matrix.MultiplyVector(box.center);
                 var extent=tree ? new Vector3(.235f,2.5f,.235f) : box.extents*.78f;
                 int start=vertices.Count;
                 for(int layer=0;layer<2;layer++)
@@ -152,7 +162,7 @@ namespace DebtHunt.World
                 {
                     float a=k*PI/3;
                     float y=tree ? layer*5-.4f : (layer*2-1)*extent.y;
-                    vertices.Add(origin+item.Matrix.MultiplyVector(new Vector3(Cos(a)*extent.x,y,Sin(a)*extent.z)));
+                    vertices.Add(origin+matrix.MultiplyVector(new Vector3(Cos(a)*extent.x,y,Sin(a)*extent.z)));
                 }
                 for(int k=0;k<6;k++)
                 {
@@ -278,7 +288,8 @@ namespace DebtHunt.World
             if(!cam || (cam.cameraType!=CameraType.Game && cam.cameraType!=CameraType.SceneView) ||
                 (cam.cullingMask & (1<<gameObject.layer))==0 || !SystemInfo.supportsInstancing ||
                 models==null || models.Length==0) return;
-            Prepare();
+            if(Application.IsPlaying(gameObject) && GetComponent<WorldGrid>().Campaign==null) return;
+            if(regions.Count==0) Prepare();
             var eye=cam.transform.position;
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
             // Secondary editor cameras must not evict the active player's working set.

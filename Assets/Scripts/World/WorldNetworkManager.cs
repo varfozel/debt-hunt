@@ -95,15 +95,32 @@ namespace DebtHunt.World
         // NetworkManager normally marks the connection ready immediately.
         public override void OnClientConnect() { }
 
+        bool loading;
+
         void Generate(Layout message)
         {
-            try
+            if(loading || NetworkClient.ready) { StopClient(); return; }
+            loading=true;
+            StartCoroutine(PrepareClient(message));
+        }
+
+        System.Collections.IEnumerator PrepareClient(Layout message)
+        {
+            if(!NetworkServer.active)
             {
-                if(!NetworkServer.active)
+                WorldCampaign campaign;
+                try
                 {
                     var recipe=JsonUtility.FromJson<WorldRecipe>(message.recipe);
-                    session.Generate(WorldCampaign.Create(recipe,recipe.seed));
+                    campaign=WorldCampaign.Create(recipe,recipe.seed);
                 }
+                catch(Exception e) { session.Fail(e.Message); StopClient(); yield break; }
+                yield return session.Generate(campaign);
+                if(!NetworkClient.isConnected) yield break;
+                if(session.Digest==null) { StopClient(); yield break; }
+            }
+            try
+            {
                 const string key="DebtHunt.WorldProfile";
                 string token=PlayerPrefs.GetString(key);
                 if(string.IsNullOrEmpty(token))

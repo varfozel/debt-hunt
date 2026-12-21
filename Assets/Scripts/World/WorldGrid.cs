@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DebtHunt.World
@@ -49,6 +50,11 @@ namespace DebtHunt.World
         // Called once by the campaign owner before gameplay. Never regenerate on chunk activation.
         public void Begin(WorldCampaign campaign)
         {
+            foreach(var _ in Generate(campaign)) { }
+        }
+
+        internal IEnumerable<string> Generate(WorldCampaign campaign)
+        {
             if(!Application.IsPlaying(gameObject) || Campaign!=null)
                 throw new System.InvalidOperationException("Start a campaign once per world scene");
             var settings=campaign.recipe;
@@ -59,26 +65,40 @@ namespace DebtHunt.World
             if(JsonUtility.ToJson(recipe)!=JsonUtility.ToJson(settings))
             {
                 settings.Apply(this);
-                var field=new WorldLandscape(this);
                 stream.enabled=false;
-                int trees=0,rocks=0;
-                var counts=new int[6];
+                var field=new WorldLandscape(this);
+                yield return "Маршрути готові";
+                var batch=new WorldLandscape.PlantBatch(new int[6]);
+                int index=0;
                 foreach(var tile in chunks)
                 {
                     var data=new TerrainData();
-                    field.Paint(tile,data,tile.surface.terrainData.terrainLayers);
-                    tile.generated=field.Plants(tile,data,counts,ref trees,ref rocks);
-                    tile.surface.terrainData=data;
-                    tile.GetComponent<TerrainCollider>().terrainData=data;
-                    tile.surface.Flush();
+                    try
+                    {
+                        string stage=$"Рельєф {++index}/{chunks.Length}";
+                        foreach(var _ in field.PaintRows(tile,data,tile.surface.terrainData.terrainLayers)) yield return stage;
+                        stage=$"Ліс {index}/{chunks.Length}";
+                        foreach(var _ in field.PlantRows(tile,data,batch)) yield return stage;
+                        tile.surface.terrainData=data;
+                        tile.generated=batch.bytes;
+                        tile.GetComponent<TerrainCollider>().terrainData=data;
+                        tile.surface.Flush();
+                    }
+                    finally
+                    {
+                        if(tile.surface.terrainData!=data) Destroy(data);
+                    }
                 }
+                yield return "Локації";
                 Connect();
                 WorldPoi.Place(this,field);
                 stream.distance=settings.streaming;
                 stream.vegetation=settings.vegetation;
                 stream.lodScale=settings.lod;
+                yield return "Колізії";
                 stream.enabled=true;
             }
+            foreach(var stage in stream.PrepareTiles()) yield return stage;
             Campaign=campaign;
         }
 

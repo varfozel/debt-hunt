@@ -1,6 +1,6 @@
-# Debt Hunt — 2026-12-17
+# Debt Hunt — Pass 9.4 integration
 
-Baseline `feature/stylized-realism` at `692930b`. [Working rules](../../AGENTS.md).
+Latest work on `feature/stylized-realism` follows 40dbd37. See [Pass 9.4 integration report](Pass94Integration.md) for exact menus, validation evidence, measurements and open checks. The prototype and earlier pass notes below are historical. [Working rules](../../AGENTS.md).
 
 ## Playable slice
 
@@ -76,11 +76,18 @@ Baseline `feature/stylized-realism` at `692930b`. [Working rules](../../AGENTS.m
 - Headless measurements with 40 FPS test cap, no rendering. Baked seed 8651 preparation 66 ms. Fresh generation with hash 6.75–7.72 s, host navigation 1.60–1.74 s. Client launch request to local avatar 7.0–7.4 s. Four-second idle sample on 8976 measured host/client CPU 7.4%/3.1% of one logical core, working set 362/260 MiB. Not a GPU or FPS benchmark. Synchronous generation temporarily stalls the joining client.
 - Unverified manually: real input, visuals, separate PCs, 3–4 players, full debt payoff, death/revival and extended combat. Unity Version Control still reports a malformed local client.conf. Standalone script compilation also reports legacy Mirror Rigidbody2D warnings.
 
+### Pass 9.4 follow-up — world integration and performance
+
+- Playable startup now divides terrain, biome, vegetation and collision preparation into frame slices. The lobby waits for the chosen recipe before cooking static obstacles. Joining clients finish local generation before sending proof. The v2 layout, spawn IDs, recipe and save format are unchanged.
+- Build Full World validates POI entrances before saving. Use Debt Hunt → Scene Builders → Validate Open World for current-scene statistics, route connectivity, seam and rig checks. Keep roads on. Saved inventory and drops reserve consumed sockets even on incomplete old snapshots. Conflicting ownership fails load.
+- Final Unity batch checks passed on eight recipes, two full tile layouts, 16 collision tiles, cache eviction, drop and carried-item regression and 36 compiled player assemblies. Local KCP late join on 42 reproduced the closed door, $85 balance and 26 remaining items. Solo 42 and 8976 restored after restart. No new EXE build.
+- 1080p offscreen camera samples on RTX 3080, 1,139–1,319 draw calls. No valid separate GPU timing or target RTX 2060 certification. Pass 9 remains open for traversal, long-path AI and multiplayer hardware verification. See the report before repeating tests.
+
 ### Next passes
 - **9.4.1 — long-distance AI routing.** Local paths crossed 13/13, 14/14 and 15/15 modular doors respectively. Only 3/13, 2/14 and 7/15 had a complete single path from the lair. Far destinations need route segmentation along the road network and recovery around closed doors. Only reachable patrol marks were used. Full-map pursuit remains unverified.
 - **9.5** Finish builder and campaign UI, version compatibility checks, profiling and traversal regression checks.
 
-### 9.4 changed files
+### Original 9.4 changed files (4e0d6ef)
 
 - Assets/Scripts/World: CampaignHunt.cs, CampaignState.cs, WorldDevice.cs, WorldNetworkManager.cs and their meta files, WorldExplorer.cs, WorldGrid.cs, WorldRecipe.cs, WorldStreamingController.cs, GameManager.cs, DayNightCycle.cs.
 - Assets/Scripts: Inventory/LootItem.cs, Inventory/PlayerInventory.cs, Player/PlayerFlashlight.cs, Player/PlayerHealth.cs, UI/GameHUD.cs.
