@@ -26,6 +26,7 @@ namespace DebtHunt.World
         LootDropZone sale;
         bool ownsCampaign,dirty;
         float nextSave;
+        internal int DoorChangedFrame { get; private set; } = -2;
         WorldGrid Grid => session.Grid;
 
         public override void OnStartServer() => Initialize();
@@ -170,6 +171,7 @@ namespace DebtHunt.World
         void Set(WorldDevice device,bool value)
         {
             device.Apply(value);
+            if(device.action==UseType.Door) DoorChangedFrame=Time.frameCount;
             if(isServer) changes[device.id]=value;
             if(value && !data.open.Contains(device.id)) data.open.Add(device.id);
             else if(!value) data.open.Remove(device.id);

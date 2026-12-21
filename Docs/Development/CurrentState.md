@@ -1,6 +1,6 @@
-# Debt Hunt — Pass 9.4 integration
+# Debt Hunt — Pass 9.4.1 navigation
 
-Latest work on `feature/stylized-realism` follows 40dbd37. See [Pass 9.4 integration report](Pass94Integration.md) for exact menus, validation evidence, measurements and open checks. The prototype and earlier pass notes below are historical. [Working rules](../../AGENTS.md).
+Latest work on `feature/stylized-realism` follows 1cbb6d3. See [Pass 9.4 integration report](Pass94Integration.md) for exact menus, validation evidence, measurements and open checks. The prototype and earlier pass notes below are historical. [Working rules](../../AGENTS.md).
 
 ## Playable slice
 
@@ -81,10 +81,18 @@ Latest work on `feature/stylized-realism` follows 40dbd37. See [Pass 9.4 integra
 - Playable startup now divides terrain, biome, vegetation and collision preparation into frame slices. The lobby waits for the chosen recipe before cooking static obstacles. Joining clients finish local generation before sending proof. The v2 layout, spawn IDs, recipe and save format are unchanged.
 - Build Full World validates POI entrances before saving. Use Debt Hunt → Scene Builders → Validate Open World for current-scene statistics, route connectivity, seam and rig checks. Keep roads on. Saved inventory and drops reserve consumed sockets even on incomplete old snapshots. Conflicting ownership fails load.
 - Final Unity batch checks passed on eight recipes, two full tile layouts, 16 collision tiles, cache eviction, drop and carried-item regression and 36 compiled player assemblies. Local KCP late join on 42 reproduced the closed door, $85 balance and 26 remaining items. Solo 42 and 8976 restored after restart. No new EXE build.
-- 1080p offscreen camera samples on RTX 3080, 1,139–1,319 draw calls. No valid separate GPU timing or target RTX 2060 certification. Pass 9 remains open for traversal, long-path AI and multiplayer hardware verification. See the report before repeating tests.
+- 1080p offscreen camera samples on RTX 3080, 1,139–1,319 draw calls. No valid separate GPU timing or target RTX 2060 certification. Pass 9 remains open for manual traversal and multiplayer hardware verification. See the report before repeating tests.
+
+### Pass 9.4.1 — procedural wolf navigation
+
+- CampaignHunt builds one HuntRoutes planner for the authoritative wolf on the existing physics NavMesh. First attempt a complete path. When a long query fails, use A* between sampled road points about 48 m apart, including both ends of each road. Test candidate links up to 110 m on the current mesh and recalculate each leg from the actual agent position. Only final arrival starts a patrol or investigation pause. No new scene objects, network messages, recipe changes or save migration.
+- Patrol markers keep their verified positions. Campaign pursuit refreshes moving targets at most five times a second during ordinary tracking and remembers the last known position after sight loss. The old 148 m retreat clamp remains only for non-campaign hunts. Repeated lack of progress switches to search or another patrol rather than treating every partial route as an electric fence.
+- WorldDevice gives authority-side door obstacles a minimum carving depth of .48 m. CampaignState records the frame when a door changes. The agent discards stale steering, waits for carving and replans, including during a blocked search. Sealed rooms use the reachable approach. Attacks also require line of sight. No door opening by AI.
+- Headless Windows Mono diagnostics on 8651 / 8976 / 42. Each had 20 patrol markers and all 380 directed pairs of different markers connected. Complete lair-to-interior routes increased from 3/13, 2/14 and 7/15 direct to 13/13, 14/14 and 15/15 with segments. The wolf physically reached within 2.5 m of three targets at straight-line ranges 694.5 / 693.5 / 594.0 m via 9 / 11 / 10 legs. This used investigation movement at normal configured speed with accelerated simulation time and permanent night. Earlier 60-second night trials ended at dawn as designed.
+- For one two-door house per seed the open route measured about 3.6 m, the alternative 22.4–22.6 m and the fully closed room had no complete path. Reopening the rear restored the detour. A chase initiated within melee range behind the shut front door left both hearts intact at 0.6 s and resulted in a hit and retreat after the detour. The harness used the existing Windows shell with script-only compilation, automated positioning and state triggers.
+- Host + Client on localhost, seed 1217, reached 13/13 interior route checks vs 6/13 direct. During pursuit of a moving remote player both doors shut at 4.47 m range. The wolf stayed outside with no damage, then circled through the reopened rear entrance. Both processes reported one heart remaining and RetreatAfterHit. The client agent stayed disabled. Final Unity validation on 8651 found 11 stable locations and 13 clear doorways. Windows Mono script compilation returned 36 assemblies and exit code 0. No fresh EXE build, manual input test, separate machines or 3–4 player run.
 
 ### Next passes
-- **9.4.1 — long-distance AI routing.** Local paths crossed 13/13, 14/14 and 15/15 modular doors respectively. Only 3/13, 2/14 and 7/15 had a complete single path from the lair. Far destinations need route segmentation along the road network and recovery around closed doors. Only reachable patrol marks were used. Full-map pursuit remains unverified.
 - **9.5** Finish builder and campaign UI, version compatibility checks, profiling and traversal regression checks.
 
 ### Original 9.4 changed files (4e0d6ef)

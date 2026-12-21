@@ -29,7 +29,9 @@ namespace DebtHunt.World
                 obstacle=gameObject.AddComponent<NavMeshObstacle>();
                 obstacle.shape=NavMeshObstacleShape.Box;
                 obstacle.center=box.center;
-                obstacle.size=box.size;
+                // Thin planks can fall between adjacent carving samples.
+                obstacle.size=new Vector3(box.size.x+.08f,box.size.y,Mathf.Max(.48f,box.size.z));
+                obstacle.carveOnlyStationary=false;
                 obstacle.carving=true;
                 obstacle.enabled=false;
             }

@@ -43,13 +43,15 @@ namespace DebtHunt.World
                 Debug.LogWarning("Hunt disabled: no safe lair.");
                 return;
             }
-            int inside=0,total=0,direct=0;
+            var routes=new HuntRoutes(grid);
+            var legs=new List<Vector3>();
+            int inside=0,total=0,direct=0,routed=0;
             foreach(var site in grid.locations.Skip(1))
             {
                 foreach(var local in site.patrol)
                 {
                     if(!Sample(site.transform.TransformPoint(local),out var hit) ||
-                        !Reachable(origin.position,hit.position) || Vector3.Distance(hit.position,home.transform.position)<40) continue;
+                        !routes.Plan(origin.position,hit.position,legs) || Vector3.Distance(hit.position,home.transform.position)<40) continue;
                     var mark=new GameObject(site.Id+" patrol").transform;
                     mark.SetParent(transform,false);
                     mark.position=hit.position;
@@ -62,17 +64,21 @@ namespace DebtHunt.World
                     if(!Sample(t.position+t.forward*1.7f,out var entry) ||
                         !Sample(t.position-t.forward*1.7f,out var yard)) continue;
                     if(Reachable(yard.position,entry.position)) inside++;
-                    if(Reachable(origin.position,entry.position)) direct++;
+                    if(routes.Plan(origin.position,entry.position,legs))
+                    {
+                        routed++;
+                        if(legs.Count==1) direct++;
+                    }
                 }
             }
-            Debug.Log($"Hunt bake {timer.ElapsedMilliseconds} ms, {route.Count} connected patrol marks, door paths {inside}/{total}, direct from lair {direct}/{total}");
+            Debug.Log($"Hunt bake {timer.ElapsedMilliseconds} ms, {route.Count} connected patrol marks, door paths {inside}/{total}, direct from lair {direct}/{total}, routed {routed}/{total}");
             if(route.Count<2 || !route.Exists(t=>Vector3.Distance(t.position,origin.position)>40))
             {
                 Debug.LogWarning("Hunt disabled: no connected route.");
                 return;
             }
             var wolf=Instantiate(prefab,origin.position,Quaternion.identity);
-            wolf.GetComponent<WerewolfAI>().ConfigurePatrol(origin.position,route.ToArray());
+            wolf.GetComponent<WerewolfAI>().ConfigurePatrol(origin.position,route.ToArray(),routes);
             if(NetworkServer.active) NetworkServer.Spawn(wolf);
         }
 
