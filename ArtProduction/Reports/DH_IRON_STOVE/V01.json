@@ -1,0 +1,296 @@
+{
+ "asset_id": "DH_IRON_STOVE",
+ "variant": "V01",
+ "variant_id": "DH_IRON_STOVE_V01",
+ "name": "IronStove",
+ "source_paths": [
+  "ArtProduction/Source/DH_IRON_STOVE/DH_IRON_STOVE_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_iron_stove.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_IRON_STOVE/DH_IRON_STOVE_V01.fbx",
+  "ArtProduction/Exports/DH_IRON_STOVE/DH_IRON_STOVE_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_IRON_STOVE/DH_IRON_STOVE_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.843,
+  0.983,
+  0.7925
+ ],
+ "bounds_min": [
+  -0.4215,
+  0.0,
+  -0.3963
+ ],
+ "bounds_max": [
+  0.4215,
+  0.983,
+  0.3962
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "FlueSeat": {
+   "position_unity": [
+    0.165,
+    0.983,
+    0.1933
+   ],
+   "kind": "flue socket top (contact with Flue)"
+  },
+  "GlowSlot": {
+   "position_unity": [
+    0.0,
+    0.54,
+    -0.3271
+   ],
+   "kind": "firebox glow slot"
+  },
+  "DoorHinge": {
+   "position_unity": [
+    -0.3,
+    0.54,
+    -0.3172
+   ],
+   "kind": "parked: front plate hinge Y at left stile"
+  },
+  "Latch": {
+   "position_unity": [
+    0.27,
+    0.55,
+    -0.3469
+   ],
+   "kind": "parked: latch Z at boss"
+  }
+ },
+ "slot_order": [
+  "Iron",
+  "Oxide",
+  "Ember",
+  "Brass"
+ ],
+ "finish_to_slot": {
+  "Cast": "Iron",
+  "Iron": "Iron",
+  "Oxide": "Oxide",
+  "Bloom": "Oxide",
+  "Ember": "Ember",
+  "Ash": "Ember",
+  "Brass": "Brass"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_IRON_STOVE/DH_IRON_STOVE_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_IRON_STOVE/DH_IRON_STOVE_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_IRON_STOVE/DH_IRON_STOVE_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_IRON_STOVE/DH_IRON_STOVE_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_IRON_STOVE/DH_IRON_STOVE_Normal.png",
+  "Emission": "ArtProduction/Textures/DH_IRON_STOVE/DH_IRON_STOVE_Emission.png",
+  "Metallic_master": "ArtProduction/Textures/DH_IRON_STOVE/DH_IRON_STOVE_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 2246,
+  "LOD1": 374,
+  "LOD2": 78
+ },
+ "triangle_caps": {
+  "LOD0": 3300,
+  "LOD1": 990,
+  "LOD2": 180
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.843,
+    0.983,
+    0.7925
+   ],
+   "center": [
+    0,
+    0.4915,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/IronStove.glb",
+ "original_dims_unity": [
+  0.843,
+  0.983,
+  0.7925
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_IRON_STOVE/DH_IRON_STOVE_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 2246,
+    "cap": 3300,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 374,
+    "cap": 990,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 78,
+    "cap": 180,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.843,
+    0.983,
+    0.7925
+   ],
+   "actual_xyz": [
+    0.843,
+    0.983,
+    0.7925
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    -0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_IRON_STOVE/DH_IRON_STOVE_V01.fbx",
+    "objects": 1,
+    "mesh_name": "IronStove",
+    "tris": 2246,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.001",
+     "Oxide.001",
+     "Ember.001",
+     "Brass.001"
+    ],
+    "dims_blender": [
+     0.843,
+     0.7925,
+     0.983
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_IRON_STOVE/DH_IRON_STOVE_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "IronStove_LOD1.001",
+    "tris": 374,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.002",
+     "Oxide.002",
+     "Ember.002",
+     "Brass.002"
+    ],
+    "dims_blender": [
+     0.843,
+     0.7826,
+     0.983
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_IRON_STOVE/DH_IRON_STOVE_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "IronStove_LOD2.001",
+    "tris": 78,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.003",
+     "Oxide.003",
+     "Ember.003",
+     "Brass.003"
+    ],
+    "dims_blender": [
+     0.843,
+     0.7105,
+     0.983
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Iron",
+   "Oxide",
+   "Ember",
+   "Brass"
+  ],
+  "slots_used_lod0": [
+   "Iron",
+   "Oxide",
+   "Ember",
+   "Brass"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.0,
+    0.98754,
+    1.0
+   ],
+   "offset_model": [
+    0.0,
+    0.04814,
+    0.0
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Glow slot behind the warped grate is an Ember emission mask; heat bloom (blue-brown temper) around the firebox."
+ ],
+ "unresolved_integration_steps": [
+  "Swap IronStove render mesh only; keep BoxCollider. Codex: confirm Flue contact at the collar top.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 1770.7
+}

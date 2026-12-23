@@ -1,0 +1,279 @@
+{
+ "asset_id": "DH_FUEL_CANISTER",
+ "variant": "V01",
+ "variant_id": "DH_FUEL_CANISTER_V01",
+ "name": "FuelCanister",
+ "source_paths": [
+  "ArtProduction/Source/DH_FUEL_CANISTER/DH_FUEL_CANISTER_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_fuel_canister.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_FUEL_CANISTER/DH_FUEL_CANISTER_V01.fbx",
+  "ArtProduction/Exports/DH_FUEL_CANISTER/DH_FUEL_CANISTER_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_FUEL_CANISTER/DH_FUEL_CANISTER_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.3392,
+  0.5003,
+  0.22
+ ],
+ "bounds_min": [
+  -0.1696,
+  -0.2502,
+  -0.11
+ ],
+ "bounds_max": [
+  0.1696,
+  0.2502,
+  0.11
+ ],
+ "pivot": "Original primitive centre (origin at bounds centre)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "BridgeMid": {
+   "position_unity": [
+    0.0401,
+    0.2252,
+    0.0
+   ],
+   "kind": "handle bridge midpoint (CanisterHoldPoint reference)"
+  },
+  "Mouth": {
+   "position_unity": [
+    -0.1104,
+    0.2152,
+    0.0
+   ],
+   "kind": "spout mouth"
+  },
+  "SpoutClamp": {
+   "position_unity": [
+    -0.0703,
+    0.2202,
+    0.0
+   ],
+   "kind": "parked: clamp about X at the neck"
+  }
+ },
+ "slot_order": [
+  "Mat_FuelCanister",
+  "Mat_MetalDark",
+  "Mat_MetalDark_2"
+ ],
+ "finish_to_slot": {
+  "Enamel": "Mat_FuelCanister",
+  "Iron": "Mat_MetalDark",
+  "Rubber": "Mat_MetalDark_2",
+  "Steel": "Mat_MetalDark"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1040,
+  "LOD1": 192,
+  "LOD2": 44
+ },
+ "triangle_caps": {
+  "LOD0": 3100,
+  "LOD1": 940,
+  "LOD2": 176
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.36,
+    0.55,
+    0.22
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.33925,
+  0.50035,
+  0.22
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_FUEL_CANISTER/DH_FUEL_CANISTER_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1040,
+    "cap": 3100,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 192,
+    "cap": 940,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 44,
+    "cap": 176,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.33925,
+    0.50035,
+    0.22
+   ],
+   "actual_xyz": [
+    0.3392,
+    0.5003,
+    0.22
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_FUEL_CANISTER/DH_FUEL_CANISTER_V01.fbx",
+    "objects": 1,
+    "mesh_name": "FuelCanister",
+    "tris": 1040,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_FuelCanister.001",
+     "Mat_MetalDark.001",
+     "Mat_MetalDark_2.001"
+    ],
+    "dims_blender": [
+     0.3393,
+     0.22,
+     0.5003
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_FUEL_CANISTER/DH_FUEL_CANISTER_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "FuelCanister_LOD1.001",
+    "tris": 192,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_FuelCanister.002",
+     "Mat_MetalDark.002",
+     "Mat_MetalDark_2.002"
+    ],
+    "dims_blender": [
+     0.3393,
+     0.2169,
+     0.5003
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_FUEL_CANISTER/DH_FUEL_CANISTER_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "FuelCanister_LOD2.001",
+    "tris": 44,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_FuelCanister.003",
+     "Mat_MetalDark.003",
+     "Mat_MetalDark_2.003"
+    ],
+    "dims_blender": [
+     0.3312,
+     0.2149,
+     0.4903
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Mat_FuelCanister",
+   "Mat_MetalDark",
+   "Mat_MetalDark_2"
+  ],
+  "slots_used_lod0": [
+   "Mat_FuelCanister",
+   "Mat_MetalDark",
+   "Mat_MetalDark_2"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.0037,
+    1.02326,
+    1.0007
+   ],
+   "offset_model": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Pickup red oxide (brighter than the world JerryCan prop); bridge on top along X."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Visual child mesh only (MeshFilter/MeshRenderer); keep collider, identity, scripts and BorealCoop GUID.",
+  "Codex: check import axes against the current Visual child and reproduce its seat; test both bounds-scaled copies (PrototypeHands .12 / remote .17) and the ground pose.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 198.6
+}

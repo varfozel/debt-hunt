@@ -1,0 +1,218 @@
+{
+ "asset_id": "DH_FERN_FINE",
+ "variant": "V01",
+ "variant_id": "DH_FERN_FINE_V01",
+ "name": "FernFine",
+ "source_paths": [
+  "ArtProduction/Source/DH_FERN_FINE/DH_FERN_FINE_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_fern_fine.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_FERN_FINE/DH_FERN_FINE_V01.fbx",
+  "ArtProduction/Exports/DH_FERN_FINE/DH_FERN_FINE_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_FERN_FINE/DH_FERN_FINE_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  1.3752,
+  0.2154,
+  1.3364
+ ],
+ "bounds_min": [
+  -0.6531,
+  -0.025,
+  -0.6804
+ ],
+ "bounds_max": [
+  0.7221,
+  0.1904,
+  0.656
+ ],
+ "pivot": "Original terrain origin [0,0,0] kept; roots embedded below Y 0 as in the source mesh.",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {},
+ "slot_order": [
+  "Meadow"
+ ],
+ "finish_to_slot": {
+  "Frond": "Meadow",
+  "Pinna": "Meadow"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_FERN_FINE/DH_FERN_FINE_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_FERN_FINE/DH_FERN_FINE_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_FERN_FINE/DH_FERN_FINE_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_FERN_FINE/DH_FERN_FINE_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_FERN_FINE/DH_FERN_FINE_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_FERN_FINE/DH_FERN_FINE_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 280,
+  "LOD1": 130,
+  "LOD2": 42
+ },
+ "triangle_caps": {
+  "LOD0": 380,
+  "LOD1": 190,
+  "LOD2": 63
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  1.0577271,
+  0.5953954,
+  1.3021257
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_FERN_FINE/DH_FERN_FINE_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 280,
+    "cap": 380,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 130,
+    "cap": 190,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 42,
+    "cap": 63,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    1.0577271,
+    0.5953954,
+    1.3021257
+   ],
+   "actual_xyz": [
+    1.3752,
+    0.2154,
+    1.3364
+   ],
+   "mode": "match",
+   "pass": false
+  },
+  "pivot": {
+   "note": "Original terrain origin [0,0,0] kept; roots embedded below Y 0 as in the source mesh.",
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_FERN_FINE/DH_FERN_FINE_V01.fbx",
+    "objects": 1,
+    "mesh_name": "FernFine",
+    "tris": 280,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.001"
+    ],
+    "dims_blender": [
+     1.3752,
+     1.3364,
+     0.2154
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_FERN_FINE/DH_FERN_FINE_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "FernFine_LOD1.001",
+    "tris": 130,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.002"
+    ],
+    "dims_blender": [
+     1.3701,
+     1.323,
+     0.2001
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_FERN_FINE/DH_FERN_FINE_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "FernFine_LOD2.001",
+    "tris": 42,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.003"
+    ],
+    "dims_blender": [
+     1.1707,
+     0.9831,
+     0.1986
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Meadow"
+  ],
+  "slots_used_lod0": [
+   "Meadow"
+  ],
+  "envelope_fit": {
+   "skipped": true,
+   "scale_needed": [
+    0.7691,
+    0.9744,
+    2.7643
+   ]
+  }
+ },
+ "review_status": "NEEDS_REVIEW (validation issues)",
+ "notes": [
+  "Seven fronds arch from a crown just below ground; pinnae are single triangles (two-sided shader), tips ramp to alpha 1."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Cover mesh asset (same Cover index); keep Meadow material + DebtHunt/Forest litter shader.",
+  "Vertex colour is linear RGB pigment/AO with wind alpha; UV0 bake is optional for this shader.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 152.8
+}

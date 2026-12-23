@@ -1,0 +1,274 @@
+{
+ "asset_id": "DH_ROOF_TRUSS",
+ "variant": "V01",
+ "variant_id": "DH_ROOF_TRUSS_V01",
+ "name": "RoofTruss",
+ "source_paths": [
+  "ArtProduction/Source/DH_ROOF_TRUSS/DH_ROOF_TRUSS_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_roof_truss.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_ROOF_TRUSS/DH_ROOF_TRUSS_V01.fbx",
+  "ArtProduction/Exports/DH_ROOF_TRUSS/DH_ROOF_TRUSS_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_ROOF_TRUSS/DH_ROOF_TRUSS_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  6.78,
+  1.6039,
+  0.166
+ ],
+ "bounds_min": [
+  -3.39,
+  0.0,
+  -0.083
+ ],
+ "bounds_max": [
+  3.39,
+  1.6039,
+  0.083
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Heel_L": {
+   "position_unity": [
+    -3.39,
+    0.0,
+    0.0
+   ],
+   "kind": "heel joint"
+  },
+  "Heel_R": {
+   "position_unity": [
+    3.39,
+    0.0,
+    0.0
+   ],
+   "kind": "heel joint"
+  },
+  "Apex": {
+   "position_unity": [
+    0.0,
+    1.6158,
+    0.0
+   ],
+   "kind": "apex"
+  }
+ },
+ "slot_order": [
+  "Heartwood",
+  "Oak",
+  "Iron"
+ ],
+ "finish_to_slot": {
+  "Heartwood": "Heartwood",
+  "Oak": "Oak",
+  "Iron": "Iron"
+ },
+ "uv_channels": {
+  "UV0": "shared kit sheets: timber trim (U along grain in object metres, 3 m period, phase-matched at module seams; bands long/damp/end/iron/moss) or metre box projection on tiling sheets",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "Heartwood_BaseColor": "ArtProduction/Textures/KIT_Shared/Heartwood_BaseColor.png",
+  "Heartwood_Normal": "ArtProduction/Textures/KIT_Shared/Heartwood_Normal.png",
+  "Heartwood_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Heartwood_MetallicSmoothness.png",
+  "Heartwood_Occlusion": "ArtProduction/Textures/KIT_Shared/Heartwood_Occlusion.png",
+  "Oak_BaseColor": "ArtProduction/Textures/KIT_Shared/Oak_BaseColor.png",
+  "Oak_Normal": "ArtProduction/Textures/KIT_Shared/Oak_Normal.png",
+  "Oak_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Oak_MetallicSmoothness.png",
+  "Oak_Occlusion": "ArtProduction/Textures/KIT_Shared/Oak_Occlusion.png",
+  "Iron_BaseColor": "ArtProduction/Textures/KIT_Shared/Iron_BaseColor.png",
+  "Iron_Normal": "ArtProduction/Textures/KIT_Shared/Iron_Normal.png",
+  "Iron_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Iron_MetallicSmoothness.png",
+  "Iron_Occlusion": "ArtProduction/Textures/KIT_Shared/Iron_Occlusion.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": 683,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 454,
+  "LOD1": 72,
+  "LOD2": 48
+ },
+ "triangle_caps": {
+  "LOD0": 730,
+  "LOD1": 270,
+  "LOD2": 66
+ },
+ "collider_overlay": [
+  {
+   "type": "MeshCollider",
+   "note": "existing MeshCollider mesh kept"
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/RoofTruss.glb",
+ "original_dims_unity": [
+  6.78,
+  1.6039,
+  0.166
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_ROOF_TRUSS/DH_ROOF_TRUSS_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 454,
+    "cap": 730,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 72,
+    "cap": 270,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 48,
+    "cap": 66,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    6.78,
+    1.603888,
+    0.166
+   ],
+   "actual_xyz": [
+    6.78,
+    1.6039,
+    0.166
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_ROOF_TRUSS/DH_ROOF_TRUSS_V01.fbx",
+    "objects": 1,
+    "mesh_name": "RoofTruss",
+    "tris": 454,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.001",
+     "Oak.001",
+     "Iron.001"
+    ],
+    "dims_blender": [
+     6.78,
+     0.166,
+     1.6039
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_ROOF_TRUSS/DH_ROOF_TRUSS_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "RoofTruss_LOD1.001",
+    "tris": 72,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.002",
+     "Oak.002",
+     "Iron.002"
+    ],
+    "dims_blender": [
+     6.78,
+     0.149,
+     1.6039
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_ROOF_TRUSS/DH_ROOF_TRUSS_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "RoofTruss_LOD2.001",
+    "tris": 48,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.003",
+     "Oak.003",
+     "Iron.003"
+    ],
+    "dims_blender": [
+     6.78,
+     0.149,
+     1.6039
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Heartwood",
+   "Oak",
+   "Iron"
+  ],
+  "slots_used_lod0": [
+   "Heartwood",
+   "Oak",
+   "Iron"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.0,
+    1.0,
+    1.00741
+   ],
+   "offset_model": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "King post with shallow scarf in the tie beam, pegged braces, iron bands at king post foot and heels."
+ ],
+ "unresolved_integration_steps": [
+  "Swap RoofTruss render mesh only; MeshCollider asset untouched. Feet at local Y 3.14 in Base unchanged.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 23.2
+}

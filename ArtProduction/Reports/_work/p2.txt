@@ -1,0 +1,108 @@
+@@@ assets/dh_wooden_cabinet.py
+<<<
+                (12, 6)[lod], G.T(x, -0.2455, 1.074) @ G.RX90, 'Brass')
+===
+                (12, 6, 4)[lod], G.T(x, -0.2455, 1.074) @ G.RX90, 'Brass')
+>>>
+<<<
+                (12, 6)[lod], G.T(x, -0.2455, 0.325) @ G.RX90, 'Brass')
+===
+                (12, 6, 4)[lod], G.T(x, -0.2455, 0.325) @ G.RX90, 'Brass')
+>>>
+@@@ assets/dh_bunk.py
+<<<
+def build(lod):
+    r = random.Random(5 if VAR == 'V01' else 6)
+===
+def build(lod):
+    r = random.Random(5 if VAR == 'V01' else 6)
+    if lod == 2:
+        for sx in (-1, 1):
+            G.box(f'Rail_{sx}', (0.07, 1.986, 0.42), (sx * 0.449, 0, 0.21), 'Heartwood', 'y', drop=((0, 0, -1), (-sx, 0, 0)))
+        G.box('Headboard', (0.968, 0.07, 0.85), (0, 0.958, 0.425), 'Oak', 'x', drop=((0, 0, -1),))
+        G.box('Mattress', (0.87, 1.81, 0.2), (0, 0, 0.46), 'Ticking', 'y', drop=((0, 0, -1),))
+        G.box('Quilt', (0.905, 1.25, 0.1), (0, -0.233, 0.58), 'Wool', 'y', drop=((0, 0, -1),))
+        G.box('Pillow', (0.65, 0.36, 0.1), (0, 0.66, 0.61), 'Linen', 'y', drop=((0, 0, -1),))
+        return
+>>>
+@@@ assets/dh_forest_mushroom.py
+<<<
+def bolete(prefix, x, y, h, cr, lod, tilt=0.0, nib=False, r=None):
+    seg = (16, 8, 6)[lod]
+===
+def bolete(prefix, x, y, h, cr, lod, tilt=0.0, nib=False, r=None):
+    seg = (16, 8, 6)[lod]
+    if lod == 2:
+        m = G.T(x, y, 0) @ Matrix.Rotation(tilt, 4, 'Y')
+        G.lathe(f'{prefix}Stem', [(cr * 0.4, 0.0), (cr * 0.4, h * 0.95)], 5, m, 'Stem')
+        G.lathe(f'{prefix}Cap', [(0.0, h * 0.9), (cr, h * 0.95), (cr * 0.6, h * 1.25), (0.0, h * 1.3)], 6, m, 'Cap')
+        return
+>>>
+<<<
+    G.cyl('SoilPlug', 0.09, 0.02, (12, 6, 5)[lod]
+===
+    G.cyl('SoilPlug', 0.09, 0.02, (12, 6, 4)[lod]
+>>>
+@@@ assets/dh_dish.py
+<<<
+def build(lod):
+    R = 0.6
+===
+def build(lod):
+    if lod == 2:
+        m = G.T(0, 0.12, 0.68) @ Matrix.Rotation(math.pi / 2, 4, 'X')
+        G.lathe('Reflector', [(0.0, 0.0), (0.6, 0.16), (0.6, 0.17), (0.0, 0.01)], 8, m, 'Enamel')
+        G.cyl('LNB', 0.035, 0.12, 4, G.T(0, -0.3, 0.68) @ G.RX90, 'Dark', caps=(True, True))
+        G.box('Strut', (0.02, 0.4, 0.02), (0, -0.1, 0.98), 'Galv', 'y')
+        G.box('Yoke', (0.16, 0.3, 0.18), (0, 0.27, 0.68), 'Iron', 'y')
+        G.cyl('ClampPipe', 0.05, 0.26, 4, G.T(0, 0.40, 0.68), 'Iron', caps=(True, True))
+        return
+    R = 0.6
+>>>
+@@@ assets/dh_log_carriage.py
+<<<
+def build(lod):
+    seg = (16, 8, 6)[lod]
+===
+def build(lod):
+    seg = (16, 8, 6)[lod]
+    if lod == 2:
+        for s in (-1, 1):
+            G.box(f'Rail_{s}', (2.6, 0.05, 0.08), (0, s * 0.3, 0.1), 'Iron', 'x', drop=((0, 0, -1), (1, 0, 0), (-1, 0, 0)))
+            G.box(f'Side_{s}', (2.5, 0.06, 0.16), (0, s * 0.34, 0.40), 'Steel', 'x')
+            for i, x in enumerate((-0.85, 0.85)):
+                G.cyl(f'Wheel_{i}{s}', 0.11, 0.07, 6, G.T(x, s * 0.3, 0.22) @ G.RX90, 'Iron', caps=(True, True))
+        G.box('Sleepers', (2.4, 0.94, 0.06), (0, 0, 0.03), 'Oak', 'y', drop=((0, 0, -1),))
+        for k, x in enumerate((-0.8, 0.0, 0.8)):
+            G.cyl(f'VRoller_{k}', 0.07, 0.48, 4, G.T(x, 0, 0.66) @ G.RX90, 'Iron', caps=(False, False))
+        G.box('Dog', (0.16, 0.3, 0.08), (0.33, 0.2, 0.76), 'Paint', 'x')
+        return
+>>>
+@@@ assets/dh_handcart.py
+<<<
+def build(lod):
+    r = random.Random(5)
+    tip = math.radians(14) if VAR == 'V02' else 0.0
+===
+def build(lod):
+    r = random.Random(5)
+    tip = math.radians(14) if VAR == 'V02' else 0.0
+    if lod == 2:
+        for s in (-1, 1):
+            G.cyl(f'Wheel_{s}', 0.5, 0.06, 8, G.T(s * 0.62, 0.35, 0.5) @ G.RY90, 'Heartwood', caps=(True, True))
+            G.box(f'Shaft_{s}', (0.06, 2.57, 0.06), (s * 0.36, -0.035, 0.55), 'Heartwood', 'y', drop=((0, 1, 0), (0, -1, 0)),
+                  rot=Matrix.Rotation(math.radians(7.5), 4, 'X'))
+            G.box(f'Side_{s}', (0.03, 1.3, 0.48), (s * 0.45, 0.45, 0.94), 'Oak', 'y')
+        G.box('Bed', (0.9, 1.3, 0.05), (0, 0.45, 0.70), 'Oak', 'y')
+        G.box('PropLeg', (0.05, 0.05, 0.36), (0, -0.55, 0.30), 'Heartwood', 'z', drop=((0, 0, -1), (0, 0, 1)))
+        if tip:
+            col = G.STATE['col']
+            piv = Vector((-0.62, 0.35, 0.0))
+            M = Matrix.Translation(piv) @ Matrix.Rotation(-tip, 4, 'Y') @ Matrix.Translation(-piv)
+            for o in col.objects:
+                o.data.transform(M)
+            mz = min(v.co.z for o in col.objects for v in o.data.vertices)
+            for o in col.objects:
+                o.data.transform(Matrix.Translation((0, 0, -mz)))
+        return
+>>>

@@ -71,6 +71,23 @@ public class GameHUD : MonoBehaviour
             ActiveInstance = this;
     }
 
+    // Runtime layout for scenes without a serialized HUD. Bind before Start.
+    public void ConfigureEconomyView(TextMeshProUGUI balance, Image[] slots,
+        TextMeshProUGUI[] names, TextMeshProUGUI[] values)
+    {
+        economyText = balance;
+        slotBackgrounds = slots;
+        slotItemTexts = names;
+        slotValueTexts = values;
+    }
+
+    internal void ConfigureCampaignView(TextMeshProUGUI day, TextMeshProUGUI timer, Image[] hearts)
+    {
+        dayPhaseText = day;
+        phaseTimerText = timer;
+        heartIcons = hearts;
+    }
+
     private void Start()
     {
         ResolveReferences();

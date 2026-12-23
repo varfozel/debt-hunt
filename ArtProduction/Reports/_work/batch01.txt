@@ -1,0 +1,210 @@
+﻿## DH_LOOT_OLD_TOOLS | Loot_OldTools | REPLACE | V=1 | cat=Loot
+app: Tied canvas roll exposing offset spanner jaws, oxidised pliers and buckle | ref: abandoned mechanic roll
+dims: 0,45, 0,22, 0,28 (BoxCollider envelope. Fill footprint, keep visible extremities inside.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, presentation face -Z, width X
+attach: Grip on strap ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Closed roll, tools bound
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Mill, starter and roadside. Replace shared crate silhouette
+caps: {"LOD0":1800,"LOD1":540,"LOD2":100} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Canvas,Iron,Brass | bind: Mat_Loot_OldTools,Mat_Loot_OldTools,Mat_Loot_OldTools
+src: Assets/Art/Models/LootDropCrates_Model.obj
+coll: {"type":"BoxCollider","m_Size":[0.45,0.22,0.28],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Mill, starter and roadside. Replace shared crate silhouette ; Distinguish all six trade silhouettes at 0.17 m display size. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Compare with the other drops in the same location. Do not add a pickup script, physics or identity to the render asset.
+rig:  | wind: 
+loc: Base porch, Sawmill, fallback
+
+## DH_LOOT_MILITARY_CASE | Loot_MilitaryCase | REPLACE | V=1 | cat=Loot
+app: Squat reinforced instrument case, clipped corners, gasket and twin clasps | ref: field issue hard case
+dims: 0,48, 0,22, 0,34 (BoxCollider envelope. Fill footprint, keep visible extremities inside.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, presentation face -Z, width X
+attach: Folded handle centre ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Lid X at upper rear seam, clasps X on front pins. Transport closed
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Sawmill, Storage, Settlement and roadside. Remove cargo stack silhouette
+caps: {"LOD0":2200,"LOD1":680,"LOD2":124} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Enamel,Rubber,Iron | bind: Mat_Loot_MilitaryCase,Mat_Loot_MilitaryCase,Mat_Loot_MilitaryCase
+src: Assets/Art/Models/LootDropCrates_Model.obj
+coll: {"type":"BoxCollider","m_Size":[0.48,0.22,0.34],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Sawmill, Storage, Settlement and roadside. Remove cargo stack silhouette ; Distinguish all six trade silhouettes at 0.17 m display size. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Compare with the other drops in the same location. Do not add a pickup script, physics or identity to the render asset.
+rig:  | wind: 
+loc: Sawmill, Settlement, Storage, fallback
+
+## DH_LOOT_COPPER_COIL | Loot_CopperCoil | REPLACE | V=1 | cat=Loot
+app: Thick concentric windings with cut tail, cloth ties, verdigris in creases | ref: recovered relay conductor
+dims: 0,32, 0,22, 0,32 (BoxCollider envelope. Fill footprint, keep visible extremities inside.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, presentation face -Z, width X
+attach: Inner rim ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Tied static bundle
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Radio and Storage. Preserve visible hollow centre, coil axis Y
+caps: {"LOD0":1750,"LOD1":480,"LOD2":82} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Copper,Canvas | bind: Mat_Loot_CopperCoil
+src: Assets/Prefabs/Loot/Loot_CopperCoil.prefab
+coll: {"type":"BoxCollider","m_Size":[0.32,0.22,0.32],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Radio and Storage. Preserve visible hollow centre, coil axis Y ; Distinguish all six trade silhouettes at 0.17 m display size. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Compare with the other drops in the same location. Do not add a pickup script, physics or identity to the render asset.
+rig:  | wind: 
+loc: Radio, Storage
+
+## DH_LOOT_GOLD_BAR | Loot_GoldBar | REPLACE | V=1 | cat=Loot
+app: Low trapezoid ingot with casting pits, assay punch and broken paper wrap | ref: hoarded bullion
+dims: 0,38, 0,22, 0,28 (BoxCollider envelope. Fill footprint, keep visible extremities inside.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, presentation face -Z, width X
+attach: Grasp at waist ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Rigid
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Radio and Danger. Rest on broad face. Use collider as maximum, keep top flat
+caps: {"LOD0":750,"LOD1":210,"LOD2":44} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Gold,Paper | bind: Mat_Loot_GoldBar,Mat_Loot_GoldBar
+src: Assets/Prefabs/Loot/Loot_GoldBar.prefab
+coll: {"type":"BoxCollider","m_Size":[0.38,0.22,0.28],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Radio and Danger. Rest on broad face. Use collider as maximum, keep top flat ; Distinguish all six trade silhouettes at 0.17 m display size. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Compare with the other drops in the same location. Do not add a pickup script, physics or identity to the render asset.
+rig:  | wind: 
+loc: Radio, Danger
+
+## DH_LOOT_SCRAP_METAL | Loot_ScrapMetal | REPLACE | V=1 | cat=Loot
+app: Nested cut angle, crushed pipe and wire-bound punched plate | ref: settlement salvage
+dims: 0,36, 0,24, 0,36 (BoxCollider envelope. Fill footprint, keep visible extremities inside.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, presentation face -Z, width X
+attach: Loop on tie ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Bundle fixed
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Settlement. Compact angular silhouette with negative spaces
+caps: {"LOD0":1300,"LOD1":420,"LOD2":88} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Oxide | bind: Mat_Loot_ScrapMetal,Mat_Loot_ScrapMetal
+src: Assets/Prefabs/Loot/Loot_ScrapMetal.prefab
+coll: {"type":"BoxCollider","m_Size":[0.36,0.24,0.36],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Settlement. Compact angular silhouette with negative spaces ; Distinguish all six trade silhouettes at 0.17 m display size. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Compare with the other drops in the same location. Do not add a pickup script, physics or identity to the render asset.
+rig:  | wind: 
+loc: Settlement
+
+## DH_LOOT_SWAMP_ARTIFACT | Loot_SwampArtifact | REPLACE | V=1 | cat=Loot
+app: Broken engraved stone annulus with mineral vein, tarnished prongs and peat | ref: bog relic
+dims: 0,34, 0,34, 0,34 (BoxCollider envelope. Fill footprint, keep visible extremities inside.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, presentation face -Z, width X
+attach: Lower rim ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Rigid
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Danger. Upright broken ring with dark centre. Restrained emissive channels
+caps: {"LOD0":2300,"LOD1":700,"LOD2":142} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Granite,Brass,ColdGlow | bind: Mat_Loot_SwampArtifact
+src: Assets/Prefabs/Loot/Loot_SwampArtifact.prefab
+coll: {"type":"BoxCollider","m_Size":[0.34,0.34,0.34],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Danger. Upright broken ring with dark centre. Restrained emissive channels ; Distinguish all six trade silhouettes at 0.17 m display size. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Compare with the other drops in the same location. Do not add a pickup script, physics or identity to the render asset.
+rig:  | wind: 
+loc: Danger
+
+## DH_FUEL_CANISTER | FuelCanister | UPGRADE | V=1 | cat=Player Equipment
+app: Red oxide pressed tin with recessed cross, rolled seam and locking spout | ref: field petrol can
+dims: 0,33925, 0,50035, 0,22 (OBJ extents × prefab child scale 0.9565217. Check Unity import axes against Visual.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, presentation face -Z, width X
+attach: Bridge midpoint, mouth ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Spout clamp about X at neck, cap Y. Closed
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Align broad side X and bridge on top. Match CanisterHoldPoint
+caps: {"LOD0":3100,"LOD1":940,"LOD2":176} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Enamel,Iron,Rubber | bind: Mat_FuelCanister,Mat_MetalDark,Mat_MetalDark
+src: Assets/Art/Models/FuelCanister_Model.obj
+coll: {"type":"BoxCollider","m_Size":[0.36,0.55,0.22],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Align broad side X and bridge on top. Match CanisterHoldPoint ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Legacy gameplay prefab, outside current BorealCoop registry
+
+## DH_MEDKIT | Medkit | UPGRADE | V=1 | cat=Player Equipment
+app: Padded pale rescue pouch, red field band and zip pulls | ref: folded dressing bag
+dims: 0,27187, 0,22, 0,12878 (OBJ extents × prefab child scale 0.7154471. Check Unity import axes against Visual.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, presentation face -Z, width X
+attach: Top strap ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Zipper follows upper seam. Closed
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Preserve short vertical profile and readable rescue mark
+caps: {"LOD0":2200,"LOD1":640,"LOD2":110} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Canvas,Rubber,Iron | bind: Mat_MedkitCrossRed,Mat_MedkitWhite
+src: Assets/Art/Models/Medkit_Model.obj
+coll: {"type":"BoxCollider","m_Size":[0.38,0.22,0.3],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Preserve short vertical profile and readable rescue mark ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Player or campaign pool
+
+## DH_FLARE | Flare | UPGRADE | V=1 | cat=Player Equipment
+app: Wax paper grip, red knurled cap, perforated striker and sooted crown | ref: signal tube
+dims: 0,12847, 0,52, 0,12847 (OBJ extents × prefab child scale 1.5294116. Check Unity import axes against Visual.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y ignition end. Grip below centre.
+attach: Ignition at +Y, grip below middle ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Cap slides +Y. Static export
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Vertical Y with hot end up. Leave existing effects independent
+caps: {"LOD0":1350,"LOD1":400,"LOD2":68} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Paper,Enamel,Ember | bind: Mat_FlareCap,Mat_FlareBody
+src: Assets/Art/Models/Flare_Model.obj
+coll: {"type":"CapsuleCollider","m_Center":[0.0,0.0,0.0],"m_Radius":0.07,"m_Height":0.56,"m_Direction":1.0,"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Vertical Y with hot end up. Leave existing effects independent ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Player or campaign pool
+
+## DH_HUNTING_WEAPON | HuntingWeapon | UPGRADE | V=1 | cat=Player Equipment
+app: Honed leaf point, cross rivets, hide binding on dark shaft and faint luminous edge | ref: forged hunting spear
+dims: 0,06737, 0,12604, 0,96 (OBJ extents × prefab child scale 0.5614035. Check Unity import axes against Visual.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, tip +Z
+attach: Tip, rear grip and balance ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Rigid shaft and head
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Long axis Z, tip +Z. Preserve .96 length after fit, no oversize trails
+caps: {"LOD0":3100,"LOD1":860,"LOD2":142} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Oak,Leather,ColdGlow | bind: Mat_HuntingWeaponBody,Mat_HuntingWeaponCoil,Mat_HuntingWeaponBody,Mat_HuntingWeaponCoil
+src: Assets/Art/Models/HuntingWeapon_Model.obj
+coll: {"type":"BoxCollider","m_Size":[0.16,0.2,0.96],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Long axis Z, tip +Z. Preserve .96 length after fit, no oversize trails ; Test -12 degree FPS pitch and -18 remote ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Legacy gameplay prefab, outside current BorealCoop registry
+
+## DH_PLAYER_NETWORKED | PlayerNetworked | REPLACE | V=1 | cat=Characters
+app: Tired ranger in short waxed jacket, hood down, reinforced trousers, wrapped boots and belt straps | ref: silhouette of a working forester
+dims: 0,81446, 1,8, 0,54105 (OBJ extents × prefab child scale 0.9851031. Check Unity import axes against Visual.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, +Z gaze
+attach: ThirdPersonItemSocket [.33,.86,.06] ; camera clearance [0,1.6,0] ; Shoulder lamp
+moving: 
+modular: Preserve Visual child anchors and collider clearance.
+caps: {"LOD0":24500,"LOD1":10500,"LOD2":3200} | tex: 2048 | uv: Unique UV0, separate face, fingers and moving seams, no baked lighting. No lightmap UV required.
+surf: Canvas,Leather,Iron,Skin | bind: Mat_PlayerGear,Mat_PlayerCoat,Mat_PlayerHat
+src: Assets/Art/Models/HunterCharacter_Model.obj
+coll: {"type":"CharacterController","m_Center":[0.0,0.9,0.0],"m_Radius":0.4,"m_Height":1.8}
+var: 
+acc: Preserve Visual child anchors and collider clearance. ; Match 1.8 m height and .4 m controller radius in neutral pose, avoid face or coat in local camera. ; Review posed fallback and extreme bend test. Preserve anchors and original visibility rules.
+rig: {"profile":"Humanoid-ready, in-place A stance","hierarchy":"Root \u003e Hips \u003e Spine \u003e Chest \u003e UpperChest \u003e Neck \u003e Head. Paired Shoulder \u003e UpperArm \u003e LowerArm \u003e Hand \u003e five 3-link fingers. Hips \u003e UpperLeg \u003e LowerLeg \u003e Foot \u003e Toes L/R.","compatibility":"No bound locomotion clips assumed. Supply static bind-pose mesh for current Visual plus separately skinned FBX. Keep right hand aligned to socket, no root motion."} | wind: 
+loc: Player or campaign pool
+
+## DH_WEREWOLF | Werewolf | REPLACE | V=1 | cat=Characters
+app: High scapulae, narrow abdomen, long forearms, black guard hair and wet muzzle around red eyes | ref: towering feral biped
+dims: 1,3325, 2,22872, 1,4 (OBJ extents × prefab child scale 0.9065831. Check Unity import axes against Visual.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, +Z muzzle
+attach: Eye_Right [.1,2.08,.44] ; Eye_Left [-.1,2.08,.44] ; Eyes_RedGlow [0,2.17,.58] ; ShadowSmokeTrail [0,1.15,-.15]
+moving: Jaw rotates X at condyles. Hocks and claws follow rig.
+modular: Preserve Visual child anchors and collider clearance.
+caps: {"LOD0":32000,"LOD1":13800,"LOD2":4100} | tex: 2048 | uv: Unique UV0, separate face, fingers and moving seams, no baked lighting. No lightmap UV required.
+surf: Fur,Skin,Iron,EyeGlow | bind: Mat_WerewolfEyes,Mat_WerewolfEyes,Mat_Particle_ShadowSmoke,Mat_WerewolfBody
+src: Assets/Art/Models/Werewolf_Model.obj
+coll: {"type":"CapsuleCollider","m_Center":[0.0,1.18,0.0],"m_Radius":0.45,"m_Height":2.35,"m_Direction":1.0,"m_IsTrigger":0.0}
+var: 
+acc: Preserve Visual child anchors and collider clearance. ; No duplicated eye lights. Keep existing glow visible and feet on plane. Check .45 × 2.35 capsule and agent radius .5 separately. ; Review posed fallback and extreme bend test. Preserve anchors and original visibility rules. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig: {"profile":"Generic digitigrade, in-place","hierarchy":"Root \u003e Pelvis \u003e Spine01 \u003e Spine02 \u003e Chest \u003e Neck \u003e Head \u003e Jaw and Ear.L/R. Clavicle \u003e upper/lower arm \u003e palm \u003e claw chains. Thigh \u003e shin \u003e hock \u003e paw \u003e toe L/R.","compatibility":"Assets/Animations/Werewolf_Animator.controller states Idle Walk Run Attack Stunned Dead have null Motion. Keep Speed IsChasing IsStunned IsDead AttackTrigger. Supply bind pose fallback. No existing clips to retarget."} | wind: 
+loc: Player or campaign pool
+
+## DH_RANGER_GLOVE | RangerGlove | REPLACE | V=1 | cat=Player Equipment
+app: Ribbed cuff into a rolled field sleeve, scuffed finger leather with brass tab | ref: one mirrored first-person hand
+dims: 0,182, 0,242, 0,461 (Approximate sweep envelope. X and Y from control rings. Z -.305 through +.156 at .001 conversion before .53 scale.) | pivot: Wrist at [0,0,0] | orient: +Y dorsal. +Z fingers. Thumb at -X for right hand.
+attach: Wrist origin ; Socket reference in PrototypeHands.cs
+moving: Runtime rigid sweep, no skeletal motion
+modular: Single right static MeshFilter. Keep submeshes sleeve/leather/trim in that order. Test opposite hand X mirror.
+caps: {"LOD0":6200,"LOD1":2600,"LOD2":760} | tex: 2048 | uv: Unique UV0, separate face, fingers and moving seams, no baked lighting. No lightmap UV required.
+surf: Canvas,Leather,Brass | bind: 
+src: Assets/Art/VisualPrototype/FieldGlove.cs ; Assets/Art/VisualPrototype/PrototypeHands.cs
+coll: 
+var: 
+acc: Single right static MeshFilter. Keep submeshes sleeve/leather/trim in that order. Test opposite hand X mirror. ; Confirm palm and spear alignment without changing procedural sway. ; Review posed fallback and extreme bend test. Preserve anchors and original visibility rules. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig: {"profile":"Rigid at runtime","hierarchy":"Optional source wrist \u003e 5 three-link fingers, bake posed mesh","compatibility":"No Animator. Preserve shared glove mesh, handedness and scale."} | wind: 
+loc: Main Camera / PrototypeHands
+
+## DH_FLASHLIGHT_BODY | FlashlightBody | NEW | V=1 | cat=Player Equipment
+app: Black ribbed alloy tube, asymmetric switch and recessed reflector with narrow bezel | ref: shoulder search torch
+dims: 0,055, 0,055, 0,165 (Proposed envelope behind existing beam. No authored torch barrel.) | pivot: Front lens centre | orient: +Z beam, body extends -Z
+attach: Lens centre at beam origin ; Clip at shoulder
+moving: Switch presses inward on local Y. Fixed.
+modular: Separate render-only housing for existing FPS and remote mounts. No lamp or view rig. Test local fit against near clip before assuming a visible FPS housing.
+caps: {"LOD0":1800,"LOD1":510,"LOD2":110} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Rubber,Glass | bind: 
+src: Assets/Scripts/Player/PlayerFlashlight.cs
+coll: 
+var: 
+acc: Separate render-only housing for existing FPS and remote mounts. No lamp or view rig. ; Check Main Camera light [.18,-.1,.15] and dynamic ThirdPersonFlashlight direction. Do not cast into own beam. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: PlayerFlashlight
+

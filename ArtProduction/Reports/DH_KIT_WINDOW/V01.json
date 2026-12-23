@@ -1,0 +1,266 @@
+{
+ "asset_id": "DH_KIT_WINDOW",
+ "variant": "V01",
+ "variant_id": "DH_KIT_WINDOW_V01",
+ "name": "KitWindow",
+ "source_paths": [
+  "ArtProduction/Source/DH_KIT_WINDOW/DH_KIT_WINDOW_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_kit_window.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_KIT_WINDOW/DH_KIT_WINDOW_V01.fbx",
+  "ArtProduction/Exports/DH_KIT_WINDOW/DH_KIT_WINDOW_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_KIT_WINDOW/DH_KIT_WINDOW_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  3.0,
+  3.0,
+  0.32
+ ],
+ "bounds_min": [
+  -1.5,
+  0.0,
+  -0.16
+ ],
+ "bounds_max": [
+  1.5,
+  3.0,
+  0.16
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Latch": {
+   "position_unity": [
+    0.0,
+    1.7,
+    -0.045
+   ],
+   "kind": "lock at central rail (optional latch axis Z)"
+  },
+  "GlassCentre": {
+   "position_unity": [
+    0.0,
+    1.7,
+    -0.01
+   ],
+   "kind": "glass rectangle centre 1.53 x 1.29"
+  }
+ },
+ "slot_order": [
+  "Heartwood",
+  "Oak",
+  "Glazing"
+ ],
+ "finish_to_slot": {
+  "Heartwood": "Heartwood",
+  "Oak": "Oak",
+  "Glass": "Glazing",
+  "Iron": "Oak"
+ },
+ "uv_channels": {
+  "UV0": "shared kit sheets: timber trim (U along grain in object metres, 3 m period, phase-matched at module seams; bands long/damp/end/iron/moss) or metre box projection on tiling sheets",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "Heartwood_BaseColor": "ArtProduction/Textures/KIT_Shared/Heartwood_BaseColor.png",
+  "Heartwood_Normal": "ArtProduction/Textures/KIT_Shared/Heartwood_Normal.png",
+  "Heartwood_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Heartwood_MetallicSmoothness.png",
+  "Heartwood_Occlusion": "ArtProduction/Textures/KIT_Shared/Heartwood_Occlusion.png",
+  "Oak_BaseColor": "ArtProduction/Textures/KIT_Shared/Oak_BaseColor.png",
+  "Oak_Normal": "ArtProduction/Textures/KIT_Shared/Oak_Normal.png",
+  "Oak_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Oak_MetallicSmoothness.png",
+  "Oak_Occlusion": "ArtProduction/Textures/KIT_Shared/Oak_Occlusion.png",
+  "Glazing_BaseColor": "ArtProduction/Textures/KIT_Shared/Glazing_BaseColor.png",
+  "Glazing_Normal": "ArtProduction/Textures/KIT_Shared/Glazing_Normal.png",
+  "Glazing_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Glazing_MetallicSmoothness.png",
+  "Glazing_Occlusion": "ArtProduction/Textures/KIT_Shared/Glazing_Occlusion.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": 683,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 644,
+  "LOD1": 204,
+  "LOD2": 50
+ },
+ "triangle_caps": {
+  "LOD0": 950,
+  "LOD1": 340,
+  "LOD2": 66
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    3.0,
+    3.0,
+    0.32
+   ],
+   "center": [
+    0,
+    1.5,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/KitWindow.glb",
+ "original_dims_unity": [
+  3.0,
+  3.0,
+  0.32
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_KIT_WINDOW/DH_KIT_WINDOW_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 644,
+    "cap": 950,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 204,
+    "cap": 340,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 50,
+    "cap": 66,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    3.0,
+    3.0,
+    0.32
+   ],
+   "actual_xyz": [
+    3.0,
+    3.0,
+    0.32
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_KIT_WINDOW/DH_KIT_WINDOW_V01.fbx",
+    "objects": 1,
+    "mesh_name": "KitWindow",
+    "tris": 644,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.001",
+     "Oak.001",
+     "Glazing.001"
+    ],
+    "dims_blender": [
+     3.0,
+     0.32,
+     3.0
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_WINDOW/DH_KIT_WINDOW_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "KitWindow_LOD1.001",
+    "tris": 204,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.002",
+     "Oak.002",
+     "Glazing.002"
+    ],
+    "dims_blender": [
+     3.0,
+     0.32,
+     3.0
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_WINDOW/DH_KIT_WINDOW_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "KitWindow_LOD2.001",
+    "tris": 50,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.003",
+     "Oak.003",
+     "Glazing.003"
+    ],
+    "dims_blender": [
+     3.0,
+     0.32,
+     3.0
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Heartwood",
+   "Oak",
+   "Glazing"
+  ],
+  "slots_used_lod0": [
+   "Heartwood",
+   "Oak",
+   "Glazing"
+  ],
+  "envelope_fit": null
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Glass is its own slot (Glazing) as a closed thin pane; frame, sill and siding share Heartwood/Oak trim sheets."
+ ],
+ "unresolved_integration_steps": [
+  "Swap KitWindow render mesh only; keep wall BoxCollider.",
+  "Glazing slot expects a transparent/translucent URP material.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 40.1
+}

@@ -1,0 +1,275 @@
+{
+ "asset_id": "DH_KIT_LEAF",
+ "variant": "V02",
+ "variant_id": "DH_KIT_LEAF_V02",
+ "name": "KitLeaf",
+ "source_paths": [
+  "ArtProduction/Source/DH_KIT_LEAF/DH_KIT_LEAF_V02.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_kit_leaf.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_KIT_LEAF/DH_KIT_LEAF_V02.fbx",
+  "ArtProduction/Exports/DH_KIT_LEAF/DH_KIT_LEAF_V02_LOD1.fbx",
+  "ArtProduction/Exports/DH_KIT_LEAF/DH_KIT_LEAF_V02_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.98,
+  2.36,
+  0.1635
+ ],
+ "bounds_min": [
+  -0.49,
+  0.0,
+  -0.0815
+ ],
+ "bounds_max": [
+  0.49,
+  2.36,
+  0.082
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "HingeHelper": {
+   "position_unity": [
+    0.49,
+    0.0,
+    0.0
+   ],
+   "kind": "source helper: hinge axis along +Y (Unity) at outer stile"
+  },
+  "Pull": {
+   "position_unity": [
+    -0.35,
+    1.05,
+    -0.0815
+   ],
+   "kind": "pull on free stile, Unity Y 1.05"
+  }
+ },
+ "slot_order": [
+  "Heartwood",
+  "Iron",
+  "Oak",
+  "Brass"
+ ],
+ "finish_to_slot": {
+  "Heartwood": "Heartwood",
+  "Oak": "Oak",
+  "Iron": "Heartwood",
+  "Brass": "Oak"
+ },
+ "uv_channels": {
+  "UV0": "shared kit sheets: timber trim (U along grain in object metres, 3 m period, phase-matched at module seams; bands long/damp/end/iron/moss) or metre box projection on tiling sheets",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "Heartwood_BaseColor": "ArtProduction/Textures/KIT_Shared/Heartwood_BaseColor.png",
+  "Heartwood_Normal": "ArtProduction/Textures/KIT_Shared/Heartwood_Normal.png",
+  "Heartwood_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Heartwood_MetallicSmoothness.png",
+  "Heartwood_Occlusion": "ArtProduction/Textures/KIT_Shared/Heartwood_Occlusion.png",
+  "Iron_BaseColor": "ArtProduction/Textures/KIT_Shared/Iron_BaseColor.png",
+  "Iron_Normal": "ArtProduction/Textures/KIT_Shared/Iron_Normal.png",
+  "Iron_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Iron_MetallicSmoothness.png",
+  "Iron_Occlusion": "ArtProduction/Textures/KIT_Shared/Iron_Occlusion.png",
+  "Oak_BaseColor": "ArtProduction/Textures/KIT_Shared/Oak_BaseColor.png",
+  "Oak_Normal": "ArtProduction/Textures/KIT_Shared/Oak_Normal.png",
+  "Oak_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Oak_MetallicSmoothness.png",
+  "Oak_Occlusion": "ArtProduction/Textures/KIT_Shared/Oak_Occlusion.png",
+  "Brass_BaseColor": "ArtProduction/Textures/KIT_Shared/Brass_BaseColor.png",
+  "Brass_Normal": "ArtProduction/Textures/KIT_Shared/Brass_Normal.png",
+  "Brass_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Brass_MetallicSmoothness.png",
+  "Brass_Occlusion": "ArtProduction/Textures/KIT_Shared/Brass_Occlusion.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": 683,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 968,
+  "LOD1": 234,
+  "LOD2": 42
+ },
+ "triangle_caps": {
+  "LOD0": 1100,
+  "LOD1": 400,
+  "LOD2": 68
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.98,
+    2.36,
+    0.163
+   ],
+   "center": [
+    0,
+    1.18,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/KitLeaf.glb",
+ "original_dims_unity": [
+  0.98,
+  2.36,
+  0.163
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_KIT_LEAF/DH_KIT_LEAF_V02_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 968,
+    "cap": 1100,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 234,
+    "cap": 400,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 42,
+    "cap": 68,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.98,
+    2.36,
+    0.163
+   ],
+   "actual_xyz": [
+    0.98,
+    2.36,
+    0.1635
+   ],
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0003
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_KIT_LEAF/DH_KIT_LEAF_V02.fbx",
+    "objects": 1,
+    "mesh_name": "KitLeaf",
+    "tris": 968,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.001",
+     "Iron.001",
+     "Oak.001",
+     "Brass.001"
+    ],
+    "dims_blender": [
+     0.98,
+     0.1635,
+     2.36
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_LEAF/DH_KIT_LEAF_V02_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "KitLeaf_LOD1.001",
+    "tris": 234,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.002",
+     "Iron.002",
+     "Oak.002",
+     "Brass.002"
+    ],
+    "dims_blender": [
+     0.98,
+     0.1635,
+     2.36
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_LEAF/DH_KIT_LEAF_V02_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "KitLeaf_LOD2.001",
+    "tris": 42,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.003",
+     "Iron.003",
+     "Oak.003",
+     "Brass.003"
+    ],
+    "dims_blender": [
+     0.98,
+     0.1525,
+     2.36
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Heartwood",
+   "Iron",
+   "Oak",
+   "Brass"
+  ],
+  "slots_used_lod0": [
+   "Heartwood",
+   "Oak"
+  ]
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Iron hardware and the brass pull ride the Heartwood/Oak trim sheets (iron band); Iron and Brass slots are kept in order but unused by faces.",
+  "Leaf stays rigid with root at bounds centre; WorldDevice moves the whole leaf.",
+  "Right leaf: hinge helper X +0.49, pull X -0.35 at Y 1.05; fastenings mirrored in geometry, no negative scale."
+ ],
+ "unresolved_integration_steps": [
+  "Swap KitLeaf render mesh only; keep BoxCollider.",
+  "Codex: confirm builder handedness (V01 left / V02 right share bounds).",
+  "Codex: verify hinge helper positions on import (preserved from source).",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 23.5
+}

@@ -1,0 +1,148 @@
+@@@ assets/dh_kettle.py
+<<<
+def build(lod):
+    s = (24, 12, 7)[lod]
+===
+def build(lod):
+    s = (24, 12, 7)[lod]
+    if lod == 2:
+        G.lathe('Body', [(0.0, 0.0), (0.12, 0.0), (0.125, 0.08), (0.07, 0.19), (0.0, 0.2)], 6, Matrix(), 'Enamel')
+        G.tube('Spout', [(0.09, 0.0, 0.06), (0.166, 0.0, 0.19)], 0.016, 4, finish='Enamel', caps=False)
+        G.box('Bail', (0.19, 0.012, 0.012), (0, 0.01, 0.302), 'Wood', 'x', drop=())
+        return
+>>>
+@@@ assets/dh_air_compressor.py
+<<<
+            for j in range(3):
+                G.box(f'Perf_{k}{j}'
+===
+            for j in range(2):
+                G.box(f'Perf_{k}{j}'
+>>>
+@@@ assets/dh_washstand.py
+<<<
+                  bevel=0.005 if lod == 0 else 0, sel='z', drop=((0, 0, -1),))
+===
+                  bevel=0.005 if lod == 0 else 0, sel='z', drop=((0, 0, -1),) if lod < 2 else ((0, 0, -1), (0, 0, 1)))
+>>>
+@@@ assets/dh_coat_rack.py
+<<<
+            for k in range(5 if lod == 0 else 2):
+                pts = [(-0.32 + 0.07 * math.cos(a), -0.05 - 0.015 * k, 0.72 + 0.1 * math.sin(a) - 0.02 * k)
+                       for a in [2 * math.pi * j / 10 for j in range(10)]]
+                G.tube(f'Rope_{k}', pts, 0.008, 5, closed=True, finish='Rope')
+===
+            for k in range(3 if lod == 0 else 2):
+                pts = [(-0.32 + 0.07 * math.cos(a), -0.05 - 0.015 * k, 0.72 + 0.1 * math.sin(a) - 0.02 * k)
+                       for a in [2 * math.pi * j / 10 for j in range(10)]]
+                G.tube(f'Rope_{k}', pts, 0.008, 4 if lod == 0 else 3, closed=True, finish='Rope')
+>>>
+@@@ assets/dh_rations.py
+<<<
+    s = (16, 8, 6)[lod]
+===
+    s = (16, 6, 4)[lod]
+>>>
+<<<
+    if VAR in ('V01', 'V03'):
+        G.lathe('Tin',
+===
+    if VAR in ('V01', 'V03') and lod < 2:
+        G.lathe('Tin',
+>>>
+<<<
+    if VAR == 'V02':
+        G.box('MessTin',
+===
+    if VAR == 'V02' and lod < 2:
+        G.box('MessTin',
+>>>
+<<<
+        G.lathe('Bottle', [(0.0, 0.004), (0.032, 0.004), (0.034, 0.12), (0.014, 0.16), (0.012, 0.2), (0.014, 0.205), (0.0, 0.205)],
+===
+        G.lathe('Bottle', [(0.0, 0.004), (0.032, 0.004), (0.034, 0.12), (0.014, 0.16), (0.012, 0.2), (0.014, 0.205), (0.0, 0.205)]
+                if lod < 2 else [(0.032, 0.004), (0.034, 0.12), (0.012, 0.205)],
+>>>
+@@@ assets/dh_boot_pair.py
+<<<
+def boot(prefix, x, lod, r, side=1):
+===
+def boot(prefix, x, lod, r, side=1):
+    if lod == 2:
+        G.box(prefix + 'Foot', (0.11, 0.3, 0.09), (0, 0.0, 0.045), 'Leather', 'y', drop=((0, 0, -1),))
+        G.box(prefix + 'Shaft', (0.1, 0.11, 0.2), (0, 0.085, 0.19), 'Leather', 'z', drop=((0, 0, -1),))
+        return
+>>>
+@@@ assets/dh_blanket_roll.py
+<<<
+            n = 28 if lod == 0 else 12
+===
+            n = 22 if lod == 0 else 8
+>>>
+<<<
+            G.tube(f'Spiral_{s}', pts, 0.006, 4 if lod == 0 else 3, finish='Linen')
+===
+            G.tube(f'Spiral_{s}', pts, 0.006, 3, finish='Linen')
+>>>
+<<<
+    for k, x in enumerate((-0.18, 0.18)):
+        n = {0: 14, 1: 8, 2: 6}[lod]
+===
+    for k, x in enumerate((-0.18, 0.18) if lod < 2 else ()):
+        n = {0: 14, 1: 6, 2: 6}[lod]
+>>>
+<<<
+        G.tube(f'Strap_{k}', pts, 0.01, 4, closed=True, finish='Leather')
+===
+        G.tube(f'Strap_{k}', pts, 0.01, 4 if lod == 0 else 3, closed=True, finish='Leather')
+>>>
+@@@ assets/dh_fire_bucket.py
+<<<
+    s = (24, 12, 8)[lod]
+===
+    s = (24, 10, 6)[lod]
+>>>
+<<<
+            G.cyl(f'Rib_{k}', 0.133 + 0.033 * z / 0.3 + 0.002, 0.008, 24, G.T(0, 0, z), 'Paint', caps=(False, False))
+===
+            G.cyl(f'Rib_{k}', 0.133 + 0.033 * z / 0.3 + 0.002, 0.008, 16, G.T(0, 0, z), 'Paint', caps=(False, False))
+>>>
+<<<
+    for sx in (-1, 1):
+        G.box(f'Ear_{sx}'
+===
+    for sx in ((-1, 1) if lod < 2 else ()):
+        G.box(f'Ear_{sx}'
+>>>
+<<<
+        G.tube('Bail', bail, 0.0035, (5, 4)[lod], radius=0.04 if lod == 0 else 0.0, fsegs=3, finish='Iron')
+===
+        G.tube('Bail', bail, 0.0035, (5, 3)[lod], radius=0.04 if lod == 0 else 0.0, fsegs=3, finish='Iron')
+>>>
+@@@ assets/dh_tarp_stack.py
+<<<
+    if lod < 2:
+        for k, (x, y, z) in enumerate(((-0.3, -0.2, 0.0), (0.3, -0.2, 0.0), (-0.3, 0.2, 0.0), (0.3, 0.2, 0.0), (0.0, 0.0, 0.42))):
+            G.box(f'Bundle_{k}', (0.52, 0.4, 0.4), (x, y, z + 0.2), 'Bundle', 'x', bevel=0.08 if lod == 0 else 0.04, segs=2 if lod == 0 else 1)
+    nu, nv = {0: (16, 12), 1: (8, 6), 2: (4, 3)}[lod]
+===
+    if lod == 0 or (lod == 1 and VAR == 'V02'):
+        for k, (x, y, z) in enumerate(((-0.3, -0.2, 0.0), (0.3, -0.2, 0.0), (-0.3, 0.2, 0.0), (0.3, 0.2, 0.0), (0.0, 0.0, 0.42))):
+            if lod == 1 and x < 0.1:
+                continue
+            G.box(f'Bundle_{k}', (0.52, 0.4, 0.4), (x, y, z + 0.2), 'Bundle', 'x', bevel=0.06 if lod == 0 else 0.0, segs=1)
+    nu, nv = {0: (14, 10), 1: (8, 6), 2: (4, 3)}[lod]
+>>>
+@@@ assets/dh_vice.py
+<<<
+    G.cyl('Swivel', 0.075, 0.02, s, G.T(0.02, 0.02, 0.01), 'Cast', caps=(False, True))
+===
+    if lod < 2:
+        G.cyl('Swivel', 0.075, 0.02, s, G.T(0.02, 0.02, 0.01), 'Cast', caps=(False, True))
+>>>
+<<<
+    G.cyl('ScrewBoss', 0.024, 0.03, (12, 6, 4)[lod], G.T(-0.135, 0.0, 0.12) @ G.RY90, 'Cast')
+===
+    if lod < 2:
+        G.cyl('ScrewBoss', 0.024, 0.03, (12, 6, 4)[lod], G.T(-0.135, 0.0, 0.12) @ G.RY90, 'Cast')
+>>>

@@ -1,0 +1,10 @@
+# Rail fence with mismatched posts | metres, Z up, -Y front
+units("m")
+postL = box(0.118, 0.13, 1.123) | bevel(vertical, 0.013) | rot(0, -2, 0) | move(-1.155, 0, 0.598)
+  | mat("Heartwood", color=(0.57, 0.38, 0.22), metallic=0, roughness=0.81) | unwrap()
+railL = box(2.439, 0.063, 0.116) | bevel(vertical, 0.006) | rot(0, -1.3, 0) | move(0, -0.097, 0.49)
+  | mat("Oak", color=(0.79, 0.59, 0.38), metallic=0, roughness=0.76) | unwrap()
+postR = box(0.118, 0.13, 1.209) | bevel(vertical, 0.013) | rot(0, 2, 0) | move(1.155, 0, 0.598)
+  | mat("Heartwood", color=(0.57, 0.38, 0.22), metallic=0, roughness=0.81) | unwrap()
+railR = box(2.439, 0.063, 0.116) | bevel(vertical, 0.006) | rot(0, 1.3, 0) | move(0, -0.097, 0.928)
+  | mat("Oak", color=(0.79, 0.59, 0.38), metallic=0, roughness=0.76) | unwrap()

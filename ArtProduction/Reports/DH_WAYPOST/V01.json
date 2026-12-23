@@ -1,0 +1,251 @@
+{
+ "asset_id": "DH_WAYPOST",
+ "variant": "V01",
+ "variant_id": "DH_WAYPOST_V01",
+ "name": "Waypost",
+ "source_paths": [
+  "ArtProduction/Source/DH_WAYPOST/DH_WAYPOST_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_waypost.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_WAYPOST/DH_WAYPOST_V01.fbx",
+  "ArtProduction/Exports/DH_WAYPOST/DH_WAYPOST_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_WAYPOST/DH_WAYPOST_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.97,
+  2.15,
+  0.21
+ ],
+ "bounds_min": [
+  -0.485,
+  0.0,
+  -0.105
+ ],
+ "bounds_max": [
+  0.485,
+  2.15,
+  0.105
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "BoardCentre_0": {
+   "position_unity": [
+    -0.0002,
+    1.8597,
+    -0.0885
+   ],
+   "kind": "blank board centre"
+  },
+  "BoardCentre_1": {
+   "position_unity": [
+    -0.0002,
+    1.538,
+    -0.0885
+   ],
+   "kind": "blank board centre"
+  }
+ },
+ "slot_order": [
+  "Oak",
+  "Iron"
+ ],
+ "finish_to_slot": {
+  "Oak": "Oak",
+  "Bark": "Oak",
+  "Board": "Oak",
+  "Iron": "Iron"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_WAYPOST/DH_WAYPOST_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_WAYPOST/DH_WAYPOST_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_WAYPOST/DH_WAYPOST_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_WAYPOST/DH_WAYPOST_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_WAYPOST/DH_WAYPOST_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_WAYPOST/DH_WAYPOST_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 136,
+  "LOD1": 68,
+  "LOD2": 40
+ },
+ "triangle_caps": {
+  "LOD0": 820,
+  "LOD1": 240,
+  "LOD2": 50
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.97,
+  2.15,
+  0.21
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_WAYPOST/DH_WAYPOST_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 136,
+    "cap": 820,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 68,
+    "cap": 240,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 40,
+    "cap": 50,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.97,
+    2.15,
+    0.21
+   ],
+   "actual_xyz": [
+    0.97,
+    2.15,
+    0.21
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    -0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_WAYPOST/DH_WAYPOST_V01.fbx",
+    "objects": 1,
+    "mesh_name": "Waypost",
+    "tris": 136,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.001",
+     "Iron.001"
+    ],
+    "dims_blender": [
+     0.97,
+     0.21,
+     2.15
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_WAYPOST/DH_WAYPOST_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Waypost_LOD1.001",
+    "tris": 68,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.002",
+     "Iron.002"
+    ],
+    "dims_blender": [
+     0.97,
+     0.1958,
+     2.1612
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_WAYPOST/DH_WAYPOST_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Waypost_LOD2.001",
+    "tris": 40,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.003",
+     "Iron.003"
+    ],
+    "dims_blender": [
+     0.5763,
+     0.1958,
+     2.1612
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Oak",
+   "Iron"
+  ],
+  "slots_used_lod0": [
+   "Oak",
+   "Iron"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.01214,
+    1.03071,
+    1.00522
+   ],
+   "offset_model": [
+    -0.00023,
+    0.03518,
+    0.0
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Arrow faces are blank (faded paint ghosts only) so later signage can be applied.",
+  "Two boards."
+ ],
+ "unresolved_integration_steps": [
+  "New placement by the integrator (Roadside junctions).",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 22.7
+}

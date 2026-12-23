@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ba1396e861504443b264ddebe35bbe3, type: 3}
+  m_Name: Grass
+  m_EditorClassIdentifier: 
+  clips:
+  - {fileID: 8300000, guid: d15146c1df1b8e942a8c8e6c3d4d9d0f, type: 3}
+  - {fileID: 8300000, guid: 1f75f70afeeda164d87f848a34768555, type: 3}
+  - {fileID: 8300000, guid: c40d471b91e736c439c2d1cef147643e, type: 3}
+  - {fileID: 8300000, guid: 93fa5d82122166345af362f0e40de9da, type: 3}
+  - {fileID: 8300000, guid: 11e60c37e23af9d47ace9b466052df0e, type: 3}
+  - {fileID: 8300000, guid: f183c5e260aa4f744bf6912d7b5572a4, type: 3}
+  gain: 0.65
+  pitch: {x: 0.94, y: 1.065}

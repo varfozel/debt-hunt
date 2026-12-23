@@ -1,0 +1,9 @@
+dh_birch_sapling V01
+dh_snag V02
+dh_outcrop V03
+dh_berry_bush V02
+dh_boot_pair V02
+dh_split_fence V01
+dh_split_fence V02
+dh_split_fence V03
+dh_berry_cluster V01

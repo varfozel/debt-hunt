@@ -9,6 +9,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7411635047221869654}
+  - component: {fileID: 3564337506677725737}
+  - component: {fileID: 5965879166575124354}
   m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
@@ -32,6 +34,59 @@ Transform:
   - {fileID: 2038763173130178540}
   m_Father: {fileID: 553959396156841373}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &3564337506677725737
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7832422820055735276}
+  m_Mesh: {fileID: 4878374313639490174, guid: fbf1ce9c9f4c76444bf2280dca989e0e, type: 3}
+--- !u!23 &5965879166575124354
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7832422820055735276}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: f415a79d49d176440b5741faa5cd4648, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &8377749616663300415
 GameObject:
   m_ObjectHideFlags: 0
@@ -43,7 +98,7 @@ GameObject:
   - component: {fileID: 553959396156841373}
   - component: {fileID: 4558358062273822465}
   - component: {fileID: 5762674910569196229}
-  - component: {fileID: 5015912419894676360}
+  - component: {fileID: 5355370126011730820}
   m_Layer: 0
   m_Name: Defibrillator
   m_TagString: Untagged
@@ -114,7 +169,7 @@ MonoBehaviour:
   dischargeNoiseRadius: 28
   flashLightIntensity: 42
   flashDuration: 0.55
---- !u!114 &5015912419894676360
+--- !u!114 &5355370126011730820
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -191,6 +246,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -8256134651489076907, guid: 3989f991d6ecc1b489aee7b63a69d20d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: -6652725513331149018, guid: 3989f991d6ecc1b489aee7b63a69d20d, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -199,6 +258,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 4dc47d0673b4bae4ab84813af185ba78, type: 2}
+    - target: {fileID: 635547659545568360, guid: 3989f991d6ecc1b489aee7b63a69d20d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3989f991d6ecc1b489aee7b63a69d20d, type: 3}
       propertyPath: m_Name
       value: Model
@@ -207,6 +270,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 58b99ff9ebe66be47bb3c8c1daba4edb, type: 2}
+    - target: {fileID: 7824573043131266719, guid: 3989f991d6ecc1b489aee7b63a69d20d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ba1396e861504443b264ddebe35bbe3, type: 3}
+  m_Name: Wood
+  m_EditorClassIdentifier: 
+  clips:
+  - {fileID: 8300000, guid: c470bbddf66c07e45b29035061fd392f, type: 3}
+  - {fileID: 8300000, guid: 33b5fbb509f6ea14fb1d78b223c8a162, type: 3}
+  - {fileID: 8300000, guid: 21ffd047f764339449883234176ce6e4, type: 3}
+  - {fileID: 8300000, guid: 912e44581d7f7fc488766b318e9d5cbc, type: 3}
+  - {fileID: 8300000, guid: d569d4e45b8d86245843f64522e0bc55, type: 3}
+  - {fileID: 8300000, guid: 0921d1ad94488f94080d5781f7fa13aa, type: 3}
+  gain: 0.65
+  pitch: {x: 0.94, y: 1.065}

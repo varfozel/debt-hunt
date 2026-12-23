@@ -92,6 +92,8 @@ public class PlayerInventory : NetworkBehaviour
 
     private void Awake()
     {
+        // Only the server and this player's client need the slot list.
+        syncMode = SyncMode.Owner;
         fuelCarrier = GetComponent<FuelCarrier>();
     }
 
@@ -206,6 +208,7 @@ public class PlayerInventory : NetworkBehaviour
     [Command(requiresAuthority = false)]
     private void CmdClearSlot(int slotIndex)
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ServerClearSlot(slotIndex);
     }
 
@@ -246,7 +249,7 @@ public class PlayerInventory : NetworkBehaviour
         return ServerTryAddItem(item, selectedSlotIndex, out fullyConsumed);
     }
 
-    [Command(requiresAuthority = false)]
+    [Command]
     private void CmdTryPickupItem(uint itemNetId, int preferredSlot)
     {
         if (itemNetId == 0)
@@ -256,7 +259,8 @@ public class PlayerInventory : NetworkBehaviour
             return;
 
         LootItem item = identity.GetComponent<LootItem>();
-        if (item == null || item.IsInInventory)
+        if (item == null || item.IsInInventory || Vector3.Distance(transform.position,item.transform.position)>4f ||
+            (item is FlareItem flare && flare.Burning) || GetComponent<PlayerHealth>().IsDead)
             return;
 
         ServerTryAddItem(item, preferredSlot, out _);
@@ -265,7 +269,7 @@ public class PlayerInventory : NetworkBehaviour
     public bool ServerTryAddItem(LootItem item, int preferredSlot, out bool fullyConsumed)
     {
         fullyConsumed = false;
-        if (item == null)
+        if (item == null || (item.IsInInventory && item.OwnerNetId != 0))
             return false;
 
         EnsureSyncListInitializedServer();
@@ -308,6 +312,8 @@ public class PlayerInventory : NetworkBehaviour
         int emptySlot = FindEmptySlotForPickup(preferredSlot);
         if (emptySlot >= 0)
         {
+            if (item.transform.parent && item.transform.parent.GetComponent<DeathBackpack>())
+                item.transform.SetParent(null,true);
             SetLocalSlotReference(emptySlot, item);
             WriteSyncedSlotNetId(emptySlot, item.netId);
             item.SetInInventoryAuthoritative(true, netId);
@@ -433,8 +439,15 @@ public class PlayerInventory : NetworkBehaviour
             return;
 
         selectedSlotIndex = index;
+        if (isLocalPlayer && !isServer && IsNetworkActive) CmdSelectSlot((byte)index);
         RefreshHeldVisuals();
         OnSelectedSlotChanged?.Invoke(selectedSlotIndex);
+    }
+
+    [Command]
+    private void CmdSelectSlot(byte index)
+    {
+        if (index < SlotCount) SelectSlot(index);
     }
 
     public bool DropSelectedItem(bool dropWholeStack = true)
@@ -455,9 +468,10 @@ public class PlayerInventory : NetworkBehaviour
         return ServerDropSlot(selectedSlotIndex, dropWholeStack, dropPos, dropRot);
     }
 
-    [Command(requiresAuthority = false)]
+    [Command]
     private void CmdDropSlot(int slotIndex, bool dropWholeStack, Vector3 dropPos, Quaternion dropRot)
     {
+        if (!(Vector3.Distance(transform.position,dropPos)<4)) return;
         ServerDropSlot(slotIndex, dropWholeStack, dropPos, dropRot);
     }
 
@@ -555,6 +569,7 @@ public class PlayerInventory : NetworkBehaviour
     [Command(requiresAuthority = false)]
     private void CmdSellAllLoot()
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ServerSellAllLoot();
     }
 
@@ -613,6 +628,7 @@ public class PlayerInventory : NetworkBehaviour
     [Command(requiresAuthority = false)]
     private void CmdSellSlot(int slotIndex)
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ServerSellSlot(slotIndex);
     }
 
@@ -661,8 +677,16 @@ public class PlayerInventory : NetworkBehaviour
                 }
             }
 
-            if (slots[i] != resolved)
+            if (!ReferenceEquals(slots[i], resolved))
             {
+                // A death backpack keeps the item spawned but removes it from the owner's hand.
+                var previous = slots[i];
+                if (isLocalPlayer && !isServer && previous && previous.IsInInventory &&
+                    itemHoldPoint && previous.transform.parent == itemHoldPoint)
+                {
+                    previous.SetHeldVisualActive(false);
+                    previous.DetachFromLocalHolder();
+                }
                 SetLocalSlotReference(i, resolved);
                 changed = true;
             }
@@ -814,8 +838,31 @@ public class PlayerInventory : NetworkBehaviour
         if (activeItem == null)
             return;
 
+        if (IsNetworkActive && (activeItem is MedkitItem || activeItem is FlareItem))
+        {
+            var aim = GetComponentInChildren<Camera>().transform.forward;
+            if (isServer) UseEquipment(selectedSlotIndex,activeItem.netId,aim);
+            else CmdUseEquipment(selectedSlotIndex,activeItem.netId,aim);
+            return;
+        }
         if (activeItem.TryUse(gameObject))
             ClearSelectedSlot();
+    }
+
+    [Command]
+    private void CmdUseEquipment(int slot, uint expected, Vector3 aim) => UseEquipment(slot,expected,aim);
+
+    private void UseEquipment(int slot, uint expected, Vector3 aim)
+    {
+        var item = GetSlot(slot);
+        if (!item || item.netId != expected || GetComponent<PlayerHealth>().IsDead) return;
+        if (item is FlareItem flare)
+        {
+            if (!(aim.sqrMagnitude > .9f && aim.sqrMagnitude < 1.1f) || flare.Burning) return;
+            ServerClearSlot(slot);
+            flare.Launch(transform.position + Vector3.up*1.4f + aim*.7f, (aim + Vector3.up*.22f).normalized);
+        }
+        else if (item is MedkitItem && item.TryUse(gameObject)) ServerClearSlot(slot);
     }
 
     private void HandleDropInput()

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ba1396e861504443b264ddebe35bbe3, type: 3}
+  m_Name: Dirt
+  m_EditorClassIdentifier: 
+  clips:
+  - {fileID: 8300000, guid: dd66f24cdf3f6a347b4523d19e6c4b01, type: 3}
+  - {fileID: 8300000, guid: 6e721e206d20e344cb7c46cdf47a9a48, type: 3}
+  - {fileID: 8300000, guid: bc61bc617f1756f458209a9e11b3b078, type: 3}
+  - {fileID: 8300000, guid: 6dba83390bfbc11429cd732aa3654840, type: 3}
+  - {fileID: 8300000, guid: b7da607468d86b84a9ccd5f836aaba33, type: 3}
+  - {fileID: 8300000, guid: 265cbd5e22e50884b9d298e41416f31e, type: 3}
+  gain: 0.65
+  pitch: {x: 0.94, y: 1.065}

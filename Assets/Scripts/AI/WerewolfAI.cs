@@ -128,6 +128,7 @@ public class WerewolfAI : NetworkBehaviour
     // Anti-stuck navigation recovery & procedural visual locomotion
     private Vector3 stuckCheckAnchor;
     private float stuckCheckTimer;
+    private int failedMoves;
     private float stridePhase;
     private float smoothedSpeed;
     private float smoothedLeanAngle;
@@ -157,6 +158,15 @@ public class WerewolfAI : NetworkBehaviour
     public float CurrentHealth => IsNetworkActive ? syncedCurrentHealth : currentHealth;
     public float HealthNormalized => MaxHealth > 0f ? Mathf.Clamp01(CurrentHealth / MaxHealth) : 0f;
     public bool IsExposed => IsNetworkActive ? syncedIsExposed : (!isDead && (exposedTimer > 0f || currentState == WerewolfState.Stunned));
+
+    private DebtHunt.World.HuntRoutes routes;
+
+    public void ConfigurePatrol(Vector3 lair, Transform[] points, DebtHunt.World.HuntRoutes navigation = null)
+    {
+        routes = navigation;
+        lairPosition = lair;
+        patrolPoints = points;
+    }
 
     private void Awake()
     {
@@ -281,6 +291,18 @@ public class WerewolfAI : NetworkBehaviour
         SyncNetworkVariables();
         UpdateAmbientAudio();
         UpdateSmoothFacing();
+        if (routes != null && agent.enabled && agent.isOnNavMesh && !agent.pathPending)
+        {
+            // A previously sealed room may become reachable during the search pause.
+            if (routes.DoorChanged && routes.Blocked && arrivedAtDestination &&
+                (currentState == WerewolfState.Search || currentState == WerewolfState.Investigate))
+            {
+                arrivedAtDestination = false;
+                agent.isStopped = false;
+            }
+            if (!agent.isStopped && !arrivedAtDestination)
+                routes.Advance(agent);
+        }
         CheckAntiStuckRecovery();
 
         switch (currentState)
@@ -765,6 +787,7 @@ public class WerewolfAI : NetworkBehaviour
         }
 
         currentState = WerewolfState.Chase;
+        arrivedAtDestination = false;
         lastKnownPlayerPos = target.transform.position;
         loseTargetTimer = 0f;
         SyncNetworkVariables();
@@ -862,8 +885,12 @@ public class WerewolfAI : NetworkBehaviour
             float dist = Random.Range(minRetreatDistance, maxRetreatDistance);
             Vector3 dir = Quaternion.Euler(0f, angleOffsets[i], 0f) * awayDir;
             Vector3 raw = transform.position + dir * dist;
-            raw.x = Mathf.Clamp(raw.x, -148f, 148f);
-            raw.z = Mathf.Clamp(raw.z, -148f, 148f);
+            // The procedural campaign has its own world bounds and a seed-dependent origin.
+            if (routes == null)
+            {
+                raw.x = Mathf.Clamp(raw.x, -148f, 148f);
+                raw.z = Mathf.Clamp(raw.z, -148f, 148f);
+            }
 
             if (NavMesh.SamplePosition(raw, out NavMeshHit hit, 12f, NavMesh.AllAreas))
             {
@@ -909,7 +936,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent == null || !agent.enabled || agent.pathPending)
             return;
 
-        if (!arrivedAtDestination && agent.remainingDistance <= patrolArriveDistance)
+        if (!arrivedAtDestination && ReachedGoal(patrolArriveDistance))
         {
             arrivedAtDestination = true;
             stateTimer = patrolPauseDuration;
@@ -937,7 +964,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent == null || !agent.enabled || agent.pathPending)
             return;
 
-        if (!arrivedAtDestination && agent.remainingDistance <= patrolArriveDistance)
+        if (!arrivedAtDestination && ReachedGoal(patrolArriveDistance))
         {
             arrivedAtDestination = true;
             stateTimer = investigateWaitDuration;
@@ -983,7 +1010,7 @@ public class WerewolfAI : NetworkBehaviour
 
         if (!arrivedAtDestination)
         {
-            if (agent.remainingDistance <= patrolArriveDistance + 0.4f)
+            if (ReachedGoal(patrolArriveDistance + 0.4f))
             {
                 arrivedAtDestination = true;
                 agent.isStopped = true;
@@ -1026,13 +1053,13 @@ public class WerewolfAI : NetworkBehaviour
         Vector3 playerPos = playerTr.position;
         float distToPlayer = Vector3.Distance(transform.position, playerPos);
 
-        if (distToPlayer <= attackRange && !targetPlayerHealth.IsInvulnerable)
+        bool hasDirectLOS = HasLineOfSightToPlayer(playerTr);
+        if (distToPlayer <= attackRange && hasDirectLOS && !targetPlayerHealth.IsInvulnerable)
         {
             PerformAttack();
             return;
         }
 
-        bool hasDirectLOS = HasLineOfSightToPlayer(playerTr);
         bool flashlightOn = targetFlashlight != null && targetFlashlight.IsOn;
         bool isCrouching = targetPlayerController != null && targetPlayerController.IsCrouching;
 
@@ -1045,14 +1072,14 @@ public class WerewolfAI : NetworkBehaviour
         {
             lastKnownPlayerPos = playerPos;
             loseTargetTimer = 0f;
-            SetDestinationSafe(playerPos);
+            SetDestinationSafe(playerPos, true);
         }
         else
         {
             float loseRate = (!flashlightOn && isCrouching && !hasDirectLOS) ? 1.15f : 1.0f;
             loseTargetTimer += Time.deltaTime * loseRate;
 
-            SetDestinationSafe(lastKnownPlayerPos);
+            SetDestinationSafe(lastKnownPlayerPos, true);
 
             if (loseTargetTimer >= loseTargetDuration)
             {
@@ -1236,10 +1263,12 @@ public class WerewolfAI : NetworkBehaviour
             (currentState == WerewolfState.Patrol ||
              currentState == WerewolfState.Investigate ||
              currentState == WerewolfState.Chase ||
+             (routes != null && currentState == WerewolfState.Search) ||
              currentState == WerewolfState.RetreatAfterHit);
 
         if (!shouldBeMoving)
         {
+            failedMoves = 0;
             stuckCheckTimer = 0f;
             stuckCheckAnchor = transform.position;
             return;
@@ -1254,7 +1283,21 @@ public class WerewolfAI : NetworkBehaviour
         stuckCheckAnchor = transform.position;
 
         if (moved >= 0.40f)
+        {
+            failedMoves = 0;
             return;
+        }
+
+        if (routes != null)
+        {
+            if (!routes.Blocked && ++failedMoves < 3)
+                routes.Retry(agent);
+            else if (currentState == WerewolfState.Chase)
+                EnterSearch(lastKnownPlayerPos);
+            else
+                EnterPatrol();
+            return;
+        }
 
         // Recover cleanly from terrain slope / fence corner / bunker ramp snag
         if (currentState == WerewolfState.Chase && agent.pathStatus == NavMeshPathStatus.PathPartial)
@@ -1427,6 +1470,7 @@ public class WerewolfAI : NetworkBehaviour
             Transform pt = patrolPoints[nextIndex];
             if (pt != null)
             {
+                if (routes != null) return pt.position;
                 Vector3 jitter = new Vector3(Random.Range(-4f, 4f), 0f, Random.Range(-4f, 4f));
                 return SampleNavMeshPoint(pt.position + jitter, 10f, pt.position);
             }
@@ -1459,11 +1503,23 @@ public class WerewolfAI : NetworkBehaviour
         return SampleNavMeshPoint(chosen, 8f, chosen);
     }
 
-    private void SetDestinationSafe(Vector3 worldPos)
+    private bool ReachedGoal(float tolerance)
+    {
+        if (routes == null) return agent.remainingDistance <= tolerance;
+        return routes.FinalLeg && (!agent.hasPath || agent.remainingDistance <= tolerance);
+    }
+
+    private void SetDestinationSafe(Vector3 worldPos, bool tracking = false)
     {
         if (agent == null || !agent.enabled || !agent.isOnNavMesh)
             return;
 
+        if (routes != null)
+        {
+            if (!tracking) failedMoves = 0;
+            routes.Move(agent, worldPos, tracking);
+            return;
+        }
         Vector3 validPos = SampleNavMeshPoint(worldPos, 8f, worldPos);
         agent.SetDestination(validPos);
     }

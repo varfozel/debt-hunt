@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 8943426236538196221}
   - component: {fileID: 6419334020767559392}
   - component: {fileID: 6145170450172488336}
-  - component: {fileID: 4465262743196618945}
+  - component: {fileID: 515241805616455645}
   m_Layer: 0
   m_Name: HuntingWeapon
   m_TagString: Untagged
@@ -83,7 +83,7 @@ MonoBehaviour:
   normalDamage: 10
   exposedCriticalDamage: 40
   shotNoiseRadius: 26
---- !u!114 &4465262743196618945
+--- !u!114 &515241805616455645
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -109,6 +109,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8221036925245152403}
+  - component: {fileID: 5257881194264408529}
+  - component: {fileID: 2490489147433000402}
   m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
@@ -132,6 +134,59 @@ Transform:
   - {fileID: 2607283079251528464}
   m_Father: {fileID: 8943426236538196221}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &5257881194264408529
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7724117865388399226}
+  m_Mesh: {fileID: 7316573481408448350, guid: 72a6f577b8828b84b9409c330f04e615, type: 3}
+--- !u!23 &2490489147433000402
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7724117865388399226}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 19f6992df6b5cc3498f7265aaab664e8, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1001 &2568273727155465467
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -204,14 +259,30 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 25646b5061b439b40bfdc9c14c6551ad, type: 2}
+    - target: {fileID: -3982539511640893549, guid: aa59a1d6ee123f84db21c10047a6962b, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: aa59a1d6ee123f84db21c10047a6962b, type: 3}
       propertyPath: m_Name
       value: Model
+      objectReference: {fileID: 0}
+    - target: {fileID: 1214824004972775095, guid: aa59a1d6ee123f84db21c10047a6962b, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3228632725629252193, guid: aa59a1d6ee123f84db21c10047a6962b, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4540974463050886346, guid: aa59a1d6ee123f84db21c10047a6962b, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 6ff2edc8db9768d4c8d01b4974f160ff, type: 2}
+    - target: {fileID: 7053421877332046286, guid: aa59a1d6ee123f84db21c10047a6962b, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

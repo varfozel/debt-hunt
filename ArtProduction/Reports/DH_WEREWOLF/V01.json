@@ -1,0 +1,286 @@
+{
+ "asset_id": "DH_WEREWOLF",
+ "variant": "V01",
+ "variant_id": "DH_WEREWOLF_V01",
+ "name": "Werewolf",
+ "source_paths": [
+  "ArtProduction/Source/DH_WEREWOLF/DH_WEREWOLF_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_werewolf.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_WEREWOLF/DH_WEREWOLF_V01.fbx",
+  "ArtProduction/Exports/DH_WEREWOLF/DH_WEREWOLF_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_WEREWOLF/DH_WEREWOLF_V01_LOD2.fbx",
+  "ArtProduction/Exports/DH_WEREWOLF/DH_WEREWOLF_V01_Rig.fbx"
+ ],
+ "dimensions_m_xyz": [
+  1.3952,
+  2.3036,
+  1.4141
+ ],
+ "bounds_min": [
+  -0.6876,
+  -0.008,
+  -0.7383
+ ],
+ "bounds_max": [
+  0.7076,
+  2.2956,
+  0.6758
+ ],
+ "pivot": "Origin between the hind paws on the ground (character root).",
+ "forward": "muzzle +Z (Unity), +Y up, right at +X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Eye_Right": {
+   "position_unity": [
+    0.1,
+    2.08,
+    0.44
+   ],
+   "kind": "existing child (kept)"
+  },
+  "Eye_Left": {
+   "position_unity": [
+    -0.1,
+    2.08,
+    0.44
+   ],
+   "kind": "existing child (kept)"
+  },
+  "Eyes_RedGlow": {
+   "position_unity": [
+    0.0,
+    2.17,
+    0.58
+   ],
+   "kind": "existing child (kept)"
+  },
+  "ShadowSmokeTrail": {
+   "position_unity": [
+    0.0,
+    1.15,
+    -0.15
+   ],
+   "kind": "existing child (kept)"
+  }
+ },
+ "slot_order": [
+  "Mat_WerewolfEyes",
+  "Mat_WerewolfEyes_2",
+  "Mat_Particle_ShadowSmoke",
+  "Mat_WerewolfBody"
+ ],
+ "finish_to_slot": {
+  "Eye": "Mat_WerewolfEyes",
+  "Fur": "Mat_WerewolfBody",
+  "FurLong": "Mat_WerewolfBody",
+  "Skin": "Mat_WerewolfBody",
+  "Claw": "Mat_WerewolfBody",
+  "Nose": "Mat_WerewolfBody",
+  "Teeth": "Mat_WerewolfBody",
+  "Iron": "Mat_WerewolfBody"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_WEREWOLF/DH_WEREWOLF_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_WEREWOLF/DH_WEREWOLF_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_WEREWOLF/DH_WEREWOLF_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_WEREWOLF/DH_WEREWOLF_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_WEREWOLF/DH_WEREWOLF_Normal.png",
+  "Emission": "ArtProduction/Textures/DH_WEREWOLF/DH_WEREWOLF_Emission.png",
+  "Metallic_master": "ArtProduction/Textures/DH_WEREWOLF/DH_WEREWOLF_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 19401,
+  "LOD1": 4975,
+  "LOD2": 1032
+ },
+ "triangle_caps": {
+  "LOD0": 32000,
+  "LOD1": 13800,
+  "LOD2": 4100
+ },
+ "collider_overlay": [
+  {
+   "type": "CapsuleCollider",
+   "center": [
+    0,
+    1.18,
+    0
+   ],
+   "radius": 0.45,
+   "height": 2.35,
+   "direction": "Y"
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": {
+  "profile": "Generic digitigrade, in-place",
+  "file": "Exports/DH_WEREWOLF/DH_WEREWOLF_V01_Rig.fbx",
+  "root": "Root",
+  "max_influences": 4
+ },
+ "original_reference": null,
+ "original_dims_unity": [
+  1.3325,
+  2.22872,
+  1.4
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_WEREWOLF/DH_WEREWOLF_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 19401,
+    "cap": 32000,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 4975,
+    "cap": 13800,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 1032,
+    "cap": 4100,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    1.3325,
+    2.22872,
+    1.4
+   ],
+   "actual_xyz": [
+    1.3952,
+    2.3036,
+    1.4141
+   ],
+   "mode": "within envelope",
+   "pass": true
+  },
+  "pivot": {
+   "note": "Origin between the hind paws on the ground (character root).",
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_WEREWOLF/DH_WEREWOLF_V01.fbx",
+    "objects": 1,
+    "mesh_name": "Werewolf",
+    "tris": 19401,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_WerewolfEyes.001",
+     "Mat_WerewolfEyes_2.001",
+     "Mat_Particle_ShadowSmoke.001",
+     "Mat_WerewolfBody.001"
+    ],
+    "dims_blender": [
+     1.3952,
+     1.4141,
+     2.3036
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_WEREWOLF/DH_WEREWOLF_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Werewolf_LOD1.001",
+    "tris": 4975,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_WerewolfEyes.002",
+     "Mat_WerewolfEyes_2.002",
+     "Mat_Particle_ShadowSmoke.002",
+     "Mat_WerewolfBody.002"
+    ],
+    "dims_blender": [
+     1.3817,
+     1.3899,
+     2.303
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_WEREWOLF/DH_WEREWOLF_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Werewolf_LOD2.001",
+    "tris": 1032,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_WerewolfEyes.003",
+     "Mat_WerewolfEyes_2.003",
+     "Mat_Particle_ShadowSmoke.003",
+     "Mat_WerewolfBody.003"
+    ],
+    "dims_blender": [
+     1.3544,
+     1.352,
+     2.3306
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Mat_WerewolfEyes",
+   "Mat_WerewolfEyes_2",
+   "Mat_Particle_ShadowSmoke",
+   "Mat_WerewolfBody"
+  ],
+  "slots_used_lod0": [
+   "Mat_WerewolfEyes",
+   "Mat_WerewolfBody"
+  ],
+  "envelope_fit": null
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Eye spheres sit exactly on the Eye_Right / Eye_Left anchors; the existing glow and smoke children are unchanged (no new lights).",
+  "Mat_Particle_ShadowSmoke slot kept in order but carries no faces."
+ ],
+ "unresolved_integration_steps": [
+  "Replace Visual mesh; keep eye lights, glow, smoke trail, capsule and NavMesh agent (radius .5).",
+  "Optional *_Rig.fbx: generic digitigrade skeleton; Animator states have no clips yet, keep Speed/IsChasing/IsStunned/IsDead/AttackTrigger.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 90.3
+}

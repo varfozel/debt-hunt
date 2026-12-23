@@ -1,0 +1,244 @@
+{
+ "asset_id": "DH_FALLEN_MOSSY_LOG",
+ "variant": "V01",
+ "variant_id": "DH_FALLEN_MOSSY_LOG_V01",
+ "name": "FallenMossyLog",
+ "source_paths": [
+  "ArtProduction/Source/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_fallen_mossy_log.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_V01.fbx",
+  "ArtProduction/Exports/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  1.006,
+  0.7331,
+  3.5
+ ],
+ "bounds_min": [
+  -0.503,
+  0.0,
+  -1.75
+ ],
+ "bounds_max": [
+  0.503,
+  0.7331,
+  1.75
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "GroundTangent": {
+   "position_unity": [
+    -0.013,
+    -0.0,
+    0.1378
+   ],
+   "kind": "ground tangent line"
+  }
+ },
+ "slot_order": [
+  "Bark",
+  "Moss"
+ ],
+ "finish_to_slot": {
+  "Bark": "Bark",
+  "Heartwood": "Bark",
+  "Rot": "Bark",
+  "Fungus": "Bark",
+  "BarkMoss": "Moss",
+  "Moss": "Moss"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1448,
+  "LOD1": 246,
+  "LOD2": 20
+ },
+ "triangle_caps": {
+  "LOD0": 3600,
+  "LOD1": 1120,
+  "LOD2": 190
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  1.00601,
+  0.73315,
+  3.5
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1448,
+    "cap": 3600,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 246,
+    "cap": 1120,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 20,
+    "cap": 190,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    1.00601,
+    0.73315,
+    3.5
+   ],
+   "actual_xyz": [
+    1.006,
+    0.7331,
+    3.5
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_V01.fbx",
+    "objects": 1,
+    "mesh_name": "FallenMossyLog",
+    "tris": 1448,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Bark.001",
+     "Moss.001"
+    ],
+    "dims_blender": [
+     1.006,
+     3.5,
+     0.7331
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "FallenMossyLog_LOD1.001",
+    "tris": 246,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Bark.002",
+     "Moss.002"
+    ],
+    "dims_blender": [
+     0.9842,
+     3.4361,
+     0.6972
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_FALLEN_MOSSY_LOG/DH_FALLEN_MOSSY_LOG_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "FallenMossyLog_LOD2.001",
+    "tris": 20,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Bark.003",
+     "Moss.003"
+    ],
+    "dims_blender": [
+     0.604,
+     3.2455,
+     0.5192
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Bark",
+   "Moss"
+  ],
+  "slots_used_lod0": [
+   "Bark",
+   "Moss"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.00665,
+    1.0619,
+    0.99738
+   ],
+   "offset_model": [
+    -0.01304,
+    0.13784,
+    -1e-05
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Slots follow the OBJ groups Bark / Moss; hollow end shows rotted heartwood."
+ ],
+ "unresolved_integration_steps": [
+  "Legacy builder path (archive, separate from the procedural kit): BasePrototypeBuilder normalises into its fit box; material mapping by the OBJ group names listed as slots. Not a new WorldPoi.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 52.1
+}

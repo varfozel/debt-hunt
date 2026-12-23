@@ -1,0 +1,248 @@
+{
+ "asset_id": "DH_KIT_STEPS",
+ "variant": "V01",
+ "variant_id": "DH_KIT_STEPS_V01",
+ "name": "KitSteps",
+ "source_paths": [
+  "ArtProduction/Source/DH_KIT_STEPS/DH_KIT_STEPS_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_kit_steps.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_KIT_STEPS/DH_KIT_STEPS_V01.fbx",
+  "ArtProduction/Exports/DH_KIT_STEPS/DH_KIT_STEPS_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_KIT_STEPS/DH_KIT_STEPS_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  2.254,
+  0.32,
+  0.64
+ ],
+ "bounds_min": [
+  -1.127,
+  0.0,
+  -0.32
+ ],
+ "bounds_max": [
+  1.127,
+  0.32,
+  0.32
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "TopLandingLine": {
+   "position_unity": [
+    0.0,
+    0.32,
+    0.32
+   ],
+   "kind": "top landing line at deck side, Unity Y .32"
+  }
+ },
+ "slot_order": [
+  "Oak"
+ ],
+ "finish_to_slot": {
+  "Oak": "Oak",
+  "Riser": "Oak",
+  "Iron": "Oak"
+ },
+ "uv_channels": {
+  "UV0": "shared kit sheets: timber trim (U along grain in object metres, 3 m period, phase-matched at module seams; bands long/damp/end/iron/moss) or metre box projection on tiling sheets",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "Oak_BaseColor": "ArtProduction/Textures/KIT_Shared/Oak_BaseColor.png",
+  "Oak_Normal": "ArtProduction/Textures/KIT_Shared/Oak_Normal.png",
+  "Oak_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Oak_MetallicSmoothness.png",
+  "Oak_Occlusion": "ArtProduction/Textures/KIT_Shared/Oak_Occlusion.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": 683,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 314,
+  "LOD1": 74,
+  "LOD2": 18
+ },
+ "triangle_caps": {
+  "LOD0": 420,
+  "LOD1": 145,
+  "LOD2": 36
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    2.25,
+    0.16,
+    0.32
+   ],
+   "center": [
+    0,
+    0.08,
+    -0.16
+   ]
+  },
+  {
+   "type": "BoxCollider",
+   "size": [
+    2.25,
+    0.32,
+    0.32
+   ],
+   "center": [
+    0,
+    0.16,
+    0.16
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/KitSteps.glb",
+ "original_dims_unity": [
+  2.25,
+  0.32,
+  0.64
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_KIT_STEPS/DH_KIT_STEPS_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 314,
+    "cap": 420,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 74,
+    "cap": 145,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 18,
+    "cap": 36,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    2.25,
+    0.32,
+    0.64
+   ],
+   "actual_xyz": [
+    2.254,
+    0.32,
+    0.64
+   ],
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_KIT_STEPS/DH_KIT_STEPS_V01.fbx",
+    "objects": 1,
+    "mesh_name": "KitSteps",
+    "tris": 314,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.001"
+    ],
+    "dims_blender": [
+     2.254,
+     0.64,
+     0.32
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_STEPS/DH_KIT_STEPS_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "KitSteps_LOD1.001",
+    "tris": 74,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.002"
+    ],
+    "dims_blender": [
+     2.25,
+     0.64,
+     0.32
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_STEPS/DH_KIT_STEPS_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "KitSteps_LOD2.001",
+    "tris": 18,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.003"
+    ],
+    "dims_blender": [
+     2.25,
+     0.64,
+     0.32
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Oak"
+  ],
+  "slots_used_lod0": [
+   "Oak"
+  ]
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Single Oak slot preserved; risers use the damp band and iron bolts the iron band of the Oak trim sheet.",
+  "Tread tops exactly at .16 and .32; rounded nosings stay inside the box-step envelope."
+ ],
+ "unresolved_integration_steps": [
+  "Swap KitSteps render mesh only; keep both BoxColliders.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 18.5
+}

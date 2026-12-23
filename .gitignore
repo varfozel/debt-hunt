@@ -9,6 +9,15 @@
 /[Bb]uilds/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
+/[Bb]ee/
+/[Aa]rtifacts/
+/[Cc]rashes/
+/[Uu]nityGenerated/
+*.log
+*.log.meta
+*.tmp.meta
+*.dmp
+*.stackdump
 
 # MemoryCaptures can get excessive in size.
 # They also could contain extremely sensitive data
@@ -57,6 +66,16 @@ ExportedObj/
 sysinfo.txt
 
 # Builds
+# Windows players exported directly to the project root
+/*.exe
+/*_Data/
+/UnityPlayer.dll
+/UnityPlayer_WinPixEventRuntime.dll
+/GameAssembly.dll
+/MonoBleedingEdge/
+/D3D12/
+*_BurstDebugInformation_DoNotShip/
+*_BackUpThisFolder_ButDontShipItWithYourGame/
 *.apk
 *.aab
 *.unitypackage
@@ -77,6 +96,29 @@ crashlytics-build.properties
 
 # Visual Studio Code
 .vscode/
+
+# Art pipeline caches and Blender autosave backups
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.pytest_cache/
+*.blend[0-9]*
+*.blend@
+
+# Local Sculta / npm dependencies
+node_modules/
+.npm/
+
+# Per-machine overrides and credentials
+/.claude/settings.local.json
+/.codex/config.toml
+.env
+.env.local
+.env.*.local
+*.keystore
+*.jks
+*.pfx
 
 # OS generated files
 .DS_Store

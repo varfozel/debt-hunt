@@ -1,0 +1,277 @@
+{
+ "asset_id": "DH_HUNTING_WEAPON",
+ "variant": "V01",
+ "variant_id": "DH_HUNTING_WEAPON_V01",
+ "name": "HuntingWeapon",
+ "source_paths": [
+  "ArtProduction/Source/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_hunting_weapon.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_V01.fbx",
+  "ArtProduction/Exports/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.036,
+  0.118,
+  0.96
+ ],
+ "bounds_min": [
+  -0.018,
+  -0.059,
+  -0.48
+ ],
+ "bounds_max": [
+  0.018,
+  0.059,
+  0.48
+ ],
+ "pivot": "Original primitive centre (origin at bounds centre)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Tip": {
+   "position_unity": [
+    0.0,
+    0.0,
+    0.48
+   ],
+   "kind": "tip (+Z Unity)"
+  },
+  "RearGrip": {
+   "position_unity": [
+    0.0,
+    0.0,
+    -0.25
+   ],
+   "kind": "rear grip"
+  },
+  "Balance": {
+   "position_unity": [
+    0.0,
+    0.0,
+    0.05
+   ],
+   "kind": "balance point (metadata grip)"
+  }
+ },
+ "slot_order": [
+  "Mat_HuntingWeaponBody",
+  "Mat_HuntingWeaponCoil",
+  "Mat_HuntingWeaponBody_2",
+  "Mat_HuntingWeaponCoil_2"
+ ],
+ "finish_to_slot": {
+  "Steel": "Mat_HuntingWeaponBody",
+  "Edge": "Mat_HuntingWeaponCoil",
+  "Shaft": "Mat_HuntingWeaponBody_2",
+  "Hide": "Mat_HuntingWeaponCoil_2",
+  "Iron": "Mat_HuntingWeaponBody"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_Normal.png",
+  "Emission": "ArtProduction/Textures/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_Emission.png",
+  "Metallic_master": "ArtProduction/Textures/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 494,
+  "LOD1": 192,
+  "LOD2": 66
+ },
+ "triangle_caps": {
+  "LOD0": 3100,
+  "LOD1": 860,
+  "LOD2": 142
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.16,
+    0.2,
+    0.96
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.06737,
+  0.12604,
+  0.96
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 494,
+    "cap": 3100,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 192,
+    "cap": 860,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 66,
+    "cap": 142,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.06737,
+    0.12604,
+    0.96
+   ],
+   "actual_xyz": [
+    0.036,
+    0.118,
+    0.96
+   ],
+   "mode": "within envelope",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_V01.fbx",
+    "objects": 1,
+    "mesh_name": "HuntingWeapon",
+    "tris": 494,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_HuntingWeaponBody.001",
+     "Mat_HuntingWeaponCoil.001",
+     "Mat_HuntingWeaponBody_2.001",
+     "Mat_HuntingWeaponCoil_2.001"
+    ],
+    "dims_blender": [
+     0.036,
+     0.96,
+     0.118
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "HuntingWeapon_LOD1.001",
+    "tris": 192,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_HuntingWeaponBody.002",
+     "Mat_HuntingWeaponCoil.002",
+     "Mat_HuntingWeaponBody_2.002",
+     "Mat_HuntingWeaponCoil_2.002"
+    ],
+    "dims_blender": [
+     0.0348,
+     0.9604,
+     0.118
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_HUNTING_WEAPON/DH_HUNTING_WEAPON_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "HuntingWeapon_LOD2.001",
+    "tris": 66,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_HuntingWeaponBody.003",
+     "Mat_HuntingWeaponCoil.003",
+     "Mat_HuntingWeaponBody_2.003",
+     "Mat_HuntingWeaponCoil_2.003"
+    ],
+    "dims_blender": [
+     0.0308,
+     0.96,
+     0.1133
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Mat_HuntingWeaponBody",
+   "Mat_HuntingWeaponCoil",
+   "Mat_HuntingWeaponBody_2",
+   "Mat_HuntingWeaponCoil_2"
+  ],
+  "slots_used_lod0": [
+   "Mat_HuntingWeaponBody",
+   "Mat_HuntingWeaponCoil",
+   "Mat_HuntingWeaponBody_2",
+   "Mat_HuntingWeaponCoil_2"
+  ],
+  "envelope_fit": null
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Length 0.96 preserved exactly; blade is broad in Unity Y (0.126) and thin in X, matching the original envelope.",
+  "Luminous edge is a thin emission strip on the bevel, no trails."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Visual child mesh only (MeshFilter/MeshRenderer); keep collider, identity, scripts and BorealCoop GUID.",
+  "Codex: check import axes against the current Visual child and reproduce its seat; test both bounds-scaled copies (PrototypeHands .12 / remote .17) and the ground pose.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 54.2
+}

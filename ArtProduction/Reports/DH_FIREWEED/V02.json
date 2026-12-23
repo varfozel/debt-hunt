@@ -1,0 +1,224 @@
+{
+ "asset_id": "DH_FIREWEED",
+ "variant": "V02",
+ "variant_id": "DH_FIREWEED_V02",
+ "name": "Fireweed",
+ "source_paths": [
+  "ArtProduction/Source/DH_FIREWEED/DH_FIREWEED_V02.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_fireweed.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_FIREWEED/DH_FIREWEED_V02.fbx",
+  "ArtProduction/Exports/DH_FIREWEED/DH_FIREWEED_V02_LOD1.fbx",
+  "ArtProduction/Exports/DH_FIREWEED/DH_FIREWEED_V02_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.4873,
+  0.7396,
+  0.4803
+ ],
+ "bounds_min": [
+  -0.2375,
+  -0.0004,
+  -0.2304
+ ],
+ "bounds_max": [
+  0.2498,
+  0.7392,
+  0.25
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {},
+ "slot_order": [
+  "Meadow"
+ ],
+ "finish_to_slot": {
+  "Stem": "Meadow",
+  "Leaf": "Meadow",
+  "Flower": "Meadow"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_FIREWEED_V02/DH_FIREWEED_V02_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_FIREWEED_V02/DH_FIREWEED_V02_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_FIREWEED_V02/DH_FIREWEED_V02_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_FIREWEED_V02/DH_FIREWEED_V02_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_FIREWEED_V02/DH_FIREWEED_V02_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_FIREWEED_V02/DH_FIREWEED_V02_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 104,
+  "LOD1": 66,
+  "LOD2": 24
+ },
+ "triangle_caps": {
+  "LOD0": 175,
+  "LOD1": 72,
+  "LOD2": 24
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.58,
+  0.85,
+  0.63
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_FIREWEED/DH_FIREWEED_V02_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 104,
+    "cap": 175,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 66,
+    "cap": 72,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 24,
+    "cap": 24,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.58,
+    0.85,
+    0.63
+   ],
+   "actual_xyz": [
+    0.4873,
+    0.7396,
+    0.4803
+   ],
+   "mode": "match",
+   "pass": false
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0061,
+    0.0098
+   ],
+   "min_y": -0.0004,
+   "pass": false
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_FIREWEED/DH_FIREWEED_V02.fbx",
+    "objects": 1,
+    "mesh_name": "Fireweed",
+    "tris": 104,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.001"
+    ],
+    "dims_blender": [
+     0.4873,
+     0.4803,
+     0.7396
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_FIREWEED/DH_FIREWEED_V02_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Fireweed_LOD1.001",
+    "tris": 66,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.002"
+    ],
+    "dims_blender": [
+     0.4361,
+     0.3822,
+     0.7396
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_FIREWEED/DH_FIREWEED_V02_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Fireweed_LOD2.001",
+    "tris": 24,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.003"
+    ],
+    "dims_blender": [
+     0.3461,
+     0.1473,
+     0.7199
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Meadow"
+  ],
+  "slots_used_lod0": [
+   "Meadow"
+  ],
+  "envelope_fit": {
+   "skipped": true,
+   "scale_needed": [
+    1.1902,
+    1.3116,
+    1.1493
+   ]
+  }
+ },
+ "review_status": "NEEDS_REVIEW (validation issues)",
+ "notes": [
+  "Sparse spires below eye line; flower colour kept muted.",
+  "Dried seed tufts, browner leaves."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Cover mesh asset (same Cover index); keep Meadow material + DebtHunt/Forest litter shader.",
+  "Vertex colour is linear RGB pigment/AO with wind alpha; UV0 bake is optional for this shader.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 33.9
+}

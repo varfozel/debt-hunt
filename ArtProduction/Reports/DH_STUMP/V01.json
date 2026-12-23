@@ -1,0 +1,267 @@
+{
+ "asset_id": "DH_STUMP",
+ "variant": "V01",
+ "variant_id": "DH_STUMP_V01",
+ "name": "Stump",
+ "source_paths": [
+  "ArtProduction/Source/DH_STUMP/DH_STUMP_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_stump.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_STUMP/DH_STUMP_V01.fbx",
+  "ArtProduction/Exports/DH_STUMP/DH_STUMP_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_STUMP/DH_STUMP_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  1.2508,
+  0.6849,
+  1.1804
+ ],
+ "bounds_min": [
+  -0.6617,
+  -0.0189,
+  -0.6062
+ ],
+ "bounds_max": [
+  0.5892,
+  0.666,
+  0.5741
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "CutTop": {
+   "position_unity": [
+    0.0,
+    0.6,
+    0.0
+   ],
+   "kind": "cut face centre"
+  }
+ },
+ "slot_order": [
+  "Bark",
+  "Heartwood",
+  "Moss",
+  "Oak"
+ ],
+ "finish_to_slot": {
+  "Bark": "Bark",
+  "BarkMoss": "Moss",
+  "Heartwood": "Heartwood",
+  "Rot": "Heartwood",
+  "Fungus": "Oak",
+  "Moss": "Moss"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_STUMP/DH_STUMP_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_STUMP/DH_STUMP_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_STUMP/DH_STUMP_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_STUMP/DH_STUMP_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_STUMP/DH_STUMP_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_STUMP/DH_STUMP_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 532,
+  "LOD1": 227,
+  "LOD2": 88
+ },
+ "triangle_caps": {
+  "LOD0": 1250,
+  "LOD1": 390,
+  "LOD2": 90
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.49,
+    0.66871,
+    0.49
+   ],
+   "center": [
+    0,
+    0.33435,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/Stump.glb",
+ "original_dims_unity": [
+  1.505,
+  0.6687,
+  1.3528
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_STUMP/DH_STUMP_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 532,
+    "cap": 1250,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 227,
+    "cap": 390,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 88,
+    "cap": 90,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    1.504987,
+    0.668705,
+    1.352826
+   ],
+   "actual_xyz": [
+    1.2508,
+    0.6849,
+    1.1804
+   ],
+   "mode": "match",
+   "pass": false
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    -0.0362,
+    -0.0161
+   ],
+   "min_y": -0.0189,
+   "pass": false
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_STUMP/DH_STUMP_V01.fbx",
+    "objects": 1,
+    "mesh_name": "Stump",
+    "tris": 532,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Bark.001",
+     "Heartwood.001",
+     "Moss.001",
+     "Oak.001"
+    ],
+    "dims_blender": [
+     1.2508,
+     1.1804,
+     0.6849
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_STUMP/DH_STUMP_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Stump_LOD1.001",
+    "tris": 227,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Bark.002",
+     "Heartwood.002",
+     "Moss.002",
+     "Oak.002"
+    ],
+    "dims_blender": [
+     1.1651,
+     1.3108,
+     0.6815
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_STUMP/DH_STUMP_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Stump_LOD2.001",
+    "tris": 88,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Bark.003",
+     "Heartwood.003",
+     "Moss.003",
+     "Oak.003"
+    ],
+    "dims_blender": [
+     1.214,
+     1.3129,
+     0.6817
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Bark",
+   "Heartwood",
+   "Moss",
+   "Oak"
+  ],
+  "slots_used_lod0": [
+   "Bark",
+   "Heartwood",
+   "Moss"
+  ],
+  "envelope_fit": {
+   "skipped": true,
+   "scale_needed": [
+    1.2032,
+    1.1461,
+    0.9763
+   ]
+  }
+ },
+ "review_status": "NEEDS_REVIEW (validation issues)",
+ "notes": [
+  "Root toes stay below 0.25 m outside the 0.49 collision core (no toe above the boot).",
+  "Bracket fungus uses the Oak slot region of the baked atlas.",
+  "Recent saw cut, crisp rings."
+ ],
+ "unresolved_integration_steps": [
+  "Swap Stump render mesh only; keep BoxCollider.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 75.2
+}

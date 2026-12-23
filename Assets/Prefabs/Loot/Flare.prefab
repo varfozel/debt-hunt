@@ -9,6 +9,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4777591486939792895}
+  - component: {fileID: 3707089352480068908}
+  - component: {fileID: 7255616455949228931}
   m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
@@ -32,6 +34,59 @@ Transform:
   - {fileID: 4618675127618769693}
   m_Father: {fileID: 7109223677509134474}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &3707089352480068908
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 541628060905475714}
+  m_Mesh: {fileID: 7649823384841987304, guid: 387c775faf214dd4092d182450bf5bb7, type: 3}
+--- !u!23 &7255616455949228931
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 541628060905475714}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 09a1c9ac5ca687d40b6e480e7ea403d3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &2366205148130501807
 GameObject:
   m_ObjectHideFlags: 0
@@ -43,7 +98,7 @@ GameObject:
   - component: {fileID: 7109223677509134474}
   - component: {fileID: 36167156791753588}
   - component: {fileID: 2084652009399968519}
-  - component: {fileID: 3212235217799586628}
+  - component: {fileID: 6156402368400386480}
   m_Layer: 0
   m_Name: Flare
   m_TagString: Untagged
@@ -117,7 +172,7 @@ MonoBehaviour:
   stunDuration: 4.5
   exposedDuration: 7
   flareNoiseRadius: 24
---- !u!114 &3212235217799586628
+--- !u!114 &6156402368400386480
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -202,10 +257,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: Model
       objectReference: {fileID: 0}
+    - target: {fileID: 3907682557424610773, guid: 164cf835c0b0cad4f98eb45d37ed13c7, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3974400149628006261, guid: 164cf835c0b0cad4f98eb45d37ed13c7, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 99f8c87ddc708574aa34a2cfbcb8cb5b, type: 2}
+    - target: {fileID: 8208229975827745842, guid: 164cf835c0b0cad4f98eb45d37ed13c7, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

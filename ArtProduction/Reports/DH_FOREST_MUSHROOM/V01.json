@@ -1,0 +1,262 @@
+{
+ "asset_id": "DH_FOREST_MUSHROOM",
+ "variant": "V01",
+ "variant_id": "DH_FOREST_MUSHROOM_V01",
+ "name": "ForestMushroom",
+ "source_paths": [
+  "ArtProduction/Source/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_forest_mushroom.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_V01.fbx",
+  "ArtProduction/Exports/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.36,
+  0.2133,
+  0.2822
+ ],
+ "bounds_min": [
+  -0.18,
+  0.0,
+  -0.1411
+ ],
+ "bounds_max": [
+  0.18,
+  0.2133,
+  0.1411
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "StemAtSoil": {
+   "position_unity": [
+    -0.0785,
+    0.0089,
+    0.0
+   ],
+   "kind": "stem base at soil"
+  },
+  "Grip": {
+   "position_unity": [
+    -0.0785,
+    0.0779,
+    0.0
+   ],
+   "kind": "grip metadata only"
+  }
+ },
+ "slot_order": [
+  "Mat_ForestMushroom_Stem",
+  "Mat_ForestMushroom_Cap"
+ ],
+ "finish_to_slot": {
+  "Stem": "Mat_ForestMushroom_Stem",
+  "Soil": "Mat_ForestMushroom_Stem",
+  "Cap": "Mat_ForestMushroom_Cap",
+  "Pores": "Mat_ForestMushroom_Cap"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1210,
+  "LOD1": 344,
+  "LOD2": 44
+ },
+ "triangle_caps": {
+  "LOD0": 1250,
+  "LOD1": 380,
+  "LOD2": 74
+ },
+ "collider_overlay": [
+  {
+   "type": "SphereCollider",
+   "center": [
+    0,
+    0.16,
+    0
+   ],
+   "radius": 0.24
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.36,
+  0.21331,
+  0.28223
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1210,
+    "cap": 1250,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 344,
+    "cap": 380,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 44,
+    "cap": 74,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.36,
+    0.21331,
+    0.28223
+   ],
+   "actual_xyz": [
+    0.36,
+    0.2133,
+    0.2822
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_V01.fbx",
+    "objects": 1,
+    "mesh_name": "ForestMushroom",
+    "tris": 1210,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_ForestMushroom_Stem.001",
+     "Mat_ForestMushroom_Cap.001"
+    ],
+    "dims_blender": [
+     0.36,
+     0.2822,
+     0.2133
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "ForestMushroom_LOD1.001",
+    "tris": 344,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_ForestMushroom_Stem.002",
+     "Mat_ForestMushroom_Cap.002"
+    ],
+    "dims_blender": [
+     0.36,
+     0.2822,
+     0.2133
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_FOREST_MUSHROOM/DH_FOREST_MUSHROOM_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "ForestMushroom_LOD2.001",
+    "tris": 44,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_ForestMushroom_Stem.003",
+     "Mat_ForestMushroom_Cap.003"
+    ],
+    "dims_blender": [
+     0.3173,
+     0.2822,
+     0.2129
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Mat_ForestMushroom_Stem",
+   "Mat_ForestMushroom_Cap"
+  ],
+  "slots_used_lod0": [
+   "Mat_ForestMushroom_Stem",
+   "Mat_ForestMushroom_Cap"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.00601,
+    1.00796,
+    0.98649
+   ],
+   "offset_model": [
+    -0.00302,
+    0.0,
+    0.00888
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Edible bolete silhouette (broad bun caps on stout stems) distinct from Cover6 caps.",
+  "Codex: check Unity import axes against the Visual child (OBJ source, child scale 0.8803).",
+  "Fresh pair plus button."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Visual mesh only; no pickup scripts or physics in the render asset.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 355.4
+}

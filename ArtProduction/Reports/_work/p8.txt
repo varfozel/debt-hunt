@@ -1,0 +1,56 @@
+@@@ assets/dh_werewolf.py
+<<<
+    return {'Fur': DM.fur('SRC_Fur'), 'FurLong': DM.fur('SRC_FurLong', tip='#121110', under='#2a2420'),
+===
+    return {'Fur': DM.fur('SRC_Fur', tip='#2a2522', under='#4a3a2e'), 'FurLong': DM.fur('SRC_FurLong', tip='#1a1816', under='#3a3028'),
+>>>
+<<<
+             ('spine1', j['spine1'], (0.17, 0.16)), ('spine2', j['spine2'], (0.24, 0.2)), ('chest', j['chest'], (0.3, 0.24)),
+===
+             ('spine1', j['spine1'], (0.17, 0.16)), ('spine2', j['spine2'], (0.27, 0.22)), ('chest', j['chest'], (0.34, 0.27)),
+>>>
+<<<
+        chains.append([('chest', j['chest'], (0.3, 0.24)), (f'clav.{s}', j[f'clav.{s}'], (0.15, 0.13)),
+                       (f'sh.{s}', j[f'shoulder.{s}'], (0.13, 0.12)),
+===
+        chains.append([('chest', j['chest'], (0.34, 0.27)), (f'clav.{s}', j[f'clav.{s}'], (0.17, 0.15)),
+                       (f'scap.{s}', (0.24 * (1 if s == 'R' else -1), 0.02, 1.95), (0.14, 0.12)),
+                       (f'sh.{s}', j[f'shoulder.{s}'], (0.14, 0.13)),
+>>>
+<<<
+    C.head_mesh('Head', Vector((0, 0.36, 2.07)), size=(0.13, 0.16, 0.14), finish='Fur', segs=hs, muzzle=0.17, brow=0.03, nose=0.0, jaw=0.7)
+===
+    C.head_mesh('Head', Vector((0, 0.36, 2.07)), size=(0.15, 0.17, 0.15), finish='Fur', segs=hs, muzzle=0.17, brow=0.035, nose=0.0, jaw=0.7)
+>>>
+<<<
+        nt = 60 if lod == 0 else 22
+===
+        nt = 260 if lod == 0 else 60
+>>>
+<<<
+            L = r.uniform(0.07, 0.14)
+            G.lathe(f'Tuft_{k}', [(0.025, 0.0), (0.012, L * 0.6), (0.0, L)], 4,
+===
+            L = r.uniform(0.09, 0.2)
+            G.lathe(f'Tuft_{k}', [(0.03, 0.0), (0.014, L * 0.6), (0.0, L)], 4 if lod == 0 else 3,
+>>>
+<<<
+            if u < 0.45:      # neck ruff + shoulders
+                a = r.uniform(-1.9, 1.9)
+                c = Vector((0.24 * math.sin(a), 0.2 + 0.12 * math.cos(a) * 0.3 - 0.08, 1.86 + r.uniform(-0.08, 0.08)))
+                d = Vector((math.sin(a) * 0.6, -0.5, 0.6)).normalized()
+===
+            if u < 0.45:      # neck ruff + shoulders / scapulae
+                a = r.uniform(-2.2, 2.2)
+                c = Vector((0.3 * math.sin(a), 0.12 + 0.12 * math.cos(a) * 0.3 - 0.08, 1.88 + r.uniform(-0.12, 0.12)))
+                d = Vector((math.sin(a) * 0.6, -0.5, 0.6)).normalized()
+>>>
+<<<
+            else:             # forearms
+===
+            elif u < 0.85:    # flanks / thighs
+                s = 1 if k % 2 else -1
+                c = Vector((s * r.uniform(0.12, 0.22), r.uniform(-0.15, 0.05), r.uniform(0.85, 1.5)))
+                d = Vector((s * 0.7, -0.4, -0.5)).normalized()
+            else:             # forearms
+>>>
