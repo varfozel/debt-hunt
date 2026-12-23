@@ -1,4 +1,18 @@
-# Debt Hunt — Pass 10.1 production integration
+# Debt Hunt — Campaign menu and compatibility
+
+The Pass 9.5 follow-up runs on the Pass 10.1 world. Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. No scene regeneration is needed. Both peers need the updated scripts.
+
+- **Соло** and **Створити сервер** share the owner's local save list, sorted by modification time. Select a world code to see the day, balance and debt. Use **Оновити** after an external save change. An unused code starts a new campaign. Invalid slots stay on disk with launch disabled. **Приєднатися** uses the host address and UDP port independently of local saves. F10 returns to the menu.
+- World generator v2 and save format 1 remain unchanged. Saved and received recipes must fit the scene grid and supported generation ranges. LAN protocol 1 additionally compares spawnable names and GUIDs, ordered POI markers and collider metadata before client generation. The existing terrain and placement digest still gates Ready and AddPlayer. This detects content mismatches, not every code or mesh change. It does not authenticate players. Older builds cannot join this protocol.
+- **Debt Hunt → Scene Builders → World Settings** shows grid and seam counts, checks settings before generation and uses the edited recipe for **Build POIs**. Partial rebuilds require a matching open world. The menu command outside the window still reads the saved layout. **Validate World Seeds** skips duplicate seed values.
+- **F8** starts or ends a local traversal capture during play. Frame rate and p50/p95 frame times cover the latest 600 frames. Draw and SetPass show the latest available counters. A dash means unavailable. Memory is Unity allocated memory. Sector visits and crossings accumulate until capture stops. POI visits use proximity to authored centres sampled about once a second. Ending capture writes the summary to the Unity log. These counts do not establish room accessibility.
+- Unity 6000.0.34f1 Roslyn compiled both assemblies using the project's response files without compiler diagnostics. The Editor was already open. Play Mode, live LAN admission, Mirror weaving, manual traversal and target hardware performance remain unverified for this change.
+
+### Next checks
+
+Use an unused seed, verify the slot preview after F10, then join a matching host and compare the seed and inventory after a reconnect. Verify a mismatched peer gets a clear rejection. With F8 active, walk from the cabin through a tile boundary into a building, open and close its doors and return beyond the streaming radius. Compare separate forest, settlement and night captures. Use the Unity Profiler for GPU timings and memory peaks on the target hardware.
+
+## Pass 10.1 production integration
 
 The campaign scene is `Assets/Scenes/DebtHuntWorld.unity`. See [asset integration and validation](Pass101Integration.md), the [variant inventory](ProductionAssets.md) and the [source hash ledger](ProductionImport.json). ArtProduction remains the source delivery. Use **Debt Hunt → Art Tools** for incremental imports and **Debt Hunt → Scene Builders → Build Full World** for the campaign. Play in the Editor and choose solo or LAN. The visual prototype and FullSceneGenerator remain separate.
 
@@ -98,8 +112,8 @@ Latest work on `feature/stylized-realism` follows 1cbb6d3. See [Pass 9.4 integra
 - For one two-door house per seed the open route measured about 3.6 m, the alternative 22.4–22.6 m and the fully closed room had no complete path. Reopening the rear restored the detour. A chase initiated within melee range behind the shut front door left both hearts intact at 0.6 s and resulted in a hit and retreat after the detour. The harness used the existing Windows shell with script-only compilation, automated positioning and state triggers.
 - Host + Client on localhost, seed 1217, reached 13/13 interior route checks vs 6/13 direct. During pursuit of a moving remote player both doors shut at 4.47 m range. The wolf stayed outside with no damage, then circled through the reopened rear entrance. Both processes reported one heart remaining and RetreatAfterHit. The client agent stayed disabled. Final Unity validation on 8651 found 11 stable locations and 13 clear doorways. Windows Mono script compilation returned 36 assemblies and exit code 0. No fresh EXE build, manual input test, separate machines or 3–4 player run.
 
-### Next passes
-- **9.5** Finish builder and campaign UI, version compatibility checks, profiling and traversal regression checks.
+### Pass 9.5 follow-up
+- The builder, campaign menu, compatibility gates and opt-in profiling are covered at the top of this file. Runtime checks remain open.
 
 ### Original 9.4 changed files (4e0d6ef)
 

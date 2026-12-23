@@ -1,6 +1,8 @@
 # Debt Hunt
 
-**Процедурна кампанія Pass 10.1** — відкрийте `Assets/Scenes/DebtHuntWorld.unity`, натисніть **Play** і виберіть **Соло** або мережевий режим. Для повторної генерації використовуйте **Debt Hunt → Scene Builders → Build Full World**. [Інтеграція моделей і перевірки](Docs/Development/Pass101Integration.md) · [Реєстр варіантів](Docs/Development/ProductionAssets.md).
+**Процедурна кампанія** — відкрийте `Assets/Scenes/DebtHuntWorld.unity` і натисніть **Play**. На вкладці **Соло** або **Створити сервер** виберіть збереження чи введіть новий код світу. Для **Приєднатися** потрібні адреса хоста, порт UDP (типово 7777) й однакова збірка гри. **F8** вмикає та завершує вимірювання продуктивності під час руху, **F10** повертає до меню.
+
+Для повторної генерації використовуйте **Debt Hunt → Scene Builders → Build Full World**. [Стан кампанії та перевірки](Docs/Development/CurrentState.md) · [Інтеграція моделей](Docs/Development/Pass101Integration.md) · [Реєстр варіантів](Docs/Development/ProductionAssets.md).
 
 **Debt Hunt** — кооперативний survival-горор від першої особи для **1–4 гравців**, розроблений на **Unity 6 (URP)** із мережевою архітектурою на **Mirror Networking**.
 

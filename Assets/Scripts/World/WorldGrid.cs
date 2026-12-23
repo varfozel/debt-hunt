@@ -58,9 +58,7 @@ namespace DebtHunt.World
             if(!Application.IsPlaying(gameObject) || Campaign!=null)
                 throw new System.InvalidOperationException("Start a campaign once per world scene");
             var settings=campaign.recipe;
-            if(settings.size!=size || settings.chunk!=chunkSize || !settings.roads ||
-                settings.resolution!=resolution || settings.version!=WorldRecipe.Version)
-                throw new System.InvalidOperationException("Campaign requires a compatible world grid");
+            if(settings.Problem(this) is string issue) throw new System.InvalidOperationException(issue);
             var stream=GetComponent<WorldStreamingController>();
             if(JsonUtility.ToJson(recipe)!=JsonUtility.ToJson(settings))
             {

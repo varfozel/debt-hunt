@@ -15,6 +15,25 @@ namespace DebtHunt.World
         public bool roads=true;
         public float biomes=1,trees=1,vegetation=1,streaming=350,lod=1;
 
+        // Shared by the editor, the save browser and LAN admission. Reject NaN as well as infinities.
+        public string Problem(WorldGrid target=null)
+        {
+            static bool Range(float n,float min,float max) => n>=min && n<=max;
+            if(version!=Version) return $"Версія генератора {version}. Потрібна версія {Version}.";
+            if(!roads) return "Для кампанії потрібні дороги.";
+            if(size<500 || size>2000 || chunk<100 || chunk>500 || size%chunk!=0 || size/chunk>8)
+                return "Світ 500–2000 м, сектор 100–500 м. Потрібно до 8 цілих секторів на сторону.";
+            if(resolution!=129 && resolution!=257 && resolution!=513)
+                return "Роздільність рельєфу має бути 129, 257 або 513.";
+            if(!Range(relief,.6f,1.15f) || !Range(biomes,.5f,1.5f) || !Range(trees,0,1.5f) ||
+                !Range(vegetation,0,2) || !Range(streaming,150,600) || !Range(lod,.5f,1.5f))
+                return "Параметри рельєфу, рослинності або видимості поза межами генератора.";
+            if(target && (size!=target.size || chunk!=target.chunkSize || resolution!=target.resolution))
+                return $"Потрібна карта {size} м, сектор {chunk} м, роздільність {resolution}. "+
+                    $"Відкрито {target.size} / {target.chunkSize} / {target.resolution}.";
+            return null;
+        }
+
         public bool Matches(WorldGrid g) => g.recipe!=null && g.recipe.version==version && g.recipe.biomes==biomes && g.size==size && g.chunkSize==chunk && g.seed==seed &&
             g.resolution==resolution && g.roads==roads && Approximately(g.relief,relief);
         public void Apply(WorldGrid g)
@@ -96,11 +115,21 @@ namespace DebtHunt.World
         }
 
         public string Save() => JsonUtility.ToJson(this);
+        public static string PathFor(int seed) => System.IO.Path.Combine(Application.persistentDataPath,
+            $"world-v{WorldRecipe.Version}-{seed}.json");
+
+        public static WorldCampaign ReadSlot(int seed,WorldGrid grid)
+        {
+            var data=Load(System.IO.File.ReadAllText(PathFor(seed)));
+            if(data.recipe.seed!=seed) throw new InvalidOperationException("Код світу не збігається з назвою збереження.");
+            if(data.recipe.Problem(grid) is string error) throw new InvalidOperationException(error);
+            return data;
+        }
         public static WorldCampaign Load(string json)
         {
             var state=JsonUtility.FromJson<WorldCampaign>(json);
             if(state?.recipe?.version!=WorldRecipe.Version || state.collected==null || state.format<0 || state.format>1)
-                throw new InvalidOperationException("Incompatible campaign");
+                throw new InvalidOperationException("Несумісний формат збереження або версія генератора.");
             // Early v2 snapshots contained only the recipe and consumed sockets.
             state.format=1;
             state.open??=new();

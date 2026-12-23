@@ -17,8 +17,11 @@ namespace DebtHunt.Art
         const string Library="Assets/Art/WorldLocations/";
 
         [MenuItem("Debt Hunt/Scene Builders/Build POIs")]
-        public static void RebuildLocations()
+        public static void RebuildLocations() => BuildLocations(Read());
+
+        static void BuildLocations(WorldRecipe recipe)
         {
+            if(recipe.Problem() is string issue) throw new InvalidOperationException(issue);
             if(EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage()!=null)
                 throw new InvalidOperationException("Use Edit Mode outside Prefab Mode");
             if(!AssetDatabase.IsValidFolder(Library.TrimEnd('/'))) AssetDatabase.CreateFolder("Assets/Art","WorldLocations");
@@ -26,7 +29,7 @@ namespace DebtHunt.Art
                 if (!Production.HasProp(Path.GetFileNameWithoutExtension(path))) ScultaProps.Bake(path);
             foreach(Kind kind in Enum.GetValues(typeof(Kind)))
                 for(int variant=0;variant<Variants(kind);variant++) new Assembly(kind,variant).Save();
-            Build();
+            Generate(recipe,null);
         }
 
         static int Variants(Kind kind) => (int)kind>=1 && (int)kind<=5 ? 2 : 1;

@@ -29,12 +29,20 @@ namespace DebtHunt.Art
             return saved;
         }
 
-        void OnEnable() => settings=Read();
+        Vector2 scroll;
+        void OnEnable()
+        {
+            minSize=new Vector2(375,350);
+            settings=Read();
+        }
 
         void OnGUI()
         {
             var s=settings;
-            EditorGUILayout.LabelField("Debt Hunt   /   Landscape",EditorStyles.boldLabel);
+            using var view=new EditorGUILayout.ScrollViewScope(scroll);
+            scroll=view.scrollPosition;
+            EditorGUILayout.LabelField($"Debt Hunt   /   Campaign v{s.version}   ·   LAN v{WorldNetworkManager.Protocol}",EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("DebtHuntWorld.unity",EditorStyles.miniLabel);
             s.seed=EditorGUILayout.IntField("World Seed",s.seed);
             if(GUILayout.Button("Randomize Seed")) s.seed=WorldRecipe.RandomSeed();
             if(GUILayout.Button("Reload Saved Settings")) { settings=Read(); return; }
@@ -49,18 +57,39 @@ namespace DebtHunt.Art
             s.vegetation=EditorGUILayout.Slider("Vegetation Density",s.vegetation,0,2);
             s.streaming=EditorGUILayout.Slider("Streaming Distance (m)",s.streaming,150,600);
             s.lod=EditorGUILayout.Slider("LOD Distance Scale",s.lod,.5f,1.5f);
-            if(GUILayout.Button("Build POIs")) RebuildLocations();
-            if(GUILayout.Button("Build Vegetation")) Generate(s,null,true);
-            EditorGUILayout.HelpBox("Roads reshape the terrain. Both operations refresh heights and layer weights. Building a single tile requires the saved layout.",MessageType.Info);
-            if(GUILayout.Button("Build Terrain")) Generate(s,null);
-            if(GUILayout.Button("Build Roads")) { s.roads=true; Generate(s,null); }
+            EditorGUILayout.Space();
+            string issue=s.Problem();
+            bool editing=!EditorApplication.isPlayingOrWillChangePlaymode && PrefabStageUtility.GetCurrentPrefabStage()==null;
+            var scene=SceneManager.GetActiveScene();
+            var active=scene.path==Target ? scene.GetRootGameObjects().Select(o=>o.GetComponent<WorldGrid>()).FirstOrDefault(g=>g) : null;
             var tile=Selection.activeGameObject ? Selection.activeGameObject.GetComponent<WorldChunk>() : null;
-            using(new EditorGUI.DisabledScope(!tile || tile.gameObject.scene.path!=Target))
-                if(GUILayout.Button("Rebuild Selected Chunk")) Generate(s,tile);
-            using(new EditorGUI.DisabledScope(!s.roads))
-                if(GUILayout.Button("Build Full World")) Generate(s,null);
-            if(!s.roads) EditorGUILayout.HelpBox("Playable campaigns require roads.",MessageType.Warning);
-            if(GUILayout.Button("Validate Open World")) ValidateOpenWorld();
+            bool same=active && s.Matches(active);
+            if(issue!=null) EditorGUILayout.HelpBox(issue,MessageType.Warning);
+            else
+            {
+                int side=s.size/s.chunk;
+                EditorGUILayout.LabelField($"{side} × {side} sectors   ·   {side*side} tiles   ·   {side*(side-1)*2} seams",EditorStyles.boldLabel);
+                if(active && s.Problem(active)!=null)
+                    EditorGUILayout.HelpBox("Changing grid dimensions requires matching builds for existing saves and LAN peers.",MessageType.Warning);
+            }
+            if(!editing) EditorGUILayout.HelpBox("Leave Play Mode and Prefab Mode before rebuilding.",MessageType.Info);
+            using(new EditorGUI.DisabledScope(!editing || issue!=null))
+            {
+                if(GUILayout.Button("Build Full World",GUILayout.Height(32))) Generate(s,null);
+                EditorGUILayout.HelpBox("Build Full World saves these settings, terrain, roads, vegetation, POIs and FPS rig. Build POIs also rebuilds all 16 location templates.",MessageType.Info);
+                if(GUILayout.Button("Build Terrain")) Generate(s,null);
+                if(GUILayout.Button("Build POIs")) BuildLocations(s);
+                using(new EditorGUI.DisabledScope(!same))
+                    if(GUILayout.Button("Build Vegetation")) Generate(s,null,true);
+                using(new EditorGUI.DisabledScope(!same || !tile || !active.chunks.Contains(tile) || active.recipe.trees!=s.trees))
+                    if(GUILayout.Button("Rebuild Selected Chunk")) Generate(s,tile);
+            }
+            using(new EditorGUI.DisabledScope(!editing))
+                if(GUILayout.Button("Build Roads")) { s.roads=true; Generate(s,null); }
+            using(new EditorGUI.DisabledScope(!editing || !active))
+                if(GUILayout.Button("Validate Open World")) ValidateOpenWorld();
+            using(new EditorGUI.DisabledScope(!editing))
+                if(GUILayout.Button("Validate World Seeds (saved settings)")) ValidateSeeds();
         }
 
         [MenuItem("Debt Hunt/Scene Builders/Build Full World")]
@@ -76,12 +105,7 @@ namespace DebtHunt.Art
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage()!=null)
                 throw new InvalidOperationException("Leave Play Mode and Prefab Mode before building.");
-            if(!s.roads)
-                throw new InvalidOperationException("Enable roads in World Settings before generating a playable campaign.");
-            if(s.size<500 || s.size>2000 || s.chunk<100 || s.chunk>500 || s.size%s.chunk!=0 ||
-                s.size/s.chunk>8 || !new[]{129,257,513}.Contains(s.resolution) ||
-                s.relief<.6f || s.relief>1.15f)
-                throw new InvalidOperationException("Use 500–2000 m, evenly divided into up to 8 tiles per side of 100–500 m.");
+            if(s.Problem() is string problem) throw new InvalidOperationException(problem);
             if(!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var scene=SceneManager.GetActiveScene();
             bool fresh=!File.Exists(Target);
@@ -190,7 +214,7 @@ namespace DebtHunt.Art
                 var template=Read();
                 template.roads=true;
                 string previous=null;
-                foreach(int seed in new[]{template.seed,0,1,-1,int.MinValue,42,1217,987654})
+                foreach(int seed in new[]{template.seed,0,1,-1,int.MinValue,42,1217,987654}.Distinct())
                 {
                     var campaign=WorldCampaign.Create(template,seed);
                     var id=WorldCampaign.SpawnId(WorldGrid.Site.Storage,"shelf-01");
