@@ -1,0 +1,228 @@
+{
+ "asset_id": "DH_OUTCROP",
+ "variant": "V02",
+ "variant_id": "DH_OUTCROP_V02",
+ "name": "Outcrop",
+ "source_paths": [
+  "ArtProduction/Source/DH_OUTCROP/DH_OUTCROP_V02.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_outcrop.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_OUTCROP/DH_OUTCROP_V02.fbx",
+  "ArtProduction/Exports/DH_OUTCROP/DH_OUTCROP_V02_LOD1.fbx",
+  "ArtProduction/Exports/DH_OUTCROP/DH_OUTCROP_V02_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  3.8161,
+  1.3445,
+  2.1574
+ ],
+ "bounds_min": [
+  -1.8847,
+  -0.2739,
+  -1.1175
+ ],
+ "bounds_max": [
+  1.9314,
+  1.0706,
+  1.0399
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {},
+ "slot_order": [
+  "Granite",
+  "Moss"
+ ],
+ "finish_to_slot": {
+  "Granite": "Granite",
+  "Moss": "Moss"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_OUTCROP_V02/DH_OUTCROP_V02_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_OUTCROP_V02/DH_OUTCROP_V02_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_OUTCROP_V02/DH_OUTCROP_V02_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_OUTCROP_V02/DH_OUTCROP_V02_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_OUTCROP_V02/DH_OUTCROP_V02_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_OUTCROP_V02/DH_OUTCROP_V02_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1400,
+  "LOD1": 320,
+  "LOD2": 40
+ },
+ "triangle_caps": {
+  "LOD0": 1700,
+  "LOD1": 590,
+  "LOD2": 112
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  3.6,
+  1.9,
+  2.45
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_OUTCROP/DH_OUTCROP_V02_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1400,
+    "cap": 1700,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 320,
+    "cap": 590,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 40,
+    "cap": 112,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    3.6,
+    1.9,
+    2.45
+   ],
+   "actual_xyz": [
+    3.8161,
+    1.3445,
+    2.1574
+   ],
+   "mode": "match",
+   "pass": false
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0233,
+    -0.0388
+   ],
+   "min_y": -0.2739,
+   "pass": false
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_OUTCROP/DH_OUTCROP_V02.fbx",
+    "objects": 1,
+    "mesh_name": "Outcrop",
+    "tris": 1400,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Granite.001",
+     "Moss.001"
+    ],
+    "dims_blender": [
+     3.8161,
+     2.1574,
+     1.3445
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_OUTCROP/DH_OUTCROP_V02_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Outcrop_LOD1.001",
+    "tris": 320,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Granite.002",
+     "Moss.002"
+    ],
+    "dims_blender": [
+     3.7574,
+     2.1266,
+     1.2866
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_OUTCROP/DH_OUTCROP_V02_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Outcrop_LOD2.001",
+    "tris": 40,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Granite.003",
+     "Moss.003"
+    ],
+    "dims_blender": [
+     3.0497,
+     1.8875,
+     1.2004
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Granite",
+   "Moss"
+  ],
+  "slots_used_lod0": [
+   "Granite",
+   "Moss"
+  ],
+  "envelope_fit": {
+   "skipped": true,
+   "scale_needed": [
+    0.9434,
+    1.1356,
+    1.4132
+   ]
+  }
+ },
+ "review_status": "NEEDS_REVIEW (validation issues)",
+ "notes": [
+  "Strata tilt ~14 deg along X; moss only on upward faces (separate moss cushions in the Moss slot).",
+  "Split spine with a fallen slab."
+ ],
+ "unresolved_integration_steps": [
+  "New placement by the integrator (Danger perimeter) with a rock proxy review; no collider supplied.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 90.9
+}

@@ -1,0 +1,283 @@
+{
+ "asset_id": "DH_KIT_CONCRETE",
+ "variant": "V01",
+ "variant_id": "DH_KIT_CONCRETE_V01",
+ "name": "KitConcrete",
+ "source_paths": [
+  "ArtProduction/Source/DH_KIT_CONCRETE/DH_KIT_CONCRETE_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_kit_concrete.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_KIT_CONCRETE/DH_KIT_CONCRETE_V01.fbx",
+  "ArtProduction/Exports/DH_KIT_CONCRETE/DH_KIT_CONCRETE_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_KIT_CONCRETE/DH_KIT_CONCRETE_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  3.0,
+  2.992,
+  0.2705
+ ],
+ "bounds_min": [
+  -1.5,
+  0.0,
+  -0.1355
+ ],
+ "bounds_max": [
+  1.5,
+  2.992,
+  0.135
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "TieHole_0": {
+   "position_unity": [
+    -1.25,
+    0.5,
+    -0.135
+   ],
+   "kind": "flush tie plug"
+  },
+  "TieHole_1": {
+   "position_unity": [
+    1.25,
+    0.5,
+    -0.135
+   ],
+   "kind": "flush tie plug"
+  },
+  "TieHole_2": {
+   "position_unity": [
+    -1.25,
+    1.5,
+    -0.135
+   ],
+   "kind": "flush tie plug"
+  },
+  "TieHole_3": {
+   "position_unity": [
+    1.25,
+    1.5,
+    -0.135
+   ],
+   "kind": "flush tie plug"
+  },
+  "TieHole_4": {
+   "position_unity": [
+    -1.25,
+    2.5,
+    -0.135
+   ],
+   "kind": "flush tie plug"
+  },
+  "TieHole_5": {
+   "position_unity": [
+    1.25,
+    2.5,
+    -0.135
+   ],
+   "kind": "flush tie plug"
+  }
+ },
+ "slot_order": [
+  "Granite",
+  "Iron"
+ ],
+ "finish_to_slot": {
+  "Granite": "Granite",
+  "Iron": "Iron"
+ },
+ "uv_channels": {
+  "UV0": "shared kit sheets: timber trim (U along grain in object metres, 3 m period, phase-matched at module seams; bands long/damp/end/iron/moss) or metre box projection on tiling sheets",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "Granite_BaseColor": "ArtProduction/Textures/KIT_Shared/Granite_BaseColor.png",
+  "Granite_Normal": "ArtProduction/Textures/KIT_Shared/Granite_Normal.png",
+  "Granite_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Granite_MetallicSmoothness.png",
+  "Granite_Occlusion": "ArtProduction/Textures/KIT_Shared/Granite_Occlusion.png",
+  "Iron_BaseColor": "ArtProduction/Textures/KIT_Shared/Iron_BaseColor.png",
+  "Iron_Normal": "ArtProduction/Textures/KIT_Shared/Iron_Normal.png",
+  "Iron_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Iron_MetallicSmoothness.png",
+  "Iron_Occlusion": "ArtProduction/Textures/KIT_Shared/Iron_Occlusion.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": 683,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 344,
+  "LOD1": 130,
+  "LOD2": 10
+ },
+ "triangle_caps": {
+  "LOD0": 520,
+  "LOD1": 170,
+  "LOD2": 24
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    3.0,
+    2.992,
+    0.27
+   ],
+   "center": [
+    0,
+    1.496,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/KitConcrete.glb",
+ "original_dims_unity": [
+  3.0,
+  2.992,
+  0.27
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_KIT_CONCRETE/DH_KIT_CONCRETE_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 344,
+    "cap": 520,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 130,
+    "cap": 170,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 10,
+    "cap": 24,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    3.0,
+    2.992,
+    0.27
+   ],
+   "actual_xyz": [
+    3.0,
+    2.992,
+    0.2705
+   ],
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    -0.0002
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_KIT_CONCRETE/DH_KIT_CONCRETE_V01.fbx",
+    "objects": 1,
+    "mesh_name": "KitConcrete",
+    "tris": 344,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Granite.001",
+     "Iron.001"
+    ],
+    "dims_blender": [
+     3.0,
+     0.2705,
+     2.992
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_CONCRETE/DH_KIT_CONCRETE_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "KitConcrete_LOD1.001",
+    "tris": 130,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Granite.002",
+     "Iron.002"
+    ],
+    "dims_blender": [
+     3.0,
+     0.2705,
+     2.992
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_CONCRETE/DH_KIT_CONCRETE_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "KitConcrete_LOD2.001",
+    "tris": 10,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Granite.003",
+     "Iron.003"
+    ],
+    "dims_blender": [
+     3.0,
+     0.27,
+     2.992
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Granite",
+   "Iron"
+  ],
+  "slots_used_lod0": [
+   "Granite",
+   "Iron"
+  ]
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Granite sheet is a 2D tiling stone/concrete set (3 m period, metre box projection) so stacked panels and neighbours stay in phase."
+ ],
+ "unresolved_integration_steps": [
+  "Swap KitConcrete render mesh only; keep BoxCollider.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 48.6
+}

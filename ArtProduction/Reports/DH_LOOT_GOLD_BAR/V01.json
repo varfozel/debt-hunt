@@ -1,0 +1,258 @@
+{
+ "asset_id": "DH_LOOT_GOLD_BAR",
+ "variant": "V01",
+ "variant_id": "DH_LOOT_GOLD_BAR_V01",
+ "name": "Loot_GoldBar",
+ "source_paths": [
+  "ArtProduction/Source/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_loot_gold_bar.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_V01.fbx",
+  "ArtProduction/Exports/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.2629,
+  0.0961,
+  0.1402
+ ],
+ "bounds_min": [
+  -0.1315,
+  -0.048,
+  -0.0701
+ ],
+ "bounds_max": [
+  0.1315,
+  0.048,
+  0.0701
+ ],
+ "pivot": "Original primitive centre (origin at bounds centre)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Waist": {
+   "position_unity": [
+    -0.0035,
+    0.0,
+    0.0001
+   ],
+   "kind": "grasp at waist (metadata)"
+  }
+ },
+ "slot_order": [
+  "Mat_Loot_GoldBar",
+  "Mat_Loot_GoldBar_2"
+ ],
+ "finish_to_slot": {
+  "Gold": "Mat_Loot_GoldBar",
+  "Punch": "Mat_Loot_GoldBar",
+  "Paper": "Mat_Loot_GoldBar_2",
+  "String": "Mat_Loot_GoldBar_2"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 278,
+  "LOD1": 60,
+  "LOD2": 12
+ },
+ "triangle_caps": {
+  "LOD0": 750,
+  "LOD1": 210,
+  "LOD2": 44
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.38,
+    0.22,
+    0.28
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.38,
+  0.22,
+  0.28
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 278,
+    "cap": 750,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 60,
+    "cap": 210,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 12,
+    "cap": 44,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.38,
+    0.22,
+    0.28
+   ],
+   "actual_xyz": [
+    0.2629,
+    0.0961,
+    0.1402
+   ],
+   "mode": "within envelope",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_V01.fbx",
+    "objects": 1,
+    "mesh_name": "Loot_GoldBar",
+    "tris": 278,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_Loot_GoldBar.001",
+     "Mat_Loot_GoldBar_2.001"
+    ],
+    "dims_blender": [
+     0.2629,
+     0.1402,
+     0.0961
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Loot_GoldBar_LOD1.001",
+    "tris": 60,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_Loot_GoldBar.002",
+     "Mat_Loot_GoldBar_2.002"
+    ],
+    "dims_blender": [
+     0.2637,
+     0.1263,
+     0.0898
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_LOOT_GOLD_BAR/DH_LOOT_GOLD_BAR_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Loot_GoldBar_LOD2.001",
+    "tris": 12,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_Loot_GoldBar.003",
+     "Mat_Loot_GoldBar_2.003"
+    ],
+    "dims_blender": [
+     0.26,
+     0.12,
+     0.075
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Mat_Loot_GoldBar",
+   "Mat_Loot_GoldBar_2"
+  ],
+  "slots_used_lod0": [
+   "Mat_Loot_GoldBar",
+   "Mat_Loot_GoldBar_2"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "offset_model": [
+    -0.00353,
+    8e-05,
+    0.0
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Two slots of the existing Mat_Loot_GoldBar binding kept (second holds the paper wrap).",
+  "Ingot sized well inside the collider maximum (0.26 x 0.075 x 0.12) so it reads as bullion, not a brick."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Visual child mesh only (MeshFilter/MeshRenderer); keep collider, identity, scripts and BorealCoop GUID.",
+  "Codex: check import axes against the current Visual child and reproduce its seat; test both bounds-scaled copies (PrototypeHands .12 / remote .17) and the ground pose.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 152.2
+}

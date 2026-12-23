@@ -168,6 +168,23 @@ public class GameManager : NetworkBehaviour
             OnEconomyChanged?.Invoke(currentMoney, targetDebt);
     }
 
+    internal void RestoreCampaign(DebtHunt.World.WorldCampaign save)
+    {
+        if (IsNetworkActive && !isServer) return;
+        currentMoney = Mathf.Max(0,save.balance);
+        targetDebt = save.debt>0 ? save.debt : CalculateDebtForPlayerCount(1);
+        localIsDebtPaid = save.paid;
+        localRunState = save.state;
+        if (isServer)
+        {
+            syncedCurrentMoney=currentMoney;
+            syncedTargetDebt=targetDebt;
+            syncedIsDebtPaid=localIsDebtPaid;
+            syncedRunState=(int)localRunState;
+        }
+        OnEconomyChanged?.Invoke(CurrentMoney,TargetDebt);
+    }
+
     private void ApplyBalanceConfig()
     {
         if (balanceConfig != null)
@@ -230,6 +247,7 @@ public class GameManager : NetworkBehaviour
     [Command(requiresAuthority = false)]
     public void CmdAddMoney(int amount)
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ApplyAddMoneyAuthoritative(amount);
     }
 
@@ -269,6 +287,7 @@ public class GameManager : NetworkBehaviour
     [Command(requiresAuthority = false)]
     public void CmdSpendMoney(int amount)
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ApplySpendMoneyAuthoritative(amount);
     }
 
@@ -308,6 +327,7 @@ public class GameManager : NetworkBehaviour
     [Command(requiresAuthority = false)]
     public void CmdPayFullDebt()
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ApplyPayFullDebtAuthoritative();
     }
 
@@ -391,6 +411,7 @@ public class GameManager : NetworkBehaviour
     [Command(requiresAuthority = false)]
     public void CmdPayRevive()
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ApplyPayReviveAuthoritative();
     }
 
@@ -443,6 +464,7 @@ public class GameManager : NetworkBehaviour
     [Command(requiresAuthority = false)]
     public void CmdChooseEvacuate()
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ChooseEvacuate();
     }
 
@@ -480,6 +502,7 @@ public class GameManager : NetworkBehaviour
     [Command(requiresAuthority = false)]
     public void CmdChooseStayForHunt()
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ChooseStayForHunt();
     }
 

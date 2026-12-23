@@ -1,0 +1,170 @@
+@@@ assets/dh_kit_awning.py
+<<<
+    o = G.prism(name, prof, 'y', -1.5, 1.5, 'Oxide', 'y', caps=(True, True))
+===
+    o = G.prism(name, prof, 'y', -1.5, 1.5, 'Oxide', 'y', caps=(lod > 0, lod > 0))
+>>>
+<<<
+                G.cyl(f'Screw_{k}', 0.012, 0.012, 6,
+===
+                G.cyl(f'Screw_{k}', 0.012, 0.012, 4,
+>>>
+@@@ assets/dh_kit_fence.py
+<<<
+    for off in (a, b):
+===
+    for off in (b,):
+>>>
+@@@ assets/dh_kit_cable.py
+<<<
+    segs = (8, 5, 4)[lod]
+===
+    segs = (6, 5, 4)[lod]
+>>>
+<<<
+        n = 13 if lod == 0 else 5
+===
+        n = 9 if lod == 0 else 5
+>>>
+<<<
+                G.cyl(f'Ferrule_{s}{i}', 0.0245, 0.05, 8,
+===
+                G.cyl(f'Ferrule_{s}{i}', 0.0245, 0.05, 6,
+>>>
+<<<
+            for s in (-1, 1):
+                G.cyl(f'ClipPin_{k}{s}'
+===
+            for s in ():
+                G.cyl(f'ClipPin_{k}{s}'
+>>>
+@@@ assets/dh_kit_switchboard.py
+<<<
+    s = (24, 12, 6)[lod]
+===
+    s = (18, 12, 6)[lod]
+>>>
+@@@ assets/dh_kit_freight.py
+<<<
+    pitch = 0.278 if lod == 0 else 0.556
+===
+    pitch = 0.34 if lod == 0 else 0.68
+>>>
+@@@ assets/dh_pallet.py
+<<<
+        G.box(f'Slat_{k}', (ln, w, 0.032), (xo + r.uniform(-0.004, 0.004) * (ln == 1.194 and 0), y, 0.12), 'Oak', 'x',
+              bevel=0.004 if lod == 0 else 0, sel='x')
+===
+        G.box(f'Slat_{k}', (ln, w, 0.032), (xo, y, 0.12), 'Oak', 'x', drop=((0, 0, -1),) if lod else ())
+>>>
+<<<
+                    for dy in (-0.028, 0.028):
+===
+                    for dy in ((-0.028,) if (k + j) % 2 else (0.028,)):
+>>>
+@@@ assets/dh_fire_ring.py
+<<<
+        for k in range(9):
+===
+        for k in range(6):
+>>>
+@@@ assets/dh_spindle_chair.py
+<<<
+    sg = (8, 6, 4)[lod]
+===
+    sg = (7, 5, 4)[lod]
+>>>
+<<<
+SPINDLE = [(0.0, 0.009), (0.15, 0.011), (0.5, 0.008), (0.85, 0.011), (1.0, 0.009)]
+===
+SPINDLE = [(0.0, 0.009), (0.15, 0.011), (0.5, 0.008), (0.85, 0.011), (1.0, 0.009)]
+SP1 = [(0.0, 0.009), (0.5, 0.008), (1.0, 0.009)]
+>>>
+<<<
+            turned(f'Spindle_{k}', (x, 0.18, 0.467), (x, 0.196, 0.818), SPINDLE, (6, 4)[lod], 'Heartwood')
+===
+            turned(f'Spindle_{k}', (x, 0.18, 0.467), (x, 0.196, 0.818), SPINDLE if lod == 0 else SP1, (6, 4)[lod], 'Heartwood')
+>>>
+<<<
+            turned(f'SideStretch_{s}', (s * 0.19, -0.17, 0.2), (s * 0.185, 0.17, 0.2), SPINDLE, (6, 4)[lod], 'Heartwood')
+        turned('FrontStretch', (-0.19, -0.18, 0.23), (0.19, -0.18, 0.23), SPINDLE, (6, 4)[lod], 'Heartwood')
+===
+            turned(f'SideStretch_{s}', (s * 0.19, -0.17, 0.2), (s * 0.185, 0.17, 0.2), SPINDLE if lod == 0 else SP1, (6, 4)[lod], 'Heartwood')
+        turned('FrontStretch', (-0.19, -0.18, 0.23), (0.19, -0.18, 0.23), SPINDLE if lod == 0 else SP1, (6, 4)[lod], 'Heartwood')
+>>>
+@@@ assets/dh_berry_bush.py
+<<<
+    nleaf = (36, 22, 0)[lod]
+===
+    nleaf = (36, 12, 0)[lod]
+>>>
+<<<
+    n = 6
+    seg = (8, 6)[min(lod, 1)]
+===
+    n = 5
+    seg = 6
+>>>
+<<<
+        for k in range(14):
+            a = 2 * math.pi * k / 14
+===
+        for k in range(7):
+            a = 2 * math.pi * k / 7
+>>>
+@@@ assets/dh_berry_cluster.py
+<<<
+    seg = (10, 6, 4)[lod]
+===
+    seg = (10, 5, 4)[lod]
+>>>
+<<<
+    nb = (8, 6, 3)[lod]
+===
+    nb = (8, 5, 2)[lod]
+>>>
+<<<
+        V.leaf('Leaf_0', (-0.03, 0, 0.046), (0, -1, 0.2), 0.06, 0.03, 'Leaf', segs=1, both=True)
+===
+        pass
+>>>
+@@@ assets/dh_swamp_mushroom.py
+<<<
+        for k in range(9):
+            a = 2 * math.pi * (k + 0.25) / 9
+===
+        for k in range(6):
+            a = 2 * math.pi * (k + 0.25) / 6
+>>>
+<<<
+    G.cyl('Peat', 0.1, 0.02, (12, 6, 5)[lod]
+===
+    G.cyl('Peat', 0.1, 0.02, (12, 6, 4)[lod]
+>>>
+@@@ assets/dh_wall_shelf.py
+<<<
+        G.box(f'BracketV_{s}', (0.03, 0.006, 0.40), (0, 0, 0), 'Iron', 'z', mat=G.T(x, -0.003, 0.0))
+===
+        G.box(f'BracketV_{s}', (0.03, 0.006, 0.40), (0, 0, 0), 'Iron', 'z', mat=G.T(x, -0.003, 0.0), drop=((0, 1, 0),))
+>>>
+@@@ assets/dh_map_board.py
+<<<
+    G.box('Back', (1.10, 0.02, 0.72), (0, -0.01, 0.0), 'Cork', 'x', drop=() if lod else ())
+===
+    G.box('Back', (1.10, 0.02, 0.72), (0, -0.01, 0.0), 'Cork', 'x', drop=((0, 1, 0),))
+>>>
+<<<
+'Oak', 'x', bevel=0.005 if lod == 0 else 0, sel='x')
+===
+'Oak', 'x', bevel=0.005 if lod == 0 else 0, sel='x', drop=((0, 1, 0),))
+>>>
+<<<
+'Oak', 'z', bevel=0.005 if lod == 0 else 0, sel='z')
+===
+'Oak', 'z', bevel=0.005 if lod == 0 else 0, sel='z', drop=((0, 1, 0),))
+>>>
+<<<
+        G.box('Sheets', (0.9, 0.003, 0.55), (0, -0.0215, 0), 'Paper', 'x', drop=((0, 1, 0),))
+===
+        G.box('Sheets', (0.9, 0.003, 0.55), (0, -0.0215, 0), 'Paper', 'x', drop=((0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)))
+>>>

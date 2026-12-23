@@ -1,0 +1,233 @@
+{
+ "asset_id": "DH_BOG_REEDS",
+ "variant": "V02",
+ "variant_id": "DH_BOG_REEDS_V02",
+ "name": "BogReeds",
+ "source_paths": [
+  "ArtProduction/Source/DH_BOG_REEDS/DH_BOG_REEDS_V02.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_bog_reeds.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_BOG_REEDS/DH_BOG_REEDS_V02.fbx",
+  "ArtProduction/Exports/DH_BOG_REEDS/DH_BOG_REEDS_V02_LOD1.fbx",
+  "ArtProduction/Exports/DH_BOG_REEDS/DH_BOG_REEDS_V02_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  1.8393,
+  1.2269,
+  0.9416
+ ],
+ "bounds_min": [
+  -0.6052,
+  -0.0028,
+  -0.564
+ ],
+ "bounds_max": [
+  1.2341,
+  1.2241,
+  0.3776
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "RootMat": {
+   "position_unity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "kind": "root mat centre"
+  }
+ },
+ "slot_order": [
+  "Meadow"
+ ],
+ "finish_to_slot": {
+  "Blade": "Meadow",
+  "Spike": "Meadow",
+  "Stem": "Meadow"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_BOG_REEDS_V02/DH_BOG_REEDS_V02_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_BOG_REEDS_V02/DH_BOG_REEDS_V02_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_BOG_REEDS_V02/DH_BOG_REEDS_V02_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_BOG_REEDS_V02/DH_BOG_REEDS_V02_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_BOG_REEDS_V02/DH_BOG_REEDS_V02_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_BOG_REEDS_V02/DH_BOG_REEDS_V02_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 126,
+  "LOD1": 42,
+  "LOD2": 21
+ },
+ "triangle_caps": {
+  "LOD0": 165,
+  "LOD1": 70,
+  "LOD2": 25
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  1.2,
+  1.35,
+  1.1
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_BOG_REEDS/DH_BOG_REEDS_V02_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 126,
+    "cap": 165,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 42,
+    "cap": 70,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 21,
+    "cap": 25,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    1.2,
+    1.35,
+    1.1
+   ],
+   "actual_xyz": [
+    1.8393,
+    1.2269,
+    0.9416
+   ],
+   "mode": "match",
+   "pass": false
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.3145,
+    -0.0932
+   ],
+   "min_y": -0.0028,
+   "pass": false
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_BOG_REEDS/DH_BOG_REEDS_V02.fbx",
+    "objects": 1,
+    "mesh_name": "BogReeds",
+    "tris": 126,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.001"
+    ],
+    "dims_blender": [
+     1.8393,
+     0.9416,
+     1.2269
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_BOG_REEDS/DH_BOG_REEDS_V02_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "BogReeds_LOD1.001",
+    "tris": 42,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.002"
+    ],
+    "dims_blender": [
+     0.9719,
+     1.3493,
+     1.2016
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_BOG_REEDS/DH_BOG_REEDS_V02_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "BogReeds_LOD2.001",
+    "tris": 21,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.003"
+    ],
+    "dims_blender": [
+     0.5792,
+     1.5812,
+     1.1008
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Meadow"
+  ],
+  "slots_used_lod0": [
+   "Meadow"
+  ],
+  "envelope_fit": {
+   "skipped": true,
+   "scale_needed": [
+    0.6524,
+    1.1682,
+    1.1003
+   ]
+  }
+ },
+ "review_status": "NEEDS_REVIEW (validation issues)",
+ "notes": [
+  "Below standing eye line; spikes and stems rigid-ish (alpha 0.3), ribbon tips alpha 1.",
+  "Split clump, several stems lodged over."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Cover mesh asset (same Cover index); keep Meadow material + DebtHunt/Forest litter shader.",
+  "Vertex colour is linear RGB pigment/AO with wind alpha; UV0 bake is optional for this shader.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 55.5
+}

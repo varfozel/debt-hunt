@@ -45,7 +45,8 @@ public class MedkitItem : LootItem
         {
             NoiseSystem.EmitNoise(user.transform.position, useNoiseRadius, "MedkitUse");
             Debug.Log($"[MedkitItem] Використано '{ItemName}' (+{healAmount} серце). Поточне здоров'я: {health.CurrentHearts}/{health.MaxHearts}.", user);
-            Destroy(gameObject);
+            if (IsNetworkActive) DespawnAuthoritative();
+            else Destroy(gameObject);
             return true;
         }
 

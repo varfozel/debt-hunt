@@ -178,6 +178,30 @@ public class DayNightCycle : NetworkBehaviour
         nightFogDensity = 0.042f;
     }
 
+    // Opt-in for scenes with an authored daytime light rig. Fullscene keeps its preset.
+    private bool useSceneDay;
+    private Color sky, horizon, ground;
+    public void CaptureSceneDay(Light sun)
+    {
+        useSceneDay = true;
+        directionalLight = sun;
+        sunYaw = sun.transform.eulerAngles.y;
+        sunrisePitch = sun.transform.eulerAngles.x;
+        dayLightColor = sun.color;
+        dayMinIntensity = sun.intensity;
+        dayMaxIntensity = sun.intensity * 1.12f;
+        sky = RenderSettings.ambientSkyColor;
+        horizon = RenderSettings.ambientEquatorColor;
+        ground = RenderSettings.ambientGroundColor;
+        dayAmbientColor = sky;
+        dayReflectionIntensity = RenderSettings.reflectionIntensity;
+        dayFogDensity = RenderSettings.fog ? RenderSettings.fogDensity : 0;
+        dayFogColor = RenderSettings.fogColor;
+        var material = RenderSettings.skybox;
+        if (material && material.HasProperty(ExposureProp)) daySkyboxExposure = material.GetFloat(ExposureProp);
+        if (material && material.HasProperty(SkyTintProp)) daySkyTint = material.GetColor(SkyTintProp);
+    }
+
     private void Awake()
     {
         if (Active == null)
@@ -217,7 +241,7 @@ public class DayNightCycle : NetworkBehaviour
 
     private void Start()
     {
-        if (!IsNetworkActive)
+        if (!IsNetworkActive && !restored)
             BeginDay(1);
     }
 
@@ -255,7 +279,7 @@ public class DayNightCycle : NetworkBehaviour
 
     private void HandleDebugHotkeys()
     {
-        if (!enableDebugHotkeys)
+        if (!enableDebugHotkeys || !IsAuthoritative)
             return;
 
         if (forceNightKey != KeyCode.None && Input.GetKeyDown(forceNightKey))
@@ -282,6 +306,7 @@ public class DayNightCycle : NetworkBehaviour
     [Command(requiresAuthority = false)]
     private void CmdForceStartNight()
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ForceStartNight();
     }
 
@@ -307,6 +332,7 @@ public class DayNightCycle : NetworkBehaviour
     [Command(requiresAuthority = false)]
     private void CmdForceStartNextDay()
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ForceStartNextDay();
     }
 
@@ -359,6 +385,23 @@ public class DayNightCycle : NetworkBehaviour
         int minutes = totalSeconds / 60;
         int seconds = totalSeconds % 60;
         return $"{minutes:00}:{seconds:00}";
+    }
+
+    bool restored;
+    internal void RestoreCampaign(DebtHunt.World.WorldCampaign save)
+    {
+        if (IsNetworkActive && !isServer) return;
+        restored=true;
+        BeginDay(Mathf.Clamp(save.day,1,TotalDays));
+        if (save.permanent) { EnterPermanentNight(); return; }
+        if (save.night) BeginNight();
+        phaseElapsed=Mathf.Clamp01(save.progress)*currentPhaseDuration;
+        if (isServer)
+        {
+            syncedPhaseProgress=Mathf.Clamp01(save.progress);
+            syncedPhaseTimeRemaining=currentPhaseDuration-phaseElapsed;
+        }
+        UpdateLighting(Mathf.Clamp01(save.progress));
     }
 
     private void BeginDay(int dayNumber)
@@ -511,6 +554,19 @@ public class DayNightCycle : NetworkBehaviour
                 reflectionInt = Mathf.Lerp(dayReflectionIntensity, 0.32f, t);
             }
 
+            if (useSceneDay && CurrentDay > 1 && progress < .1f)
+            {
+                float dawn = Mathf.SmoothStep(0, 1, progress * 10);
+                sunPitch = Mathf.Lerp(duskPitch, sunPitch, dawn);
+                intensity = Mathf.Lerp(duskIntensity, intensity, dawn);
+                lightColor = Color.Lerp(duskLightColor, lightColor, dawn);
+                ambientColor = Color.Lerp(duskAmbientColor, ambientColor, dawn);
+                fogColor = Color.Lerp(duskFogColor, fogColor, dawn);
+                fogDensity = Mathf.Lerp(duskFogDensity, fogDensity, dawn);
+                skyExposure = Mathf.Lerp(duskSkyboxExposure, skyExposure, dawn);
+                skyTint = Color.Lerp(duskSkyTint, skyTint, dawn);
+                reflectionInt = Mathf.Lerp(.32f, reflectionInt, dawn);
+            }
             if (directionalLight != null)
             {
                 directionalLight.transform.rotation = Quaternion.Euler(sunPitch, sunYaw + progress * 35f, 0f);
@@ -583,8 +639,20 @@ public class DayNightCycle : NetworkBehaviour
     {
         if (controlAmbientLight)
         {
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = ambientColor;
+            if (useSceneDay)
+            {
+                float daylight = Mathf.InverseLerp(duskAmbientColor.maxColorComponent, sky.maxColorComponent,
+                    ambientColor.maxColorComponent);
+                RenderSettings.ambientMode = AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = ambientColor;
+                RenderSettings.ambientEquatorColor = Color.Lerp(ambientColor, horizon, daylight);
+                RenderSettings.ambientGroundColor = Color.Lerp(ambientColor * .6f, ground, daylight);
+            }
+            else
+            {
+                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientLight = ambientColor;
+            }
             RenderSettings.reflectionIntensity = reflectionIntensity;
         }
 

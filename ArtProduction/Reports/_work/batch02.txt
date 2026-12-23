@@ -1,0 +1,420 @@
+﻿## DH_KIT_DECK | KitDeck | UPGRADE | V=2 | cat=Modular Buildings
+app: Cupped planks on low bearers, dark damp end cuts and countersunk dogs | ref: mill loading floor
+dims: 2,997, 0,32, 3,0 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Four edge centres Y .32 ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: 3 m square pitch. Preserve 2.997 m width, .003 m gap along X and Y .32 walking plane.
+caps: {"LOD0":420,"LOD1":180,"LOD2":24} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Iron | bind: Oak,Heartwood,ShadowWood
+src: Assets/Art/ProceduralProps/KitDeck.asset ; Assets/Art/ProceduralProps/KitDeck.glb ; Tools/ArtPipeline/Sculta/KitDeck.sculta
+coll: {"type":"BoxCollider","m_Size":[2.997,0.32,3.0],"m_Center":[0.0,0.16,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: 3 m square pitch. Retain 2.997 X gap and Y .32 walking plane ; No raised nails on walk surface
+rig:  | wind: 
+loc: Lookout_0, Radio_0, Radio_1, Sawmill_0, Sawmill_1, Settlement_0, Settlement_1, Storage_0, Storage_1
+
+## DH_KIT_TIMBER | KitTimber | UPGRADE | V=2 | cat=Modular Buildings
+app: Uneven vertical boards, rails inside, greying splash strip | ref: settlement shed siding
+dims: 3,0, 3,0, 0,26 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Sill and top plate ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: ±1.5 X joints, Y 3 cap. Dry and rain-darkened variants
+caps: {"LOD0":650,"LOD1":230,"LOD2":32} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: ShadowWood,Oak | bind: ShadowWood,Heartwood,Oak
+src: Assets/Art/ProceduralProps/KitTimber.asset ; Assets/Art/ProceduralProps/KitTimber.glb ; Tools/ArtPipeline/Sculta/KitTimber.sculta
+coll: {"type":"BoxCollider","m_Size":[3.0,3.0,0.26],"m_Center":[0.0,1.5,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: ±1.5 X joints, Y 3 cap. Dry and rain-darkened variants ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Lookout_0, Settlement_0, Settlement_1
+
+## DH_KIT_CONCRETE | KitConcrete | UPGRADE | V=2 | cat=Modular Buildings
+app: Formwork strips with tie holes, hairline cracks and broken corners | ref: precast saw hall panel
+dims: 3,0, 2,992, 0,27 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Tie holes flush ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: 3 m pitch. Preserve actual 2.992 height. No projecting rebar
+caps: {"LOD0":520,"LOD1":170,"LOD2":24} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: WeatheredConcrete,Oxide | bind: Granite,Iron
+src: Assets/Art/ProceduralProps/KitConcrete.asset ; Assets/Art/ProceduralProps/KitConcrete.glb ; Tools/ArtPipeline/Sculta/KitConcrete.sculta
+coll: {"type":"BoxCollider","m_Size":[3.0,2.992,0.27],"m_Center":[0.0,1.496,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: 3 m pitch. Preserve actual 2.992 height. No projecting rebar ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Radio_0, Radio_1, Sawmill_0, Sawmill_1, Storage_0, Storage_1
+
+## DH_KIT_PORTAL | KitPortal | UPGRADE | V=1 | cat=Modular Buildings
+app: Rebated jambs, iron straps and dark header | ref: paired service entrance
+dims: 3,0, 3,0, 0,32 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Hinge seats X ±.98 Y .32 and 2.02 ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: Keep 2 × 2.38 clear opening, centre at X 0. No threshold lip
+caps: {"LOD0":840,"LOD1":320,"LOD2":60} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Iron | bind: Heartwood,Oak,ShadowWood
+src: Assets/Art/ProceduralProps/KitPortal.asset ; Assets/Art/ProceduralProps/KitPortal.glb ; Tools/ArtPipeline/Sculta/KitPortal.sculta
+coll: [{"type":"BoxCollider","m_Size":[0.5,3.0,0.32],"m_Center":[-1.25,1.5,0.0],"m_IsTrigger":0.0},{"type":"BoxCollider","m_Size":[0.5,3.0,0.32],"m_Center":[1.25,1.5,0.0],"m_IsTrigger":0.0},{"type":"BoxCollider","m_Size":[2.0,0.62,0.32],"m_Center":[0.0,2.69,0.0],"m_IsTrigger":0.0}]
+var: 
+acc: Keep 2 × 2.38 clear opening, centre at X 0. No threshold lip ; Clear builder half-box .81 × .98 × 1.38 at Y 1.1
+rig:  | wind: 
+loc: Radio_0, Radio_1, Sawmill_0, Sawmill_1, Settlement_0, Settlement_1, Storage_0, Storage_1
+
+## DH_KIT_LEAF | KitLeaf | UPGRADE | V=2 | cat=Modular Buildings
+app: Braced boards and worn pull, diagonal strap, split lower edge | ref: cottage double leaf
+dims: 0,98, 2,36, 0,163 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up. Width X. Local Z thickness. Overlay existing hardware faces in both yaw poses.
+attach: Pull near free stile at Y 1.05 ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: Whole leaf follows WorldDevice paired poses. Helper hinge at outer X ±.49 along +Y. Pull fixed
+modular: Match ±.49 closed centres. Mirror fastening detail without negative scale. Also used as loose interior board Parked leaves at X ±1.16, Z face ±.65, yaw ±90.
+caps: {"LOD0":1100,"LOD1":400,"LOD2":68} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Iron | bind: Heartwood,Iron,Oak,Brass
+src: Assets/Art/ProceduralProps/KitLeaf.asset ; Assets/Art/ProceduralProps/KitLeaf.glb ; Tools/ArtPipeline/Sculta/KitLeaf.sculta ; Assets/Scripts/World/CampaignState.cs ; Assets/Scripts/World/WorldDevice.cs
+coll: {"type":"BoxCollider","m_Size":[0.98,2.36,0.163],"m_Center":[0.0,1.18,0.0],"m_IsTrigger":0.0}
+var: V01 compatible left leaf and V02 compatible right leaf. Use identical bounds. Confirm builder shares one prefab. Provide reversible V01 until handed selection exists.
+acc: Match ±.49 closed centres. Mirror fastening detail without negative scale. Also used as loose interior board ; Both leaves meet without overlap. Do not move root to hinge ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Left helper at X -.49, right at +.49 in closed doorway coordinates relative to the respective leaf centres.
+rig:  | wind: 
+loc: Settlement_0, Settlement_1
+
+## DH_KIT_WINDOW | KitWindow | UPGRADE | V=2 | cat=Modular Buildings
+app: Inset sash, deep putty bevel, water streaks and sill shadow | ref: rural divided light
+dims: 3,0, 3,0, 0,32 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Glass independent material, lock at central rail ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: Sash fixed. Optional latch axis Z at central rail
+modular: 3 m bay. Preserve glass rectangle and existing wall collision
+caps: {"LOD0":950,"LOD1":340,"LOD2":66} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Glazing,Iron | bind: Heartwood,Oak,Glazing
+src: Assets/Art/ProceduralProps/KitWindow.asset ; Assets/Art/ProceduralProps/KitWindow.glb ; Tools/ArtPipeline/Sculta/KitWindow.sculta
+coll: {"type":"BoxCollider","m_Size":[3.0,3.0,0.32],"m_Center":[0.0,1.5,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: 3 m bay. Preserve glass rectangle and existing wall collision ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Lookout_0, Radio_0, Radio_1, Sawmill_0, Sawmill_1, Settlement_0, Settlement_1, Storage_0, Storage_1
+
+## DH_KIT_ROOF | KitRoof | UPGRADE | V=2 | cat=Modular Buildings
+app: Lapped shakes, ridge flashing, interrupted moss strips and exposed rafter tails | ref: steep wet outbuilding roof
+dims: 9,46726, 2,310094, 3,0 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Ridge centreline and two eaves ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: Match KitGable section. Repeat along Z every 3 m above Y 3.32. No end caps across interior
+caps: {"LOD0":1550,"LOD1":480,"LOD2":86} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: ShadowWood,Moss,Oxide | bind: ShadowWood,Oxide,Iron
+src: Assets/Art/ProceduralProps/KitRoof.asset ; Assets/Art/ProceduralProps/KitRoof.glb ; Tools/ArtPipeline/Sculta/KitRoof.sculta
+coll: {"type":"BoxCollider","m_Size":[9.46726,2.3100936,3.0],"m_Center":[2.3841858E-07,1.1550468,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Match KitGable section. Repeat along Z every 3 m above Y 3.32. No end caps across interior ; Overlay three consecutive bays without visible gaps
+rig:  | wind: 
+loc: Radio_0, Radio_1, Sawmill_0, Sawmill_1, Settlement_0, Settlement_1, Storage_0, Storage_1
+
+## DH_KIT_GABLE | KitGable | UPGRADE | V=1 | cat=Modular Buildings
+app: Tapered board ends and narrow louvred vent | ref: triangular loft wall
+dims: 8,996, 2,12, 0,25 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Peak and two bearing ends ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: Centre under KitRoof. Preserve 8.996 m chord and slope profile
+caps: {"LOD0":610,"LOD1":225,"LOD2":42} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,ShadowWood | bind: Heartwood,Oak
+src: Assets/Art/ProceduralProps/KitGable.asset ; Assets/Art/ProceduralProps/KitGable.glb ; Tools/ArtPipeline/Sculta/KitGable.sculta
+coll: {"type":"BoxCollider","m_Size":[8.996,2.12,0.25],"m_Center":[-2.3841858E-07,1.06,0.0],"m_IsTrigger":0.0}
+var: 
+acc: Centre under KitRoof. Preserve 8.996 m chord and slope profile ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Radio_0, Radio_1, Sawmill_0, Sawmill_1, Settlement_0, Settlement_1, Storage_0, Storage_1
+
+## DH_KIT_STEPS | KitSteps | UPGRADE | V=1 | cat=Modular Buildings
+app: Wet rounded nosings with dark risers and treenails | ref: two-rise entry stair
+dims: 2,25, 0,32, 0,64 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Top landing line ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: Match both box steps. Top Y .32 at deck side. Exterior toward -Z
+caps: {"LOD0":420,"LOD1":145,"LOD2":36} | tex: 1024 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Iron | bind: Oak
+src: Assets/Art/ProceduralProps/KitSteps.asset ; Assets/Art/ProceduralProps/KitSteps.glb ; Tools/ArtPipeline/Sculta/KitSteps.sculta
+coll: [{"type":"BoxCollider","m_Size":[2.25,0.16,0.32],"m_Center":[0.0,0.08,-0.16],"m_IsTrigger":0.0},{"type":"BoxCollider","m_Size":[2.25,0.32,0.32],"m_Center":[0.0,0.16,0.16],"m_IsTrigger":0.0}]
+var: 
+acc: Match both box steps. Top Y .32 at deck side. Exterior toward -Z ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Radio_0, Radio_1, Sawmill_0, Sawmill_1, Settlement_0, Settlement_1, Storage_0, Storage_1
+
+## DH_FRONT_BAY | FrontBay | UPGRADE | V=2 | cat=Modular Buildings
+app: Deep window reveal, dark clapboard, broad sill and amber glazing | ref: ranger cabin facade
+dims: 2,6, 3,4, 0,407 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, bay front -Z before existing 180 degree turn.
+attach: Glazing slot separate, sill ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: Fixed sash
+modular: Base only at X ±2.2 and Z 2.8. Preserve 1.8 door gap. Face cabin exterior +Z locally
+caps: {"LOD0":1350,"LOD1":490,"LOD2":92} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Glazing,ShadowWood | bind: Heartwood,Oak,Glazing
+src: Assets/Art/ProceduralProps/FrontBay.asset ; Assets/Art/ProceduralProps/FrontBay.glb ; Tools/ArtPipeline/Sculta/FrontBay.sculta
+coll: {"type":"BoxCollider","m_Size":[2.6,3.4,0.407],"m_Center":[0.0,1.7,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Base only at X ±2.2 and Z 2.8. Preserve 1.8 door gap. Face cabin exterior +Z locally ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0
+
+## DH_SIDE_BAY | SideBay | UPGRADE | V=2 | cat=Modular Buildings
+app: Long boarded return with framed light, worn paint under drip | ref: cabin flank
+dims: 5,6, 3,4, 0,407 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Glazing and corner joints ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: 5.6 m return at X ±3.5 after rotation. Keep all cutouts
+caps: {"LOD0":1850,"LOD1":560,"LOD2":110} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Glazing,ShadowWood | bind: Heartwood,Oak,Glazing
+src: Assets/Art/ProceduralProps/SideBay.asset ; Assets/Art/ProceduralProps/SideBay.glb ; Tools/ArtPipeline/Sculta/SideBay.sculta
+coll: {"type":"BoxCollider","m_Size":[5.6,3.4,0.407],"m_Center":[0.0,1.7,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: 5.6 m return at X ±3.5 after rotation. Keep all cutouts ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0
+
+## DH_CABIN_DOOR | CabinDoor | UPGRADE | V=1 | cat=Modular Buildings
+app: Heavy diagonal planking, strap hinges, hammered latch, softened hand wear | ref: ranger door
+dims: 1,657, 2,264, 0,1745 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, width X. Closed cabin exterior faces local +Z. Retain existing hardware side.
+attach: Pull on free stile, hinge helper X -.8285 ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: WorldDevice moves whole part. Helper Y through left hinge, latch around spindle Z. No independent animation
+modular: Base open at (-1.1,.11,1.98), shut at (0,.11,2.8). Preserve bottom centre and rest yaw Rest yaw 107 degrees. Shut rotation identity.
+caps: {"LOD0":2200,"LOD1":720,"LOD2":110} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Iron,Brass | bind: Oak,Heartwood,Brass,Iron
+src: Assets/Art/ProceduralProps/CabinDoor.asset ; Assets/Art/ProceduralProps/CabinDoor.glb ; Tools/ArtPipeline/Sculta/CabinDoor.sculta ; Assets/Scripts/World/CampaignState.cs ; Assets/Scripts/World/WorldDevice.cs
+coll: {"type":"BoxCollider","m_Size":[1.6570001,2.264,0.1745],"m_Center":[-2.9802322E-08,1.132,7.450581E-09],"m_IsTrigger":0.0}
+var: 
+acc: Base open at (-1.1,.11,1.98), shut at (0,.11,2.8). Preserve bottom centre and rest yaw ; Confirm shut and open clearances in .92 parent ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0
+
+## DH_WOODEN_CRATE | WoodenCrate | UPGRADE | V=2 | cat=Exterior Props
+app: Cross cleats, nail rows, recessed carrying slots, rubbed top | ref: searchable shipping box
+dims: 1,0, 0,9, 0,812 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Handle recesses and rear seam
+moving: Lid pivot along X at rear top Z +.406. Latch around X on front. Closed mesh required, search sets state only
+modular: Top .9 m. Keep loot landing area clear. Base boxes are distinct from searchable copies
+caps: {"LOD0":1650,"LOD1":510,"LOD2":84} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Iron | bind: Heartwood,Oak,ShadowWood,Iron
+src: Assets/Art/ProceduralProps/WoodenCrate.asset ; Assets/Art/ProceduralProps/WoodenCrate.glb ; Tools/ArtPipeline/Sculta/WoodenCrate.sculta ; Assets/Scripts/World/CampaignState.cs ; Assets/Scripts/World/WorldDevice.cs
+coll: {"type":"BoxCollider","m_Size":[1.0,0.9,0.812],"m_Center":[0.0,0.45,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Top .9 m. Keep loot landing area clear. Base boxes are distinct from searchable copies ; No extra chest nodes or objects named WoodenCrate ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0, Danger_0, Danger_1, Sawmill_0, Sawmill_1, Settlement_0, Settlement_1, Shelter_0, Storage_0, Storage_1
+
+## DH_FIELD_GENERATOR | FieldGenerator | UPGRADE | V=1 | cat=Industrial Equipment
+app: Tubular cage, cooling fins, fuel cap, braided return and gauge | ref: portable diesel unit
+dims: 0,92, 0,666, 0,586923 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Exhaust tip, status glass, cable exit
+moving: Cap Y through neck. Switch X through panel pin. Recoil handle translates along cord. Parked
+modular: Fit pallet and radio yard unchanged. Not the legacy full size generator
+caps: {"LOD0":5400,"LOD1":1750,"LOD2":320} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Enamel,Rubber,Brass | bind: Iron,Oxide,Brass,Enamel
+src: Assets/Art/ProceduralProps/FieldGenerator.asset ; Assets/Art/ProceduralProps/FieldGenerator.glb ; Tools/ArtPipeline/Sculta/FieldGenerator.sculta
+coll: {"type":"BoxCollider","m_Size":[0.92,0.666,0.58692324],"m_Center":[0.0,0.333,0.0],"m_IsTrigger":0.0}
+var: 
+acc: Fit pallet and radio yard unchanged. Not the legacy full size generator ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0, Radio_0, Radio_1
+
+## DH_LOGBOOK | Logbook | UPGRADE | V=1 | cat=Interior Props
+app: Soft bent ledger corners, bookmark, thumb-stained grid paper | ref: ranger debt book
+dims: 0,25, 0,048, 0,173 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Spine
+moving: Cover rotates about Z along left edge, static
+modular: Rest flat on TrestleTable, no invented UI or totals
+caps: {"LOD0":850,"LOD1":240,"LOD2":36} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Linen,Paper,Brass | bind: Canvas,Linen,Oak
+src: Assets/Art/ProceduralProps/Logbook.asset ; Assets/Art/ProceduralProps/Logbook.glb ; Tools/ArtPipeline/Sculta/Logbook.sculta
+coll: {"type":"BoxCollider","m_Size":[0.25,0.048,0.173],"m_Center":[0.0,0.024,0.0],"m_IsTrigger":0.0}
+var: 
+acc: Rest flat on TrestleTable, no invented UI or totals ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0, Settlement_0, Settlement_1
+
+## DH_REPAIR_BENCH | RepairBench | UPGRADE | V=1 | cat=Furniture
+app: Thick marked worktop with vice, pegs and iron end band | ref: ranger barter bench
+dims: 1,89, 0,999869, 0,991413 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Sale target at existing bounds centre, loot seat
+moving: Vice screw X along jaw. Static. Sale is on parent
+modular: Keep bounds centre for sale and clear centre of top for POI loot at maxY+.06
+caps: {"LOD0":3400,"LOD1":1050,"LOD2":190} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Iron,Brass | bind: Heartwood,Brass,Iron,Oak
+src: Assets/Art/ProceduralProps/RepairBench.asset ; Assets/Art/ProceduralProps/RepairBench.glb ; Tools/ArtPipeline/Sculta/RepairBench.sculta ; Assets/Scripts/World/CampaignState.cs ; Assets/Scripts/World/WorldDevice.cs
+coll: {"type":"BoxCollider","m_Size":[1.89,0.9998693,0.99141264],"m_Center":[0.0,0.49993464,1.4901161E-08],"m_IsTrigger":0.0}
+var: 
+acc: Keep bounds centre for sale and clear centre of top for POI loot at maxY+.06 ; Verify base and radio transforms unchanged ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0, Radio_0, Radio_1, Sawmill_0, Sawmill_1, Storage_0, Storage_1
+
+## DH_STORM_LAMP | StormLamp | UPGRADE | V=1 | cat=Interior Props
+app: Wire guard, amber chimney, wick knob and folded bail | ref: pressure lantern
+dims: 0,171, 0,414, 0,17 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Flame centre and hook
+moving: Bail about X through opposed ears, wick knob Z. Fixed
+modular: Maintain seat on table and mast. Separate glass slot without point lights
+caps: {"LOD0":2350,"LOD1":690,"LOD2":130} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Brass,Glazing,Iron | bind: Iron,Ember,Heartwood,Brass
+src: Assets/Art/ProceduralProps/StormLamp.asset ; Assets/Art/ProceduralProps/StormLamp.glb ; Tools/ArtPipeline/Sculta/StormLamp.sculta
+coll: {"type":"BoxCollider","m_Size":[0.171,0.414,0.17],"m_Center":[0.0,0.207,0.0],"m_IsTrigger":0.0}
+var: 
+acc: Maintain seat on table and mast. Separate glass slot without point lights ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0, Camp_0, Radio_0, Radio_1
+
+## DH_TRESTLE_TABLE | TrestleTable | UPGRADE | V=2 | cat=Furniture
+app: Pinned trestles, broad boards, candle stain and hand polish | ref: cabin debt table
+dims: 1,55, 0,766, 0,83 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Tabletop centre and two trestle feet
+moving: 
+modular: Keep plane Y .766 clear for lamp, book and loot. Payment at bounds centre on Base
+caps: {"LOD0":1650,"LOD1":510,"LOD2":88} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Iron | bind: Oak,Heartwood,ShadowWood
+src: Assets/Art/ProceduralProps/TrestleTable.asset ; Assets/Art/ProceduralProps/TrestleTable.glb ; Tools/ArtPipeline/Sculta/TrestleTable.sculta ; Assets/Scripts/World/CampaignState.cs ; Assets/Scripts/World/WorldDevice.cs
+coll: {"type":"MeshCollider","m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Keep plane Y .766 clear for lamp, book and loot. Payment at bounds centre on Base ; Check world height 1.086 on .32 deck
+rig:  | wind: 
+loc: Base_0, Camp_0, Settlement_0, Settlement_1
+
+## DH_WALL_BACK | Wall_Back | REPLACE | V=1 | cat=Modular Buildings
+app: Warped clapboard with lapped corners and water line | ref: rear cabin wall
+dims: 7,0, 3,4, 0,28 (Base_0 unit primitive × local scale before .92 parent. Produce sizes in target_nodes.) | pivot: Original primitive centre. Provide unit-box-normalized adapter mesh for retained Transform scale. | orient: +Y local up. Preserve local axes. Roof halves use existing ±24 degree rotation about Z.
+attach: Seams at existing box end planes
+moving: 
+modular: No change to parent scale. Keep footprint inside source box. Share matching pairs.
+caps: {"LOD0":850,"LOD1":270,"LOD2":60} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,ShadowWood | bind: 
+src: Assets/Art/WorldLocations/Base_0.prefab
+coll: 
+var: 
+acc: No change to parent scale. Keep footprint inside source box. Share matching pairs. ; Overlay original at unchanged local rotation and scale. No double scale.
+rig:  | wind: 
+loc: Base_0
+
+## DH_WALL_FRONT_HEADER | Wall_Front_Header | REPLACE | V=1 | cat=Modular Buildings
+app: Lintel with scarf cuts and old mounting scars | ref: ranger entrance head
+dims: 1,8, 0,95000005, 0,28 (Base_0 unit primitive × local scale before .92 parent. Produce sizes in target_nodes.) | pivot: Original primitive centre. Provide unit-box-normalized adapter mesh for retained Transform scale. | orient: +Y local up. Preserve local axes. Roof halves use existing ±24 degree rotation about Z.
+attach: Seams at existing box end planes
+moving: 
+modular: No change to parent scale. Keep footprint inside source box. Share matching pairs.
+caps: {"LOD0":850,"LOD1":270,"LOD2":60} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Iron | bind: 
+src: Assets/Art/WorldLocations/Base_0.prefab
+coll: 
+var: 
+acc: No change to parent scale. Keep footprint inside source box. Share matching pairs. ; Overlay original at unchanged local rotation and scale. No double scale.
+rig:  | wind: 
+loc: Base_0
+
+## DH_FLOOR_VISUAL | Floor_Visual | REPLACE | V=1 | cat=Modular Buildings
+app: Broad worn floorboards with heel wear and dark seams | ref: ranger room floor
+dims: 6,8, 0,02, 5,4 (Base_0 unit primitive × local scale before .92 parent. Produce sizes in target_nodes.) | pivot: Original primitive centre. Provide unit-box-normalized adapter mesh for retained Transform scale. | orient: +Y local up. Preserve local axes. Roof halves use existing ±24 degree rotation about Z.
+attach: Seams at existing box end planes
+moving: 
+modular: No change to parent scale. Keep footprint inside source box. Share matching pairs.
+caps: {"LOD0":850,"LOD1":270,"LOD2":60} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,ShadowWood | bind: 
+src: Assets/Art/WorldLocations/Base_0.prefab
+coll: 
+var: 
+acc: No change to parent scale. Keep footprint inside source box. Share matching pairs. ; Overlay original at unchanged local rotation and scale. No double scale.
+rig:  | wind: 
+loc: Base_0
+
+## DH_ROOF_SLOPE_LEFT | RoofSlope_Left | REPLACE | V=1 | cat=Modular Buildings
+app: Layered shakes with chipped drip line and sparse moss | ref: cabin roof slope
+dims: 4,89, 0,22, 6,8999996 (Base_0 unit primitive × local scale before .92 parent. Produce sizes in target_nodes.) | pivot: Original primitive centre. Provide unit-box-normalized adapter mesh for retained Transform scale. | orient: +Y local up. Preserve local axes. Roof halves use existing ±24 degree rotation about Z.
+attach: Seams at existing box end planes
+moving: 
+modular: No change to parent scale. Keep footprint inside source box. Share matching pairs.
+caps: {"LOD0":2200,"LOD1":630,"LOD2":110} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Moss,Oxide | bind: 
+src: Assets/Art/WorldLocations/Base_0.prefab
+coll: 
+var: 
+acc: No change to parent scale. Keep footprint inside source box. Share matching pairs. ; Overlay original at unchanged local rotation and scale. No double scale.
+rig:  | wind: 
+loc: Base_0
+
+## DH_ROOF_RIDGE | RoofRidge | REPLACE | V=1 | cat=Modular Buildings
+app: Split ridge boards with short overlaps | ref: ridge cap
+dims: 0,26, 0,24, 6,9999995 (Base_0 unit primitive × local scale before .92 parent. Produce sizes in target_nodes.) | pivot: Original primitive centre. Provide unit-box-normalized adapter mesh for retained Transform scale. | orient: +Y local up. Preserve local axes. Roof halves use existing ±24 degree rotation about Z.
+attach: Seams at existing box end planes
+moving: 
+modular: No change to parent scale. Keep footprint inside source box. Share matching pairs.
+caps: {"LOD0":850,"LOD1":270,"LOD2":60} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Iron | bind: 
+src: Assets/Art/WorldLocations/Base_0.prefab
+coll: 
+var: 
+acc: No change to parent scale. Keep footprint inside source box. Share matching pairs. ; Overlay original at unchanged local rotation and scale. No double scale.
+rig:  | wind: 
+loc: Base_0
+
+## DH_CHIMNEY_SHAFT | Chimney_Shaft | REPLACE | V=1 | cat=Modular Buildings
+app: Rough local fieldstone with recessed lime joints and blackened top | ref: chimney core
+dims: 0,85, 2,2, 0,85 (Base_0 unit primitive × local scale before .92 parent. Produce sizes in target_nodes.) | pivot: Original primitive centre. Provide unit-box-normalized adapter mesh for retained Transform scale. | orient: +Y local up. Preserve local axes. Roof halves use existing ±24 degree rotation about Z.
+attach: Seams at existing box end planes
+moving: 
+modular: No change to parent scale. Keep footprint inside source box. Share matching pairs.
+caps: {"LOD0":2200,"LOD1":630,"LOD2":110} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Granite,Soil | bind: 
+src: Assets/Art/WorldLocations/Base_0.prefab
+coll: 
+var: 
+acc: No change to parent scale. Keep footprint inside source box. Share matching pairs. ; Overlay original at unchanged local rotation and scale. No double scale.
+rig:  | wind: 
+loc: Base_0
+
+## DH_CHIMNEY_CAP | Chimney_Cap | REPLACE | V=1 | cat=Modular Buildings
+app: Canted drip slab and soot rim | ref: rain cap
+dims: 1,04, 0,16, 1,04 (Base_0 unit primitive × local scale before .92 parent. Produce sizes in target_nodes.) | pivot: Original primitive centre. Provide unit-box-normalized adapter mesh for retained Transform scale. | orient: +Y local up. Preserve local axes. Roof halves use existing ±24 degree rotation about Z.
+attach: Seams at existing box end planes
+moving: 
+modular: No change to parent scale. Keep footprint inside source box. Share matching pairs.
+caps: {"LOD0":850,"LOD1":270,"LOD2":60} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Granite,Iron | bind: 
+src: Assets/Art/WorldLocations/Base_0.prefab
+coll: 
+var: 
+acc: No change to parent scale. Keep footprint inside source box. Share matching pairs. ; Overlay original at unchanged local rotation and scale. No double scale.
+rig:  | wind: 
+loc: Base_0
+
+## DH_DOOR_AWNING | DoorAwning | REPLACE | V=1 | cat=Modular Buildings
+app: Short planked hood with folded tin rim | ref: entry canopy
+dims: 2,6999998, 0,14, 1,2 (Base_0 unit primitive × local scale before .92 parent. Produce sizes in target_nodes.) | pivot: Original primitive centre. Provide unit-box-normalized adapter mesh for retained Transform scale. | orient: +Y local up. Preserve local axes. Roof halves use existing ±24 degree rotation about Z.
+attach: Seams at existing box end planes
+moving: 
+modular: No change to parent scale. Keep footprint inside source box. Share matching pairs.
+caps: {"LOD0":850,"LOD1":270,"LOD2":60} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Oxide | bind: 
+src: Assets/Art/WorldLocations/Base_0.prefab
+coll: 
+var: 
+acc: No change to parent scale. Keep footprint inside source box. Share matching pairs. ; Overlay original at unchanged local rotation and scale. No double scale.
+rig:  | wind: 
+loc: Base_0
+
+## DH_GABLE_FRONT_0 | Gable_Front_0 | REPLACE | V=3 | cat=Modular Buildings
+app: Graduated plank frieze with saw marks | ref: loft infill strip
+dims: 6,008333, 0,5794335, 0,28 (Base_0 unit primitive × local scale before .92 parent. Produce sizes in target_nodes.) | pivot: Original primitive centre. Provide unit-box-normalized adapter mesh for retained Transform scale. | orient: +Y local up. Preserve local axes. Roof halves use existing ±24 degree rotation about Z.
+attach: Seams at existing box end planes
+moving: 
+modular: No change to parent scale. Keep footprint inside source box. Share matching pairs.
+caps: {"LOD0":850,"LOD1":270,"LOD2":60} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,ShadowWood | bind: 
+src: Assets/Art/WorldLocations/Base_0.prefab
+coll: 
+var: One model per listed width, repeated on the opposite gable with original transform.
+acc: No change to parent scale. Keep footprint inside source box. Share matching pairs. ; Overlay original at unchanged local rotation and scale. No double scale.
+rig:  | wind: 
+loc: Base_0
+
+## DH_CABIN_JOINERY | CabinJoinery | REPLACE | V=1 | cat=Modular Buildings
+app: Reusable chamfered timber with split ends, corner pegs baked and restrained saw chatter | ref: current cabin trim
+dims: 7,4, 0,23, 0,24 (Example crossbeam. One unit-box adapter with all instance scales listed in scale_targets.) | pivot: Unit box centre | orient: +Y up, presentation face -Z, width X
+attach: Both ends flush
+moving: 
+modular: Retain every local transform. Long grain follows longest physical dimension. Use world scale trim mapping or report mismatch.
+caps: {"LOD0":108,"LOD1":48,"LOD2":12} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,ShadowWood | bind: 
+src: Assets/Art/WorldLocations/Base_0.prefab
+coll: 
+var: 
+acc: Retain every local transform. Long grain follows longest physical dimension. Use world scale trim mapping or report mismatch. ; Check all thin posts and long rails without distorted end caps.
+rig:  | wind: 
+loc: Base_0 / Timber
+

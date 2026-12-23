@@ -1,0 +1,268 @@
+{
+ "asset_id": "DH_LOG_CARRIAGE",
+ "variant": "V01",
+ "variant_id": "DH_LOG_CARRIAGE_V01",
+ "name": "LogCarriage",
+ "source_paths": [
+  "ArtProduction/Source/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_log_carriage.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_V01.fbx",
+  "ArtProduction/Exports/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  2.6,
+  0.82,
+  0.94
+ ],
+ "bounds_min": [
+  -1.3,
+  0.0,
+  -0.47
+ ],
+ "bounds_max": [
+  1.3,
+  0.82,
+  0.47
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "RollerAxis_0": {
+   "position_unity": [
+    -0.8,
+    0.6221,
+    0.0
+   ],
+   "kind": "V roller axis (Unity Z), parked"
+  },
+  "RollerAxis_1": {
+   "position_unity": [
+    0.0,
+    0.6221,
+    0.0
+   ],
+   "kind": "V roller axis (Unity Z), parked"
+  },
+  "RollerAxis_2": {
+   "position_unity": [
+    0.8,
+    0.6221,
+    0.0
+   ],
+   "kind": "V roller axis (Unity Z), parked"
+  },
+  "ClampRail": {
+   "position_unity": [
+    0.0,
+    0.7225,
+    0.32
+   ],
+   "kind": "parked: dog clamp translates along the rail (X)"
+  }
+ },
+ "slot_order": [
+  "Iron",
+  "Oxide"
+ ],
+ "finish_to_slot": {
+  "Iron": "Iron",
+  "Steel": "Iron",
+  "Grease": "Iron",
+  "Oxide": "Oxide",
+  "Paint": "Oxide",
+  "Oak": "Oxide"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 2008,
+  "LOD1": 792,
+  "LOD2": 162
+ },
+ "triangle_caps": {
+  "LOD0": 3600,
+  "LOD1": 980,
+  "LOD2": 176
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  2.6,
+  0.82,
+  0.94
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 2008,
+    "cap": 3600,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 792,
+    "cap": 980,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 162,
+    "cap": 176,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    2.6,
+    0.82,
+    0.94
+   ],
+   "actual_xyz": [
+    2.6,
+    0.82,
+    0.94
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_V01.fbx",
+    "objects": 1,
+    "mesh_name": "LogCarriage",
+    "tris": 2008,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.001",
+     "Oxide.001"
+    ],
+    "dims_blender": [
+     2.6,
+     0.94,
+     0.82
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "LogCarriage_LOD1.001",
+    "tris": 792,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.002",
+     "Oxide.002"
+    ],
+    "dims_blender": [
+     2.6,
+     0.94,
+     0.82
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_LOG_CARRIAGE/DH_LOG_CARRIAGE_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "LogCarriage_LOD2.001",
+    "tris": 162,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.003",
+     "Oxide.003"
+    ],
+    "dims_blender": [
+     2.6,
+     0.94,
+     0.8027
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Iron",
+   "Oxide"
+  ],
+  "slots_used_lod0": [
+   "Iron",
+   "Oxide"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.0,
+    1.0,
+    1.00343
+   ],
+   "offset_model": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "New asset aligned to KitMillSaw feed (length along X). Oak sleepers of the rail stub share the Oxide slot region."
+ ],
+ "unresolved_integration_steps": [
+  "New placement by the integrator (Sawmill): align X to KitMillSaw or park under a 3 m awning; keep aisle.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 76.7
+}

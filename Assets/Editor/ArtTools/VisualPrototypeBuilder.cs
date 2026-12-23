@@ -26,6 +26,37 @@ namespace DebtHunt.Art
         [MenuItem("Debt Hunt/Scene Builders/Build Visual Prototype")]
         public static void Build() => Run(BuildStep.BuildFullScene);
 
+        [MenuItem("Debt Hunt/Scene Builders/Build Co-op Windows Player")]
+        public static void BuildCoopPlayer()
+        {
+            string path;
+            if (Application.isBatchMode)
+            {
+                path=Environment.GetEnvironmentVariable("DEBTHUNT_WINDOWS_EXE");
+                if (string.IsNullOrWhiteSpace(path) || !Path.IsPathRooted(path) ||
+                    !path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException("Set DEBTHUNT_WINDOWS_EXE to the absolute output executable path.");
+                var backend=PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone);
+                Debug.Log($"Windows x64 backend: {backend}");
+                if (backend!=ScriptingImplementation.Mono2x)
+                    throw new InvalidOperationException("The diagnostic build requires Standalone Mono.");
+            }
+            else
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode ||
+                    !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                path=EditorUtility.SaveFilePanel("Build SceneForCodex", "", "DebtHunt", "exe");
+            }
+            if (string.IsNullOrEmpty(path)) return;
+            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+                scenes=new[]{ScenePath}, locationPathName=path, target=BuildTarget.StandaloneWindows64
+            });
+            var summary=report.summary;
+            Debug.Log($"Co-op player: {summary.result} ({summary.totalErrors} errors, {summary.totalWarnings} warnings), {summary.totalTime}, {summary.outputPath}");
+            if (Application.isBatchMode && (summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded || summary.totalErrors!=0))
+                throw new InvalidOperationException("Windows build failed. See the build report.");
+        }
+
         static void Require(bool ok, string message)
         {
             if (!ok) throw new InvalidOperationException(message);
@@ -49,7 +80,12 @@ namespace DebtHunt.Art
             if(config.spawnPlayer)
             {
                 var player=Need<GameObject>(Player);
+                var catalogue=CoopCatalogue.Load();
+                Require(catalogue && catalogue.playerPrefab==player && catalogue.backpackPrefab &&
+                    catalogue.backpackPrefab.GetComponent<Mirror.NetworkIdentity>(), "Missing BorealCoop network catalogue.");
                 Require(player.GetComponent<PlayerController>() && player.GetComponent<CharacterController>() &&
+                    player.GetComponent<NetworkPlayerSetup>() && player.GetComponent<PlayerFlashlight>() &&
+                    player.transform.Find("Visual/ThirdPersonItemSocket") &&
                     player.GetComponent<PlayerInteraction>() && player.GetComponentInChildren<PlayerCamera>(true) &&
                     player.GetComponentInChildren<AudioListener>(true) && player.transform.Find("Visual"),
                     "PlayerNetworked is missing local player components.");
@@ -188,6 +224,45 @@ namespace DebtHunt.Art
             if(!player) player=(GameObject)PrefabUtility.InstantiatePrefab(Need<GameObject>(Player));
             player.name=Rig;
             session.player=player.GetComponent<PlayerController>();
+            session.sleeve=Need<Material>("Assets/Art/ProceduralProps/Canvas.mat");
+            session.leather=Need<Material>("Assets/Art/ProceduralProps/ShadowWood.mat");
+            session.trim=Need<Material>("Assets/Art/ProceduralProps/Brass.mat");
+            session.terrain=terrain;
+            session.predator=Need<GameObject>("Assets/Prefabs/Werewolf.prefab").GetComponent<WerewolfAI>();
+            session.rainMaterial=Need<Material>("Assets/Materials/VFX/Mat_Particle_SmokeSoft.mat");
+            session.weatherSeed=config.generationSeed;
+            Require(session.predator && session.predator.GetComponent<UnityEngine.AI.NavMeshAgent>() &&
+                world.Find("Lighting/Warm_Sun") && player.GetComponent<PlayerHealth>(), "Missing survival dependencies.");
+            PrototypeLocalSession.Pickup Pickup(string name,float x,float z) => new PrototypeLocalSession.Pickup
+            {
+                prefab=Need<GameObject>("Assets/Prefabs/Loot/"+name+".prefab").GetComponent<LootItem>(),
+                point=new Vector2(x,z)
+            };
+            PrototypeLocalSession.Pickup Roadside(string name,float z,float offset) =>
+                Pickup(name,BorealPass.Road(z)+offset,z);
+            session.pickups=new[]{
+                Roadside("Loot_CopperCoil",-35,.25f), Roadside("ForestMushroom",-31,-1),
+                Roadside("Loot_OldTools",-26,.9f), Roadside("ForestMushroom",-23,1),
+                Roadside("Loot_MilitaryCase",-18,-.65f), Roadside("Loot_ScrapMetal",-11,1),
+                Roadside("Loot_SwampArtifact",-5,-.7f), Pickup("Loot_GoldBar",3,.6f),
+                Pickup("Medkit",8,4.85f), Pickup("Flare",11,6.5f),
+                Roadside("Loot_MilitaryCase",10,1), Roadside("Loot_GoldBar",23,-.9f)
+            };
+            Require(player.GetComponent<PlayerInventory>() && session.pickups.All(p=>p.prefab && p.prefab.GetComponent<Collider>()),
+                "Missing inventory, loot or pickup collider.");
+            Require(session.pickups.All(p=>p.prefab.GetComponent<Mirror.NetworkIdentity>()) &&
+                session.pickups.Sum(p=>p.prefab.CanBeSold ? p.prefab.Value*(p.prefab.Value>=300 ? 2 : 1) : 0)>=2500,
+                "Co-op needs network loot and enough value for a full team.");
+            var registry=CoopCatalogue.Load();
+            var entries=registry.identities;
+            Require(entries.All(e=>e.prefab && e.prefab.GetComponent<Mirror.NetworkIdentity>() &&
+                    AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(e.prefab))==e.guid) &&
+                entries.Select(e=>e.guid).Distinct().Count()==entries.Length &&
+                session.pickups.Select(p=>p.prefab.gameObject)
+                    .Concat(new[]{registry.playerPrefab,registry.backpackPrefab,session.predator.gameObject})
+                    .All(prefab=>entries.Any(e=>e.prefab==prefab)), "Invalid co-op spawn catalogue.");
+            var room=world.Find("Boreal_Generated/Ranger quarters");
+            Require(room && room.Find("RepairBench") && room.Find("TrestleTable"),"Missing trading stations.");
             player.SetActive(true);
             var visual=player.transform.Find("Visual").gameObject;
             visual.SetActive(false);

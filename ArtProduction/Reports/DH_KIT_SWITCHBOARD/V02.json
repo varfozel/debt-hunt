@@ -1,0 +1,299 @@
+{
+ "asset_id": "DH_KIT_SWITCHBOARD",
+ "variant": "V02",
+ "variant_id": "DH_KIT_SWITCHBOARD_V02",
+ "name": "KitSwitchboard",
+ "source_paths": [
+  "ArtProduction/Source/DH_KIT_SWITCHBOARD/DH_KIT_SWITCHBOARD_V02.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_kit_switchboard.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_KIT_SWITCHBOARD/DH_KIT_SWITCHBOARD_V02.fbx",
+  "ArtProduction/Exports/DH_KIT_SWITCHBOARD/DH_KIT_SWITCHBOARD_V02_LOD1.fbx",
+  "ArtProduction/Exports/DH_KIT_SWITCHBOARD/DH_KIT_SWITCHBOARD_V02_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.98,
+  1.92,
+  0.66
+ ],
+ "bounds_min": [
+  -0.49,
+  0.0,
+  -0.33
+ ],
+ "bounds_max": [
+  0.49,
+  1.92,
+  0.33
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Lamp": {
+   "position_unity": [
+    0.32,
+    1.72,
+    -0.3106
+   ],
+   "kind": "front lamp"
+  },
+  "GlandRow": {
+   "position_unity": [
+    0.0,
+    0.045,
+    -0.2281
+   ],
+   "kind": "cable glands at base of the plinth front"
+  },
+  "PanelHinge": {
+   "position_unity": [
+    -0.44,
+    0.98,
+    -0.3106
+   ],
+   "kind": "parked: panel hinge on left edge along +Y"
+  },
+  "IsolatorBoss": {
+   "position_unity": [
+    0.32,
+    1.12,
+    -0.3397
+   ],
+   "kind": "parked: isolator pivot through upper front boss along X"
+  }
+ },
+ "slot_order": [
+  "Iron",
+  "Oxide",
+  "Brass",
+  "Ember"
+ ],
+ "finish_to_slot": {
+  "Enamel": "Iron",
+  "Iron": "Iron",
+  "Rubber": "Iron",
+  "Oxide": "Oxide",
+  "Bakelite": "Oxide",
+  "Brass": "Brass",
+  "Glass": "Ember",
+  "Lamp": "Ember",
+  "Dial": "Brass"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_KIT_SWITCHBOARD_V02/DH_KIT_SWITCHBOARD_V02_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_KIT_SWITCHBOARD_V02/DH_KIT_SWITCHBOARD_V02_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_KIT_SWITCHBOARD_V02/DH_KIT_SWITCHBOARD_V02_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_KIT_SWITCHBOARD_V02/DH_KIT_SWITCHBOARD_V02_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_KIT_SWITCHBOARD_V02/DH_KIT_SWITCHBOARD_V02_Normal.png",
+  "Emission": "ArtProduction/Textures/DH_KIT_SWITCHBOARD_V02/DH_KIT_SWITCHBOARD_V02_Emission.png",
+  "Metallic_master": "ArtProduction/Textures/DH_KIT_SWITCHBOARD_V02/DH_KIT_SWITCHBOARD_V02_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 2714,
+  "LOD1": 638,
+  "LOD2": 68
+ },
+ "triangle_caps": {
+  "LOD0": 2900,
+  "LOD1": 900,
+  "LOD2": 150
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.98,
+    1.92,
+    0.66
+   ],
+   "center": [
+    0,
+    0.96,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/KitSwitchboard.glb",
+ "original_dims_unity": [
+  0.98,
+  1.92,
+  0.66
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_KIT_SWITCHBOARD/DH_KIT_SWITCHBOARD_V02_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 2714,
+    "cap": 2900,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 638,
+    "cap": 900,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 68,
+    "cap": 150,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.98,
+    1.92,
+    0.66
+   ],
+   "actual_xyz": [
+    0.98,
+    1.92,
+    0.66
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_KIT_SWITCHBOARD/DH_KIT_SWITCHBOARD_V02.fbx",
+    "objects": 1,
+    "mesh_name": "KitSwitchboard",
+    "tris": 2714,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.001",
+     "Oxide.001",
+     "Brass.001",
+     "Ember.001"
+    ],
+    "dims_blender": [
+     0.98,
+     0.66,
+     1.92
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_SWITCHBOARD/DH_KIT_SWITCHBOARD_V02_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "KitSwitchboard_LOD1.001",
+    "tris": 638,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.002",
+     "Oxide.002",
+     "Brass.002",
+     "Ember.002"
+    ],
+    "dims_blender": [
+     0.98,
+     0.66,
+     1.92
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_SWITCHBOARD/DH_KIT_SWITCHBOARD_V02_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "KitSwitchboard_LOD2.001",
+    "tris": 68,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.003",
+     "Oxide.003",
+     "Brass.003",
+     "Ember.003"
+    ],
+    "dims_blender": [
+     0.98,
+     0.6357,
+     1.92
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Iron",
+   "Oxide",
+   "Brass",
+   "Ember"
+  ],
+  "slots_used_lod0": [
+   "Iron",
+   "Oxide",
+   "Brass",
+   "Ember"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.0,
+    0.97059,
+    1.0
+   ],
+   "offset_model": [
+    0.0,
+    0.00971,
+    0.0
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Enamel cabinet in the Iron slot region; bakelite fuses in Oxide; dial and lamp glass in Ember with the lamp mask emissive.",
+  "B: chipped door corner, one cracked dial glass dark, rust bloom at the plinth, missing fuse carrier."
+ ],
+ "unresolved_integration_steps": [
+  "Swap KitSwitchboard render mesh only; keep BoxCollider. Row pitch 1.38 m unaffected.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 501.1
+}

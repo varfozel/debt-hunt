@@ -1,0 +1,264 @@
+{
+ "asset_id": "DH_BASE_TERMINAL",
+ "variant": "V01",
+ "variant_id": "DH_BASE_TERMINAL_V01",
+ "name": "BaseTerminal",
+ "source_paths": [
+  "ArtProduction/Source/DH_BASE_TERMINAL/DH_BASE_TERMINAL_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_base_terminal.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_BASE_TERMINAL/DH_BASE_TERMINAL_V01.fbx",
+  "ArtProduction/Exports/DH_BASE_TERMINAL/DH_BASE_TERMINAL_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_BASE_TERMINAL/DH_BASE_TERMINAL_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  1.1,
+  1.815,
+  0.9143
+ ],
+ "bounds_min": [
+  -0.55,
+  -0.0027,
+  -0.4801
+ ],
+ "bounds_max": [
+  0.55,
+  1.8123,
+  0.4342
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Screen": {
+   "position_unity": [
+    0.0,
+    1.35,
+    -0.32
+   ],
+   "kind": "screen centre"
+  },
+  "Keypad": {
+   "position_unity": [
+    0.0,
+    1.0,
+    -0.36
+   ],
+   "kind": "keypad"
+  },
+  "Antenna": {
+   "position_unity": [
+    0.5,
+    1.82,
+    0.1
+   ],
+   "kind": "aerial tip (tilts about X at the base)"
+  }
+ },
+ "slot_order": [
+  "CabinetMetal",
+  "DarkTrim",
+  "Screen"
+ ],
+ "finish_to_slot": {
+  "Cabinet": "CabinetMetal",
+  "Iron": "CabinetMetal",
+  "Dark": "DarkTrim",
+  "Rubber": "DarkTrim",
+  "Key": "DarkTrim",
+  "Screen": "Screen",
+  "Glass": "Screen"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_BASE_TERMINAL/DH_BASE_TERMINAL_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_BASE_TERMINAL/DH_BASE_TERMINAL_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_BASE_TERMINAL/DH_BASE_TERMINAL_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_BASE_TERMINAL/DH_BASE_TERMINAL_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_BASE_TERMINAL/DH_BASE_TERMINAL_Normal.png",
+  "Emission": "ArtProduction/Textures/DH_BASE_TERMINAL/DH_BASE_TERMINAL_Emission.png",
+  "Metallic_master": "ArtProduction/Textures/DH_BASE_TERMINAL/DH_BASE_TERMINAL_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1242,
+  "LOD1": 250,
+  "LOD2": 134
+ },
+ "triangle_caps": {
+  "LOD0": 3600,
+  "LOD1": 1120,
+  "LOD2": 190
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  1.28,
+  1.82,
+  0.74
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_BASE_TERMINAL/DH_BASE_TERMINAL_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1242,
+    "cap": 3600,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 250,
+    "cap": 1120,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 134,
+    "cap": 190,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    1.28,
+    1.82,
+    0.74
+   ],
+   "actual_xyz": [
+    1.1,
+    1.815,
+    0.9143
+   ],
+   "mode": "match",
+   "pass": false
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    -0.023
+   ],
+   "min_y": -0.0027,
+   "pass": false
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_BASE_TERMINAL/DH_BASE_TERMINAL_V01.fbx",
+    "objects": 1,
+    "mesh_name": "BaseTerminal",
+    "tris": 1242,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "CabinetMetal.001",
+     "DarkTrim.001",
+     "Screen.001"
+    ],
+    "dims_blender": [
+     1.1,
+     0.9143,
+     1.815
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_BASE_TERMINAL/DH_BASE_TERMINAL_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "BaseTerminal_LOD1.001",
+    "tris": 250,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "CabinetMetal.002",
+     "DarkTrim.002",
+     "Screen.002"
+    ],
+    "dims_blender": [
+     1.1,
+     0.9155,
+     1.8153
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_BASE_TERMINAL/DH_BASE_TERMINAL_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "BaseTerminal_LOD2.001",
+    "tris": 134,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "CabinetMetal.003",
+     "DarkTrim.003",
+     "Screen.003"
+    ],
+    "dims_blender": [
+     1.1,
+     0.7813,
+     1.8123
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "CabinetMetal",
+   "DarkTrim",
+   "Screen"
+  ],
+  "slots_used_lod0": [
+   "CabinetMetal",
+   "DarkTrim",
+   "Screen"
+  ],
+  "envelope_fit": {
+   "skipped": true,
+   "scale_needed": [
+    1.1636,
+    0.8094,
+    1.0028
+   ]
+  }
+ },
+ "review_status": "NEEDS_REVIEW (validation issues)",
+ "notes": [
+  "Slots follow the OBJ groups CabinetMetal / DarkTrim / Screen."
+ ],
+ "unresolved_integration_steps": [
+  "Legacy builder path (archive, separate from the procedural kit): BasePrototypeBuilder normalises into its fit box; material mapping by the OBJ group names listed as slots. Not a new WorldPoi.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 311.7
+}

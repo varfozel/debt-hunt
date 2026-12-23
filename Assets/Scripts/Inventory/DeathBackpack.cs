@@ -119,9 +119,10 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
     }
 
     [Command(requiresAuthority = false)]
-    private void CmdTransferItemsToPlayer(NetworkIdentity playerIdentity)
+    private void CmdTransferItemsToPlayer(NetworkIdentity playerIdentity, NetworkConnectionToClient sender = null)
     {
-        if (playerIdentity == null)
+        if (playerIdentity == null || sender?.identity != playerIdentity ||
+            Vector3.Distance(playerIdentity.transform.position,transform.position)>4)
             return;
 
         PlayerInventory inv = playerIdentity.GetComponent<PlayerInventory>();
@@ -143,6 +144,7 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
     [Command(requiresAuthority = false)]
     private void CmdFieldRevive(int reviveHearts, float noiseRadius)
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ExecuteServerFieldRevive(reviveHearts, noiseRadius);
     }
 
@@ -265,6 +267,7 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
     [Command(requiresAuthority = false)]
     private void CmdDespawnBackpack()
     {
+        if (storedItems.Count != 0 || CanFieldRevive) return;
         if (NetworkServer.active)
             NetworkServer.Destroy(gameObject);
     }

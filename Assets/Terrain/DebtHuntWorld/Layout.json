@@ -1,0 +1,14 @@
+{
+    "version": 2,
+    "seed": 8651,
+    "size": 1000,
+    "chunk": 250,
+    "resolution": 257,
+    "relief": 1.0,
+    "roads": true,
+    "biomes": 1.0,
+    "trees": 1.0,
+    "vegetation": 1.0,
+    "streaming": 350.0,
+    "lod": 1.0
+}

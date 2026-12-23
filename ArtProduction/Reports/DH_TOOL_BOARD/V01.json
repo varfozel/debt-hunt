@@ -1,0 +1,269 @@
+{
+ "asset_id": "DH_TOOL_BOARD",
+ "variant": "V01",
+ "variant_id": "DH_TOOL_BOARD_V01",
+ "name": "ToolBoard",
+ "source_paths": [
+  "ArtProduction/Source/DH_TOOL_BOARD/DH_TOOL_BOARD_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_tool_board.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_TOOL_BOARD/DH_TOOL_BOARD_V01.fbx",
+  "ArtProduction/Exports/DH_TOOL_BOARD/DH_TOOL_BOARD_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_TOOL_BOARD/DH_TOOL_BOARD_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  1.56,
+  0.695,
+  0.128
+ ],
+ "bounds_min": [
+  -0.78,
+  0.0,
+  -0.064
+ ],
+ "bounds_max": [
+  0.78,
+  0.695,
+  0.064
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Hang_L": {
+   "position_unity": [
+    -0.62,
+    0.66,
+    0.064
+   ],
+   "kind": "upper hanging point"
+  },
+  "Hang_R": {
+   "position_unity": [
+    0.62,
+    0.66,
+    0.064
+   ],
+   "kind": "upper hanging point"
+  }
+ },
+ "slot_order": [
+  "Heartwood",
+  "Oak",
+  "Brass",
+  "Iron"
+ ],
+ "finish_to_slot": {
+  "Heartwood": "Heartwood",
+  "Oak": "Oak",
+  "Handle": "Oak",
+  "Brass": "Brass",
+  "Iron": "Iron",
+  "Steel": "Iron",
+  "Rubber": "Iron",
+  "Shadow": "Heartwood"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_TOOL_BOARD/DH_TOOL_BOARD_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_TOOL_BOARD/DH_TOOL_BOARD_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_TOOL_BOARD/DH_TOOL_BOARD_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_TOOL_BOARD/DH_TOOL_BOARD_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_TOOL_BOARD/DH_TOOL_BOARD_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_TOOL_BOARD/DH_TOOL_BOARD_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1382,
+  "LOD1": 374,
+  "LOD2": 22
+ },
+ "triangle_caps": {
+  "LOD0": 2300,
+  "LOD1": 700,
+  "LOD2": 114
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    1.56,
+    0.695,
+    0.128
+   ],
+   "center": [
+    0,
+    0.3475,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/ToolBoard.glb",
+ "original_dims_unity": [
+  1.56,
+  0.695,
+  0.128
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_TOOL_BOARD/DH_TOOL_BOARD_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1382,
+    "cap": 2300,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 374,
+    "cap": 700,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 22,
+    "cap": 114,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    1.56,
+    0.695,
+    0.128
+   ],
+   "actual_xyz": [
+    1.56,
+    0.695,
+    0.128
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_TOOL_BOARD/DH_TOOL_BOARD_V01.fbx",
+    "objects": 1,
+    "mesh_name": "ToolBoard",
+    "tris": 1382,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.001",
+     "Oak.001",
+     "Brass.001",
+     "Iron.001"
+    ],
+    "dims_blender": [
+     1.56,
+     0.128,
+     0.695
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_TOOL_BOARD/DH_TOOL_BOARD_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "ToolBoard_LOD1.001",
+    "tris": 374,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.002",
+     "Oak.002",
+     "Brass.002",
+     "Iron.002"
+    ],
+    "dims_blender": [
+     1.56,
+     0.104,
+     0.695
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_TOOL_BOARD/DH_TOOL_BOARD_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "ToolBoard_LOD2.001",
+    "tris": 22,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.003",
+     "Oak.003",
+     "Brass.003",
+     "Iron.003"
+    ],
+    "dims_blender": [
+     1.56,
+     0.095,
+     0.695
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Heartwood",
+   "Oak",
+   "Brass",
+   "Iron"
+  ],
+  "slots_used_lod0": [
+   "Heartwood",
+   "Oak",
+   "Brass",
+   "Iron"
+  ],
+  "envelope_fit": null
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Tool silhouettes painted as darker shadow outlines on the board (sun-faded around hung tools)."
+ ],
+ "unresolved_integration_steps": [
+  "Swap ToolBoard render mesh only; keep BoxCollider. Backing stays in the same wall plane.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 48.3
+}

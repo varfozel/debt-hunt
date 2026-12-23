@@ -1,0 +1,241 @@
+{
+ "asset_id": "DH_RATIONS",
+ "variant": "V03",
+ "variant_id": "DH_RATIONS_V03",
+ "name": "Rations",
+ "source_paths": [
+  "ArtProduction/Source/DH_RATIONS/DH_RATIONS_V03.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_rations.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_RATIONS/DH_RATIONS_V03.fbx",
+  "ArtProduction/Exports/DH_RATIONS/DH_RATIONS_V03_LOD1.fbx",
+  "ArtProduction/Exports/DH_RATIONS/DH_RATIONS_V03_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.3516,
+  0.1541,
+  0.3043
+ ],
+ "bounds_min": [
+  -0.1758,
+  -0.0247,
+  -0.1283
+ ],
+ "bounds_max": [
+  0.1758,
+  0.1294,
+  0.176
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {},
+ "slot_order": [
+  "Paper",
+  "Iron",
+  "Linen"
+ ],
+ "finish_to_slot": {
+  "Paper": "Paper",
+  "Foil": "Iron",
+  "Iron": "Iron",
+  "Tin": "Iron",
+  "Enamel": "Iron",
+  "Linen": "Linen",
+  "Bread": "Paper",
+  "Food": "Paper",
+  "Bottle": "Iron"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_RATIONS_V03/DH_RATIONS_V03_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_RATIONS_V03/DH_RATIONS_V03_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_RATIONS_V03/DH_RATIONS_V03_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_RATIONS_V03/DH_RATIONS_V03_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_RATIONS_V03/DH_RATIONS_V03_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_RATIONS_V03/DH_RATIONS_V03_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 806,
+  "LOD1": 210,
+  "LOD2": 10
+ },
+ "triangle_caps": {
+  "LOD0": 820,
+  "LOD1": 240,
+  "LOD2": 52
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.34,
+  0.21,
+  0.24
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_RATIONS/DH_RATIONS_V03_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 806,
+    "cap": 820,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 210,
+    "cap": 240,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 10,
+    "cap": 52,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.34,
+    0.21,
+    0.24
+   ],
+   "actual_xyz": [
+    0.3516,
+    0.1541,
+    0.3043
+   ],
+   "mode": "within envelope",
+   "pass": false
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0238
+   ],
+   "min_y": -0.0247,
+   "pass": false
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_RATIONS/DH_RATIONS_V03.fbx",
+    "objects": 1,
+    "mesh_name": "Rations",
+    "tris": 806,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Paper.001",
+     "Iron.001",
+     "Linen.001"
+    ],
+    "dims_blender": [
+     0.3516,
+     0.3043,
+     0.1541
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_RATIONS/DH_RATIONS_V03_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Rations_LOD1.001",
+    "tris": 210,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Paper.002",
+     "Iron.002",
+     "Linen.002"
+    ],
+    "dims_blender": [
+     0.3516,
+     0.3043,
+     0.1246
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_RATIONS/DH_RATIONS_V03_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Rations_LOD2.001",
+    "tris": 10,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Paper.003",
+     "Iron.003",
+     "Linen.003"
+    ],
+    "dims_blender": [
+     0.3516,
+     0.2567,
+     0.004
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Paper",
+   "Iron",
+   "Linen"
+  ],
+  "slots_used_lod0": [
+   "Paper",
+   "Iron",
+   "Linen"
+  ],
+  "envelope_fit": {
+   "skipped": true,
+   "scale_needed": [
+    0.9671,
+    0.7886,
+    1.0
+   ]
+  }
+ },
+ "review_status": "NEEDS_REVIEW (validation issues)",
+ "notes": [
+  "Sits in a table corner, clear of the centre socket.",
+  "Tipped mug, scattered packets."
+ ],
+ "unresolved_integration_steps": [
+  "New placement by the integrator (Settlement tables).",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 37.3
+}

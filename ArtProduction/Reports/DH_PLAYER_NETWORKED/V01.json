@@ -1,0 +1,276 @@
+{
+ "asset_id": "DH_PLAYER_NETWORKED",
+ "variant": "V01",
+ "variant_id": "DH_PLAYER_NETWORKED_V01",
+ "name": "PlayerNetworked",
+ "source_paths": [
+  "ArtProduction/Source/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_player_networked.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_V01.fbx",
+  "ArtProduction/Exports/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_V01_LOD2.fbx",
+  "ArtProduction/Exports/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_V01_Rig.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.8493,
+  1.805,
+  0.475
+ ],
+ "bounds_min": [
+  -0.4226,
+  0.0,
+  -0.275
+ ],
+ "bounds_max": [
+  0.4267,
+  1.805,
+  0.2
+ ],
+ "pivot": "Origin between the feet on the ground (character root), not the bounds centre (rucksack makes bounds asymmetric).",
+ "forward": "gaze +Z (Unity), +Y up, right hand at +X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "ThirdPersonItemSocket": {
+   "position_unity": [
+    0.33,
+    0.86,
+    0.06
+   ],
+   "kind": "existing Visual child [.33,.86,.06] (kept)"
+  },
+  "CameraClearance": {
+   "position_unity": [
+    0.0,
+    1.6,
+    0.0
+   ],
+   "kind": "Main Camera Y 1.6"
+  },
+  "ShoulderLamp": {
+   "position_unity": [
+    -0.15,
+    1.42,
+    0.09
+   ],
+   "kind": "shoulder lamp mount"
+  }
+ },
+ "slot_order": [
+  "Mat_PlayerGear",
+  "Mat_PlayerCoat",
+  "Mat_PlayerHat"
+ ],
+ "finish_to_slot": {
+  "Skin": "Mat_PlayerGear",
+  "Trousers": "Mat_PlayerGear",
+  "Boots": "Mat_PlayerGear",
+  "Leather": "Mat_PlayerGear",
+  "Iron": "Mat_PlayerGear",
+  "Glove": "Mat_PlayerGear",
+  "Pack": "Mat_PlayerGear",
+  "Lamp": "Mat_PlayerGear",
+  "Coat": "Mat_PlayerCoat",
+  "Hood": "Mat_PlayerCoat",
+  "Hat": "Mat_PlayerHat",
+  "Hair": "Mat_PlayerHat"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 15488,
+  "LOD1": 4732,
+  "LOD2": 1220
+ },
+ "triangle_caps": {
+  "LOD0": 24500,
+  "LOD1": 10500,
+  "LOD2": 3200
+ },
+ "collider_overlay": [
+  {
+   "type": "CharacterController",
+   "center": [
+    0,
+    0.9,
+    0
+   ],
+   "radius": 0.4,
+   "height": 1.8
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": {
+  "profile": "Humanoid-ready, in-place A stance",
+  "file": "Exports/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_V01_Rig.fbx",
+  "root": "Root",
+  "max_influences": 4
+ },
+ "original_reference": null,
+ "original_dims_unity": [
+  0.81446,
+  1.8,
+  0.54105
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 15488,
+    "cap": 24500,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 4732,
+    "cap": 10500,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 1220,
+    "cap": 3200,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.81446,
+    1.8,
+    0.54105
+   ],
+   "actual_xyz": [
+    0.8493,
+    1.805,
+    0.475
+   ],
+   "mode": "match",
+   "pass": false
+  },
+  "pivot": {
+   "note": "Origin between the feet on the ground (character root), not the bounds centre (rucksack makes bounds asymmetric).",
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_V01.fbx",
+    "objects": 1,
+    "mesh_name": "PlayerNetworked",
+    "tris": 15488,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_PlayerGear.001",
+     "Mat_PlayerCoat.001",
+     "Mat_PlayerHat.001"
+    ],
+    "dims_blender": [
+     0.8493,
+     0.475,
+     1.805
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "PlayerNetworked_LOD1.001",
+    "tris": 4732,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_PlayerGear.002",
+     "Mat_PlayerCoat.002",
+     "Mat_PlayerHat.002"
+    ],
+    "dims_blender": [
+     0.8491,
+     0.475,
+     1.805
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_PLAYER_NETWORKED/DH_PLAYER_NETWORKED_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "PlayerNetworked_LOD2.001",
+    "tris": 1220,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_PlayerGear.003",
+     "Mat_PlayerCoat.003",
+     "Mat_PlayerHat.003"
+    ],
+    "dims_blender": [
+     0.8571,
+     0.47,
+     1.805
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Mat_PlayerGear",
+   "Mat_PlayerCoat",
+   "Mat_PlayerHat"
+  ],
+  "slots_used_lod0": [
+   "Mat_PlayerGear",
+   "Mat_PlayerCoat",
+   "Mat_PlayerHat"
+  ],
+  "envelope_fit": null
+ },
+ "review_status": "NEEDS_REVIEW (validation issues)",
+ "notes": [
+  "Static bind-pose mesh = current Visual replacement; *_Rig.fbx carries the same LOD meshes skinned to a Humanoid-ready hierarchy (max 4 influences, normalized). No clips are assumed.",
+  "Right hand rests at the ThirdPersonItemSocket; face and coat are kept below/behind the 1.6 m camera."
+ ],
+ "unresolved_integration_steps": [
+  "Replace Visual mesh (keep children ThirdPersonItemSocket, camera, lamp, collider, NetworkIdentity).",
+  "Optional: import *_Rig.fbx as Humanoid (Root > Hips ...), keep existing controller parameters; test stride, crouch, reach and collapse.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 105.3
+}

@@ -1,0 +1,243 @@
+{
+ "asset_id": "DH_WALL_SHELF",
+ "variant": "V01",
+ "variant_id": "DH_WALL_SHELF_V01",
+ "name": "WallShelf",
+ "source_paths": [
+  "ArtProduction/Source/DH_WALL_SHELF/DH_WALL_SHELF_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_wall_shelf.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_WALL_SHELF/DH_WALL_SHELF_V01.fbx",
+  "ArtProduction/Exports/DH_WALL_SHELF/DH_WALL_SHELF_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_WALL_SHELF/DH_WALL_SHELF_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  1.16,
+  0.4208,
+  0.2624
+ ],
+ "bounds_min": [
+  -0.58,
+  -0.2,
+  -0.26
+ ],
+ "bounds_max": [
+  0.58,
+  0.2208,
+  0.0024
+ ],
+ "pivot": "Rear mounting plane centre: wall plane at local Z 0 (back face), vertical centre of the bracket span; shelf projects to -Z.",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "BracketHole_L": {
+   "position_unity": [
+    -0.4,
+    0.1,
+    0.0
+   ],
+   "kind": "rear bracket screw hole"
+  },
+  "BracketHole_R": {
+   "position_unity": [
+    0.4,
+    0.1,
+    0.0
+   ],
+   "kind": "rear bracket screw hole"
+  },
+  "Surface": {
+   "position_unity": [
+    0.0,
+    0.22,
+    -0.13
+   ],
+   "kind": "shelf top (support plane, level)"
+  }
+ },
+ "slot_order": [
+  "Oak",
+  "Iron"
+ ],
+ "finish_to_slot": {
+  "Oak": "Oak",
+  "Ring": "Oak",
+  "Iron": "Iron"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_WALL_SHELF/DH_WALL_SHELF_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_WALL_SHELF/DH_WALL_SHELF_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_WALL_SHELF/DH_WALL_SHELF_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_WALL_SHELF/DH_WALL_SHELF_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_WALL_SHELF/DH_WALL_SHELF_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_WALL_SHELF/DH_WALL_SHELF_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 314,
+  "LOD1": 80,
+  "LOD2": 54
+ },
+ "triangle_caps": {
+  "LOD0": 590,
+  "LOD1": 205,
+  "LOD2": 54
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  1.16,
+  0.42,
+  0.26
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_WALL_SHELF/DH_WALL_SHELF_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 314,
+    "cap": 590,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 80,
+    "cap": 205,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 54,
+    "cap": 54,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    1.16,
+    0.42,
+    0.26
+   ],
+   "actual_xyz": [
+    1.16,
+    0.4208,
+    0.2624
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "note": "Rear mounting plane centre: wall plane at local Z 0 (back face), vertical centre of the bracket span; shelf projects to -Z.",
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_WALL_SHELF/DH_WALL_SHELF_V01.fbx",
+    "objects": 1,
+    "mesh_name": "WallShelf",
+    "tris": 314,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.001",
+     "Iron.001"
+    ],
+    "dims_blender": [
+     1.16,
+     0.2624,
+     0.4208
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_WALL_SHELF/DH_WALL_SHELF_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "WallShelf_LOD1.001",
+    "tris": 80,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.002",
+     "Iron.002"
+    ],
+    "dims_blender": [
+     1.16,
+     0.2624,
+     0.42
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_WALL_SHELF/DH_WALL_SHELF_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "WallShelf_LOD2.001",
+    "tris": 54,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.003",
+     "Iron.003"
+    ],
+    "dims_blender": [
+     1.16,
+     0.26,
+     0.42
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Oak",
+   "Iron"
+  ],
+  "slots_used_lod0": [
+   "Oak",
+   "Iron"
+  ],
+  "envelope_fit": null
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Plank sags ~4 mm between brackets but the support plane stays level at the brackets; dark jar rings baked into the top.",
+  "Single sagging plank on two iron brackets."
+ ],
+ "unresolved_integration_steps": [
+  "New placement by the integrator (Settlement): fit PantrySet, avoid window bay.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 21.1
+}

@@ -89,6 +89,21 @@ public class PlayerHealth : NetworkBehaviour
             LocalPlayer = null;
     }
 
+    internal void RestoreHearts(int hearts)
+    {
+        if (IsNetworkActive && !isServer) return;
+        currentHearts=Mathf.Clamp(hearts,0,maxHearts);
+        if (currentHearts==0)
+        {
+            localIsDead=true;
+            ApplyLocalDeathLockState(true);
+            GameManager.Instance.RegisterDeadPlayer(this);
+            if (isServer) { syncedIsDead=true; RpcApplyDeathLock(); }
+        }
+        if (isServer) syncedHearts=currentHearts;
+        OnHealthChanged?.Invoke(currentHearts,maxHearts);
+    }
+
     public override void OnStartServer()
     {
         base.OnStartServer();
@@ -132,7 +147,7 @@ public class PlayerHealth : NetworkBehaviour
         if (adrenalineTimer > 0f)
             adrenalineTimer = Mathf.Max(0f, adrenalineTimer - Time.deltaTime);
 
-        if (HasLocalControl)
+        if (HasLocalControl && !IsNetworkActive)
             HandleDebugKeys();
     }
 
@@ -150,6 +165,7 @@ public class PlayerHealth : NetworkBehaviour
     [Command(requiresAuthority = false)]
     private void CmdTakeDamage(int amount)
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ApplyDamageAuthoritative(amount);
     }
 
@@ -238,6 +254,7 @@ public class PlayerHealth : NetworkBehaviour
     [Command(requiresAuthority = false)]
     private void CmdHeal(int amount)
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         ApplyHealAuthoritative(amount);
     }
 
@@ -353,6 +370,7 @@ public class PlayerHealth : NetworkBehaviour
     [Command(requiresAuthority = false)]
     private void CmdRespawn(Vector3 pos, Quaternion rot, int hearts)
     {
+        if (NetworkManager.singleton is DebtHunt.Art.PrototypeNetworkManager) return;
         RespawnWithHearts(pos, rot, hearts);
     }
 

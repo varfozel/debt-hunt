@@ -1,0 +1,300 @@
+﻿## DH_DEADFALL | Deadfall | UPGRADE | V=3 | cat=Rocks and Nature
+app: Forked fractured bough with torn pale core and lichen | ref: wind snapped branch
+dims: 1,41637, 0,142767, 0,594337 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Keep low ground contact at Danger and camp
+caps: {"LOD0":610,"LOD1":200,"LOD2":44} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Bark,Heartwood,Moss | bind: Bark
+src: Assets/Art/ProceduralProps/Deadfall.asset ; Assets/Art/ProceduralProps/Deadfall.glb ; Tools/ArtPipeline/Sculta/Deadfall.sculta
+coll: {"type":"BoxCollider","m_Size":[1.4163697,0.14276724,0.5943372],"m_Center":[2.9802322E-08,0.07138362,1.4901161E-08],"m_IsTrigger":1.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Keep low ground contact at Danger and camp ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Danger_0, Danger_1
+
+## DH_STUMP | Stump | UPGRADE | V=3 | cat=Rocks and Nature
+app: Flared root toes, cut rings, spalled bark, bracket shelf | ref: recent and rotting stumps
+dims: 1,504987, 0,668705, 1,352826 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Centre hard core on existing .49 wide collision. Keep root flares low
+caps: {"LOD0":1250,"LOD1":390,"LOD2":90} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Bark,Heartwood,Moss | bind: Bark,Heartwood,Moss,Oak
+src: Assets/Art/ProceduralProps/Stump.asset ; Assets/Art/ProceduralProps/Stump.glb ; Tools/ArtPipeline/Sculta/Stump.sculta
+coll: {"type":"BoxCollider","m_Size":[0.49,0.66870534,0.49],"m_Center":[0.0,0.33435267,5.9604645E-08],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Centre hard core on existing .49 wide collision. Keep root flares low ; Match all visible contacts, including ground line, in front, side and perspective views. ; No root toe above the boot outside the existing collision core.
+rig:  | wind: 
+loc: Base_0, Camp_0, Danger_0, Danger_1, Lookout_0, Settlement_0, Settlement_1
+
+## DH_GRASS_BLADE | GrassBlade | UPGRADE | V=1 | cat=Vegetation
+app: Green narrow tuft with split spear tips and soil-dark roots | ref: shaded meadow
+dims: 0,791214, 0,506353, 0,871171 (Unity Mesh.m_LocalAABB. Match original offset as well as size.) | pivot: Original terrain origin [0,0,0]. Preserve embedded roots and negative Y. | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: 
+moving: 
+modular: One mesh in same Cover index. No new terrain layer.
+caps: {"LOD0":84,"LOD1":42,"LOD2":14} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover0.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader ; Assets/Editor/ArtTools/BorealDetails.cs
+coll: 
+var: 
+acc: One mesh in same Cover index. No new terrain layer. ; Compare silhouette at fade and rest. Preserve pinned contacts. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Cover0
+
+## DH_GRASS_ARCH | GrassArch | UPGRADE | V=1 | cat=Vegetation
+app: Sweeping bent blades with dew streaks in value | ref: path shoulder
+dims: 0,943782, 0,543202, 0,682991 (Unity Mesh.m_LocalAABB. Match original offset as well as size.) | pivot: Original terrain origin [0,0,0]. Preserve embedded roots and negative Y. | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: 
+moving: 
+modular: One mesh in same Cover index. No new terrain layer.
+caps: {"LOD0":84,"LOD1":42,"LOD2":14} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover1.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader ; Assets/Editor/ArtTools/BorealDetails.cs
+coll: 
+var: 
+acc: One mesh in same Cover index. No new terrain layer. ; Compare silhouette at fade and rest. Preserve pinned contacts. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Cover1
+
+## DH_DRY_GRASS | DryGrass | UPGRADE | V=1 | cat=Vegetation
+app: Ochre collapsed stems with darker seed heads | ref: clearing fringe
+dims: 0,784335, 0,481472, 0,920251 (Unity Mesh.m_LocalAABB. Match original offset as well as size.) | pivot: Original terrain origin [0,0,0]. Preserve embedded roots and negative Y. | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: 
+moving: 
+modular: One mesh in same Cover index. No new terrain layer.
+caps: {"LOD0":84,"LOD1":42,"LOD2":14} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover2.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader ; Assets/Editor/ArtTools/BorealDetails.cs
+coll: 
+var: 
+acc: One mesh in same Cover index. No new terrain layer. ; Compare silhouette at fade and rest. Preserve pinned contacts. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Cover2
+
+## DH_FERN_FINE | FernFine | UPGRADE | V=1 | cat=Vegetation
+app: Long arcing ribs with fine tapering paired pinnae | ref: wood fern
+dims: 1,057727, 0,595395, 1,302126 (Unity Mesh.m_LocalAABB. Match original offset as well as size.) | pivot: Original terrain origin [0,0,0]. Preserve embedded roots and negative Y. | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: 
+moving: 
+modular: One mesh in same Cover index. No new terrain layer.
+caps: {"LOD0":380,"LOD1":190,"LOD2":63} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover3.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader ; Assets/Editor/ArtTools/BorealDetails.cs
+coll: 
+var: 
+acc: One mesh in same Cover index. No new terrain layer. ; Compare silhouette at fade and rest. Preserve pinned contacts. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Cover3
+
+## DH_FERN_BROAD | FernBroad | UPGRADE | V=1 | cat=Vegetation
+app: Wide asymmetric fronds, torn leaflet gaps, unfurling centre | ref: bracken
+dims: 1,224469, 0,638871, 1,146627 (Unity Mesh.m_LocalAABB. Match original offset as well as size.) | pivot: Original terrain origin [0,0,0]. Preserve embedded roots and negative Y. | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: 
+moving: 
+modular: One mesh in same Cover index. No new terrain layer.
+caps: {"LOD0":560,"LOD1":280,"LOD2":93} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover4.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader ; Assets/Editor/ArtTools/BorealDetails.cs
+coll: 
+var: 
+acc: One mesh in same Cover index. No new terrain layer. ; Compare silhouette at fade and rest. Preserve pinned contacts. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Cover4
+
+## DH_RUST_CAP_SCATTER | RustCapScatter | UPGRADE | V=1 | cat=Vegetation
+app: Tiny umber fruiting trio, tucked low in mulch | ref: non-loot forest cap
+dims: 0,388434, 0,222168, 0,381779 (Unity Mesh.m_LocalAABB. Match original offset as well as size.) | pivot: Original terrain origin [0,0,0]. Preserve embedded roots and negative Y. | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: 
+moving: 
+modular: One mesh in same Cover index. No new terrain layer.
+caps: {"LOD0":72,"LOD1":36,"LOD2":12} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover6.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader ; Assets/Editor/ArtTools/BorealDetails.cs
+coll: 
+var: 
+acc: One mesh in same Cover index. No new terrain layer. ; Compare silhouette at fade and rest. Preserve pinned contacts. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Cover6
+
+## DH_BIRCH_SILVER | BirchSilver | NEW | V=3 | cat=Trees
+app: Pale slender forked trunk, horizontal dark scars and olive leaf clusters | ref: silver birch in damp clearings
+dims: 4,7, 14,8, 4,5 (Proposed art target fitted to Clearing edges. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: Root and branch collar
+moving: 
+modular: Clearing edges — echo Fir0 height. Vary lean, branching and open crown. Future palette only
+caps: {"LOD0":2600,"LOD1":640,"LOD2":280} | tex: 2048 | uv: UV0 V=0 at card attachment, 1 at tip. v² drives bend in colour, depth and shadow passes. Keep trunk UV separate.
+surf: BirchBark,Leaves | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Fir0.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Clearing edges — echo Fir0 height. Vary lean, branching and open crown. Future palette only ; Match all visible contacts, including ground line, in front, side and perspective views. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Moving Needles","uv":"UV0 V=0 at card attachment, 1 at tip. v² drives bend in colour, depth and shadow passes. Keep trunk UV separate.","color":"White RGBA. Not a wind mask here.","lod":"Tier0/1/2 share two submeshes bark then cards and same origin."}
+loc: Clearing edges
+
+## DH_BIRCH_SAPLING | BirchSapling | NEW | V=2 | cat=Trees
+app: Copper young stems, white patches and sparse arching sprays | ref: juvenile birch
+dims: 1,8, 4,1, 1,7 (Proposed art target fitted to Settlement verge. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: Root
+moving: 
+modular: Settlement verge — beneath main canopy. Future palette only
+caps: {"LOD0":980,"LOD1":290,"LOD2":96} | tex: 1024 | uv: UV0 V=0 at card attachment, 1 at tip. v² drives bend in colour, depth and shadow passes. Keep trunk UV separate.
+surf: BirchBark,Leaves | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Pine0.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Settlement verge — beneath main canopy. Future palette only ; Match all visible contacts, including ground line, in front, side and perspective views. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Moving Needles","uv":"UV0 V=0 at card attachment, 1 at tip. v² drives bend in colour, depth and shadow passes. Keep trunk UV separate.","color":"White RGBA. Not a wind mask here.","lod":"Tier0/1/2 share two submeshes bark then cards and same origin."}
+loc: Settlement verge
+
+## DH_SNAG | Snag | NEW | V=3 | cat=Trees
+app: Peeled trunk, lightning split and snapped crown ribs | ref: flooded dead spruce
+dims: 2,3, 8,5, 2,1 (Proposed art target fitted to Danger and Wetlands. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: Root
+moving: Fixed
+modular: Danger and Wetlands — lower half of conifer height, branches clear path
+caps: {"LOD0":1350,"LOD1":390,"LOD2":94} | tex: 2048 | uv: Tile bark UV0. No cards.
+surf: Bark,Heartwood | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Fir4.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Danger and Wetlands — lower half of conifer height, branches clear path ; Match all visible contacts, including ground line, in front, side and perspective views. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: {"shader":"Rigid bark","uv":"Tile bark UV0. No cards.","color":"White RGB, A zero. Rigid.","lod":"Three aligned tiers, bark only. Requires future palette binding."}
+loc: Danger and Wetlands
+
+## DH_WINDTHROW | Windthrow | NEW | V=2 | cat=Rocks and Nature
+app: Overturned root fan with hanging earth and broken trunk | ref: storm fall
+dims: 2,4, 1,95, 5,6 (Proposed art target fitted to Danger edge. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Root flare centre
+moving: 
+modular: Danger edge — fit outside trail and patrol line. Long axis Z
+caps: {"LOD0":2100,"LOD1":650,"LOD2":118} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Bark,Soil,Moss | bind: 
+src: Assets/Art/ProceduralProps/Deadfall.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Danger edge — fit outside trail and patrol line. Long axis Z ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Danger edge
+
+## DH_BOG_REEDS | BogReeds | NEW | V=3 | cat=Vegetation
+app: Stem bundles, brown cattail spikes and folded ribbons | ref: marsh rushes
+dims: 1,2, 1,35, 1,1 (Proposed art target fitted to Wetlands. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: Root mat
+moving: 
+modular: Wetlands — terrain patches only, below standing eye line
+caps: {"LOD0":165,"LOD1":70,"LOD2":25} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover0.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Wetlands — terrain patches only, below standing eye line ; Match all visible contacts, including ground line, in front, side and perspective views. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Wetlands
+
+## DH_BILBERRY | Bilberry | NEW | V=3 | cat=Vegetation
+app: Fine woody fans with paired oval leaves, no red fruit | ref: noninteractive berry understory
+dims: 1,1, 0,52, 0,9 (Proposed art target fitted to Forest. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: 
+moving: 
+modular: Forest — keep distinct from harvestable bush by colour and height
+caps: {"LOD0":270,"LOD1":100,"LOD2":32} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover0.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Forest — keep distinct from harvestable bush by colour and height ; Match all visible contacts, including ground line, in front, side and perspective views. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Forest
+
+## DH_FIREWEED | Fireweed | NEW | V=2 | cat=Vegetation
+app: Muted spires and dried seed tufts | ref: regrowth after clearing
+dims: 0,58, 0,85, 0,63 (Proposed art target fitted to Sawmill fringe. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: 
+moving: 
+modular: Sawmill fringe — sparse groups below eye line
+caps: {"LOD0":175,"LOD1":72,"LOD2":24} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover0.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Sawmill fringe — sparse groups below eye line ; Match all visible contacts, including ground line, in front, side and perspective views. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Sawmill fringe
+
+## DH_SEDGE | Sedge | NEW | V=2 | cat=Vegetation
+app: Dense triangular folded blades, old straw flattened radially | ref: peat tussock
+dims: 0,68, 0,38, 0,66 (Proposed art target fitted to Wetlands. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y growth. Yaw around root. Match source XZ spread when bound.
+attach: 
+moving: 
+modular: Wetlands — reuse grass patch scale
+caps: {"LOD0":98,"LOD1":42,"LOD2":14} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover0.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Wetlands — reuse grass patch scale ; Match all visible contacts, including ground line, in front, side and perspective views. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Wetlands
+
+## DH_MOSS_PAD | MossPad | NEW | V=3 | cat=Rocks and Nature
+app: Overlapping wet cushions with broken edges | ref: sphagnum hummock
+dims: 0,74, 0,105, 0,52 (Proposed art target fitted to Wetlands. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Wetlands — low ground patch, no waving
+caps: {"LOD0":128,"LOD1":50,"LOD2":18} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover0.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Wetlands — low ground patch, no waving ; Match all visible contacts, including ground line, in front, side and perspective views. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance. ; All alpha weights zero on rigid ground elements.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Wetlands
+
+## DH_BRACKET_CLUSTER | BracketCluster | NEW | V=2 | cat=Rocks and Nature
+app: Banding on layered fungus shelves and chipped pale lip | ref: birch polypores
+dims: 0,44, 0,27, 0,25 (Proposed art target fitted to Snag or Stump. No existing binding.) | pivot: Centre of back contact patch | orient: +Y up, -Z outward
+attach: Bark contact
+moving: 
+modular: Snag or Stump — seat flush with bark, not collectible
+caps: {"LOD0":430,"LOD1":152,"LOD2":42} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Fungus,Bark | bind: 
+src: Assets/Art/ProceduralProps/Stump.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Snag or Stump — seat flush with bark, not collectible ; No floating rear edge
+rig:  | wind: 
+loc: Snag or Stump
+
+## DH_CONE_LITTER | ConeLitter | NEW | V=2 | cat=Rocks and Nature
+app: Two open cones, detached scales, ochre needles | ref: trail edge fall
+dims: 0,48, 0,09, 0,37 (Proposed art target fitted to Forest. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Forest — same patch class as Cover7
+caps: {"LOD0":116,"LOD1":48,"LOD2":14} | tex: 1024 | uv: Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.
+surf: Meadow | bind: 
+src: Assets/Art/VisualPrototype/Canopy/Cover7.asset ; Assets/Art/VisualPrototype/Canopy/Litter.shader
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Forest — same patch class as Cover7 ; Match all visible contacts, including ground line, in front, side and perspective views. ; Verify pinned vertices, topology at fade, material order and no new renderers per instance. ; All alpha weights zero on rigid ground elements.
+rig:  | wind: {"shader":"DebtHunt/Forest litter","uv":"Bake optional UV0. Runtime uses world projection and vertex colour. No alpha cards.","color":"Linear RGB pigment and AO. A=0 roots, stone and litter. Ramp to 1 only on flexible tips.","lod":"Only first tier consumed. One opaque double-sided batch. No object per clump."}
+loc: Forest
+
+## DH_OUTCROP | Outcrop | NEW | V=3 | cat=Rocks and Nature
+app: Parallel strata with irregular fissures, dark splash line and upper moss | ref: exposed granite spine
+dims: 3,6, 1,9, 2,45 (Proposed art target fitted to Danger perimeter. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Danger perimeter — place beyond paths with rock proxy review
+caps: {"LOD0":1700,"LOD1":590,"LOD2":112} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Granite,Moss | bind: 
+src: Assets/ZNS3D/FREE_VEGETATION_PACK/PREFABS/Rock_1.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Danger perimeter — place beyond paths with rock proxy review ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Danger perimeter
+

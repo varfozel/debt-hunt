@@ -1,0 +1,227 @@
+{
+ "asset_id": "DH_BRACKET_CLUSTER",
+ "variant": "V02",
+ "variant_id": "DH_BRACKET_CLUSTER_V02",
+ "name": "BracketCluster",
+ "source_paths": [
+  "ArtProduction/Source/DH_BRACKET_CLUSTER/DH_BRACKET_CLUSTER_V02.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_bracket_cluster.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_BRACKET_CLUSTER/DH_BRACKET_CLUSTER_V02.fbx",
+  "ArtProduction/Exports/DH_BRACKET_CLUSTER/DH_BRACKET_CLUSTER_V02_LOD1.fbx",
+  "ArtProduction/Exports/DH_BRACKET_CLUSTER/DH_BRACKET_CLUSTER_V02_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.44,
+  0.27,
+  0.2424
+ ],
+ "bounds_min": [
+  -0.22,
+  -0.135,
+  -0.2424
+ ],
+ "bounds_max": [
+  0.22,
+  0.135,
+  -0.0
+ ],
+ "pivot": "Centre of the back contact patch (bark plane at local Z 0, centred in X and Y); shelves face -Z.",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "BarkContact": {
+   "position_unity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "kind": "back contact patch centre (seat flush with bark)"
+  }
+ },
+ "slot_order": [
+  "Fungus",
+  "Bark"
+ ],
+ "finish_to_slot": {
+  "Fungus": "Fungus",
+  "Lip": "Fungus",
+  "Bark": "Bark"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_BRACKET_CLUSTER_V02/DH_BRACKET_CLUSTER_V02_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_BRACKET_CLUSTER_V02/DH_BRACKET_CLUSTER_V02_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_BRACKET_CLUSTER_V02/DH_BRACKET_CLUSTER_V02_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_BRACKET_CLUSTER_V02/DH_BRACKET_CLUSTER_V02_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_BRACKET_CLUSTER_V02/DH_BRACKET_CLUSTER_V02_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_BRACKET_CLUSTER_V02/DH_BRACKET_CLUSTER_V02_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 226,
+  "LOD1": 58,
+  "LOD2": 26
+ },
+ "triangle_caps": {
+  "LOD0": 430,
+  "LOD1": 152,
+  "LOD2": 42
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.44,
+  0.27,
+  0.25
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_BRACKET_CLUSTER/DH_BRACKET_CLUSTER_V02_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 226,
+    "cap": 430,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 58,
+    "cap": 152,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 26,
+    "cap": 42,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.44,
+    0.27,
+    0.25
+   ],
+   "actual_xyz": [
+    0.44,
+    0.27,
+    0.2424
+   ],
+   "mode": "within envelope",
+   "pass": true
+  },
+  "pivot": {
+   "note": "Centre of the back contact patch (bark plane at local Z 0, centred in X and Y); shelves face -Z.",
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_BRACKET_CLUSTER/DH_BRACKET_CLUSTER_V02.fbx",
+    "objects": 1,
+    "mesh_name": "BracketCluster",
+    "tris": 226,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Fungus.001",
+     "Bark.001"
+    ],
+    "dims_blender": [
+     0.44,
+     0.2424,
+     0.27
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_BRACKET_CLUSTER/DH_BRACKET_CLUSTER_V02_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "BracketCluster_LOD1.001",
+    "tris": 58,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Fungus.002",
+     "Bark.002"
+    ],
+    "dims_blender": [
+     0.44,
+     0.24,
+     0.27
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_BRACKET_CLUSTER/DH_BRACKET_CLUSTER_V02_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "BracketCluster_LOD2.001",
+    "tris": 26,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Fungus.003",
+     "Bark.003"
+    ],
+    "dims_blender": [
+     0.44,
+     0.24,
+     0.27
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Fungus",
+   "Bark"
+  ],
+  "slots_used_lod0": [
+   "Fungus",
+   "Bark"
+  ],
+  "envelope_fit": null
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Flat rear contact (no floating rear edge): every shelf root lies on the bark plane; small bark patch included.",
+  "Two older shelves with chipped pale lips and a dead lower one."
+ ],
+ "unresolved_integration_steps": [
+  "New placement by the integrator on Snag or Stump bark; not collectible.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 244.5
+}

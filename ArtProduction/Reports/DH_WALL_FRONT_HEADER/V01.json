@@ -1,0 +1,255 @@
+{
+ "asset_id": "DH_WALL_FRONT_HEADER",
+ "variant": "V01",
+ "variant_id": "DH_WALL_FRONT_HEADER_V01",
+ "name": "Wall_Front_Header",
+ "source_paths": [
+  "ArtProduction/Source/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_wall_front_header.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01.fbx",
+  "ArtProduction/Exports/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01_UnitAdapter.fbx",
+  "ArtProduction/Exports/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01_LOD1_UnitAdapter.fbx",
+  "ArtProduction/Exports/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01_LOD2.fbx",
+  "ArtProduction/Exports/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01_LOD2_UnitAdapter.fbx"
+ ],
+ "dimensions_m_xyz": [
+  1.8,
+  0.95,
+  0.28
+ ],
+ "bounds_min": [
+  -0.9,
+  -0.475,
+  -0.14
+ ],
+ "bounds_max": [
+  0.9,
+  0.475,
+  0.14
+ ],
+ "pivot": "Original primitive centre (origin at bounds centre)",
+ "forward": "Local axes of the original primitive preserved (+Y up). Exterior face noted per asset.",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z; *_UnitAdapter.fbx = same mesh divided by its dimensions for retained primitive Transforms (normals pre-compensated)",
+ "attachments": {
+  "SeamL": {
+   "position_unity": [
+    -0.9,
+    -0.0,
+    -0.001
+   ],
+   "kind": "box end plane"
+  },
+  "SeamR": {
+   "position_unity": [
+    0.9,
+    -0.0,
+    -0.001
+   ],
+   "kind": "box end plane"
+  }
+ },
+ "slot_order": [
+  "Oak",
+  "Iron"
+ ],
+ "finish_to_slot": {
+  "Oak": "Oak",
+  "Heartwood": "Oak",
+  "Iron": "Iron"
+ },
+ "uv_channels": {
+  "UV0": "shared kit sheets: timber trim (U along grain in object metres, 3 m period, phase-matched at module seams; bands long/damp/end/iron/moss) or metre box projection on tiling sheets",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "Oak_BaseColor": "ArtProduction/Textures/KIT_Shared/Oak_BaseColor.png",
+  "Oak_Normal": "ArtProduction/Textures/KIT_Shared/Oak_Normal.png",
+  "Oak_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Oak_MetallicSmoothness.png",
+  "Oak_Occlusion": "ArtProduction/Textures/KIT_Shared/Oak_Occlusion.png",
+  "Iron_BaseColor": "ArtProduction/Textures/KIT_Shared/Iron_BaseColor.png",
+  "Iron_Normal": "ArtProduction/Textures/KIT_Shared/Iron_Normal.png",
+  "Iron_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Iron_MetallicSmoothness.png",
+  "Iron_Occlusion": "ArtProduction/Textures/KIT_Shared/Iron_Occlusion.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": 683,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 350,
+  "LOD1": 30,
+  "LOD2": 12
+ },
+ "triangle_caps": {
+  "LOD0": 850,
+  "LOD1": 270,
+  "LOD2": 60
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Base_0 unit primitive (box) x local scale; overlay is the source box.",
+ "original_dims_unity": [
+  1.8,
+  0.95,
+  0.28
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 350,
+    "cap": 850,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 30,
+    "cap": 270,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 12,
+    "cap": 60,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    1.8,
+    0.95,
+    0.28
+   ],
+   "actual_xyz": [
+    1.8,
+    0.95,
+    0.28
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01.fbx",
+    "objects": 1,
+    "mesh_name": "Wall_Front_Header",
+    "tris": 350,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.001",
+     "Iron.001"
+    ],
+    "dims_blender": [
+     1.8,
+     0.28,
+     0.95
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Wall_Front_Header_LOD1.001",
+    "tris": 30,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.002",
+     "Iron.002"
+    ],
+    "dims_blender": [
+     1.8,
+     0.278,
+     0.95
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_WALL_FRONT_HEADER/DH_WALL_FRONT_HEADER_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Wall_Front_Header_LOD2.001",
+    "tris": 12,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.003",
+     "Iron.003"
+    ],
+    "dims_blender": [
+     1.8,
+     0.278,
+     0.95
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Oak",
+   "Iron"
+  ],
+  "slots_used_lod0": [
+   "Oak",
+   "Iron"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.0,
+    0.99291,
+    1.0
+   ],
+   "offset_model": [
+    -0.0,
+    -0.00099,
+    -0.0
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Exterior faces Unity +Z (cabin front). Lintel spans the 1.8 m door gap in two scarfed pieces."
+ ],
+ "unresolved_integration_steps": [
+  "Base_0 copied renderer: replace the primitive mesh with *_UnitAdapter.fbx to keep the existing scaled Transform (no double scale), or use the full-size mesh with a unit-scale Transform. Parent .92 scale unchanged.",
+  "Remap material slots in the listed order.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 39.4
+}

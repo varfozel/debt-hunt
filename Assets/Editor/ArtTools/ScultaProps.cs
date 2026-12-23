@@ -122,7 +122,7 @@ namespace DebtHunt.Art
             return mat;
         }
 
-        static string Bake(string path)
+        internal static string Bake(string path)
         {
             path=path.Replace('\\','/');
             AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
@@ -214,7 +214,31 @@ namespace DebtHunt.Art
             {
                 go.GetComponent<MeshFilter>().sharedMesh=mesh;
                 go.GetComponent<MeshRenderer>().sharedMaterials=materials;
-                if(name=="Woodshed" || name=="RoofTruss" || name=="SplitFence" || name=="TrestleTable")
+                if(name=="KitPortal" || name=="KitLattice" || name=="KitSteps")
+                {
+                    void Box(float x,float y,float z,float w,float h,float d)
+                    {
+                        var box=go.AddComponent<BoxCollider>();
+                        box.center=new Vector3(x,y,z);
+                        box.size=new Vector3(w,h,d);
+                    }
+                    if(name=="KitPortal")
+                    {
+                        foreach(int sign in new[]{-1,1}) Box(sign*1.25f,1.5f,0,.5f,3,.32f);
+                        Box(0,2.69f,0,2,.62f,.32f);
+                    }
+                    else if(name=="KitSteps")
+                    {
+                        Box(0,.08f,-.16f,2.25f,.16f,.32f);
+                        Box(0,.16f,.16f,2.25f,.32f,.32f);
+                    }
+                    else foreach(int sign in new[]{-1,1})
+                    {
+                        Box(0,1.5f,sign*1.5f,3,3,.14f);
+                        Box(sign*1.5f,1.5f,0,.14f,3,3);
+                    }
+                }
+                else if(name=="Woodshed" || name=="RoofTruss" || name=="SplitFence" || name=="TrestleTable")
                     go.AddComponent<MeshCollider>().sharedMesh=mesh;
                 else if(name=="RustyBarrel")
                 {

@@ -1,0 +1,10 @@
+00:02.407  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+SHEET GlazingAmber {'BaseColor': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\GlazingAmber_BaseColor.png', 'MetallicSmoothness': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\GlazingAmber_MetallicSmoothness.png', 'Roughness_master': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\GlazingAmber_Roughness_master.png', 'Metallic_master': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\GlazingAmber_Metallic_master.png', 'Occlusion': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\GlazingAmber_Occlusion.png', 'Normal': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\GlazingAmber_Normal.png', 'Emission': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\GlazingAmber_Emission.png'}
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)
+
+Blender quit

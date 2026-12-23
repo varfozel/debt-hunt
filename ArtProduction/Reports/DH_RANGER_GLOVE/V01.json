@@ -1,0 +1,245 @@
+{
+ "asset_id": "DH_RANGER_GLOVE",
+ "variant": "V01",
+ "variant_id": "DH_RANGER_GLOVE_V01",
+ "name": "RangerGlove",
+ "source_paths": [
+  "ArtProduction/Source/DH_RANGER_GLOVE/DH_RANGER_GLOVE_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_ranger_glove.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_RANGER_GLOVE/DH_RANGER_GLOVE_V01.fbx",
+  "ArtProduction/Exports/DH_RANGER_GLOVE/DH_RANGER_GLOVE_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_RANGER_GLOVE/DH_RANGER_GLOVE_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.1497,
+  0.1359,
+  0.4592
+ ],
+ "bounds_min": [
+  -0.0917,
+  -0.0789,
+  -0.3074
+ ],
+ "bounds_max": [
+  0.058,
+  0.057,
+  0.1518
+ ],
+ "pivot": "Wrist at the origin: sleeve runs to Unity Z -0.305, fingertips to +0.156; dorsal +Y, thumb -X (right hand).",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Wrist": {
+   "position_unity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "kind": "wrist origin (PrototypeHands socket reference)"
+  },
+  "PalmGrip": {
+   "position_unity": [
+    0.0,
+    -0.035,
+    0.085
+   ],
+   "kind": "palm grip axis centre (spear alignment check)"
+  }
+ },
+ "slot_order": [
+  "Sleeve",
+  "Leather",
+  "Trim"
+ ],
+ "finish_to_slot": {
+  "Canvas": "Sleeve",
+  "Cuff": "Leather",
+  "Leather": "Leather",
+  "Palm": "Leather",
+  "Brass": "Trim",
+  "Stitch": "Trim"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_RANGER_GLOVE/DH_RANGER_GLOVE_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_RANGER_GLOVE/DH_RANGER_GLOVE_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_RANGER_GLOVE/DH_RANGER_GLOVE_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_RANGER_GLOVE/DH_RANGER_GLOVE_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_RANGER_GLOVE/DH_RANGER_GLOVE_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_RANGER_GLOVE/DH_RANGER_GLOVE_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1172,
+  "LOD1": 672,
+  "LOD2": 335
+ },
+ "triangle_caps": {
+  "LOD0": 6200,
+  "LOD1": 2600,
+  "LOD2": 760
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.182,
+  0.242,
+  0.461
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_RANGER_GLOVE/DH_RANGER_GLOVE_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1172,
+    "cap": 6200,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 672,
+    "cap": 2600,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 335,
+    "cap": 760,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.182,
+    0.242,
+    0.461
+   ],
+   "actual_xyz": [
+    0.1497,
+    0.1359,
+    0.4592
+   ],
+   "mode": "within envelope",
+   "pass": true
+  },
+  "pivot": {
+   "note": "Wrist at the origin: sleeve runs to Unity Z -0.305, fingertips to +0.156; dorsal +Y, thumb -X (right hand).",
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_RANGER_GLOVE/DH_RANGER_GLOVE_V01.fbx",
+    "objects": 1,
+    "mesh_name": "RangerGlove",
+    "tris": 1172,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Sleeve.001",
+     "Leather.001",
+     "Trim.001"
+    ],
+    "dims_blender": [
+     0.1497,
+     0.4592,
+     0.1359
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_RANGER_GLOVE/DH_RANGER_GLOVE_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "RangerGlove_LOD1.001",
+    "tris": 672,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Sleeve.002",
+     "Leather.002",
+     "Trim.002"
+    ],
+    "dims_blender": [
+     0.1506,
+     0.4593,
+     0.136
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_RANGER_GLOVE/DH_RANGER_GLOVE_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "RangerGlove_LOD2.001",
+    "tris": 335,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Sleeve.003",
+     "Leather.003",
+     "Trim.003"
+    ],
+    "dims_blender": [
+     0.1462,
+     0.4592,
+     0.1281
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Sleeve",
+   "Leather",
+   "Trim"
+  ],
+  "slots_used_lod0": [
+   "Sleeve",
+   "Leather",
+   "Trim"
+  ],
+  "envelope_fit": null
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Right hand only; the left is produced at runtime by X mirroring (PrototypeHands, scale .53) - no negative scale in the asset.",
+  "No lightmap UV needed (rigid first-person mesh); UV1 still supplied."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the FieldGlove.Build runtime mesh with this static mesh (submesh order sleeve/leather/trim).",
+  "Codex: confirm palm/spear alignment and that procedural sway is unchanged; test the X-mirrored left hand.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 91.7
+}

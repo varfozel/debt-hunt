@@ -1,4 +1,5 @@
 using UnityEngine;
+using Mirror;
 
 public class FlareItem : LootItem
 {
@@ -11,6 +12,34 @@ public class FlareItem : LootItem
     [SerializeField] private float flareNoiseRadius = 24f;
 
     private bool isLit;
+    public bool Burning => isLit;
+    [SyncVar] private double expires;
+
+    [Server]
+    public void Launch(Vector3 origin, Vector3 direction)
+    {
+        DropToWorldAuthoritative(origin,Quaternion.identity);
+        expires = NetworkTime.time + burnDuration;
+        IgniteAndThrow(origin,direction);
+        RpcLaunch(origin,direction);
+    }
+
+    [ClientRpc]
+    private void RpcLaunch(Vector3 origin, Vector3 direction)
+    {
+        if (!isServer && !isLit) IgniteAndThrow(origin,direction);
+    }
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        if (!isServer && expires > NetworkTime.time)
+        {
+            IgniteAndThrow(transform.position,Vector3.zero);
+            isFlying = false;
+            burnTimer = (float)(expires-NetworkTime.time);
+        }
+    }
     private float burnTimer;
     private float blindPulseTimer;
     private Vector3 throwVelocity;
@@ -159,7 +188,10 @@ public class FlareItem : LootItem
         }
 
         if (burnTimer <= 0f)
-            Destroy(gameObject);
+        {
+            if (isServer) NetworkServer.Destroy(gameObject);
+            else if (!IsNetworkActive) Destroy(gameObject);
+        }
     }
 
     private void UpdateFlight()
@@ -184,6 +216,7 @@ public class FlareItem : LootItem
 
     private void TryBlindWerewolf()
     {
+        if (IsNetworkActive && !isServer) return;
         WerewolfAI werewolf = WerewolfAI.ActiveInstance;
         if (werewolf == null || !werewolf.IsActiveInWorld || werewolf.IsDead)
             return;

@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 1765086374851620893}
   - component: {fileID: 558212471489891067}
   - component: {fileID: 1218984792375454209}
-  - component: {fileID: 7045168207801038151}
+  - component: {fileID: 1027931624958724464}
   m_Layer: 0
   m_Name: DeathBackpack
   m_TagString: Untagged
@@ -72,7 +72,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   ownerName: "\u0413\u0440\u0430\u0432\u0435\u0446\u044C"
---- !u!114 &7045168207801038151
+--- !u!114 &1027931624958724464
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

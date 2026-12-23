@@ -1,0 +1,247 @@
+{
+ "asset_id": "DH_SPINDLE_CHAIR",
+ "variant": "V01",
+ "variant_id": "DH_SPINDLE_CHAIR_V01",
+ "name": "SpindleChair",
+ "source_paths": [
+  "ArtProduction/Source/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_spindle_chair.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_V01.fbx",
+  "ArtProduction/Exports/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.46,
+  0.935,
+  0.444
+ ],
+ "bounds_min": [
+  -0.23,
+  0.0,
+  -0.222
+ ],
+ "bounds_max": [
+  0.23,
+  0.935,
+  0.222
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {},
+ "slot_order": [
+  "Heartwood",
+  "Oak"
+ ],
+ "finish_to_slot": {
+  "Heartwood": "Heartwood",
+  "Oak": "Oak",
+  "OakSeat": "Oak",
+  "Iron": "Heartwood"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1324,
+  "LOD1": 300,
+  "LOD2": 76
+ },
+ "triangle_caps": {
+  "LOD0": 1350,
+  "LOD1": 420,
+  "LOD2": 82
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.46,
+    0.935,
+    0.444
+   ],
+   "center": [
+    0,
+    0.4675,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/SpindleChair.glb",
+ "original_dims_unity": [
+  0.46,
+  0.935,
+  0.444
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1324,
+    "cap": 1350,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 300,
+    "cap": 420,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 76,
+    "cap": 82,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.46,
+    0.935,
+    0.444
+   ],
+   "actual_xyz": [
+    0.46,
+    0.935,
+    0.444
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_V01.fbx",
+    "objects": 1,
+    "mesh_name": "SpindleChair",
+    "tris": 1324,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.001",
+     "Oak.001"
+    ],
+    "dims_blender": [
+     0.46,
+     0.444,
+     0.935
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "SpindleChair_LOD1.001",
+    "tris": 300,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.002",
+     "Oak.002"
+    ],
+    "dims_blender": [
+     0.46,
+     0.4371,
+     0.9337
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_SPINDLE_CHAIR/DH_SPINDLE_CHAIR_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "SpindleChair_LOD2.001",
+    "tris": 76,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Heartwood.003",
+     "Oak.003"
+    ],
+    "dims_blender": [
+     0.459,
+     0.4369,
+     0.9319
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Heartwood",
+   "Oak"
+  ],
+  "slots_used_lod0": [
+   "Heartwood",
+   "Oak"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.04321,
+    1.00905,
+    0.99666
+   ],
+   "offset_model": [
+    -0.00049,
+    -0.00449,
+    0.00183
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Lathe-turned spindles and legs, dished seat hollow worn pale, splayed legs with stretchers."
+ ],
+ "unresolved_integration_steps": [
+  "Swap SpindleChair render mesh only; keep BoxCollider.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 72.4
+}

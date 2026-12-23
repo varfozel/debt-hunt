@@ -1,0 +1,265 @@
+{
+ "asset_id": "DH_KIT_CABLE",
+ "variant": "V02",
+ "variant_id": "DH_KIT_CABLE_V02",
+ "name": "KitCable",
+ "source_paths": [
+  "ArtProduction/Source/DH_KIT_CABLE/DH_KIT_CABLE_V02.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_kit_cable.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_KIT_CABLE/DH_KIT_CABLE_V02.fbx",
+  "ArtProduction/Exports/DH_KIT_CABLE/DH_KIT_CABLE_V02_LOD1.fbx",
+  "ArtProduction/Exports/DH_KIT_CABLE/DH_KIT_CABLE_V02_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  3.0,
+  0.075,
+  0.18
+ ],
+ "bounds_min": [
+  -1.5,
+  0.0,
+  -0.09
+ ],
+ "bounds_max": [
+  1.5,
+  0.075,
+  0.09
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "End_L": {
+   "position_unity": [
+    -1.4994,
+    0.0277,
+    0.0
+   ],
+   "kind": "end connector X -1.5"
+  },
+  "End_R": {
+   "position_unity": [
+    1.4996,
+    0.0277,
+    0.0
+   ],
+   "kind": "end connector X +1.5"
+  }
+ },
+ "slot_order": [
+  "Iron",
+  "Oxide"
+ ],
+ "finish_to_slot": {
+  "Rubber": "Iron",
+  "Iron": "Iron",
+  "Oxide": "Oxide",
+  "Cloth": "Oxide"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_KIT_CABLE_V02/DH_KIT_CABLE_V02_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_KIT_CABLE_V02/DH_KIT_CABLE_V02_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_KIT_CABLE_V02/DH_KIT_CABLE_V02_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_KIT_CABLE_V02/DH_KIT_CABLE_V02_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_KIT_CABLE_V02/DH_KIT_CABLE_V02_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_KIT_CABLE_V02/DH_KIT_CABLE_V02_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 484,
+  "LOD1": 144,
+  "LOD2": 18
+ },
+ "triangle_caps": {
+  "LOD0": 530,
+  "LOD1": 180,
+  "LOD2": 36
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    3.0,
+    0.075,
+    0.18
+   ],
+   "center": [
+    0,
+    0.0375,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/KitCable.glb",
+ "original_dims_unity": [
+  3.0,
+  0.075,
+  0.18
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_KIT_CABLE/DH_KIT_CABLE_V02_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 484,
+    "cap": 530,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 144,
+    "cap": 180,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 18,
+    "cap": 36,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    3.0,
+    0.075,
+    0.18
+   ],
+   "actual_xyz": [
+    3.0,
+    0.075,
+    0.18
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_KIT_CABLE/DH_KIT_CABLE_V02.fbx",
+    "objects": 1,
+    "mesh_name": "KitCable",
+    "tris": 484,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.001",
+     "Oxide.001"
+    ],
+    "dims_blender": [
+     3.0,
+     0.18,
+     0.075
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_CABLE/DH_KIT_CABLE_V02_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "KitCable_LOD1.001",
+    "tris": 144,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.002",
+     "Oxide.002"
+    ],
+    "dims_blender": [
+     2.9996,
+     0.18,
+     0.0719
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_CABLE/DH_KIT_CABLE_V02_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "KitCable_LOD2.001",
+    "tris": 18,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.003",
+     "Oxide.003"
+    ],
+    "dims_blender": [
+     2.999,
+     0.144,
+     0.0452
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Iron",
+   "Oxide"
+  ],
+  "slots_used_lod0": [
+   "Iron",
+   "Oxide"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    0.99966,
+    1.0,
+    1.0274
+   ],
+   "offset_model": [
+    8e-05,
+    0.0,
+    0.00308
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Rubber jackets ride the Iron slot region of the baked atlas; clips and cloth repair the Oxide slot.",
+  "B: one conductor lifted in a loose loop between clips, a clip missing, frayed tape."
+ ],
+ "unresolved_integration_steps": [
+  "Swap KitCable render mesh only; keep BoxCollider.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 23.1
+}
