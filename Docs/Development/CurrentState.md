@@ -12,6 +12,10 @@ The Pass 9.5 follow-up runs on the Pass 10.1 world. Open `Assets/Scenes/DebtHunt
 
 Use an unused seed, verify the slot preview after F10, then join a matching host and compare the seed and inventory after a reconnect. Verify a mismatched peer gets a clear rejection. With F8 active, walk from the cabin through a tile boundary into a building, open and close its doors and return beyond the streaming radius. Compare separate forest, settlement and night captures. Use the Unity Profiler for GPU timings and memory peaks on the target hardware.
 
+### Repository hygiene
+
+Keep art sources, queue scripts, validation reports and Unity assets with their metadata in Git. Python caches, pipeline logs, Blender backup files and local Windows player output are ignored.
+
 ## Pass 10.1 production integration
 
 The campaign scene is `Assets/Scenes/DebtHuntWorld.unity`. See [asset integration and validation](Pass101Integration.md), the [variant inventory](ProductionAssets.md) and the [source hash ledger](ProductionImport.json). ArtProduction remains the source delivery. Use **Debt Hunt → Art Tools** for incremental imports and **Debt Hunt → Scene Builders → Build Full World** for the campaign. Play in the Editor and choose solo or LAN. The visual prototype and FullSceneGenerator remain separate.
