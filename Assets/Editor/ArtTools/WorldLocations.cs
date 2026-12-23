@@ -22,7 +22,8 @@ namespace DebtHunt.Art
             if(EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage()!=null)
                 throw new InvalidOperationException("Use Edit Mode outside Prefab Mode");
             if(!AssetDatabase.IsValidFolder(Library.TrimEnd('/'))) AssetDatabase.CreateFolder("Assets/Art","WorldLocations");
-            foreach(var path in Directory.GetFiles(Props,"Kit*.glb").OrderBy(p=>p)) ScultaProps.Bake(path);
+            foreach(var path in Directory.GetFiles(Props,"Kit*.glb").OrderBy(p=>p))
+                if (!Production.HasProp(Path.GetFileNameWithoutExtension(path))) ScultaProps.Bake(path);
             foreach(Kind kind in Enum.GetValues(typeof(Kind)))
                 for(int variant=0;variant<Variants(kind);variant++) new Assembly(kind,variant).Save();
             Build();
@@ -397,6 +398,7 @@ namespace DebtHunt.Art
                     lod.SetLODs(details.Count==0 ? new[]{far} :
                         new[]{new LOD(.19f,shell.Concat(details).ToArray()),far});
                     lod.RecalculateBounds();
+                    Production.Dress(root);
                     if(!PrefabUtility.SaveAsPrefabAsset(root,Library+root.name+".prefab"))
                         throw new IOException(root.name);
                 }

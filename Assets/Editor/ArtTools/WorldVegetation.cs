@@ -21,6 +21,7 @@ namespace DebtHunt.Art
             stream.vegetation=options.vegetation;
             stream.litter=Need<Material>(Palette+"Meadow.mat");
             stream.cover=Enumerable.Range(0,8).Select(i=>Need<Mesh>(Palette+"Cover"+i+".asset")).ToArray();
+            Production.GroundCover(stream);
             stream.models=new Model[Trees+3];
             for(int i=0;i<Trees;i++)
             {

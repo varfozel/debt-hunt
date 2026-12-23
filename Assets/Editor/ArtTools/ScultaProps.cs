@@ -254,8 +254,10 @@ namespace DebtHunt.Art
                     if(name=="Stump") box.size=new Vector3(.49f,mesh.bounds.size.y,.49f);
                     if(name=="Deadfall" || name=="Runner") box.isTrigger=true;
                 }
+                Production.RestoreProp(go);
+                var renderMesh=go.GetComponent<MeshFilter>().sharedMesh;
                 var result=PrefabUtility.SaveAsPrefabAsset(go,Root+name+".prefab");
-                Check(result && result.GetComponent<Collider>() && result.GetComponent<MeshFilter>().sharedMesh==mesh &&
+                Check(result && result.GetComponent<Collider>() && result.GetComponent<MeshFilter>().sharedMesh==renderMesh &&
                     result.GetComponent<MeshRenderer>().sharedMaterials.All(m=>m && m.shader.isSupported),"Invalid prefab "+name);
                 return $"{name} {mesh.bounds.size:F3} m, base={mesh.bounds.min.y:F4}, {indices.Sum(x=>x.Count)/3} tris, {materials.Length} materials, {result.GetComponent<Collider>().GetType().Name}";
             }

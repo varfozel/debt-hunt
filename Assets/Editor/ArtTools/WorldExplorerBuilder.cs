@@ -20,6 +20,7 @@ namespace DebtHunt.Art
                 throw new InvalidOperationException("Another player already exists in DebtHuntWorld.");
             if(!player) player=((GameObject)PrefabUtility.InstantiatePrefab(prefab)).GetComponent<PlayerController>();
             explorer.player=player;
+            explorer.glove=Production.Glove();
             explorer.sleeve=Need<Material>(Props+"Canvas.mat");
             explorer.leather=Need<Material>(Props+"ShadowWood.mat");
             explorer.trim=Need<Material>(Props+"Brass.mat");

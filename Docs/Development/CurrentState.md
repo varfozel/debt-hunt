@@ -1,4 +1,10 @@
-# Debt Hunt — Pass 9.4.1 navigation
+# Debt Hunt — Pass 10.1 production integration
+
+The campaign scene is `Assets/Scenes/DebtHuntWorld.unity`. See [asset integration and validation](Pass101Integration.md), the [variant inventory](ProductionAssets.md) and the [source hash ledger](ProductionImport.json). ArtProduction remains the source delivery. Use **Debt Hunt → Art Tools** for incremental imports and **Debt Hunt → Scene Builders → Build Full World** for the campaign. Play in the Editor and choose solo or LAN. The visual prototype and FullSceneGenerator remain separate.
+
+Unity validated 156 imported variants across 104 IDs, 58 directly updated prefabs and 16 POI templates. Seed 8651 passed one full generation with 13 clear portals, 30 loot sockets, 16 streamed tiles and a single FPS rig. The player body remains pending artist review. Check the updated visuals, interactions, proxies, multiplayer and frame time manually.
+
+## Pass 9.4.1 navigation baseline
 
 Latest work on `feature/stylized-realism` follows 1cbb6d3. See [Pass 9.4 integration report](Pass94Integration.md) for exact menus, validation evidence, measurements and open checks. The prototype and earlier pass notes below are historical. [Working rules](../../AGENTS.md).
 

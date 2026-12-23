@@ -12,6 +12,7 @@ namespace DebtHunt.World
     {
         public PlayerController player;
         public Material sleeve, leather, trim;
+        public MeshRenderer glove;
         public WorldGrid Grid => GetComponent<WorldGrid>();
         public CampaignState State { get; internal set; }
         public string Digest { get; private set; }
@@ -169,7 +170,7 @@ namespace DebtHunt.World
             view.farClipPlane=Mathf.Max(500,Grid.recipe.streaming+100);
             view.fieldOfView=72;
             view.GetUniversalAdditionalCameraData().renderPostProcessing=true;
-            view.gameObject.AddComponent<PrototypeHands>().Setup(player,sleeve,leather,trim);
+            view.gameObject.AddComponent<PrototypeHands>().Setup(player,sleeve,leather,trim,glove);
             PrototypeExpedition.BuildHud(transform,player,GameManager.Instance);
             player.SetCursorLocked(true);
             Debug.Log($"Campaign playable {Grid.seed}");

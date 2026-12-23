@@ -20,19 +20,20 @@ namespace DebtHunt.Art
         public void Setup(PrototypeLocalSession session) =>
             Setup(session.player, session.sleeve, session.leather, session.trim);
 
-        public void Setup(PlayerController player, Material sleeve, Material leather, Material trim)
+        public void Setup(PlayerController player, Material sleeve, Material leather, Material trim, MeshRenderer production=null)
         {
             motor = player;
             inventory = motor.GetComponent<PlayerInventory>();
             previous = transform.rotation;
-            glove = FieldGlove.Build();
-            var materials = new[] {sleeve, leather, trim};
+            if (!production) glove = FieldGlove.Build();
+            var mesh = production ? production.GetComponent<MeshFilter>().sharedMesh : glove;
+            var materials = production ? production.sharedMaterials : new[] {sleeve, leather, trim};
             Transform Hand(string label, float side)
             {
                 var hand = new GameObject(label).transform;
                 hand.SetParent(transform, false);
                 hand.localScale = new Vector3(side, 1, 1) * .53f;
-                hand.gameObject.AddComponent<MeshFilter>().sharedMesh = glove;
+                hand.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = hand.gameObject.AddComponent<MeshRenderer>();
                 renderer.sharedMaterials = materials;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;

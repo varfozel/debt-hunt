@@ -201,6 +201,21 @@ namespace DebtHunt.World
                     int id=roll<.09f ? 7 : roll<.17f || biome==Biome.RockyHills && roll<.55f ? 5 :
                         roll<.2f && moist ? 6 : roll<(moist ? .42f : .25f) ? rng.Next(3,5) :
                         biome==Biome.IndustrialArea ? 2 : rng.Next(0,3);
+                    // Visual substitutions only. Consume exactly the same recipe v2 random sequence.
+                    if (cover.Length>=17 && id<5)
+                    {
+                        if (biome==Biome.Wetlands)
+                        {
+                            if (roll<.31f) id=8+((x+z)&1); // reeds
+                            else if (roll<.42f) id=10+((x+z)&1); // sedge
+                            else if (roll<.54f) id=12+(x+z)%3; // moss
+                        }
+                        else if (biome==Biome.DenseForest || biome==Biome.PineForest)
+                        {
+                            if (roll>.96f) id=15; // bilberry
+                            else if (roll>.91f) id=16; // pine cones
+                        }
+                    }
                     var p=terrain.transform.position+new Vector3(u*size,data.GetInterpolatedHeight(u,v),v*size);
                     var rotation=Quaternion.FromToRotation(Vector3.up,data.GetInterpolatedNormal(u,v))*Quaternion.Euler(0,Rand()*360,0);
                     (result[id]??=new()).Add(Matrix4x4.TRS(p,rotation,Vector3.one*(.58f+Rand()*.76f)));

@@ -3718,12 +3718,21 @@ MonoBehaviour:
   cover:
   - {fileID: 4300000, guid: c12840e463213694ca75c0c9173d43a4, type: 2}
   - {fileID: 4300000, guid: 518cde12da1b6bf4aab87db96767b0b2, type: 2}
-  - {fileID: 4300000, guid: 171c174ffbb43364bae629a928243092, type: 2}
+  - {fileID: -957889300796628072, guid: 3800ba1b9f7edbc41832c6ec5e456e8e, type: 3}
   - {fileID: 4300000, guid: 3d66362d2c8879247bd50b007d941f12, type: 2}
   - {fileID: 4300000, guid: b08eca164cd035b44b18cf5eb7c6090e, type: 2}
   - {fileID: 4300000, guid: 3340ac928b580e14ebdbdce573da71f6, type: 2}
   - {fileID: 4300000, guid: be697058ef2692548b5515cfa8adecde, type: 2}
   - {fileID: 4300000, guid: 1eb7b49e9ab009341bcdab1db1bbd936, type: 2}
+  - {fileID: -6024060756192855067, guid: 83092a7e55d828042a294141786d1cd8, type: 3}
+  - {fileID: -6024060756192855067, guid: c2a356e26096df54d9e35f548376a25c, type: 3}
+  - {fileID: 8569254183916266026, guid: ef3135d4a1ec15548817ee55eaaf2fcd, type: 3}
+  - {fileID: 8569254183916266026, guid: a82a1ca68e6ef5a469aa7a42fbafdd3d, type: 3}
+  - {fileID: -7073037396490184099, guid: 7ce3356717f5cd048aaa6cc7ddb35022, type: 3}
+  - {fileID: -7073037396490184099, guid: 9b871ff6d7c74f348bc2e761e1effe16, type: 3}
+  - {fileID: -7073037396490184099, guid: 92b1f8f92c7d2ed459e4bb136ef9518a, type: 3}
+  - {fileID: 5610354377809627193, guid: da57eff1a7d2c06478657f53c158c2fd, type: 3}
+  - {fileID: 1270776963343675921, guid: 3d72bb9780d737441937c3cc70680e27, type: 3}
   litter: {fileID: 2100000, guid: 1628452cd880b854e898570fa3711b5c, type: 2}
   distance: 350
   lodScale: 1
@@ -3744,6 +3753,7 @@ MonoBehaviour:
   sleeve: {fileID: 2100000, guid: 6cba71d35bbfc984f9264df21e133505, type: 2}
   leather: {fileID: 2100000, guid: a4f8ee06f9e5ce94b854212facee7c02, type: 2}
   trim: {fileID: 2100000, guid: 24ef3e077d2eb50479c4e32a2318a56c, type: 2}
+  glove: {fileID: 2475964435035661138, guid: ec601f298cf73164cbe15090a522a4ff, type: 3}
 --- !u!1 &2033301274
 GameObject:
   m_ObjectHideFlags: 0
