@@ -1,0 +1,253 @@
+{
+ "asset_id": "DH_LOOT_SWAMP_ARTIFACT",
+ "variant": "V01",
+ "variant_id": "DH_LOOT_SWAMP_ARTIFACT_V01",
+ "name": "Loot_SwampArtifact",
+ "source_paths": [
+  "ArtProduction/Source/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_loot_swamp_artifact.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_V01.fbx",
+  "ArtProduction/Exports/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.3081,
+  0.318,
+  0.09
+ ],
+ "bounds_min": [
+  -0.154,
+  -0.159,
+  -0.045
+ ],
+ "bounds_max": [
+  0.154,
+  0.159,
+  0.045
+ ],
+ "pivot": "Original primitive centre (origin at bounds centre)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "LowerRim": {
+   "position_unity": [
+    0.004,
+    -0.139,
+    0.0
+   ],
+   "kind": "lower rim (metadata grip)"
+  }
+ },
+ "slot_order": [
+  "Mat_Loot_SwampArtifact"
+ ],
+ "finish_to_slot": {
+  "Stone": "Mat_Loot_SwampArtifact",
+  "Vein": "Mat_Loot_SwampArtifact",
+  "Brass": "Mat_Loot_SwampArtifact",
+  "Peat": "Mat_Loot_SwampArtifact",
+  "Glow": "Mat_Loot_SwampArtifact"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_Normal.png",
+  "Emission": "ArtProduction/Textures/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_Emission.png",
+  "Metallic_master": "ArtProduction/Textures/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 924,
+  "LOD1": 336,
+  "LOD2": 124
+ },
+ "triangle_caps": {
+  "LOD0": 2300,
+  "LOD1": 700,
+  "LOD2": 142
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.34,
+    0.34,
+    0.34
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.34,
+  0.34,
+  0.34
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 924,
+    "cap": 2300,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 336,
+    "cap": 700,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 124,
+    "cap": 142,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.34,
+    0.34,
+    0.34
+   ],
+   "actual_xyz": [
+    0.3081,
+    0.318,
+    0.09
+   ],
+   "mode": "within envelope",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_V01.fbx",
+    "objects": 1,
+    "mesh_name": "Loot_SwampArtifact",
+    "tris": 924,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_Loot_SwampArtifact.001"
+    ],
+    "dims_blender": [
+     0.3081,
+     0.09,
+     0.318
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Loot_SwampArtifact_LOD1.001",
+    "tris": 336,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_Loot_SwampArtifact.002"
+    ],
+    "dims_blender": [
+     0.3099,
+     0.09,
+     0.3099
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_LOOT_SWAMP_ARTIFACT/DH_LOOT_SWAMP_ARTIFACT_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Loot_SwampArtifact_LOD2.001",
+    "tris": 124,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_Loot_SwampArtifact.003"
+    ],
+    "dims_blender": [
+     0.3077,
+     0.084,
+     0.3003
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Mat_Loot_SwampArtifact"
+  ],
+  "slots_used_lod0": [
+   "Mat_Loot_SwampArtifact"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "offset_model": [
+    0.00397,
+    0.0,
+    0.001
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Ring stands upright in the XZ plane (faces -Z Unity); broken segment missing at upper right; glow restricted to grooves."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Visual child mesh only (MeshFilter/MeshRenderer); keep collider, identity, scripts and BorealCoop GUID.",
+  "Codex: check import axes against the current Visual child and reproduce its seat; test both bounds-scaled copies (PrototypeHands .12 / remote .17) and the ground pose.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 121.5
+}

@@ -1,0 +1,143 @@
+@@@ assets/cover_build.py
+<<<
+def frond(name, r, base, azim,
+===
+def diamond_leaf(name, p, d, L, W, finish, up=(0, 0, 1)):
+    """Two-triangle flat leaf (single-sided, for the two-sided litter shader)."""
+    import bmesh
+    p = Vector(p)
+    d = Vector(d).normalized()
+    s = d.cross(Vector(up))
+    if s.length < 1e-4:
+        s = Vector((1, 0, 0))
+    s.normalize()
+    bm = bmesh.new()
+    a = bm.verts.new(p)
+    b = bm.verts.new(p + d * L * 0.45 + s * W / 2)
+    c = bm.verts.new(p + d * L)
+    e = bm.verts.new(p + d * L * 0.45 - s * W / 2)
+    bm.faces.new([a, b, c, e])
+    return G._finalize(name, bm, finish, 'x')
+
+
+def frond(name, r, base, azim,
+>>>
+@@@ assets/dh_fern_broad.py
+<<<
+    nf, pairs, segs, ps = {0: (5, 11, 6, 1), 1: (4, 8, 4, 0), 2: (3, 4, 3, 0)}[lod]
+===
+    nf, pairs, segs, ps = {0: (7, 17, 6, 0), 1: (4, 8, 4, 0), 2: (3, 4, 3, 0)}[lod]
+>>>
+@@@ assets/dh_rust_cap_scatter.py
+<<<
+    seg = {0: 6, 1: 5, 2: 4}[lod]
+===
+    seg = {0: 6, 1: 4, 2: 4}[lod]
+>>>
+@@@ assets/dh_bilberry.py
+<<<
+                V.leaf(f'Leaf_{k}_{j}{s}', p, d, 0.05 if lod == 0 else 0.08, 0.03 if lod == 0 else 0.05, 'Leaf', segs=1, both=False)
+===
+                CB.diamond_leaf(f'Leaf_{k}_{j}{s}', p, d, 0.05 if lod == 0 else 0.08, 0.03 if lod == 0 else 0.05, 'Leaf')
+>>>
+<<<
+    nt, nl = {0: (9, 5), 1: (5, 3), 2: (3, 1)}[lod]
+===
+    nt, nl = {0: (9, 4), 1: (5, 2), 2: (3, 1)}[lod]
+>>>
+<<<
+        G.tube(f'Twig_{k}', pts, 0.004, 3, finish='Twig', caps=False)
+===
+        G.tube(f'Twig_{k}', pts if lod < 2 else [pts[0], pts[2]], 0.004, 3, finish='Twig', caps=False)
+>>>
+<<<
+import veg_common as V
+from cover_common import *
+
+ASSET_ID = 'DH_BILBERRY'
+===
+import veg_common as V
+import cover_build as CB
+from cover_common import *
+
+ASSET_ID = 'DH_BILBERRY'
+>>>
+@@@ assets/dh_fireweed.py
+<<<
+import veg_common as V
+from cover_common import *
+===
+import veg_common as V
+import cover_build as CB
+from cover_common import *
+>>>
+<<<
+    ns, nl = {0: (4, 4), 1: (3, 2), 2: (2, 1)}[lod]
+===
+    ns, nl = {0: (4, 4), 1: (3, 2), 2: (2, 0)}[lod]
+>>>
+<<<
+        G.tube(f'Stem_{k}', [(x, y, 0.0), Vector((x, y, h * 0.6)) + lean * 0.5, Vector((x, y, h)) + lean], 0.005, 3,
+               finish='Stem', caps=False)
+===
+        sp = [Vector((x, y, 0.0)), Vector((x, y, h * 0.6)) + lean * 0.5, Vector((x, y, h)) + lean]
+        G.tube(f'Stem_{k}', sp if lod < 2 else [sp[0], sp[2]], 0.005, 3, finish='Stem', caps=False)
+>>>
+<<<
+            V.leaf(f'Leaf_{k}{j}', (x, y, z), (math.cos(aa), math.sin(aa), 0.4), 0.14, 0.03, 'Leaf', segs=1, both=False)
+        G.lathe(f'Spire_{k}', [(0.0, h * 0.7), (0.025, h * 0.78), (0.0, h)], 4 if lod == 0 else 3,
+===
+            CB.diamond_leaf(f'Leaf_{k}{j}', (x, y, z), (math.cos(aa), math.sin(aa), 0.4), 0.14, 0.035, 'Leaf')
+        G.lathe(f'Spire_{k}', [(0.0, h * 0.7), (0.025, h * 0.78), (0.0, h)], 3,
+>>>
+@@@ assets/dh_moss_pad.py
+<<<
+    rings, segs = {0: (3, 8), 1: (2, 6), 2: (1, 6)}[lod]
+===
+    rings, segs = {0: (3, 8), 1: (2, 5), 2: (1, 6)}[lod]
+>>>
+@@@ assets/dh_cone_litter.py
+<<<
+    seg = {0: 6, 1: 5, 2: 4}[lod]
+===
+    seg = {0: 5, 1: 4, 2: 4}[lod]
+>>>
+<<<
+        G.prism(f'Scale_{k}', [(x, y), (x + 0.012, y - 0.008), (x + 0.02, y + 0.004), (x + 0.008, y + 0.012)], 'z', 0.0, 0.003,
+                'Scale', 'x', caps=(False, True))
+===
+        G.box(f'Scale_{k}', (0.02, 0.016, 0.003), (x, y, 0.0015), 'Scale', 'x',
+              drop=((0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)), rot=Matrix.Rotation(r.uniform(0, 3), 4, 'Z'))
+>>>
+<<<
+        G.prism(f'Needle_{k}', [(x - d.x, y - d.y), (x + d.x, y + d.y), (x + d.x + 0.001, y + d.y + 0.002)], 'z', 0.0, 0.002,
+                'Needle', 'x', caps=(False, True))
+===
+        G.box(f'Needle_{k}', (0.06, 0.003, 0.002), (x, y, 0.001), 'Needle', 'x',
+              drop=((0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)), rot=Matrix.Rotation(a, 4, 'Z'))
+>>>
+@@@ assets/dh_outcrop.py
+<<<
+    sub = {0: 2, 1: 1, 2: 1}[lod]
+===
+    sub = {0: 3, 1: 2, 2: 1}[lod]
+>>>
+@@@ assets/dh_birch_silver.py
+<<<
+    nb = {0: 22, 1: 12, 2: 6}[lod]
+    cards_per = {0: 9, 1: 8, 2: 9}[lod]
+===
+    nb = {0: 32, 1: 12, 2: 6}[lod]
+    cards_per = {0: 11, 1: 8, 2: 9}[lod]
+>>>
+@@@ assets/dh_birch_sapling.py
+<<<
+        ns = {0: 7, 1: 4, 2: 3}[lod] // len(stems) + 1
+===
+        ns = {0: 14, 1: 6, 2: 3}[lod] // len(stems) + 1
+>>>
+<<<
+            nc = {0: 4, 1: 3, 2: 2}[lod]
+===
+            nc = {0: 7, 1: 4, 2: 2}[lod]
+>>>

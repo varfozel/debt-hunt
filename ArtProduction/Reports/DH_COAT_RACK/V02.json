@@ -1,0 +1,236 @@
+{
+ "asset_id": "DH_COAT_RACK",
+ "variant": "V02",
+ "variant_id": "DH_COAT_RACK_V02",
+ "name": "CoatRack",
+ "source_paths": [
+  "ArtProduction/Source/DH_COAT_RACK/DH_COAT_RACK_V02.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_coat_rack.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_COAT_RACK/DH_COAT_RACK_V02.fbx",
+  "ArtProduction/Exports/DH_COAT_RACK/DH_COAT_RACK_V02_LOD1.fbx",
+  "ArtProduction/Exports/DH_COAT_RACK/DH_COAT_RACK_V02_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.92,
+  0.89,
+  0.14
+ ],
+ "bounds_min": [
+  -0.46,
+  0.0,
+  -0.14
+ ],
+ "bounds_max": [
+  0.46,
+  0.89,
+  0.0
+ ],
+ "pivot": "Back centre: wall plane at local Z 0, X centred, Y 0 at the bottom of the hanging garments; rack faces -Z.",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "PegRail": {
+   "position_unity": [
+    0.0,
+    0.84,
+    0.0
+   ],
+   "kind": "peg rail centre on the wall"
+  }
+ },
+ "slot_order": [
+  "Oak",
+  "Canvas",
+  "Iron"
+ ],
+ "finish_to_slot": {
+  "Oak": "Oak",
+  "Oilskin": "Canvas",
+  "Canvas": "Canvas",
+  "Felt": "Canvas",
+  "Rope": "Canvas",
+  "Iron": "Iron"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_COAT_RACK_V02/DH_COAT_RACK_V02_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_COAT_RACK_V02/DH_COAT_RACK_V02_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_COAT_RACK_V02/DH_COAT_RACK_V02_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_COAT_RACK_V02/DH_COAT_RACK_V02_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_COAT_RACK_V02/DH_COAT_RACK_V02_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_COAT_RACK_V02/DH_COAT_RACK_V02_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1196,
+  "LOD1": 324,
+  "LOD2": 36
+ },
+ "triangle_caps": {
+  "LOD0": 1200,
+  "LOD1": 380,
+  "LOD2": 75
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.92,
+  0.92,
+  0.25
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_COAT_RACK/DH_COAT_RACK_V02_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1196,
+    "cap": 1200,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 324,
+    "cap": 380,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 36,
+    "cap": 75,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.92,
+    0.92,
+    0.25
+   ],
+   "actual_xyz": [
+    0.92,
+    0.89,
+    0.14
+   ],
+   "mode": "within envelope",
+   "pass": true
+  },
+  "pivot": {
+   "note": "Back centre: wall plane at local Z 0, X centred, Y 0 at the bottom of the hanging garments; rack faces -Z.",
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_COAT_RACK/DH_COAT_RACK_V02.fbx",
+    "objects": 1,
+    "mesh_name": "CoatRack",
+    "tris": 1196,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.001",
+     "Canvas.001",
+     "Iron.001"
+    ],
+    "dims_blender": [
+     0.92,
+     0.14,
+     0.89
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_COAT_RACK/DH_COAT_RACK_V02_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "CoatRack_LOD1.001",
+    "tris": 324,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.002",
+     "Canvas.002",
+     "Iron.002"
+    ],
+    "dims_blender": [
+     0.92,
+     0.14,
+     0.89
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_COAT_RACK/DH_COAT_RACK_V02_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "CoatRack_LOD2.001",
+    "tris": 36,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Oak.003",
+     "Canvas.003",
+     "Iron.003"
+    ],
+    "dims_blender": [
+     0.92,
+     0.14,
+     0.89
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Oak",
+   "Canvas",
+   "Iron"
+  ],
+  "slots_used_lod0": [
+   "Oak",
+   "Canvas",
+   "Iron"
+  ],
+  "envelope_fit": null
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Kept outside the leaf sweep (depth 0.25).",
+  "Coat moved to the right peg, coiled rope and a canvas bag."
+ ],
+ "unresolved_integration_steps": [
+  "New placement by the integrator (Base, Settlement entries).",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 91.6
+}

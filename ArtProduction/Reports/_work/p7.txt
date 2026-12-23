@@ -1,0 +1,50 @@
+@@@ assets/dh_kit_fence.py
+<<<
+CAPS = {'LOD0': 920, 'LOD1': 290, 'LOD2': 44}
+===
+CAPS = {'LOD0': 920, 'LOD1': 290, 'LOD2': 44}
+FIT_MAX = 0.08
+>>>
+<<<
+            G.lathe(f'PostCap_{s}', [(0.0, 1.835), (0.062, 1.835), (0.064, 1.845), (0.05, 1.85), (0.0, 1.85)], 12, m, 'Oxide')
+===
+            G.lathe(f'PostCap_{s}', [(0.0, 1.835), (0.059, 1.835), (0.06, 1.843), (0.05, 1.85), (0.0, 1.85)], 12, m, 'Oxide')
+>>>
+@@@ assets/dh_chimney_shaft.py
+<<<
+def stone_box(name, x0, x1, y0, y1, z0, z1, face, r):
+===
+BEV = [0.016]
+
+
+def stone_box(name, x0, x1, y0, y1, z0, z1, face, r):
+    if BEV[0] == 0:
+        return G.box(name, (x1 - x0, y1 - y0, z1 - z0), ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), 'Stone', 'x',
+                     drop=((-1 if face == 'x+' else 1 if face == 'x-' else 0, -1 if face == 'y+' else 1 if face == 'y-' else 0, 0),))
+>>>
+<<<
+def build(lod):
+    r = random.Random(14)
+===
+def build(lod):
+    r = random.Random(14)
+    BEV[0] = 0.016 if lod == 0 else 0.0
+>>>
+@@@ assets/dh_grass_blade.py
+<<<
+    CB.tuft(r, n, 0.16, 0.30, 0.46, 0.025, 0.04, segs, 0.45, -0.042, 'Blade')
+===
+    CB.tuft(r, n, 0.3, 0.30, 0.46, 0.025, 0.04, segs, 0.45, -0.042, 'Blade')
+>>>
+@@@ assets/dh_grass_arch.py
+<<<
+    CB.tuft(r, n, 0.14, 0.34, 0.55, 0.03, 0.045, segs, 1.1, -0.042, 'Blade', lean=0.8)
+===
+    CB.tuft(r, n, 0.2, 0.34, 0.55, 0.03, 0.045, segs, 0.6, -0.042, 'Blade', lean=0.8)
+>>>
+@@@ assets/dh_dry_grass.py
+<<<
+    CB.tuft(r, n, 0.2, 0.28, 0.44, 0.012, 0.022, segs, 0.9, -0.042, 'Blade')
+===
+    CB.tuft(r, n, 0.3, 0.28, 0.44, 0.012, 0.022, segs, 0.7, -0.042, 'Blade')
+>>>

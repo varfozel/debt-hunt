@@ -1,0 +1,259 @@
+{
+ "asset_id": "DH_LOOT_MILITARY_CASE",
+ "variant": "V01",
+ "variant_id": "DH_LOOT_MILITARY_CASE_V01",
+ "name": "Loot_MilitaryCase",
+ "source_paths": [
+  "ArtProduction/Source/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_loot_military_case.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_V01.fbx",
+  "ArtProduction/Exports/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.475,
+  0.22,
+  0.34
+ ],
+ "bounds_min": [
+  -0.2375,
+  -0.11,
+  -0.17
+ ],
+ "bounds_max": [
+  0.2375,
+  0.11,
+  0.17
+ ],
+ "pivot": "Original primitive centre (origin at bounds centre)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Handle": {
+   "position_unity": [
+    0.0,
+    0.1062,
+    0.0034
+   ],
+   "kind": "folded handle centre (metadata grip)"
+  },
+  "LidSeam": {
+   "position_unity": [
+    0.0,
+    0.0079,
+    0.169
+   ],
+   "kind": "parked: lid hinge X at the upper rear seam"
+  }
+ },
+ "slot_order": [
+  "Mat_Loot_MilitaryCase"
+ ],
+ "finish_to_slot": {
+  "Shell": "Mat_Loot_MilitaryCase",
+  "Rubber": "Mat_Loot_MilitaryCase",
+  "Iron": "Mat_Loot_MilitaryCase",
+  "Label": "Mat_Loot_MilitaryCase"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1234,
+  "LOD1": 236,
+  "LOD2": 100
+ },
+ "triangle_caps": {
+  "LOD0": 2200,
+  "LOD1": 680,
+  "LOD2": 124
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.48,
+    0.22,
+    0.34
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.48,
+  0.22,
+  0.34
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1234,
+    "cap": 2200,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 236,
+    "cap": 680,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 100,
+    "cap": 124,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.48,
+    0.22,
+    0.34
+   ],
+   "actual_xyz": [
+    0.475,
+    0.22,
+    0.34
+   ],
+   "mode": "within envelope",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_V01.fbx",
+    "objects": 1,
+    "mesh_name": "Loot_MilitaryCase",
+    "tris": 1234,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_Loot_MilitaryCase.001"
+    ],
+    "dims_blender": [
+     0.475,
+     0.34,
+     0.22
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Loot_MilitaryCase_LOD1.001",
+    "tris": 236,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_Loot_MilitaryCase.002"
+    ],
+    "dims_blender": [
+     0.46,
+     0.34,
+     0.2205
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Loot_MilitaryCase_LOD2.001",
+    "tris": 100,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_Loot_MilitaryCase.003"
+    ],
+    "dims_blender": [
+     0.46,
+     0.3117,
+     0.2162
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Mat_Loot_MilitaryCase"
+  ],
+  "slots_used_lod0": [
+   "Mat_Loot_MilitaryCase"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.0,
+    0.97421,
+    0.98266
+   ],
+   "offset_model": [
+    0.0,
+    0.00341,
+    -0.00191
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Olive drab shell with stencil-free plate; distinct squat case silhouette."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Visual child mesh only (MeshFilter/MeshRenderer); keep collider, identity, scripts and BorealCoop GUID.",
+  "Codex: check import axes against the current Visual child and reproduce its seat; test both bounds-scaled copies (PrototypeHands .12 / remote .17) and the ground pose.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 477.4
+}

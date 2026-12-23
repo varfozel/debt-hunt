@@ -1,0 +1,555 @@
+﻿## DH_KIT_AWNING | KitAwning | UPGRADE | V=2 | cat=Modular Buildings
+app: Ribbed tin with folded edge and tarred fasteners | ref: open loading lean-to
+dims: 3,0, 0,2795, 3,0 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Corner mounting plates ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: Repeat in 3 m canopy grid above KitColumn
+caps: {"LOD0":590,"LOD1":200,"LOD2":32} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oxide,Iron | bind: Oxide,Iron,Heartwood
+src: Assets/Art/ProceduralProps/KitAwning.asset ; Assets/Art/ProceduralProps/KitAwning.glb ; Tools/ArtPipeline/Sculta/KitAwning.sculta
+coll: {"type":"BoxCollider","m_Size":[3.0,0.2795,3.0],"m_Center":[0.0,0.13975,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Repeat in 3 m canopy grid above KitColumn ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Danger_1, Lookout_0, Sawmill_0, Sawmill_1, Settlement_0, Shelter_0, Storage_0, Storage_1
+
+## DH_KIT_FENCE | KitFence | UPGRADE | V=2 | cat=Exterior Props
+app: Rust spotted wire diamond infill on pipe frame, lower edge bent | ref: transmitter security fence
+dims: 3,0, 1,85, 0,12 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: End posts X ±1.5
+moving: 
+modular: 3 m panel. Bake fine wire into shared cutout, retain posts
+caps: {"LOD0":920,"LOD1":290,"LOD2":44} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Oxide | bind: Oxide,Iron
+src: Assets/Art/ProceduralProps/KitFence.asset ; Assets/Art/ProceduralProps/KitFence.glb ; Tools/ArtPipeline/Sculta/KitFence.sculta
+coll: {"type":"BoxCollider","m_Size":[3.0,1.85,0.12],"m_Center":[0.0,0.925,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: 3 m panel. Bake fine wire into shared cutout, retain posts ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Radio_0
+
+## DH_KIT_LATTICE | KitLattice | UPGRADE | V=1 | cat=Modular Buildings
+app: Triangulated galvanized angles, gussets and bolt rows | ref: radio and lookout truss
+dims: 3,15, 3,0, 3,15 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Corner sockets on both faces Y 0 and 3 ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: Stack vertically at 3 m. Keep corner legs and open centre. Test nine stacked units
+caps: {"LOD0":1450,"LOD1":480,"LOD2":180} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Iron,Oxide | bind: Iron,Oxide
+src: Assets/Art/ProceduralProps/KitLattice.asset ; Assets/Art/ProceduralProps/KitLattice.glb ; Tools/ArtPipeline/Sculta/KitLattice.sculta
+coll: [{"type":"BoxCollider","m_Size":[3.0,3.0,0.14],"m_Center":[0.0,1.5,-1.5],"m_IsTrigger":0.0},{"type":"BoxCollider","m_Size":[0.14,3.0,3.0],"m_Center":[-1.5,1.5,0.0],"m_IsTrigger":0.0},{"type":"BoxCollider","m_Size":[3.0,3.0,0.14],"m_Center":[0.0,1.5,1.5],"m_IsTrigger":0.0},{"type":"BoxCollider","m_Size":[0.14,3.0,3.0],"m_Center":[1.5,1.5,0.0],"m_IsTrigger":0.0}]
+var: 
+acc: Stack vertically at 3 m. Keep corner legs and open centre. Test nine stacked units ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Lookout_0, Radio_0, Radio_1
+
+## DH_KIT_CABLE | KitCable | UPGRADE | V=2 | cat=Industrial Equipment
+app: Sagging insulated bundle with clips, offset conductors and a cloth repair | ref: low feeder loom
+dims: 3,0, 0,075, 0,18 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, length X, depth Z, align to source where present.
+attach: End connectors at X ±1.5
+moving: 
+modular: Join on X every 3 m. Bind clips within low envelope
+caps: {"LOD0":530,"LOD1":180,"LOD2":36} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Rubber,Iron | bind: Iron,Oxide
+src: Assets/Art/ProceduralProps/KitCable.asset ; Assets/Art/ProceduralProps/KitCable.glb ; Tools/ArtPipeline/Sculta/KitCable.sculta
+coll: {"type":"BoxCollider","m_Size":[3.0,0.075,0.18],"m_Center":[0.0,0.0375,-3.7252903E-09],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Join on X every 3 m. Bind clips within low envelope ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Radio_0, Radio_1
+
+## DH_KIT_SWITCHBOARD | KitSwitchboard | UPGRADE | V=2 | cat=Industrial Equipment
+app: Stamped vents, cloudy ammeter, bakelite fuses and chipped panel | ref: relay switch cabinet
+dims: 0,98, 1,92, 0,66 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Cable glands at base, lamp on front
+moving: Panel hinge left edge +Y. Isolator pivot through upper front boss X. Keep shut
+modular: Fit row pitch 1.38 m. Closed display only
+caps: {"LOD0":2900,"LOD1":900,"LOD2":150} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Enamel,Iron,Glass,Rubber | bind: Iron,Oxide,Brass,Ember
+src: Assets/Art/ProceduralProps/KitSwitchboard.asset ; Assets/Art/ProceduralProps/KitSwitchboard.glb ; Tools/ArtPipeline/Sculta/KitSwitchboard.sculta
+coll: {"type":"BoxCollider","m_Size":[0.98,1.92,0.65999997],"m_Center":[0.0,0.96,1.4901161E-08],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Fit row pitch 1.38 m. Closed display only ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Radio_0, Radio_1
+
+## DH_KIT_MILL_SAW | KitMillSaw | UPGRADE | V=1 | cat=Industrial Equipment
+app: Slotted cast bed with toothed blade, roller feed, belt shroud and packed sawdust | ref: vintage log rip saw
+dims: 2,9, 1,517254, 1,225 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, length X, depth Z, align to source where present.
+attach: Blade arbor, guard pin, motor shaft
+moving: Disc and roller shafts along Z for feed along X. Guard pivots on rear pin Z. Static delivery
+modular: Preserve mill centre aisle, no projecting feedstock
+caps: {"LOD0":6500,"LOD1":1900,"LOD2":350} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Oxide,Oak,Rubber | bind: Iron,Oxide,Brass,Granite
+src: Assets/Art/ProceduralProps/KitMillSaw.asset ; Assets/Art/ProceduralProps/KitMillSaw.glb ; Tools/ArtPipeline/Sculta/KitMillSaw.sculta
+coll: {"type":"BoxCollider","m_Size":[2.9,1.5172539,1.2249999],"m_Center":[0.0,0.75862694,2.9802322E-08],"m_IsTrigger":0.0}
+var: 
+acc: Preserve mill centre aisle, no projecting feedstock ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Sawmill_0, Sawmill_1
+
+## DH_KIT_FREIGHT | KitFreight | UPGRADE | V=3 | cat=Exterior Props
+app: Corrugated freight box, twist locks, locking rods, dented corner | ref: short steel cargo container
+dims: 6,056, 2,56, 2,47 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, length X, depth Z, align to source where present.
+attach: Corner castings
+moving: Twin leaves on end face X+, hinges Y at outer Z edges. Bars rotate Y. No usable interior
+modular: 6.056 m along X. Keep closed. Paint, impact and oxidised variants
+caps: {"LOD0":2500,"LOD1":780,"LOD2":126} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oxide,Iron,Rubber | bind: Oxide,Iron
+src: Assets/Art/ProceduralProps/KitFreight.asset ; Assets/Art/ProceduralProps/KitFreight.glb ; Tools/ArtPipeline/Sculta/KitFreight.sculta
+coll: {"type":"BoxCollider","m_Size":[6.056,2.5600002,2.4699998],"m_Center":[0.0,1.2800001,5.9604645E-08],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: 6.056 m along X. Keep closed. Paint, impact and oxidised variants ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Storage_0, Storage_1
+
+## DH_KIT_TRUCK | KitTruck | REPLACE | V=2 | cat=Vehicles
+app: Short cab utility truck, exposed leaf springs, slatted bed, sagged tyre and opaque dusty cab | ref: derelict timber hauler
+dims: 4,7, 2,07, 2,24 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up. Chassis along X. Match GLB cab end.
+attach: Four hubs, tow eye, tail lamps
+moving: Wheels about Z at axle centres. Cab doors about Y at forward jambs. Tailgate about Z at lower lip. Static
+modular: Keep axle centres from GLB and existing long axis X. Loaded and stripped bed
+caps: {"LOD0":13000,"LOD1":3900,"LOD2":730} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Enamel,Oxide,Rubber,Glass,Oak | bind: Iron,Oxide,Heartwood,ShadowWood,Brass
+src: Assets/Art/ProceduralProps/KitTruck.asset ; Assets/Art/ProceduralProps/KitTruck.glb ; Tools/ArtPipeline/Sculta/KitTruck.sculta
+coll: {"type":"BoxCollider","m_Size":[4.7,2.07,2.24],"m_Center":[0.0,1.035,0.0],"m_IsTrigger":0.0}
+var: V01 loaded, V02 stripped. Same chassis, tyre contacts and cab end.
+acc: Keep axle centres from GLB and existing long axis X. Loaded and stripped bed ; Fit Truck_0 and both mills, no cargo beyond bounds ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Inspect from player eye height against the original 4.7 × 2.07 × 2.24 box. Doors and cargo closed.
+rig:  | wind: 
+loc: Sawmill_0, Sawmill_1, Settlement_0, Settlement_1, Storage_0, Storage_1, Truck_0
+
+## DH_ROOF_TRUSS | RoofTruss | UPGRADE | V=1 | cat=Modular Buildings
+app: King post with shallow scarf, pegged braces and iron bands | ref: hand cut cabin frame
+dims: 6,78, 1,603888, 0,166 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Heel joints and apex ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: Keep span 6.78 m and feet at local Y 3.14 in Base
+caps: {"LOD0":730,"LOD1":270,"LOD2":66} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Iron | bind: Heartwood,Oak,Iron
+src: Assets/Art/ProceduralProps/RoofTruss.asset ; Assets/Art/ProceduralProps/RoofTruss.glb ; Tools/ArtPipeline/Sculta/RoofTruss.sculta
+coll: {"type":"MeshCollider","m_IsTrigger":0.0}
+var: 
+acc: Keep span 6.78 m and feet at local Y 3.14 in Base ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0
+
+## DH_WOODSHED | Woodshed | UPGRADE | V=2 | cat=Modular Buildings
+app: Open slatted firewood bay with raking roof and uneven corner posts | ref: roadside wood store
+dims: 4,136, 3,113, 2,574044 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Log stack floor, ridge ; Snap planes at existing module seams. Keep outboard trims inside measured bounds.
+moving: 
+modular: Retain open face and collider cavities. Empty and partly stocked
+caps: {"LOD0":3800,"LOD1":1150,"LOD2":210} | tex: 2048 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Oxide,Moss | bind: Oak,Heartwood,Iron,Oxide
+src: Assets/Art/ProceduralProps/Woodshed.asset ; Assets/Art/ProceduralProps/Woodshed.glb ; Tools/ArtPipeline/Sculta/Woodshed.sculta
+coll: {"type":"MeshCollider","m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Retain open face and collider cavities. Empty and partly stocked ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0, Danger_0, Radio_1, Sawmill_0, Settlement_0, Settlement_1, Shed_0
+
+## DH_SPLIT_FENCE | SplitFence | UPGRADE | V=3 | cat=Exterior Props
+app: Split stakes with two skew rails, worn lashing, broken tips | ref: settlement boundary
+dims: 2,468621, 1,212382, 0,1935 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Fit settlement 2.37 m centre pitch. Keep end overlap
+caps: {"LOD0":590,"LOD1":200,"LOD2":46} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Bark,Heartwood,Iron | bind: Heartwood,Oak
+src: Assets/Art/ProceduralProps/SplitFence.asset ; Assets/Art/ProceduralProps/SplitFence.glb ; Tools/ArtPipeline/Sculta/SplitFence.sculta
+coll: {"type":"MeshCollider","m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Fit settlement 2.37 m centre pitch. Keep end overlap ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0, Danger_0, Danger_1, Settlement_0, Settlement_1
+
+## DH_PALLET | Pallet | UPGRADE | V=2 | cat=Exterior Props
+app: Staggered slats, fork tunnels, blackened nail heads | ref: reuse timber skid
+dims: 1,194, 0,136, 0,898 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Four stack contacts
+moving: 
+modular: Y .136 top for box bottom .456 on .32 deck
+caps: {"LOD0":470,"LOD1":150,"LOD2":36} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Iron | bind: Oak,Heartwood
+src: Assets/Art/ProceduralProps/Pallet.asset ; Assets/Art/ProceduralProps/Pallet.glb ; Tools/ArtPipeline/Sculta/Pallet.sculta
+coll: {"type":"BoxCollider","m_Size":[1.194,0.136,0.898],"m_Center":[0.0,0.068,-1.4901161E-08],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Y .136 top for box bottom .456 on .32 deck ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0, Danger_1, Sawmill_0, Sawmill_1, Settlement_0, Shelter_0, Storage_0, Storage_1
+
+## DH_FIRE_RING | FireRing | UPGRADE | V=2 | cat=Exterior Props
+app: Heat fractured stones, charred radial fuel, powder ash | ref: cold hunter fire pit
+dims: 1,326776, 0,480585, 1,305136 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Coal bed centre
+moving: 
+modular: Smouldering and spent surface. Preserve circle without new lights
+caps: {"LOD0":1500,"LOD1":480,"LOD2":84} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Granite,ShadowWood,Ember | bind: ShadowWood,Bark,Granite
+src: Assets/Art/ProceduralProps/FireRing.asset ; Assets/Art/ProceduralProps/FireRing.glb ; Tools/ArtPipeline/Sculta/FireRing.sculta
+coll: {"type":"BoxCollider","m_Size":[1.3267763,0.48058513,1.3051364],"m_Center":[2.9802322E-08,0.24029256,8.940697E-08],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Smouldering and spent surface. Preserve circle without new lights ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0, Camp_0, Danger_0, Danger_1, Settlement_0, Settlement_1
+
+## DH_JERRY_CAN | JerryCan | UPGRADE | V=2 | cat=Exterior Props
+app: Pressed X ribs, three grip bridges, clasp and chipped seam | ref: camp fuel tin
+dims: 0,35, 0,5025, 0,173 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Handle centre
+moving: Latch axis across cap, fixed
+modular: Maintain prop seat, muted paint to distinguish from pickup
+caps: {"LOD0":1500,"LOD1":460,"LOD2":92} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Enamel,Iron | bind: Iron,Enamel
+src: Assets/Art/ProceduralProps/JerryCan.asset ; Assets/Art/ProceduralProps/JerryCan.glb ; Tools/ArtPipeline/Sculta/JerryCan.sculta
+coll: {"type":"BoxCollider","m_Size":[0.35,0.5025,0.17300001],"m_Center":[0.0,0.25125,-3.7252903E-09],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Maintain prop seat, muted paint to distinguish from pickup ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0, Truck_0
+
+## DH_BUNK | Bunk | UPGRADE | V=2 | cat=Furniture
+app: Loose ticking mattress, compressed pillow, folded wool and wedged rails | ref: narrow ranger cot
+dims: 0,968, 0,85, 1,986 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Head rail, blanket fold
+moving: 
+modular: Keep long axis Z. Sleep surface and bed ends inside cottage footprint
+caps: {"LOD0":2600,"LOD1":790,"LOD2":145} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Linen,Canvas | bind: Linen,Oak,Canvas,Heartwood
+src: Assets/Art/ProceduralProps/Bunk.asset ; Assets/Art/ProceduralProps/Bunk.glb ; Tools/ArtPipeline/Sculta/Bunk.sculta
+coll: {"type":"BoxCollider","m_Size":[0.968,0.85,1.986],"m_Center":[0.0,0.425,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Keep long axis Z. Sleep surface and bed ends inside cottage footprint ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0, Settlement_0, Settlement_1
+
+## DH_IRON_STOVE | IronStove | UPGRADE | V=1 | cat=Interior Props
+app: Cast feet, warped grate, heat bloom and ash lip | ref: box stove
+dims: 0,843, 0,983, 0,7925 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Flue seat, glow slot
+moving: Front plate Y at left stile, latch Z at boss. Static
+modular: Preserve firebox position and flue contact
+caps: {"LOD0":3300,"LOD1":990,"LOD2":180} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Oxide,Ember | bind: Iron,Oxide,Ember,Brass
+src: Assets/Art/ProceduralProps/IronStove.asset ; Assets/Art/ProceduralProps/IronStove.glb ; Tools/ArtPipeline/Sculta/IronStove.sculta
+coll: {"type":"BoxCollider","m_Size":[0.843,0.983,0.7925],"m_Center":[0.0,0.4915,1.4901161E-08],"m_IsTrigger":0.0}
+var: 
+acc: Preserve firebox position and flue contact ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0, Settlement_0, Settlement_1
+
+## DH_SPINDLE_CHAIR | SpindleChair | UPGRADE | V=2 | cat=Furniture
+app: Lathe turned back spindles, worn seat hollow and repaired rail | ref: country kitchen chair
+dims: 0,46, 0,935, 0,444 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: All four feet on plane. Both versions stable at table
+caps: {"LOD0":1350,"LOD1":420,"LOD2":82} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Iron | bind: Heartwood,Oak
+src: Assets/Art/ProceduralProps/SpindleChair.asset ; Assets/Art/ProceduralProps/SpindleChair.glb ; Tools/ArtPipeline/Sculta/SpindleChair.sculta
+coll: {"type":"BoxCollider","m_Size":[0.46,0.935,0.444],"m_Center":[0.0,0.4675,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: All four feet on plane. Both versions stable at table ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0, Radio_0, Radio_1, Settlement_0, Settlement_1
+
+## DH_SUPPLY_RACK | SupplyRack | UPGRADE | V=2 | cat=Furniture
+app: Bent angle uprights, cross brace and perforated adjustable shelves | ref: stores racking
+dims: 1,158, 1,78, 0,391 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Shelves as prop planes
+moving: 
+modular: Preserve .391 depth and 3 m warehouse row spacing
+caps: {"LOD0":2100,"LOD1":610,"LOD2":132} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Oak | bind: Heartwood,Oak
+src: Assets/Art/ProceduralProps/SupplyRack.asset ; Assets/Art/ProceduralProps/SupplyRack.glb ; Tools/ArtPipeline/Sculta/SupplyRack.sculta
+coll: {"type":"BoxCollider","m_Size":[1.158,1.78,0.39099997],"m_Center":[0.0,0.89,7.450581E-09],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Preserve .391 depth and 3 m warehouse row spacing ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0, Radio_0, Radio_1, Sawmill_0, Sawmill_1, Storage_0, Storage_1
+
+## DH_TOOL_BOARD | ToolBoard | UPGRADE | V=1 | cat=Tools
+app: Spares, hanging spanners and file silhouettes, peg shadows | ref: ranger wall kit
+dims: 1,56, 0,695, 0,128 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Two upper hanging points
+moving: 
+modular: Flat backing in same wall plane. No pickups
+caps: {"LOD0":2300,"LOD1":700,"LOD2":114} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Iron,Rubber | bind: Heartwood,Oak,Brass,Iron
+src: Assets/Art/ProceduralProps/ToolBoard.asset ; Assets/Art/ProceduralProps/ToolBoard.glb ; Tools/ArtPipeline/Sculta/ToolBoard.sculta
+coll: {"type":"BoxCollider","m_Size":[1.56,0.695,0.128],"m_Center":[0.0,0.3475,7.450581E-09],"m_IsTrigger":0.0}
+var: 
+acc: Flat backing in same wall plane. No pickups ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0
+
+## DH_WOODEN_CABINET | WoodenCabinet | UPGRADE | V=2 | cat=Furniture
+app: Inset doors, tarnished pulls, sagging cornice, one patched side | ref: ranger wardrobe
+dims: 1,06, 1,85, 0,59 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Front pulls
+moving: Doors Y at outside stiles, drawer slides toward -Z. Park closed
+modular: Closed against cottage wall. No walkable interior
+caps: {"LOD0":2300,"LOD1":720,"LOD2":128} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Brass | bind: Heartwood,Oak,Brass
+src: Assets/Art/ProceduralProps/WoodenCabinet.asset ; Assets/Art/ProceduralProps/WoodenCabinet.glb ; Tools/ArtPipeline/Sculta/WoodenCabinet.sculta
+coll: {"type":"BoxCollider","m_Size":[1.06,1.85,0.59],"m_Center":[0.0,0.925,0.0],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Closed against cottage wall. No walkable interior ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0, Settlement_0, Settlement_1
+
+## DH_BERRY_BUSH | BerryBush | UPGRADE | V=2 | cat=Vegetation
+app: Arching woody canes, pointed oval leaves with red fruit under leaf clusters | ref: wild lingonberry
+dims: 1,44, 1,27, 1,44 (Collider fit limit, not measured art. BerryBush spans ±radius and ground to centre+radius.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: BerriesVisual at local zero ; Berry_1 ; Berry_2 ; Berry_3 ; Berry_4 ; Berry_5 ; Berry_6 ; Berry_7 ; Berry_8
+moving: Whole berry group toggled by BerryBush. No animation
+modular: Preserve FoliageVisual and BerriesVisual under Visual. Keep fruit transforms
+caps: {"LOD0":1900,"LOD1":650,"LOD2":130} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Bark,Leaves,Berry | bind: Mat_BerryRed,Mat_BerryRed,Mat_BerryRed,Mat_BerryRed,Mat_BerryRed,Mat_BerryRed,Mat_BerryRed,Mat_BerryRed
+src: Assets/ZNS3D/FREE_VEGETATION_PACK/PREFABS/Shrub.prefab
+coll: {"type":"SphereCollider","m_Center":[0.0,0.55,0.0],"m_Radius":0.72,"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Preserve FoliageVisual and BerriesVisual under Visual. Keep fruit transforms ; Check harvested state contains no red fruit ; Verify pinned vertices, topology at fade, material order and no new renderers per instance. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Preserve Berry_1 through Berry_8 and the BerriesVisual toggle independently of FoliageVisual.
+rig:  | wind: {"shader":"Retain current foliage bindings. Optional static vertex data only.","uv":"Leaf atlas UV0. Keep berries separate.","color":"RGB white, A 0 at cane base and fruit, 1 at leaf tips.","lod":"Keep BerriesVisual independent. Never bake fruit into foliage LODs."}
+loc: Legacy gameplay prefab, outside current BorealCoop registry
+
+## DH_BERRY_CLUSTER | BerryCluster | UPGRADE | V=1 | cat=Loot
+app: Short forked stem, dusty fruit bloom and star calyx | ref: picked berry sprig
+dims: 0,28, 0,14788, 0,1954 (OBJ extents × prefab child scale 1.1394156. Check Unity import axes against Visual.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Cut stem ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Rigid
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Match bush fruit hue. Stem against palm
+caps: {"LOD0":1050,"LOD1":310,"LOD2":70} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Berry,Leaves,Bark | bind: Mat_BerryBushLeaf,Mat_BerryRed,Mat_BerryBushLeaf
+src: Assets/Art/Models/BerryCluster_Model.obj
+coll: {"type":"SphereCollider","m_Center":[0.0,0.1,0.0],"m_Radius":0.2,"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Match bush fruit hue. Stem against palm ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Compare with the other drops in the same location. Do not add a pickup script, physics or identity to the render asset.
+rig:  | wind: 
+loc: Legacy gameplay prefab, outside current BorealCoop registry
+
+## DH_FOREST_MUSHROOM | ForestMushroom | UPGRADE | V=2 | cat=Loot
+app: Chestnut bun cap, cream pores and split stout stem | ref: forest bolete
+dims: 0,36, 0,21331, 0,28223 (OBJ extents × prefab child scale 0.88030326. Check Unity import axes against Visual.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Stem at soil ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Whole pickup
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Keep off-centre cluster rooted and edible silhouette distinct from Cover6
+caps: {"LOD0":1250,"LOD1":380,"LOD2":74} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Fungus,Soil | bind: Mat_ForestMushroom_Stem,Mat_ForestMushroom_Cap
+src: Assets/Art/Models/ForestMushroom_Model.obj
+coll: {"type":"SphereCollider","m_Center":[0.0,0.16,0.0],"m_Radius":0.24,"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Keep off-centre cluster rooted and edible silhouette distinct from Cover6 ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Compare with the other drops in the same location. Do not add a pickup script, physics or identity to the render asset.
+rig:  | wind: 
+loc: Player or campaign pool
+
+## DH_SWAMP_MUSHROOM | SwampMushroom | REPLACE | V=1 | cat=Loot
+app: Fluted blue caps with translucent-looking ridges and clustered taper stems | ref: bioluminescent bog fungus
+dims: 0,36, 0,21331, 0,28223 (OBJ extents × prefab child scale 0.88030326. Check Unity import axes against Visual. The first reference is the bound mesh, the second is visual inspiration only.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Stem bundle ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Whole pickup
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Keep current forest mesh envelope. Read dormant SwampMushroom_Model.obj as shape reference
+caps: {"LOD0":1450,"LOD1":410,"LOD2":80} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Fungus,ColdGlow | bind: Mat_SwampMushroom_Stem,Mat_SwampMushroom_Cap
+src: Assets/Art/Models/ForestMushroom_Model.obj ; Assets/Art/Models/SwampMushroom_Model.obj
+coll: {"type":"SphereCollider","m_Center":[0.0,0.16,0.0],"m_Radius":0.24,"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Keep current forest mesh envelope. Read dormant SwampMushroom_Model.obj as shape reference ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers. ; Compare with the other drops in the same location. Do not add a pickup script, physics or identity to the render asset.
+rig:  | wind: 
+loc: Legacy gameplay prefab, outside current BorealCoop registry
+
+## DH_DEATH_BACKPACK | DeathBackpack | REPLACE | V=1 | cat=Player Equipment
+app: Collapsed waxed bag, web cinches and buckled flap with dirt under straps | ref: discarded hunter pack
+dims: 0,55, 0,37372, 0,25385 (OBJ extents × prefab child scale 0.70512825. Check Unity import axes against Visual.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, presentation face -Z, width X
+attach: Grab loop and flap seam
+moving: Flap folds at rear top X. Buckles closed
+modular: Ground drop only. Do not add separate pickups
+caps: {"LOD0":4200,"LOD1":1200,"LOD2":215} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Canvas,Leather,Brass | bind: Mat_DeathBackpack,Mat_DeathBackpackStrap
+src: Assets/Art/Models/DeathBackpack_Model.obj
+coll: {"type":"BoxCollider","m_Size":[0.55,0.48,0.36],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: Ground drop only. Do not add separate pickups ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Player or campaign pool
+
+## DH_DEFIBRILLATOR | Defibrillator | REPLACE | V=1 | cat=Player Equipment
+app: Portable impact shell with paddle recesses, coiled lead and green status slit | ref: rescue case
+dims: 0,4, 0,23333, 0,19963 (OBJ extents × prefab child scale 0.7407407. Check Unity import axes against Visual.) | pivot: Centre at existing collider centre [0,0,0]. Reproduce current Visual seat after import. | orient: +Y up, presentation face -Z, width X
+attach: Paddle grips, charge LED ; Grip at balanced grasp, +Z along use, metadata only. Do not add bounds geometry.
+moving: Paddles lift Y from clips, button depresses into panel, fixed rest pose
+modular: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Keep leads tucked. Read pads clearly in first person
+caps: {"LOD0":3800,"LOD1":1140,"LOD2":196} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Rubber,Enamel,ColdGlow | bind: Mat_DefibBody,Mat_GearDark,Mat_DefibPads
+src: Assets/Art/Models/Defibrillator_Model.obj
+coll: {"type":"BoxCollider","m_Size":[0.4,0.24,0.3],"m_Center":[0.0,0.0,0.0],"m_IsTrigger":0.0}
+var: 
+acc: One rigid pickup. Match Visual orientation. Test both bounds-scaled copies and ground pose. Keep leads tucked. Read pads clearly in first person ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Legacy gameplay prefab, outside current BorealCoop registry
+
+## DH_DISH | Dish | NEW | V=2 | cat=Industrial Equipment
+app: Dished perforated reflector with LNB struts and tilt clamp | ref: relay parabolic link
+dims: 1,25, 1,36, 0,84 (Proposed art target fitted to Radio. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Clamp to vertical leg
+moving: Elevation X at yoke, azimuth Y at post. Locked
+modular: Radio — clamp to outside of 3.15 lattice with clear dish sweep
+caps: {"LOD0":1700,"LOD1":560,"LOD2":92} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Enamel | bind: 
+src: Assets/Art/ProceduralProps/KitLattice.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Radio — clamp to outside of 3.15 lattice with clear dish sweep ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Radio
+
+## DH_LOG_CARRIAGE | LogCarriage | NEW | V=1 | cat=Industrial Equipment
+app: V rollers, steel channel, bent dog and grease rail | ref: sawmill infeed trolley
+dims: 2,6, 0,82, 0,94 (Proposed art target fitted to Sawmill. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, length X, depth Z, align to source where present.
+attach: Roller axes
+moving: Rollers about Z, clamp translates along rail. Parked
+modular: Sawmill — align X to KitMillSaw or park under 3 m awning. Keep aisle
+caps: {"LOD0":3600,"LOD1":980,"LOD2":176} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Oxide | bind: 
+src: Assets/Art/ProceduralProps/KitMillSaw.prefab
+coll: 
+var: 
+acc: Sawmill — align X to KitMillSaw or park under 3 m awning. Keep aisle ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Sawmill
+
+## DH_CABLE_REEL | CableReel | NEW | V=2 | cat=Industrial Equipment
+app: Slatted cheeks and black rubber feeder winding | ref: utility drum
+dims: 1,02, 1,16, 1,16 (Proposed art target fitted to Storage and Radio. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Axle bore
+moving: Drum X through centre Y .58. Fixed
+modular: Storage and Radio — fit under canopy, never on loot socket
+caps: {"LOD0":1800,"LOD1":580,"LOD2":110} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Rubber,Iron | bind: 
+src: Assets/Art/ProceduralProps/KitCable.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Storage and Radio — fit under canopy, never on loot socket ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Storage and Radio
+
+## DH_WALL_SHELF | WallShelf | NEW | V=2 | cat=Furniture
+app: Sagging plank on two iron brackets, dark rings under jars | ref: pantry shelf
+dims: 1,16, 0,42, 0,26 (Proposed art target fitted to Settlement. No existing binding.) | pivot: Rear mounting plane centre | orient: +Y up, -Z outward
+attach: Rear bracket holes
+moving: 
+modular: Settlement — fit PantrySet and avoid window bay
+caps: {"LOD0":590,"LOD1":205,"LOD2":54} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Iron | bind: 
+src: Assets/Art/ProceduralProps/PantrySet.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Settlement — fit PantrySet and avoid window bay ; Support plane stays level
+rig:  | wind: 
+loc: Settlement
+
+## DH_RADIO_RECEIVER | RadioReceiver | NEW | V=1 | cat=Interior Props
+app: Dial window, speaker cloth, ridged knobs and handset | ref: ageing shortwave receiver
+dims: 0,46, 0,26, 0,29 (Proposed art target fitted to Radio. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Rear cable
+moving: Dials Z at front bosses. Handset fixed
+modular: Radio — shelf prop clear of trade and loot surface
+caps: {"LOD0":2100,"LOD1":670,"LOD2":135} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Enamel,Canvas,Brass | bind: 
+src: Assets/Art/ProceduralProps/SupplyRack.prefab
+coll: 
+var: 
+acc: Radio — shelf prop clear of trade and loot surface ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Radio
+
+## DH_MAP_BOARD | MapBoard | NEW | V=1 | cat=Interior Props
+app: Pinned abstract contour sheets and faded string | ref: ranger notices without canonical world layout
+dims: 1,14, 0,76, 0,048 (Proposed art target fitted to Base. No existing binding.) | pivot: Rear centre | orient: +Y up, -Z outward
+attach: Two hang points
+moving: 
+modular: Base — wall only, no seed-specific markings
+caps: {"LOD0":740,"LOD1":255,"LOD2":58} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Paper,Oak,Brass | bind: 
+src: Assets/Art/ProceduralProps/ToolBoard.prefab
+coll: 
+var: 
+acc: Base — wall only, no seed-specific markings ; No readable false route
+rig:  | wind: 
+loc: Base
+
+## DH_WELL | Well | NEW | V=1 | cat=Exterior Props
+app: Rough stone drum, plank cap, crooked crank, covered mouth | ref: settlement yard well
+dims: 2,25, 2,85, 1,94 (Proposed art target fitted to Settlement. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Axle, hook
+moving: Crank X through drum, lid X rear. Shut and static
+modular: Settlement — less than one bay, keep clear of fire pit and roads
+caps: {"LOD0":3900,"LOD1":1220,"LOD2":200} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Granite,Oak,Iron | bind: 
+src: Assets/Art/ProceduralProps/FireRing.prefab
+coll: 
+var: 
+acc: Settlement — less than one bay, keep clear of fire pit and roads ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Settlement
+
+## DH_WAYPOST | Waypost | NEW | V=3 | cat=Exterior Props
+app: Split stake, faded blank arrows, nail stains | ref: unmarked junction post
+dims: 0,97, 2,15, 0,21 (Proposed art target fitted to Roadside. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Board centres
+moving: 
+modular: Roadside — blank face accepts future seed-directed signage
+caps: {"LOD0":820,"LOD1":240,"LOD2":50} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Iron | bind: 
+src: Assets/Art/ProceduralProps/SplitFence.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Roadside — blank face accepts future seed-directed signage ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Roadside
+
+## DH_TARP_TENT | TarpTent | NEW | V=2 | cat=Exterior Props
+app: Slack ridge, taut seams, folded entrance and stakes | ref: abandoned rain shelter
+dims: 2,65, 1,6, 2,22 (Proposed art target fitted to Camp and Danger. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Ridge ends, four stakes
+moving: Ties fixed
+modular: Camp and Danger — fit 3 m footprint including guy lines
+caps: {"LOD0":2100,"LOD1":670,"LOD2":110} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Canvas,Iron | bind: 
+src: Assets/Art/ProceduralProps/KitAwning.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Camp and Danger — fit 3 m footprint including guy lines ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Camp and Danger
+
+## DH_HANDCART | Handcart | NEW | V=2 | cat=Vehicles
+app: Two spoked wheels, plank bed and cracked shafts | ref: farm barrow with one collapsed wheel option
+dims: 1,4, 1,18, 2,64 (Proposed art target fitted to Settlement or Shed. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Axle ends, shaft tips
+moving: Wheels about X at hubs. Fixed
+modular: Settlement or Shed — inside one 3 m bay, handles along Z
+caps: {"LOD0":4200,"LOD1":1300,"LOD2":235} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Iron | bind: 
+src: Assets/Art/ProceduralProps/KitTruck.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Settlement or Shed — inside one 3 m bay, handles along Z ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Settlement or Shed
+
+## DH_AXE | Axe | NEW | V=2 | cat=Tools
+app: Wedged head, pale split haft with thumb polish | ref: chopping axe
+dims: 0,22, 0,72, 0,062 (Proposed art target fitted to Shed or Stump. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Handle midpoint
+moving: Rigid
+modular: Shed or Stump — decorative, separate from trade bundle
+caps: {"LOD0":1200,"LOD1":345,"LOD2":68} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Heartwood | bind: 
+src: Assets/Art/ProceduralProps/Stump.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Shed or Stump — decorative, separate from trade bundle ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Shed or Stump
+

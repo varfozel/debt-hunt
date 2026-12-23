@@ -1,0 +1,264 @@
+{
+ "asset_id": "DH_KIT_TIMBER",
+ "variant": "V01",
+ "variant_id": "DH_KIT_TIMBER_V01",
+ "name": "KitTimber",
+ "source_paths": [
+  "ArtProduction/Source/DH_KIT_TIMBER/DH_KIT_TIMBER_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_kit_timber.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_KIT_TIMBER/DH_KIT_TIMBER_V01.fbx",
+  "ArtProduction/Exports/DH_KIT_TIMBER/DH_KIT_TIMBER_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_KIT_TIMBER/DH_KIT_TIMBER_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  3.0,
+  3.0,
+  0.26
+ ],
+ "bounds_min": [
+  -1.5,
+  0.0,
+  -0.13
+ ],
+ "bounds_max": [
+  1.5,
+  3.0,
+  0.13
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "Sill": {
+   "position_unity": [
+    0,
+    0.0,
+    0
+   ],
+   "kind": "sill plate on support plane"
+  },
+  "TopPlate": {
+   "position_unity": [
+    0,
+    3.0,
+    0
+   ],
+   "kind": "top plate, Y 3 cap"
+  }
+ },
+ "slot_order": [
+  "ShadowWood",
+  "Heartwood",
+  "Oak"
+ ],
+ "finish_to_slot": {
+  "ShadowWood": "ShadowWood",
+  "Heartwood": "Heartwood",
+  "Oak": "Oak",
+  "Iron": "ShadowWood"
+ },
+ "uv_channels": {
+  "UV0": "shared kit sheets: timber trim (U along grain in object metres, 3 m period, phase-matched at module seams; bands long/damp/end/iron/moss) or metre box projection on tiling sheets",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "ShadowWood_BaseColor": "ArtProduction/Textures/KIT_Shared/ShadowWood_BaseColor.png",
+  "ShadowWood_Normal": "ArtProduction/Textures/KIT_Shared/ShadowWood_Normal.png",
+  "ShadowWood_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/ShadowWood_MetallicSmoothness.png",
+  "ShadowWood_Occlusion": "ArtProduction/Textures/KIT_Shared/ShadowWood_Occlusion.png",
+  "Heartwood_BaseColor": "ArtProduction/Textures/KIT_Shared/Heartwood_BaseColor.png",
+  "Heartwood_Normal": "ArtProduction/Textures/KIT_Shared/Heartwood_Normal.png",
+  "Heartwood_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Heartwood_MetallicSmoothness.png",
+  "Heartwood_Occlusion": "ArtProduction/Textures/KIT_Shared/Heartwood_Occlusion.png",
+  "Oak_BaseColor": "ArtProduction/Textures/KIT_Shared/Oak_BaseColor.png",
+  "Oak_Normal": "ArtProduction/Textures/KIT_Shared/Oak_Normal.png",
+  "Oak_MetallicSmoothness": "ArtProduction/Textures/KIT_Shared/Oak_MetallicSmoothness.png",
+  "Oak_Occlusion": "ArtProduction/Textures/KIT_Shared/Oak_Occlusion.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": 683,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 540,
+  "LOD1": 180,
+  "LOD2": 10
+ },
+ "triangle_caps": {
+  "LOD0": 650,
+  "LOD1": 230,
+  "LOD2": 32
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    3.0,
+    3.0,
+    0.26
+   ],
+   "center": [
+    0,
+    1.5,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": "Assets/Art/ProceduralProps/KitTimber.glb",
+ "original_dims_unity": [
+  3.0,
+  3.0,
+  0.26
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_KIT_TIMBER/DH_KIT_TIMBER_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 540,
+    "cap": 650,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 180,
+    "cap": 230,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 10,
+    "cap": 32,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    3.0,
+    3.0,
+    0.26
+   ],
+   "actual_xyz": [
+    3.0,
+    3.0,
+    0.26
+   ],
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": 0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_KIT_TIMBER/DH_KIT_TIMBER_V01.fbx",
+    "objects": 1,
+    "mesh_name": "KitTimber",
+    "tris": 540,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "ShadowWood.001",
+     "Heartwood.001",
+     "Oak.001"
+    ],
+    "dims_blender": [
+     3.0,
+     0.26,
+     3.0
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_TIMBER/DH_KIT_TIMBER_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "KitTimber_LOD1.001",
+    "tris": 180,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "ShadowWood.002",
+     "Heartwood.002",
+     "Oak.002"
+    ],
+    "dims_blender": [
+     3.0,
+     0.26,
+     3.0
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_KIT_TIMBER/DH_KIT_TIMBER_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "KitTimber_LOD2.001",
+    "tris": 10,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "ShadowWood.003",
+     "Heartwood.003",
+     "Oak.003"
+    ],
+    "dims_blender": [
+     3.0,
+     0.26,
+     3.0
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "ShadowWood",
+   "Heartwood",
+   "Oak"
+  ],
+  "slots_used_lod0": [
+   "ShadowWood",
+   "Heartwood",
+   "Oak"
+  ]
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Splash strip: lower 0.42 m of every board is a separate piece mapped to the damp band of the ShadowWood sheet.",
+  "Dry variant."
+ ],
+ "unresolved_integration_steps": [
+  "Swap KitTimber render mesh only; keep BoxCollider.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 29.7
+}

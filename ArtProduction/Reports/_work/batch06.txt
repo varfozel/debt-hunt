@@ -1,0 +1,75 @@
+﻿## DH_BASE_GENERATOR | BaseGenerator | UPGRADE | V=1 | cat=Industrial Equipment
+app: Skid, finned radiator, fuel filter, guard and indicator | ref: fixed power plant
+dims: 1,85, 1,65, 1,25 (BasePrototypeBuilder normalized fit box) | pivot: Bottom centre at Y=0 in export. Builder aligns bottom to local Y -.70. | orient: +Y up, presentation face -Z, width X
+attach: Exhaust, status lens, fuel inlet
+moving: Fan shaft normal to grille. Lever X at switch boss. Static exhaust and isolated LED
+modular: Preserve OBJ group labels for material mapping. Not a new WorldPoi.
+caps: {"LOD0":3600,"LOD1":1120,"LOD2":190} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Enamel,Rubber,Ember | bind: 
+src: Assets/Art/Models/BaseGenerator_Model.obj ; Assets/Editor/BasePrototypeBuilder.cs
+coll: 
+var: 
+acc: Preserve OBJ group labels for material mapping. Not a new WorldPoi. ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: FullSceneGenerator legacy only
+
+## DH_BASE_TERMINAL | BaseTerminal | UPGRADE | V=1 | cat=Industrial Equipment
+app: Hooded CRT, keypad shelf, aerial and cable gland | ref: legacy payment kiosk
+dims: 1,28, 1,82, 0,74 (BasePrototypeBuilder normalized fit box) | pivot: Bottom centre at Y=0 in export. Builder aligns bottom to local Y -.85. | orient: +Y up, presentation face -Z, width X
+attach: Screen, keypad, antenna
+moving: Keys along panel normals and aerial tilts at base X. Static screen slot
+modular: Preserve OBJ group labels for material mapping. Not a new WorldPoi.
+caps: {"LOD0":3600,"LOD1":1120,"LOD2":190} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Glass,Rubber,ColdGlow | bind: 
+src: Assets/Art/Models/BaseTerminal_Model.obj ; Assets/Editor/BasePrototypeBuilder.cs
+coll: 
+var: 
+acc: Preserve OBJ group labels for material mapping. Not a new WorldPoi. ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: FullSceneGenerator legacy only
+
+## DH_LOOT_DROP_CRATES | LootDropCrates | UPGRADE | V=1 | cat=Exterior Props
+app: Strapped manifest crates with marked slats, labels and runners | ref: legacy trade station
+dims: 2,35, 2,25, 1,75 (BasePrototypeBuilder normalized fit box) | pivot: Bottom centre at Y=0 in export. Builder aligns bottom to local Y -.55. | orient: +Y up, presentation face -Z, width X
+attach: Pallet feet
+moving: Fixed tied cargo
+modular: Preserve OBJ group labels for material mapping. Not a new WorldPoi.
+caps: {"LOD0":3600,"LOD1":1120,"LOD2":190} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Iron,Paper | bind: 
+src: Assets/Art/Models/LootDropCrates_Model.obj ; Assets/Editor/BasePrototypeBuilder.cs
+coll: 
+var: 
+acc: Preserve OBJ group labels for material mapping. Not a new WorldPoi. ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: FullSceneGenerator legacy only
+
+## DH_STREET_LAMP_POST | StreetLampPost | UPGRADE | V=1 | cat=Exterior Props
+app: Leaning gooseneck pole and amber shade | ref: legacy base perimeter lamp
+dims: 0,567, 4,15, 1,385 (OBJ native XYZ, street lamp scaled to builder 4.15 m height) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Lamp centre
+moving: Fixed pole
+modular: Preserve OBJ group labels for material mapping. Not a new WorldPoi.
+caps: {"LOD0":3600,"LOD1":1120,"LOD2":190} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Glazing | bind: 
+src: Assets/Art/Models/StreetLampPost_Model.obj ; Assets/Editor/BasePrototypeBuilder.cs
+coll: 
+var: 
+acc: Preserve OBJ group labels for material mapping. Not a new WorldPoi. ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: FullSceneGenerator legacy only
+
+## DH_FALLEN_MOSSY_LOG | FallenMossyLog | UPGRADE | V=1 | cat=Rocks and Nature
+app: Split hollow log with raised root tear and damp shelf fungi | ref: old windthrow
+dims: 1,00601, 0,73315, 3,5 (OBJ native XYZ, street lamp scaled to builder 4.15 m height) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, trunk along Z
+attach: Ground tangent
+moving: Fixed
+modular: Preserve OBJ group labels for material mapping. Not a new WorldPoi.
+caps: {"LOD0":3600,"LOD1":1120,"LOD2":190} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Bark,Moss,Heartwood | bind: 
+src: Assets/Art/Models/FallenMossyLog_Model.obj ; Assets/Editor/ForestPrototypeBuilder.cs
+coll: 
+var: 
+acc: Preserve OBJ group labels for material mapping. Not a new WorldPoi. ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: FullSceneGenerator legacy only
+

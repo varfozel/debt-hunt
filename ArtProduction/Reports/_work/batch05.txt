@@ -1,0 +1,240 @@
+﻿## DH_KETTLE | Kettle | UPGRADE | V=1 | cat=Interior Props
+app: Soot crescent on rounded base, bent wire bail, patched spout | ref: enamel field kettle
+dims: 0,333362, 0,312, 0,25 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Spout and knob
+moving: Bail about X through lugs. Lid lifts Y. Static
+modular: Retain footprint on stove
+caps: {"LOD0":1500,"LOD1":470,"LOD2":95} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Enamel,Iron | bind: Heartwood,Brass,Iron,Enamel
+src: Assets/Art/ProceduralProps/Kettle.asset ; Assets/Art/ProceduralProps/Kettle.glb ; Tools/ArtPipeline/Sculta/Kettle.sculta
+coll: {"type":"BoxCollider","m_Size":[0.3333617,0.312,0.25],"m_Center":[-7.450581E-09,0.156,0.0],"m_IsTrigger":0.0}
+var: 
+acc: Retain footprint on stove ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Base_0
+
+## DH_PANTRY_SET | PantrySet | UPGRADE | V=2 | cat=Interior Props
+app: Preserve jars, tins and folded wax paper on common shelf line | ref: ration row
+dims: 0,566, 0,253, 0,128 (Unity Mesh.m_LocalAABB before instance scaling) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Single batch with continuous support plane. Fit shallow shelf
+caps: {"LOD0":1400,"LOD1":430,"LOD2":80} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Glass,Enamel,Paper | bind: Canvas,Enamel,Linen,Brass
+src: Assets/Art/ProceduralProps/PantrySet.asset ; Assets/Art/ProceduralProps/PantrySet.glb ; Tools/ArtPipeline/Sculta/PantrySet.sculta
+coll: {"type":"BoxCollider","m_Size":[0.566,0.253,0.128],"m_Center":[0.0,0.1265,-7.450581E-09],"m_IsTrigger":0.0}
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Single batch with continuous support plane. Fit shallow shelf ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base_0
+
+## DH_LOOKOUT_SHUTTER | LookoutShutter | NEW | V=2 | cat=Modular Buildings
+app: Slatted weather shutter with hinge dog and chipped lower corner | ref: lookout storm guard
+dims: 0,47, 1,08, 0,075 (Proposed art target fitted to Lookout_0. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Two strap pins
+moving: Hinge along Y at outside stile, parked flat
+modular: Lookout_0 — proposed outer dressing for existing KitWindow, check reveal at Y 6.32. Keep sightline
+caps: {"LOD0":540,"LOD1":172,"LOD2":38} | tex: 1024 | uv: UV0 tile in metres with matching phase at joins, unique UV1 for lightmaps, trim end grain separately.
+surf: Oak,Iron | bind: 
+src: Assets/Art/ProceduralProps/KitWindow.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Lookout_0 — proposed outer dressing for existing KitWindow, check reveal at Y 6.32. Keep sightline ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Lookout_0
+
+## DH_AIR_COMPRESSOR | AirCompressor | NEW | V=1 | cat=Industrial Equipment
+app: Pressure tank on wheels, guard mesh and cracked gauge | ref: garage pump
+dims: 1,18, 1,05, 0,57 (Proposed art target fitted to Storage garage. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Hose nipple
+moving: Wheels Z through hubs, motor shaft Z. Static
+modular: Storage garage — wall bay beside bench
+caps: {"LOD0":3200,"LOD1":920,"LOD2":150} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Enamel,Rubber,Iron | bind: 
+src: Assets/Art/ProceduralProps/RepairBench.prefab
+coll: 
+var: 
+acc: Storage garage — wall bay beside bench ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Storage garage
+
+## DH_WASHSTAND | Washstand | NEW | V=1 | cat=Furniture
+app: Scrubbed pine stand with basin and draped cloth | ref: workers wash corner
+dims: 0,84, 0,94, 0,51 (Proposed art target fitted to Settlement. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Basin rim
+moving: 
+modular: Settlement — fit spare wall segment outside through aisle
+caps: {"LOD0":1750,"LOD1":540,"LOD2":86} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Enamel,Linen | bind: 
+src: Assets/Art/ProceduralProps/WoodenCabinet.prefab
+coll: 
+var: 
+acc: Settlement — fit spare wall segment outside through aisle ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Settlement
+
+## DH_COAT_RACK | CoatRack | NEW | V=2 | cat=Furniture
+app: Peg strip with heavy oilskin, uneven shoulder folds | ref: entry hooks
+dims: 0,92, 0,92, 0,25 (Proposed art target fitted to Base and Settlement. No existing binding.) | pivot: Back centre | orient: +Y up, -Z outward
+attach: Peg rail
+moving: 
+modular: Base and Settlement — keep outside leaf sweep
+caps: {"LOD0":1200,"LOD1":380,"LOD2":75} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oak,Canvas,Iron | bind: 
+src: Assets/Art/ProceduralProps/CabinDoor.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Base and Settlement — keep outside leaf sweep ; Back flush
+rig:  | wind: 
+loc: Base and Settlement
+
+## DH_RATIONS | Rations | NEW | V=3 | cat=Interior Props
+app: Collapsed packets, foil cap, spoon on worn cloth | ref: interrupted supper
+dims: 0,34, 0,21, 0,24 (Proposed art target fitted to Settlement. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Settlement — corner of .83 deep table clear of centre socket
+caps: {"LOD0":820,"LOD1":240,"LOD2":52} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Paper,Iron,Linen | bind: 
+src: Assets/Art/ProceduralProps/TrestleTable.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Settlement — corner of .83 deep table clear of centre socket ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Settlement
+
+## DH_BOOT_PAIR | BootPair | NEW | V=2 | cat=Interior Props
+app: Wrinkled boots with muddy tread and loose lace ends | ref: entry mat pair
+dims: 0,38, 0,34, 0,32 (Proposed art target fitted to Base. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Base — offset on Runner outside entrance
+caps: {"LOD0":1450,"LOD1":410,"LOD2":80} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Leather,Rubber | bind: 
+src: Assets/Art/ProceduralProps/Runner.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Base — offset on Runner outside entrance ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Base
+
+## DH_BLANKET_ROLL | BlanketRoll | NEW | V=2 | cat=Interior Props
+app: Compressed wool roll under crossing straps | ref: bedroll
+dims: 0,69, 0,23, 0,25 (Proposed art target fitted to Camp and Shelter. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Camp and Shelter — fit .968 bunk width or pallet
+caps: {"LOD0":880,"LOD1":270,"LOD2":52} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Linen,Leather | bind: 
+src: Assets/Art/ProceduralProps/Bunk.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Camp and Shelter — fit .968 bunk width or pallet ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Camp and Shelter
+
+## DH_FIRE_BUCKET | FireBucket | NEW | V=2 | cat=Exterior Props
+app: Rolled steel pail with wire loop and old water line | ref: yard bucket
+dims: 0,34, 0,39, 0,34 (Proposed art target fitted to Shed and Well. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Bail
+moving: Bail X between ears. Folded
+modular: Shed and Well — fit under crank
+caps: {"LOD0":830,"LOD1":240,"LOD2":50} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oxide,Iron | bind: 
+src: Assets/Art/ProceduralProps/Woodshed.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Shed and Well — fit under crank ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Shed and Well
+
+## DH_SAW_WASTE | SawWaste | NEW | V=3 | cat=Exterior Props
+app: Bark ribbons, sawdust mound, wedge offcuts | ref: mill sweepings
+dims: 1,1, 0,135, 0,84 (Proposed art target fitted to Sawmill. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: 
+moving: 
+modular: Sawmill — within pallet footprint, clear stairs
+caps: {"LOD0":490,"LOD1":135,"LOD2":34} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Heartwood,Bark | bind: 
+src: Assets/Art/ProceduralProps/Pallet.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Sawmill — within pallet footprint, clear stairs ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Sawmill
+
+## DH_TARP_STACK | TarpStack | NEW | V=2 | cat=Exterior Props
+app: Roped canvas over compressed bundles and fraying corner | ref: waterproofed stores
+dims: 1,17, 0,89, 0,87 (Proposed art target fitted to Storage. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Tie downs
+moving: 
+modular: Storage — fit Pallet without covering searchable crate
+caps: {"LOD0":1400,"LOD1":440,"LOD2":80} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Canvas,Leather | bind: 
+src: Assets/Art/ProceduralProps/Pallet.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Storage — fit Pallet without covering searchable crate ; Match all visible contacts, including ground line, in front, side and perspective views.
+rig:  | wind: 
+loc: Storage
+
+## DH_TRAILER | Trailer | NEW | V=1 | cat=Vehicles
+app: Single axle cargo trailer, sagging canvas and drop gate | ref: forestry utility trailer
+dims: 3,85, 1,72, 2,12 (Proposed art target fitted to Storage yard. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, length X, depth Z, align to source where present.
+attach: Tow ring and hubs
+moving: Wheels Z at hubs, tailgate Z at bottom edge. Parked
+modular: Storage yard — align with KitTruck X axis. Width under 2.24
+caps: {"LOD0":6200,"LOD1":1850,"LOD2":295} | tex: 2048 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Oxide,Canvas,Rubber | bind: 
+src: Assets/Art/ProceduralProps/KitTruck.prefab
+coll: 
+var: 
+acc: Storage yard — align with KitTruck X axis. Width under 2.24 ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Storage yard
+
+## DH_CROSSCUT | Crosscut | NEW | V=1 | cat=Tools
+app: Tooth silhouette, discoloured blade and paired wooden grips | ref: two-man crosscut saw
+dims: 1,31, 0,26, 0,075 (Proposed art target fitted to Sawmill. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Both handles
+moving: Rigid
+modular: Sawmill — hang within 1.56 toolboard width
+caps: {"LOD0":1350,"LOD1":390,"LOD2":66} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Oak | bind: 
+src: Assets/Art/ProceduralProps/ToolBoard.prefab
+coll: 
+var: 
+acc: Sawmill — hang within 1.56 toolboard width ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Sawmill
+
+## DH_VICE | Vice | NEW | V=1 | cat=Tools
+app: Cast screw block, knurled jaws and sliding tommy bar | ref: garage bench vice
+dims: 0,33, 0,22, 0,19 (Proposed art target fitted to Storage. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Base plate
+moving: Screw X, jaw X slide, fixed
+modular: Storage — separate loose prop for spare work surface
+caps: {"LOD0":1350,"LOD1":420,"LOD2":92} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Enamel | bind: 
+src: Assets/Art/ProceduralProps/RepairBench.prefab
+coll: 
+var: 
+acc: Storage — separate loose prop for spare work surface ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Storage
+
+## DH_SPADE | Spade | NEW | V=2 | cat=Tools
+app: Mud-caked blade and D grip with split varnish | ref: yard spade
+dims: 0,26, 1,12, 0,105 (Proposed art target fitted to Shed or Well. No existing binding.) | pivot: Centre of footprint on support plane Y=0 | orient: +Y up, presentation face -Z, width X
+attach: Top grip
+moving: Rigid
+modular: Shed or Well — lean only outside interaction lane
+caps: {"LOD0":880,"LOD1":270,"LOD2":58} | tex: 1024 | uv: UV0 nonoverlap, grain aligned, bake mirrored seams separately. UV1 unique for static lightmaps.
+surf: Iron,Oak | bind: 
+src: Assets/Art/ProceduralProps/Woodshed.prefab
+coll: 
+var: Same seats, bounds and slots. A intact. B asymmetric wear or alternate growth. C broken outline or mature growth if commissioned. Vary silhouette within envelope.
+acc: Shed or Well — lean only outside interaction lane ; Match all visible contacts, including ground line, in front, side and perspective views. ; Review part clearances in source. Export in specified rest state without scripts or duplicate renderers.
+rig:  | wind: 
+loc: Shed or Well
+

@@ -1,0 +1,252 @@
+{
+ "asset_id": "DH_WINDTHROW",
+ "variant": "V02",
+ "variant_id": "DH_WINDTHROW_V02",
+ "name": "Windthrow",
+ "source_paths": [
+  "ArtProduction/Source/DH_WINDTHROW/DH_WINDTHROW_V02.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_windthrow.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_WINDTHROW/DH_WINDTHROW_V02.fbx",
+  "ArtProduction/Exports/DH_WINDTHROW/DH_WINDTHROW_V02_LOD1.fbx",
+  "ArtProduction/Exports/DH_WINDTHROW/DH_WINDTHROW_V02_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  2.4,
+  1.95,
+  5.6
+ ],
+ "bounds_min": [
+  -1.2,
+  -0.0,
+  -2.8
+ ],
+ "bounds_max": [
+  1.2,
+  1.95,
+  2.8
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "RootFlareCentre": {
+   "position_unity": [
+    -0.0114,
+    0.9402,
+    -2.3088
+   ],
+   "kind": "root flare centre"
+  }
+ },
+ "slot_order": [
+  "Bark",
+  "Soil",
+  "Moss"
+ ],
+ "finish_to_slot": {
+  "Bark": "Bark",
+  "Heartwood": "Bark",
+  "Root": "Bark",
+  "Soil": "Soil",
+  "Stone": "Soil",
+  "Moss": "Moss",
+  "BarkMoss": "Moss"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_WINDTHROW_V02/DH_WINDTHROW_V02_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_WINDTHROW_V02/DH_WINDTHROW_V02_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_WINDTHROW_V02/DH_WINDTHROW_V02_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_WINDTHROW_V02/DH_WINDTHROW_V02_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_WINDTHROW_V02/DH_WINDTHROW_V02_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_WINDTHROW_V02/DH_WINDTHROW_V02_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 1129,
+  "LOD1": 262,
+  "LOD2": 40
+ },
+ "triangle_caps": {
+  "LOD0": 2100,
+  "LOD1": 650,
+  "LOD2": 118
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  2.4,
+  1.95,
+  5.6
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_WINDTHROW/DH_WINDTHROW_V02_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 1129,
+    "cap": 2100,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 262,
+    "cap": 650,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 40,
+    "cap": 118,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    2.4,
+    1.95,
+    5.6
+   ],
+   "actual_xyz": [
+    2.4,
+    1.95,
+    5.6
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    0.0
+   ],
+   "min_y": -0.0,
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_WINDTHROW/DH_WINDTHROW_V02.fbx",
+    "objects": 1,
+    "mesh_name": "Windthrow",
+    "tris": 1129,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Bark.001",
+     "Soil.001",
+     "Moss.001"
+    ],
+    "dims_blender": [
+     2.4,
+     5.6,
+     1.95
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_WINDTHROW/DH_WINDTHROW_V02_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Windthrow_LOD1.001",
+    "tris": 262,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Bark.002",
+     "Soil.002",
+     "Moss.002"
+    ],
+    "dims_blender": [
+     2.3701,
+     5.4668,
+     1.7973
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_WINDTHROW/DH_WINDTHROW_V02_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Windthrow_LOD2.001",
+    "tris": 40,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Bark.003",
+     "Soil.003",
+     "Moss.003"
+    ],
+    "dims_blender": [
+     2.1095,
+     5.109,
+     1.7267
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Bark",
+   "Soil",
+   "Moss"
+  ],
+  "slots_used_lod0": [
+   "Bark",
+   "Soil",
+   "Moss"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    0.91719,
+    0.98453,
+    0.97389
+   ],
+   "offset_model": [
+    -0.01137,
+    0.00481,
+    0.01503
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Root plate stands at the -Z end, trunk lies along +Z; hanging earth clods and embedded stones.",
+  "Old fall: moss-covered trunk, eroded root plate, snapped trunk segment."
+ ],
+ "unresolved_integration_steps": [
+  "New placement by the integrator (Danger edge), outside trail and patrol line.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 60.4
+}

@@ -1,0 +1,291 @@
+{
+ "asset_id": "DH_DEFIBRILLATOR",
+ "variant": "V01",
+ "variant_id": "DH_DEFIBRILLATOR_V01",
+ "name": "Defibrillator",
+ "source_paths": [
+  "ArtProduction/Source/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_defibrillator.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_V01.fbx",
+  "ArtProduction/Exports/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.4,
+  0.2333,
+  0.1996
+ ],
+ "bounds_min": [
+  -0.2,
+  -0.1167,
+  -0.0998
+ ],
+ "bounds_max": [
+  0.2,
+  0.1167,
+  0.0998
+ ],
+ "pivot": "Original primitive centre (origin at bounds centre)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "PaddleGrip_L": {
+   "position_unity": [
+    -0.1,
+    0.0964,
+    -0.0156
+   ],
+   "kind": "paddle grip"
+  },
+  "PaddleGrip_R": {
+   "position_unity": [
+    0.1,
+    0.0964,
+    -0.0156
+   ],
+   "kind": "paddle grip"
+  },
+  "ChargeLED": {
+   "position_unity": [
+    0.12,
+    0.0304,
+    -0.0926
+   ],
+   "kind": "charge LED / status slit"
+  },
+  "Grip": {
+   "position_unity": [
+    0.0,
+    0.1014,
+    0.0037
+   ],
+   "kind": "carry handle (metadata)"
+  }
+ },
+ "slot_order": [
+  "Mat_DefibBody",
+  "Mat_GearDark",
+  "Mat_DefibPads"
+ ],
+ "finish_to_slot": {
+  "Shell": "Mat_DefibBody",
+  "Rubber": "Mat_GearDark",
+  "Dark": "Mat_GearDark",
+  "Iron": "Mat_GearDark",
+  "Pads": "Mat_DefibPads",
+  "Glow": "Mat_DefibPads",
+  "Label": "Mat_DefibBody"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_Normal.png",
+  "Emission": "ArtProduction/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_Emission.png",
+  "Metallic_master": "ArtProduction/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_Metallic_master.png"
+ },
+ "texture_size_px": 2048,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 2122,
+  "LOD1": 484,
+  "LOD2": 68
+ },
+ "triangle_caps": {
+  "LOD0": 3800,
+  "LOD1": 1140,
+  "LOD2": 196
+ },
+ "collider_overlay": [
+  {
+   "type": "BoxCollider",
+   "size": [
+    0.4,
+    0.24,
+    0.3
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.4,
+  0.23333,
+  0.19963
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 2122,
+    "cap": 3800,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 484,
+    "cap": 1140,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 68,
+    "cap": 196,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.4,
+    0.23333,
+    0.19963
+   ],
+   "actual_xyz": [
+    0.4,
+    0.2333,
+    0.1996
+   ],
+   "mode": "match",
+   "pass": true
+  },
+  "pivot": {
+   "bounds_centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_V01.fbx",
+    "objects": 1,
+    "mesh_name": "Defibrillator",
+    "tris": 2122,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_DefibBody.001",
+     "Mat_GearDark.001",
+     "Mat_DefibPads.001"
+    ],
+    "dims_blender": [
+     0.4,
+     0.1996,
+     0.2333
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Defibrillator_LOD1.001",
+    "tris": 484,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_DefibBody.002",
+     "Mat_GearDark.002",
+     "Mat_DefibPads.002"
+    ],
+    "dims_blender": [
+     0.4,
+     0.1996,
+     0.2247
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Defibrillator_LOD2.001",
+    "tris": 68,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Mat_DefibBody.003",
+     "Mat_GearDark.003",
+     "Mat_DefibPads.003"
+    ],
+    "dims_blender": [
+     0.38,
+     0.183,
+     0.2181
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Mat_DefibBody",
+   "Mat_GearDark",
+   "Mat_DefibPads"
+  ],
+  "slots_used_lod0": [
+   "Mat_DefibBody",
+   "Mat_GearDark",
+   "Mat_DefibPads"
+  ],
+  "envelope_fit": {
+   "scale_xyz_model": [
+    1.0,
+    0.963,
+    1.01448
+   ],
+   "offset_model": [
+    0.0,
+    0.00371,
+    -0.01014
+   ]
+  }
+ },
+ "review_status": "COMPLETED (auto-validated)",
+ "notes": [
+  "Paddles parked in their clips, leads tucked; status slit is a small green emission mask (no light).",
+  "Codex: check import axes against the Visual child (OBJ source, child scale 0.7407)."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Visual mesh only; keep BoxCollider.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 1265.8
+}

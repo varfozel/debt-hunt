@@ -1,0 +1,17 @@
+{
+ "PlayerNetworked_Skinned_LOD0": {
+  "max_influences": 4,
+  "unweighted_verts": 0,
+  "vertex_groups": 53
+ },
+ "PlayerNetworked_Skinned_LOD1": {
+  "max_influences": 4,
+  "unweighted_verts": 0,
+  "vertex_groups": 53
+ },
+ "PlayerNetworked_Skinned_LOD2": {
+  "max_influences": 4,
+  "unweighted_verts": 0,
+  "vertex_groups": 53
+ }
+}

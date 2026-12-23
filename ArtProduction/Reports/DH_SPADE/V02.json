@@ -1,0 +1,240 @@
+{
+ "asset_id": "DH_SPADE",
+ "variant": "V02",
+ "variant_id": "DH_SPADE_V02",
+ "name": "Spade",
+ "source_paths": [
+  "ArtProduction/Source/DH_SPADE/DH_SPADE_V02.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_spade.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_SPADE/DH_SPADE_V02.fbx",
+  "ArtProduction/Exports/DH_SPADE/DH_SPADE_V02_LOD1.fbx",
+  "ArtProduction/Exports/DH_SPADE/DH_SPADE_V02_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.25,
+  1.1212,
+  0.0489
+ ],
+ "bounds_min": [
+  -0.125,
+  0.0,
+  -0.038
+ ],
+ "bounds_max": [
+  0.125,
+  1.1212,
+  0.0109
+ ],
+ "pivot": "Centre of footprint on support plane Y=0 (origin)",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {
+  "TopGrip": {
+   "position_unity": [
+    0.0,
+    1.08,
+    0.0
+   ],
+   "kind": "D grip"
+  }
+ },
+ "slot_order": [
+  "Iron",
+  "Oak"
+ ],
+ "finish_to_slot": {
+  "Iron": "Iron",
+  "Mud": "Iron",
+  "Oak": "Oak",
+  "Varnish": "Oak",
+  "Ash": "Oak"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_SPADE_V02/DH_SPADE_V02_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_SPADE_V02/DH_SPADE_V02_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_SPADE_V02/DH_SPADE_V02_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_SPADE_V02/DH_SPADE_V02_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_SPADE_V02/DH_SPADE_V02_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_SPADE_V02/DH_SPADE_V02_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 496,
+  "LOD1": 148,
+  "LOD2": 42
+ },
+ "triangle_caps": {
+  "LOD0": 880,
+  "LOD1": 270,
+  "LOD2": 58
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.26,
+  1.12,
+  0.105
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_SPADE/DH_SPADE_V02_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 496,
+    "cap": 880,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 148,
+    "cap": 270,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 42,
+    "cap": 58,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.26,
+    1.12,
+    0.105
+   ],
+   "actual_xyz": [
+    0.25,
+    1.1212,
+    0.0489
+   ],
+   "mode": "match",
+   "pass": false
+  },
+  "pivot": {
+   "bounds_centre_xz": [
+    0.0,
+    -0.0135
+   ],
+   "min_y": 0.0,
+   "pass": false
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_SPADE/DH_SPADE_V02.fbx",
+    "objects": 1,
+    "mesh_name": "Spade",
+    "tris": 496,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.001",
+     "Oak.001"
+    ],
+    "dims_blender": [
+     0.25,
+     0.0489,
+     1.1212
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_SPADE/DH_SPADE_V02_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "Spade_LOD1.001",
+    "tris": 148,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.002",
+     "Oak.002"
+    ],
+    "dims_blender": [
+     0.25,
+     0.0447,
+     1.1217
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_SPADE/DH_SPADE_V02_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "Spade_LOD2.001",
+    "tris": 42,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Iron.003",
+     "Oak.003"
+    ],
+    "dims_blender": [
+     0.25,
+     0.0425,
+     1.12
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Iron",
+   "Oak"
+  ],
+  "slots_used_lod0": [
+   "Iron",
+   "Oak"
+  ],
+  "envelope_fit": {
+   "skipped": true,
+   "scale_needed": [
+    1.04,
+    2.1462,
+    0.9989
+   ]
+  }
+ },
+ "review_status": "NEEDS_REVIEW (validation issues)",
+ "notes": [
+  "Leaning is left to placement; asset authored upright (blade down) within the target box.",
+  "Bent blade corner, cracked D grip bound with wire."
+ ],
+ "unresolved_integration_steps": [
+  "New placement by the integrator (Shed, Well), outside the interaction lane.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 97.5
+}

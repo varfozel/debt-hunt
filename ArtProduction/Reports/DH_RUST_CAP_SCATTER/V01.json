@@ -1,0 +1,219 @@
+{
+ "asset_id": "DH_RUST_CAP_SCATTER",
+ "variant": "V01",
+ "variant_id": "DH_RUST_CAP_SCATTER_V01",
+ "name": "RustCapScatter",
+ "source_paths": [
+  "ArtProduction/Source/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_V01.blend",
+  "ArtProduction/Source/_pipeline/assets/dh_rust_cap_scatter.py"
+ ],
+ "export_paths": [
+  "ArtProduction/Exports/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_V01.fbx",
+  "ArtProduction/Exports/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_V01_LOD1.fbx",
+  "ArtProduction/Exports/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_V01_LOD2.fbx"
+ ],
+ "dimensions_m_xyz": [
+  0.2841,
+  0.204,
+  0.1936
+ ],
+ "bounds_min": [
+  -0.1241,
+  -0.0413,
+  -0.1503
+ ],
+ "bounds_max": [
+  0.16,
+  0.1627,
+  0.0433
+ ],
+ "pivot": "Original terrain origin [0,0,0] kept; roots embedded below Y 0 as in the source mesh.",
+ "forward": "presentation face -Z, +Y up, width X",
+ "export_settings": "FBX -Z Forward, Y Up, scale 1, Apply Unit + FBX Units Scale, Apply Transform, triangulated, tangent space; 180deg about up baked into export copy so modelling front (-Y) maps to Unity -Z",
+ "attachments": {},
+ "slot_order": [
+  "Meadow"
+ ],
+ "finish_to_slot": {
+  "Cap": "Meadow",
+  "Stem": "Meadow",
+  "Mulch": "Meadow"
+ },
+ "uv_channels": {
+  "UV0": "shared atlas: LOD0 islands in [0,0.84]^2, LOD1 in the 0.16 cell at u .84 v 0, LOD2 at u .84 v .16 (each tier baked from its own procedural surface)",
+  "UV1": "unique 0-1 lightmap per LOD"
+ },
+ "textures": {
+  "BaseColor": "ArtProduction/Textures/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_BaseColor.png",
+  "MetallicSmoothness": "ArtProduction/Textures/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_MetallicSmoothness.png",
+  "Roughness": "ArtProduction/Textures/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_Roughness_master.png",
+  "Occlusion": "ArtProduction/Textures/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_Occlusion.png",
+  "Normal": "ArtProduction/Textures/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_Normal.png",
+  "Metallic_master": "ArtProduction/Textures/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_Metallic_master.png"
+ },
+ "texture_size_px": 1024,
+ "texel_density_px_per_m": null,
+ "texture_convention": "BaseColor/Emission sRGB; Normal tangent +Y (OpenGL); MetallicSmoothness R=metal A=1-roughness; Occlusion G (RGB equal); Roughness_master kept",
+ "triangles_per_lod": {
+  "LOD0": 72,
+  "LOD1": 32,
+  "LOD2": 4
+ },
+ "triangle_caps": {
+  "LOD0": 72,
+  "LOD1": 36,
+  "LOD2": 12
+ },
+ "collider_overlay": [],
+ "collider_note": "Existing colliders preserved; no collider geometry exported.",
+ "rig_profile": null,
+ "original_reference": null,
+ "original_dims_unity": [
+  0.38843444,
+  0.2221677,
+  0.38177854
+ ],
+ "source_licences": "Original procedural work, no third-party assets.",
+ "contact_sheet": "ArtProduction/Previews/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_V01_sheet.png",
+ "contact_sheet_tiles": [
+  "front",
+  "right",
+  "back",
+  "three-quarter neutral",
+  "dusk + warm practical",
+  "wireframe LOD0",
+  "LOD1",
+  "LOD2",
+  "original overlay"
+ ],
+ "validation": {
+  "triangle_caps": {
+   "LOD0": {
+    "actual": 72,
+    "cap": 72,
+    "pass": true
+   },
+   "LOD1": {
+    "actual": 32,
+    "cap": 36,
+    "pass": true
+   },
+   "LOD2": {
+    "actual": 4,
+    "cap": 12,
+    "pass": true
+   }
+  },
+  "dimensions": {
+   "spec_xyz": [
+    0.38843444,
+    0.2221677,
+    0.38177854
+   ],
+   "actual_xyz": [
+    0.2841,
+    0.204,
+    0.1936
+   ],
+   "mode": "match",
+   "pass": false
+  },
+  "pivot": {
+   "note": "Original terrain origin [0,0,0] kept; roots embedded below Y 0 as in the source mesh.",
+   "pass": true
+  },
+  "fbx_reimport": [
+   {
+    "file": "ArtProduction/Exports/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_V01.fbx",
+    "objects": 1,
+    "mesh_name": "RustCapScatter",
+    "tris": 72,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.001"
+    ],
+    "dims_blender": [
+     0.2841,
+     0.1936,
+     0.204
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_V01_LOD1.fbx",
+    "objects": 1,
+    "mesh_name": "RustCapScatter_LOD1.001",
+    "tris": 32,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.002"
+    ],
+    "dims_blender": [
+     0.2319,
+     0.18,
+     0.204
+    ],
+    "tris_match": true,
+    "dims_match": true
+   },
+   {
+    "file": "ArtProduction/Exports/DH_RUST_CAP_SCATTER/DH_RUST_CAP_SCATTER_V01_LOD2.fbx",
+    "objects": 1,
+    "mesh_name": "RustCapScatter_LOD2.001",
+    "tris": 4,
+    "uv_layers": [
+     "UV0",
+     "UV1"
+    ],
+    "slots": [
+     "Meadow.003"
+    ],
+    "dims_blender": [
+     0.0989,
+     0.1,
+     0.0619
+    ],
+    "tris_match": true,
+    "dims_match": true
+   }
+  ],
+  "slots_order": [
+   "Meadow"
+  ],
+  "slots_used_lod0": [
+   "Meadow"
+  ],
+  "envelope_fit": {
+   "skipped": true,
+   "scale_needed": [
+    1.367,
+    1.9719,
+    1.0888
+   ]
+  }
+ },
+ "review_status": "NEEDS_REVIEW (validation issues)",
+ "notes": [
+  "Three small umber conical caps tucked low (slim stems, no bun shape) so they never read as the edible bolete. Alpha 0 (rigid)."
+ ],
+ "unresolved_integration_steps": [
+  "Replace the Cover mesh asset (same Cover index); keep Meadow material + DebtHunt/Forest litter shader.",
+  "Vertex colour is linear RGB pigment/AO with wind alpha; UV0 bake is optional for this shader.",
+  "Codex: verify hinge positions and export orientation (+Y up, -Z front) on import."
+ ],
+ "pending_unity_checklist": [
+  "Import FBX, confirm +Y up and -Z presentation face",
+  "Remap material slots in listed order on existing renderer",
+  "Confirm colliders untouched",
+  "Check LODGroup thresholds with POI shell/detail",
+  "Lightmap UV1 import (Generate Lightmap UVs off)"
+ ],
+ "build_seconds": 188.7
+}

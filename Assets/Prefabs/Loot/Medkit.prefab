@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 1663271228855964632}
   - component: {fileID: 5876767854493001792}
   - component: {fileID: 8258598232710587949}
-  - component: {fileID: 961698264565895686}
+  - component: {fileID: 6809328325224908285}
   m_Layer: 0
   m_Name: Medkit
   m_TagString: Untagged
@@ -79,7 +79,7 @@ MonoBehaviour:
   stackCount: 1
   healAmount: 1
   useNoiseRadius: 4
---- !u!114 &961698264565895686
+--- !u!114 &6809328325224908285
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

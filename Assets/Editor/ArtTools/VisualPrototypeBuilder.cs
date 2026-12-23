@@ -29,14 +29,32 @@ namespace DebtHunt.Art
         [MenuItem("Debt Hunt/Scene Builders/Build Co-op Windows Player")]
         public static void BuildCoopPlayer()
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode ||
-                !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var path=EditorUtility.SaveFilePanel("Build SceneForCodex", "", "DebtHunt", "exe");
+            string path;
+            if (Application.isBatchMode)
+            {
+                path=Environment.GetEnvironmentVariable("DEBTHUNT_WINDOWS_EXE");
+                if (string.IsNullOrWhiteSpace(path) || !Path.IsPathRooted(path) ||
+                    !path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException("Set DEBTHUNT_WINDOWS_EXE to the absolute output executable path.");
+                var backend=PlayerSettings.GetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone);
+                Debug.Log($"Windows x64 backend: {backend}");
+                if (backend!=ScriptingImplementation.Mono2x)
+                    throw new InvalidOperationException("The diagnostic build requires Standalone Mono.");
+            }
+            else
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode ||
+                    !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                path=EditorUtility.SaveFilePanel("Build SceneForCodex", "", "DebtHunt", "exe");
+            }
             if (string.IsNullOrEmpty(path)) return;
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes=new[]{ScenePath}, locationPathName=path, target=BuildTarget.StandaloneWindows64
             });
-            Debug.Log($"Co-op player: {report.summary.result} ({report.summary.totalErrors} errors)");
+            var summary=report.summary;
+            Debug.Log($"Co-op player: {summary.result} ({summary.totalErrors} errors, {summary.totalWarnings} warnings), {summary.totalTime}, {summary.outputPath}");
+            if (Application.isBatchMode && (summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded || summary.totalErrors!=0))
+                throw new InvalidOperationException("Windows build failed. See the build report.");
         }
 
         static void Require(bool ok, string message)

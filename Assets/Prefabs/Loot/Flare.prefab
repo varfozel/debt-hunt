@@ -43,7 +43,7 @@ GameObject:
   - component: {fileID: 7109223677509134474}
   - component: {fileID: 36167156791753588}
   - component: {fileID: 2084652009399968519}
-  - component: {fileID: 2867423419379810180}
+  - component: {fileID: 6156402368400386480}
   m_Layer: 0
   m_Name: Flare
   m_TagString: Untagged
@@ -117,7 +117,7 @@ MonoBehaviour:
   stunDuration: 4.5
   exposedDuration: 7
   flareNoiseRadius: 24
---- !u!114 &2867423419379810180
+--- !u!114 &6156402368400386480
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

@@ -1,0 +1,19 @@
+00:02.219  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+SHEET Heartwood {'BaseColor': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Heartwood_BaseColor.png', 'MetallicSmoothness': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Heartwood_MetallicSmoothness.png', 'Roughness_master': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Heartwood_Roughness_master.png', 'Metallic_master': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Heartwood_Metallic_master.png', 'Occlusion': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Heartwood_Occlusion.png', 'Normal': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Heartwood_Normal.png'}
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+SHEET Oak {'BaseColor': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Oak_BaseColor.png', 'MetallicSmoothness': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Oak_MetallicSmoothness.png', 'Roughness_master': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Oak_Roughness_master.png', 'Metallic_master': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Oak_Metallic_master.png', 'Occlusion': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Oak_Occlusion.png', 'Normal': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\Oak_Normal.png'}
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+SHEET ShadowWood {'BaseColor': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\ShadowWood_BaseColor.png', 'MetallicSmoothness': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\ShadowWood_MetallicSmoothness.png', 'Roughness_master': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\ShadowWood_Roughness_master.png', 'Metallic_master': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\ShadowWood_Metallic_master.png', 'Occlusion': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\ShadowWood_Occlusion.png', 'Normal': 'C:\\git\\Debt Hunt\\Debt Hunt\\ArtProduction\\Textures\\KIT_Shared\\ShadowWood_Normal.png'}
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)
+
+Blender quit
