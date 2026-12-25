@@ -223,7 +223,7 @@ namespace DebtHunt.World
             point.Step(Mathf.Lerp(HudLook.DotAlpha,1,dotSize),dt);
         }
 
-        // "[E] Відчинити", "[E / ЛКМ] Воскресити" or a plain hint without a key.
+        // "[E] Open", "[E / LMB] Bring back" or a plain hint without a key.
         void Ask(string words)
         {
             asked=words;
@@ -235,8 +235,8 @@ namespace DebtHunt.World
                 rest=words.Substring(end+1).Trim();
             }
             usable=end>0;
-            bool mouse=key.Contains("ЛКМ");
-            if(mouse) key=key.Replace("ЛКМ","");
+            bool mouse=key.Contains("LMB");
+            if(mouse) key=key.Replace("LMB","");
             key=key.Trim(' ','/');
             ask.text=rest;
             ask.color=Of(usable ? HudLook.Light : HudLook.Muted);

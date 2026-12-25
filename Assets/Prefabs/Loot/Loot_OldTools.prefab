@@ -175,7 +175,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  itemName: "\u0421\u0442\u0430\u0440\u0456 \u0456\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u0438"
+  itemName: Old tools
   value: 85
   rarity: 0
   itemTypeId: 

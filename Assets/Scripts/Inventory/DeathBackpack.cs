@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class DeathBackpack : NetworkBehaviour, IInteractable
 {
-    [SerializeField] private string ownerName = "Гравець";
+    [SerializeField] private string ownerName = "Player";
 
     [SyncVar]
     private uint syncedOwnerNetId;
@@ -29,12 +29,12 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
         if (IsNetworkActive && isServer && owner != null)
             syncedOwnerNetId = owner.netId;
 
-        Initialize(owner != null ? owner.name : "Гравець", items);
+        Initialize(owner != null ? owner.name : "Player", items);
     }
 
     public void Initialize(string deadPlayerName, List<LootItem> items)
     {
-        ownerName = string.IsNullOrEmpty(deadPlayerName) ? "Гравець" : deadPlayerName;
+        ownerName = string.IsNullOrEmpty(deadPlayerName) ? "Player" : deadPlayerName;
         storedItems.Clear();
 
         if (items != null)
@@ -63,13 +63,13 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
 
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && localInv.SelectedItem is DefibrillatorItem && CanFieldRevive)
-            return $"[E / ЛКМ] Воскресити: {OwnerName}. Дефібрилятор, 1 серце, гучний розряд!";
+            return $"[E / LMB] Bring back {OwnerName}. The shock will be loud";
 
         int count = StoredItemCount;
         if (count == 0)
-            return $"Рюкзак порожній: {OwnerName}";
+            return $"Empty backpack of {OwnerName}";
 
-        return $"[E] Забрати речі з рюкзака: {OwnerName} ({count} шт.)";
+        return $"[E] Take the things out of the backpack of {OwnerName} ({count})";
     }
 
     public void Interact(GameObject interactor)

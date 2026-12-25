@@ -51,12 +51,12 @@ namespace DebtHunt.World
             if(busy || leaving) return;
             seed=worldSeed;
             busy=true;
-            message="Підготовка світу…";
+            message="Preparing the world…";
             invite=0;
             CampaignOnline.StopSearch();
             if(mode=="join" && !CampaignOnline.Read(ip,udp,out ip,out udp,out invite))
             {
-                Fail("Це не схоже ні на код, ні на адресу. Попроси друга надіслати код ще раз.");
+                Fail("That is neither a code nor an address. Ask your friend to send the code again.");
                 return;
             }
             StartCoroutine(Begin(mode,ip,udp));
@@ -106,7 +106,7 @@ namespace DebtHunt.World
                 manager.networkAddress=ip;
                 manager.Invite=invite;
                 go.SetActive(true);
-                message="Підключення…  F10 — меню";
+                message="Connecting…  F10: menu";
                 if(mode=="host")
                 {
                     manager.StartHost();
@@ -133,13 +133,13 @@ namespace DebtHunt.World
                         {
                             Digest=WorldNetworkManager.Fingerprint(Grid);
                             Debug.Log($"World seed {Grid.seed} ready in {sw.ElapsedMilliseconds} ms, digest {Digest}");
-                            message="Синхронізація…";
+                            message="Synchronizing…";
                             yield break;
                         }
                         message=steps.Current;
                     } while(sw.ElapsedMilliseconds-start<14);
                 }
-                catch(Exception e) { Fail(e.Message); Debug.LogException(e); yield break; }
+                catch(Exception e) { Fail("This world could not be built. Try another code."); Debug.LogException(e); yield break; }
                 yield return null;
             }
         }
@@ -163,6 +163,8 @@ namespace DebtHunt.World
             lobby=null;
             traversal=new CampaignTraversal(Grid);
             player=local;
+            // Everybody's own machine counts his steps.
+            player.NoiseScale=CampaignProfile.Chosen==Perk.QuietBoots ? .67f : 1;
             var view=player.GetComponentInChildren<Camera>();
             view.nearClipPlane=.03f;
             view.farClipPlane=Mathf.Max(500,Grid.recipe.streaming+100);
@@ -218,7 +220,7 @@ namespace DebtHunt.World
             }
             if(told==CampaignOnline.State) return;
             told=CampaignOnline.State;
-            if(told==CampaignOnline.Door.Open) CampaignHud.Say($"Друзі з інтернету заходять за кодом {CampaignOnline.Code}. Він є в паузі.",16);
+            if(told==CampaignOnline.Door.Open) CampaignHud.Say($"Friends on the internet join with the code {CampaignOnline.Code}. You can find it in the pause menu.",16);
             else if(told==CampaignOnline.Door.Refused) CampaignHud.Say(CampaignOnline.Why,16);
         }
 
@@ -247,7 +249,7 @@ namespace DebtHunt.World
         {
             leaving=true;
             Time.timeScale=1;
-            if(State) State.SaveNow();
+            if(State) State.Close();
             if(manager && NetworkServer.active) manager.StopHost();
             else if(manager && NetworkClient.active) manager.StopClient();
             yield return null;
@@ -303,7 +305,7 @@ namespace DebtHunt.World
             }
             // During play parcels, a shut gate or the cart may stand in the straight line. A free spot in the yard is enough.
             if(Application.isPlaying && State && spare.HasValue) return spare.Value;
-            throw new InvalidOperationException("No safe walking route between the cabin entrance and road.");
+            throw new InvalidOperationException("There is no free spot by the cabin in this world. Try another code.");
         }
     }
 }

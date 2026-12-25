@@ -56,9 +56,9 @@ public class HuntingWeaponItem : LootItem
     {
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && localInv.IsFull)
-            return "Інвентар заповнений (4/4)";
+            return "Your pockets are full";
 
-        return $"[E] Підібрати {ItemName} (ЛКМ: постріл для фінального полювання)";
+        return "[E] Take the shock spear. Left button: fire";
     }
 
     private void Update()

@@ -34,7 +34,7 @@ namespace DebtHunt.World
                 count=cursor=crossings=0;
                 previous=null;
                 next=Time.unscaledTime+.5f;
-                display="Збір даних…";
+                display="Collecting data…";
                 draws=ProfilerRecorder.StartNew(ProfilerCategory.Render,"Draw Calls Count");
                 passes=ProfilerRecorder.StartNew(ProfilerCategory.Render,"SetPass Calls Count");
                 return;
@@ -67,10 +67,10 @@ namespace DebtHunt.World
             static string Counter(ProfilerRecorder counter) =>
                 counter.Valid && counter.Count>0 ? counter.LastValue.ToString() : "—";
             long memory=UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()/(1024*1024);
-            return $"F8    {grid.seed}    ·    {Screen.width} × {Screen.height}    ·    {count} кадрів\n"+
-                $"{1000f*count/Mathf.Max(.01f,sum):F1} FPS    p50 {p50:F1} мс    p95 {p95:F1} мс\n"+
+            return $"F8    {grid.seed}    ·    {Screen.width} × {Screen.height}    ·    {count} frames\n"+
+                $"{1000f*count/Mathf.Max(.01f,sum):F1} FPS    p50 {p50:F1} ms    p95 {p95:F1} ms\n"+
                 $"Draw {Counter(draws)}    SetPass {Counter(passes)}    Unity {memory} MiB\n"+
-                $"Сектори {visited.Count}/{grid.chunks.Length}    Переходи {crossings}    Локації {sites.Count}/{grid.locations.Length}";
+                $"Sectors {visited.Count}/{grid.chunks.Length}    Crossings {crossings}    Places {sites.Count}/{grid.locations.Length}";
         }
 
         public void Draw()

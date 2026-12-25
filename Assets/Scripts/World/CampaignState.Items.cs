@@ -40,7 +40,7 @@ namespace DebtHunt.World
             if(one>0) return one;
             all=true;
             int sum=0;
-            for(int i=0;i<PlayerInventory.SlotCount;i++) sum+=Worth(inv.GetSlot(i),half);
+            for(int i=0;i<PlayerInventory.SlotCount;i++) if(!Is(inv.GetSlot(i),"ForestMushroom")) sum+=Worth(inv.GetSlot(i),half);
             return sum;
         }
 
@@ -51,20 +51,20 @@ namespace DebtHunt.World
             if(all)
             {
                 for(int i=0;i<PlayerInventory.SlotCount;i++)
-                    if(Worth(inv.GetSlot(i))>0) inv.ServerConsume(i);
+                    if(Worth(inv.GetSlot(i))>0 && !Is(inv.GetSlot(i),"ForestMushroom")) inv.ServerConsume(i);
                 if(!half) sum+=SellCart(actor.transform.position);
             }
             else inv.ServerConsume(inv.SelectedSlotIndex);
             if(sum<=0)
             {
-                Tell(actor,half ? "Перекупник чекає на товар." : "Немає чого продати. Здобич лежить у лісі.");
+                Tell(actor,half ? "The trader is waiting for something to buy." : "Nothing to sell. The loot is out in the forest.");
                 return;
             }
             game.AddMoney(sum);
             data.earned+=sum;
             Track(actor,gold:sum);
             Sound("coins",actor.transform.position+Vector3.up,.9f,24);
-            Say($"+{sum} $. У касі {game.CurrentMoney} $.",4);
+            Say($"+${sum}. ${game.CurrentMoney} in the cash box.",4);
         }
 
         // --- left mouse button --------------------------------------------------------
@@ -131,7 +131,7 @@ namespace DebtHunt.World
             item.DropToWorldAuthoritative(floor+Vector3.up*.2f,Quaternion.Euler(0,inv.transform.eulerAngles.y,0));
             baits.Add(new Bait {at=floor,until=Time.time+45,item=item});
             Sound("whisper",floor,.8f,30);
-            Tell(inv.gameObject,"Артефакт шепоче. Вовк почує його раніше за тебе.");
+            Tell(inv.gameObject,"The relic whispers. The wolf hears it better than you do.");
             hunt.Lure(floor,120);
         }
 
@@ -162,26 +162,22 @@ namespace DebtHunt.World
             Sound("crate",inv.transform.position+Vector3.up,.9f,22);
             NoiseSystem.EmitNoise(inv.transform.position,14,"Case");
             string prefab=CampaignRules.CaseContents(roll);
-            if(prefab==null) { Tell(inv.gameObject,"Порожньо. Краще було продати."); return; }
+            if(prefab==null) { Tell(inv.gameObject,"Empty. You should have sold it."); return; }
             inv.ServerTryAddItem(Give(prefab,inv.transform.position+inv.transform.forward*.7f),slot,out _);
-            Tell(inv.gameObject,"У кейсі: "+Name(prefab)+".");
+            Tell(inv.gameObject,"In the case: a "+Name(prefab)+".");
         }
 
         internal static string Name(string prefab) => prefab switch
         {
-            "Medkit" => "аптечка", "Flare" => "фаєр", "HuntingWeapon" => "електроспис",
-            "Defibrillator" => "дефібрилятор", "Canister" => "каністра", "Axe" => "сокира",
-            "Loot_ScrapMetal" => "металобрухт", "Loot_OldTools" => "інструменти", "Loot_CopperCoil" => "мідна котушка",
-            "Loot_SwampArtifact" => "болотний артефакт", "Loot_MilitaryCase" => "військовий кейс",
-            "Loot_GoldBar" => "золотий злиток", _ => "гриби"
+            "Medkit" => "medkit", "Flare" => "flare", "HuntingWeapon" => "shock spear",
+            "Defibrillator" => "defibrillator", "Canister" => "fuel can", "Axe" => "axe",
+            "Loot_ScrapMetal" => "scrap metal", "Loot_OldTools" => "old tools", "Loot_CopperCoil" => "copper coil",
+            "Loot_SwampArtifact" => "swamp relic", "Loot_MilitaryCase" => "military case",
+            "Loot_GoldBar" => "gold bar", _ => "mushrooms"
         };
 
-        // The same thing after a verb: sell, put, spend what.
-        internal static string Named(string prefab) => prefab switch
-        {
-            "Medkit" => "аптечку", "Canister" => "каністру", "Axe" => "сокиру", "Loot_CopperCoil" => "мідну котушку",
-            _ => Name(prefab)
-        };
+        // The one in the hand: sell, put, use what.
+        internal static string Named(string prefab) => "the "+Name(prefab);
 
         WerewolfAI WolfInReach(Vector3 eye,Vector3 aim,float reach,float width)
         {
@@ -203,7 +199,7 @@ namespace DebtHunt.World
             wolf.TakeWeaponDamage(20,20,wolf.transform.position);
             inv.ServerConsume(slot);
             Sound("axe",wolf.transform.position+Vector3.up,1,40);
-            Say("Сокира лишилась у вовчій лапі. Біжіть.",5);
+            Say("The axe is stuck in the wolf's paw. Run.",5);
         }
 
         // The owner measures the shot, everyone sees the spark.
@@ -244,7 +240,7 @@ namespace DebtHunt.World
                 float d=(bag.transform.position-inv.transform.position).sqrMagnitude;
                 if(bag.CanFieldRevive && d<limit) { limit=d; best=bag; }
             }
-            if(!best) { Tell(inv.gameObject,"Підійди до рюкзака загиблого."); return; }
+            if(!best) { Tell(inv.gameObject,"Stand next to the backpack of the one who died."); return; }
             inv.ServerConsume(slot);
             var at=best.transform.position+Vector3.up*.8f;
             Sound("defib",at,1,40);
@@ -256,7 +252,7 @@ namespace DebtHunt.World
         // Forest mushrooms grow near the roads again every dawn. They are for the kettle, not for the bench.
         void Forage(int day)
         {
-            int count=2+Mathf.Clamp(players.Count,1,4);
+            int count=2+Mathf.Clamp(Mathf.Max(players.Count,data.crew),1,4); // Nobody has joined yet when a game is loaded.
             for(int i=0;i<count;i++)
             {
                 var rng=new System.Random(data.recipe.Stream(WorldRecipe.Domain.Forage,day,i));

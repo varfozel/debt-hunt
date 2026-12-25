@@ -12,9 +12,9 @@ public class MedkitItem : LootItem
     {
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && localInv.IsFull)
-            return "Інвентар заповнений (4/4)";
+            return "Your pockets are full";
 
-        return $"[E] Підібрати {ItemName} (+{healAmount} серце, ЛКМ для лікування)";
+        return "[E] Take the medkit. Left button: get a heart back";
     }
 
     public override bool TryUse(GameObject user)

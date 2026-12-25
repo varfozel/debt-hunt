@@ -52,15 +52,15 @@ namespace DebtHunt.World
 
         internal string NameOf(GameObject actor)
         {
-            if(!actor || !actor.TryGetComponent<NetworkIdentity>(out var id)) return "Боржник";
+            if(!actor || !actor.TryGetComponent<NetworkIdentity>(out var id)) return "Debtor";
             string name=Word("name/"+id.netId);
-            return name.Length>0 ? name : "Боржник";
+            return name.Length>0 ? name : "Debtor";
         }
 
         void Introduce(PlayerController p,string name)
         {
             name=new string((name??"").Where(c=>!char.IsControl(c) && c!='<' && c!='>').Take(16).ToArray()).Trim();
-            if(name.Length==0) name=players.Count<2 ? "Боржник" : "Боржник "+players.Count;
+            if(name.Length==0) name=players.Count<2 ? "Debtor" : "Debtor "+players.Count;
             SetWord("name/"+p.netId,name);
         }
 
@@ -86,8 +86,10 @@ namespace DebtHunt.World
         {
             data.deaths++;
             Track(victim.gameObject,deaths:1);
-            Say(players.Count>1 ? NameOf(victim.gameObject)+" загинув. На світанку лісники принесуть його до хатини." :
-                "Ти загинув. Лісники знайдуть тебе на світанку.",7);
+            // After the last morning there is no dawn that brings anybody back.
+            bool dawn=game.CurrentRunState==GameManager.RunState.Playing && clock.CurrentDay<CampaignRules.LastMorning;
+            Say(players.Count>1 ? NameOf(victim.gameObject)+(dawn ? " is dead. The rangers will carry them to the cabin at dawn." :
+                " is dead. Only a defibrillator can bring them back.") : dawn ? "You are dead. The rangers will find you at dawn." : "You are dead.",7);
         }
 
         [Serializable] public sealed class Card
@@ -101,18 +103,24 @@ namespace DebtHunt.World
 
         void Finish(GameManager.RunState end)
         {
+            Recall(end);
+            hunt.Calm();
+            game.Finish(end);
+            SaveNow();
+        }
+
+        // The file knows everything that is on the card, so a finished game shows it again after loading.
+        void Recall(GameManager.RunState end)
+        {
             var card=new Card
             {
                 state=(int)end,day=Mathf.Min(clock.CurrentDay,CampaignRules.Nights),earned=data.earned,balance=game.CurrentMoney,
                 hits=data.hits,deaths=data.deaths,cured=data.cured,
                 // Profile keys stay with the owner of the campaign.
                 crew=data.deeds.Select(d=>new Deeds {name=d.name,noise=d.noise,walked=d.walked,gold=d.gold,bites=d.bites,deaths=d.deaths}).ToArray(),
-                why=game.CurrentRunState==GameManager.RunState.EndlessHunt ? "hunt" : ""
+                why=clock.IsPermanentNight ? "hunt" : ""
             };
             SetWord("card",JsonUtility.ToJson(card));
-            hunt.Calm();
-            game.Finish(end);
-            SaveNow();
         }
 
         void TellAchievement(GameObject actor,Perk perk)

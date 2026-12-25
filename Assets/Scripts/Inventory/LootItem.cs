@@ -11,7 +11,7 @@ public enum LootRarity
 public class LootItem : NetworkBehaviour, IInteractable
 {
     [Header("Loot Info")]
-    [SerializeField] private string itemName = "Металобрухт";
+    [SerializeField] private string itemName = "Scrap metal";
     [SerializeField] private int value = 50;
     [SerializeField] private LootRarity rarity = LootRarity.Common;
 
@@ -100,13 +100,11 @@ public class LootItem : NetworkBehaviour, IInteractable
     {
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && !localInv.CanAcceptItem(this))
-            return "Інвентар заповнений (4/4)";
+            return "Your pockets are full";
 
-        string rarityLabel = rarity == LootRarity.Rare ? "Рідкісний" : "Звичайний";
-        if (StackCount > 1)
-            return $"[E] Підібрати {itemName} x{StackCount} ({TotalValue} $, {rarityLabel})";
-
-        return $"[E] Підібрати {itemName} ({value} $, {rarityLabel})";
+        string count = StackCount > 1 ? $" x{StackCount}" : "";
+        string rare = rarity == LootRarity.Rare ? ", rare" : "";
+        return $"[E] Pick up: {itemName.ToLowerInvariant()}{count}, ${TotalValue}{rare}";
     }
 
     public virtual bool TryUse(GameObject user)

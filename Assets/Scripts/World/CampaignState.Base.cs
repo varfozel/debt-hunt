@@ -26,7 +26,7 @@ namespace DebtHunt.World
             if(On(Hostage) && !CampaignRules.IsVisit(clock.CurrentDay))
             {
                 SetLevel(Hostage,0);
-                Say("Генератор повернули. Він стоїть на місці.");
+                Say("The generator is back in its place.");
             }
             // Doors are mended and the props taken away.
             foreach(var id in levels.Keys.Where(k=>k.EndsWith("/prop") || k.EndsWith("/broken")).ToArray()) SetLevel(id,0);
@@ -57,16 +57,17 @@ namespace DebtHunt.World
             SetLevel(Fuel,Mathf.Ceil(fuel));
             if(fuel>0) return;
             Switch(false);
-            Say("Генератор заглух. Паркан більше не тримає.",9);
+            Say("The generator has died. The fence is dead, too.",9);
         }
 
         void UseGenerator(GameObject actor)
         {
-            if(On(Hostage)) { Tell(actor,"Генератор у колектора. Поверне завтра."); return; }
+            if(On(Hostage)) { Tell(actor,"The collector has the generator. He brings it back tomorrow."); return; }
             var inv=actor.GetComponent<PlayerInventory>();
-            if(inv.SelectedItem is CanisterItem)
+            // With a full tank the canister in the hand does not keep anybody from the switch.
+            if(inv.SelectedItem is CanisterItem && (On(Power) || fuel<=CampaignRules.TankSize-10))
             {
-                if(fuel>CampaignRules.TankSize-10) { Tell(actor,"Бак уже повний."); return; }
+                if(fuel>CampaignRules.TankSize-10) { Tell(actor,"The tank is already full."); return; }
                 inv.ServerConsume(inv.SelectedSlotIndex);
                 fuel=Mathf.Min(CampaignRules.TankSize,fuel+CampaignRules.CanisterFuel);
                 SetLevel(Fuel,Mathf.Ceil(fuel));
@@ -77,11 +78,11 @@ namespace DebtHunt.World
             {
                 inv.ServerConsume(inv.SelectedSlotIndex);
                 SetLevel(Coil,1);
-                Say("Котушку вставлено. Генератор їсть удвічі менше пального.");
+                Say("The coil is in. The generator burns half the fuel now.");
                 Sound("repair",scenery.GeneratorPosition,.8f,16);
                 return;
             }
-            if(!On(Power) && fuel<=0) { Tell(actor,"Бак порожній. Потрібна каністра."); return; }
+            if(!On(Power) && fuel<=0) { Tell(actor,"The tank is empty. You need a fuel can."); return; }
             Switch(!On(Power));
         }
 
@@ -113,10 +114,10 @@ namespace DebtHunt.World
                 actor.GetComponent<PlayerHealth>().IsDead ||
                 !devices.TryGetValue(Home.Socket("radio"),out var radio) || !Near(actor,radio,4.5f)) return;
             int price=Price(ware);
-            if(game.CurrentMoney<price) { Tell(actor,$"Бракує {price-game.CurrentMoney} $."); return; }
+            if(game.CurrentMoney<price) { Tell(actor,$"You are ${price-game.CurrentMoney} short."); return; }
             game.SpendMoney(price);
             Deliver(CampaignRules.Shop[ware].prefab);
-            Say($"{CampaignRules.Shop[ware].name}: лежить біля ящика надворі.");
+            Say($"{CampaignRules.Shop[ware].name}: it is by the crate outside.");
             Sound("coins",radio.transform.position,.8f,16);
             dirty=true;
         }
@@ -154,29 +155,31 @@ namespace DebtHunt.World
         internal int Bite(Component player) => (int)Level(BiteId(player));
 
         internal int BrewNeeds(PlayerController player) =>
-            CampaignRules.MushroomsPerBrew-(perks.TryGetValue(player,out var p) && p==Perk.Herbalist ? 1 : 0);
+            CampaignRules.MushroomsPerBrew-((ownsCampaign ? PerkOf(player) : CampaignProfile.Chosen)==Perk.Herbalist ? 1 : 0);
 
         void UseStove(GameObject actor)
         {
             var inv=actor.GetComponent<PlayerInventory>();
             var player=actor.GetComponent<PlayerController>();
+            var health=actor.GetComponent<PlayerHealth>();
+            if(Bite(player)==0 && health.CurrentHearts>=health.MaxHearts) { Tell(actor,"You are not hurt and not bitten. Save the mushrooms."); return; }
             int need=BrewNeeds(player);
             if(!inv.ServerConsumeUnits("forest_mushroom",need))
             {
-                Tell(actor,$"Для відвару треба грибів: {need}. Вони ростуть у лісі біля доріг.");
+                Tell(actor,$"A brew takes {need} mushrooms. They grow in the forest near the roads.");
                 return;
             }
             Sound("brew",actor.transform.position,.8f,14);
             int bite=Bite(player);
-            actor.GetComponent<PlayerHealth>().Heal(1);
+            health.Heal(1);
             if(bite>0)
             {
                 SetLevel(BiteId(player),0);
                 data.cured++;
                 TellAchievement(actor,Perk.Herbalist);
-                Tell(actor,"Відвар гіркий, але рана більше не пече. Укус загоївся.",7);
+                Tell(actor,"The brew is bitter, but the wound no longer burns. The bite is healed.",7);
             }
-            else Tell(actor,"Гарячий відвар. Стало легше.");
+            else Tell(actor,"A hot brew. That's better.");
         }
 
         // --- doors ----------------------------------------------------------------
@@ -185,7 +188,7 @@ namespace DebtHunt.World
         {
             string prop=device.id+"/prop";
             var inv=actor.GetComponent<PlayerInventory>();
-            if(On(device.id+"/broken")) { Tell(actor,"Двері вибиті. Полагодять на світанку."); return; }
+            if(On(device.id+"/broken")) { Tell(actor,"The door is broken. It will be fixed at dawn."); return; }
             if(!device.opened && !On(prop) && Is(inv.SelectedItem,"Loot_ScrapMetal"))
             {
                 inv.ServerConsume(inv.SelectedSlotIndex);

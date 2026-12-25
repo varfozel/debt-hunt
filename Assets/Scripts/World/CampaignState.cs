@@ -139,7 +139,8 @@ namespace DebtHunt.World
         {
             Raise();
             FixDebt();
-            foreach(var pair in timers.Keys.ToArray()) Expire(pair);
+            // Fires, lamps and saws stop at dawn. An engine that is warming up does not care.
+            foreach(var id in timers.Keys.ToArray()) if(!id.EndsWith("/run")) Expire(id);
             BaseAtDawn();
             PlacesAtDawn(day);
             NightIsOver(day);
@@ -160,16 +161,18 @@ namespace DebtHunt.World
                 var health=p.GetComponent<PlayerHealth>();
                 if(!health.IsDead) continue;
                 game.NotifyPlayerRevivedInField(health);
-                var pose=session.Spawn();
+                var pose=session.Spawn(back); // The place of a friend who was raised a moment ago is not known here yet.
                 health.Respawn(pose.position,pose.rotation);
                 back++;
             }
             if(back==0) return;
             int cost=back*CampaignRules.ReviveCost,taken=Mathf.Min(cost,game.CurrentMoney);
             if(taken>0) game.SpendMoney(taken);
+            string who=players.Count>1 ? "The rangers carried the dead back to the cabin." : "The rangers carried you back to the cabin.";
+            // A debt that is paid does not grow again.
+            if(game.IsDebtPaid) { Say(taken>0 ? $"{who} That cost ${taken} from the cash box." : who); return; }
             data.extra+=cost-taken;
-            Say(taken==cost ? $"Лісники принесли загиблих до хатини. З каси пішло {cost} $." :
-                $"Лісники принесли загиблих до хатини. Каси не вистачило, {cost-taken} $ додано до боргу.");
+            Say(taken==cost ? $"{who} That cost ${cost} from the cash box." : $"{who} The cash box was ${cost-taken} short, and that is now part of the debt.");
         }
 
         void Update()
@@ -311,7 +314,10 @@ namespace DebtHunt.World
         void Execute(string id,GameObject actor)
         {
             if(!ownsCampaign || id==null || !devices.TryGetValue(id,out var device) || !device || !actor || !Live ||
-                actor.GetComponent<PlayerHealth>().IsDead || !Near(actor,device)) return;
+                actor.GetComponent<PlayerHealth>().IsDead) return;
+            // Some things have several handles with one id. The one in reach counts.
+            if(!Near(actor,device)) device=handles.Find(d=>d && d.id==id && Near(actor,d));
+            if(!device) return;
             switch(device.action)
             {
                 case UseType.Payment: PayIn(actor); break;
@@ -448,7 +454,7 @@ namespace DebtHunt.World
             perks.Remove(actor);
             LetGo(actor);
             SetLevel(BiteId(actor),0);
-            Say(NameOf(actor.gameObject)+" пішов. Його речі повернуться разом із ним.",5);
+            Say(NameOf(actor.gameObject)+" left. Their things come back when they do.",5);
             hunt.Players(Mathf.Max(1,players.Count));
             var inv=actor.GetComponent<PlayerInventory>();
             inv.OnInventoryChanged-=InventoryChanged;
@@ -461,7 +467,7 @@ namespace DebtHunt.World
 
         public void SaveNow()
         {
-            if(!ownsCampaign || !game || !clock) return;
+            if(!ownsCampaign || closed || !game || !clock) return;
             data.balance=game.CurrentMoney;
             data.debt=game.TargetDebt;
             data.paid=game.IsDebtPaid;
@@ -472,14 +478,19 @@ namespace DebtHunt.World
             data.progress=clock.PhaseProgress;
             data.paidIn=paidIn;
             data.strikes=strikes;
+            data.waited=Collector==Call.Waiting ? Mathf.Max(.1f,CallTime) : 0;
             data.fuel=fuel;
-            data.cart=cartPose;
+            data.cart=CartNow;
             data.news=Word("radio");
             SaveCargo();
             data.marks.Clear();
             foreach(var level in levels)
                 if(level.Value!=0 && !timers.ContainsKey(level.Key) && !level.Key.StartsWith("bite/"))
                     data.marks.Add(new Mark {id=level.Key,value=level.Value});
+            // A saw that was paid for keeps howling and a fire keeps burning. An engine has to be started again.
+            data.running.Clear();
+            foreach(var timer in timers)
+                if(!timer.Key.EndsWith("/run")) data.running.Add(new Mark {id=timer.Key,value=timer.Value});
             var carried=new HashSet<string>();
             foreach(var pair in players)
             {
@@ -505,7 +516,13 @@ namespace DebtHunt.World
             data.dropped.Clear();
             foreach(var pair in spawned)
             {
-                if(!pair.Value || carried.Contains(pair.Key) || pair.Value is FlareItem {Burning:true}) continue;
+                // Mushrooms that went into a stack have no body any more. They must not grow back after loading.
+                if(!pair.Value)
+                {
+                    if(pair.Key.StartsWith("forage/",StringComparison.Ordinal)) data.Take(pair.Key);
+                    continue;
+                }
+                if(carried.Contains(pair.Key) || pair.Value is FlareItem {Burning:true}) continue;
                 if(data.collected.Contains(pair.Key) || pair.Key.Contains("/contents") || pair.Key.Contains('#'))
                     data.dropped.Add(Record(pair.Key,pair.Value));
             }
@@ -518,11 +535,18 @@ namespace DebtHunt.World
             catch(Exception e) when(e is IOException or UnauthorizedAccessException)
             {
                 Debug.LogError("Campaign save failed: "+e.Message);
-                if(!troubled) Say("Не вдалося зберегти гру: "+e.Message,12);
+                if(!troubled) Say("The game could not be saved: "+e.Message,12);
                 troubled=true;
             }
         }
-        bool troubled;
+        bool troubled, closed;
+
+        // The last word before the host takes the world apart. What happens after it must not reach the file.
+        internal void Close()
+        {
+            SaveNow();
+            closed=true;
+        }
 
         void LateUpdate()
         {
@@ -534,6 +558,6 @@ namespace DebtHunt.World
             }
         }
 
-        void OnApplicationQuit() => SaveNow();
+        void OnApplicationQuit() => Close();
     }
 }

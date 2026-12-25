@@ -65,7 +65,7 @@ namespace DebtHunt.World
                 settings.Apply(this);
                 stream.enabled=false;
                 var field=new WorldLandscape(this);
-                yield return "Маршрути готові";
+                yield return "Roads";
                 var batch=new WorldLandscape.PlantBatch(new int[6]);
                 int index=0;
                 foreach(var tile in chunks)
@@ -73,9 +73,9 @@ namespace DebtHunt.World
                     var data=new TerrainData();
                     try
                     {
-                        string stage=$"Рельєф {++index}/{chunks.Length}";
+                        string stage=$"Terrain {++index}/{chunks.Length}";
                         foreach(var _ in field.PaintRows(tile,data,tile.surface.terrainData.terrainLayers)) yield return stage;
-                        stage=$"Ліс {index}/{chunks.Length}";
+                        stage=$"Forest {index}/{chunks.Length}";
                         foreach(var _ in field.PlantRows(tile,data,batch)) yield return stage;
                         tile.surface.terrainData=data;
                         tile.generated=batch.bytes;
@@ -87,13 +87,13 @@ namespace DebtHunt.World
                         if(tile.surface.terrainData!=data) Destroy(data);
                     }
                 }
-                yield return "Локації";
+                yield return "Places";
                 Connect();
                 WorldPoi.Place(this,field);
                 stream.distance=settings.streaming;
                 stream.vegetation=settings.vegetation;
                 stream.lodScale=settings.lod;
-                yield return "Колізії";
+                yield return "Collisions";
                 stream.enabled=true;
             }
             foreach(var stage in stream.PrepareTiles()) yield return stage;

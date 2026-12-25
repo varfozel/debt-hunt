@@ -35,108 +35,111 @@ namespace DebtHunt.World
         string Describe(WorldDevice device)
         {
             var inv=PlayerInventory.LocalInventory;
-            if(!inv || !game || !clock) return "";
+            if(!inv || !game || !clock || !Live) return ""; // Nothing answers any more once the game waits for a decision.
             var held=inv.SelectedItem;
             string id=device.id;
             int tank=Mathf.CeilToInt(Level(Fuel));
             switch(device.action)
             {
                 case UseType.Payment:
-                    if(game.IsDebtPaid) return "Борг сплачено";
-                    if(PayAmount<=0) return "Каса порожня. Здобич продають на верстаку";
-                    return DueNow>0 ? $"[E] Внести {PayAmount} $. До {VisitDay}-го дня треба ще {DueNow} $" :
-                        $"[E] Внести наперед {PayAmount} $. Залишок боргу {StillOwed} $";
+                    if(game.IsDebtPaid) return "The debt is paid";
+                    if(PayAmount<=0) return "The cash box is empty. Sell what you find at the workbench";
+                    if(DueNow>0 && CollectorHere) return $"[E] Pay in ${PayAmount}. The collector is waiting for ${DueNow}";
+                    return DueNow>0 ? $"[E] Pay in ${PayAmount}. ${DueNow} still due by day {VisitDay}" :
+                        $"[E] Pay ${PayAmount} ahead. ${StillOwed} of the debt left";
 
                 case UseType.Sale:
                 {
                     int sum=Offered(inv,false,out bool all)+(all ? CartWorth(inv.transform.position) : 0);
-                    if(sum<=0) return "Верстак. Тут продають здобич";
-                    if(all) return $"[E] Продати все: {sum} $";
-                    return $"[E] Продати {Named(Clean(held))}: {sum} ${(Is(held,DoubleToday) ? ", сьогодні вдвічі дорожче" : "")}";
+                    if(sum<=0) return "Workbench. Sell what you find here";
+                    if(all) return $"[E] Sell everything: ${sum}";
+                    return $"[E] Sell {Named(Clean(held))}: ${sum}{(Is(held,DoubleToday) ? ", double today" : "")}";
                 }
 
                 case UseType.Buyer:
                 {
                     int sum=Offered(inv,true,out bool all);
-                    return sum<=0 ? "Перекупник. Бере все за пів ціни" : all ? $"[E] Віддати все за {sum} $" : $"[E] Віддати за {sum} $";
+                    return sum<=0 ? "Trader. Takes everything at half price" : all ? $"[E] Sell everything for ${sum}" : $"[E] Sell {Named(Clean(held))} for ${sum}";
                 }
 
                 case UseType.Door:
-                    if(On(id+"/broken")) return "Двері вибиті. Полагодять на світанку";
-                    if(device.opened) return "[E] Зачинити";
-                    if(On(id+"/prop")) return "[E] Відчинити. Двері підперті";
-                    return Is(held,"Loot_ScrapMetal") ? "[E] Підперти двері металобрухтом" : "[E] Відчинити";
+                    if(On(id+"/broken")) return "The door is broken. It will be fixed at dawn";
+                    if(device.opened) return "[E] Close";
+                    if(On(id+"/prop")) return "[E] Open. The door is wedged";
+                    return Is(held,"Loot_ScrapMetal") ? "[E] Wedge the door with scrap metal" : "[E] Open";
 
-                case UseType.Chest: return device.opened ? "Порожньо" : "[E] Відкрити ящик";
+                case UseType.Chest: return device.opened ? "Empty" : "[E] Open the crate";
 
                 case UseType.Generator:
-                    if(held is CanisterItem) return fuelShown>CampaignRules.TankSize-10 ? $"Бак повний: {tank} %" : $"[E] Залити каністру. У баку {tank} %";
-                    if(Is(held,"Loot_CopperCoil") && !On(Coil)) return "[E] Вставити котушку. Їстиме вдвічі менше пального";
-                    if(On(Power)) return $"[E] Заглушити генератор. У баку {tank} %";
-                    return tank<=0 ? "Бак порожній. Потрібна каністра" : $"[E] Завести генератор. У баку {tank} %";
+                    if(held is CanisterItem && (On(Power) || fuelShown<=CampaignRules.TankSize-10)) return fuelShown>CampaignRules.TankSize-10 ? $"The tank is full: {tank}%" : $"[E] Pour in the fuel can. Tank at {tank}%";
+                    if(Is(held,"Loot_CopperCoil") && !On(Coil)) return "[E] Fit the coil. It will burn half the fuel";
+                    if(On(Power)) return $"[E] Stop the generator. Tank at {tank}%";
+                    return tank<=0 ? "The tank is empty. You need a fuel can" : $"[E] Start the generator. Tank at {tank}%";
 
-                case UseType.Shop: return "[E] Рація: замовити припаси";
-                case UseType.Map: return "[E] Подивитись на мапу";
-                case UseType.Note: return On("note/"+Number(id)) ? "[E] Перечитати записку" : "[E] Прочитати записку";
+                case UseType.Shop: return "[E] Radio: order supplies";
+                case UseType.Map: return "[E] Look at the map";
+                case UseType.Note: return On("note/"+Number(id)) ? "[E] Read the note again" : "[E] Read the note";
 
                 case UseType.Stove:
                 {
                     int need=CampaignRules.MushroomsPerBrew-(CampaignProfile.Chosen==Perk.Herbalist ? 1 : 0),have=inv.CountUnits("forest_mushroom");
-                    if(have<need) return $"Піч. На відвар треба грибів: {need}, у тебе {have}";
-                    return Bite(inv)>0 ? "[E] Зварити відвар і загоїти укус" : "[E] Зварити відвар. Повертає серце";
+                    if(have<need) return $"Stove. A brew takes {need} mushrooms, you have {have}";
+                    if(Bite(inv)>0) return "[E] Make a brew and heal the bite";
+                    var body=inv.GetComponent<PlayerHealth>();
+                    return body.CurrentHearts<body.MaxHearts ? "[E] Make a brew. Gives back a heart" : "Stove. A brew heals wounds and bites";
                 }
 
                 case UseType.Collector:
-                    if(Is(held,"Loot_GoldBar")) return $"[E] Віддати злиток. Зарахує {CampaignRules.GoldCredit} $";
-                    if(DueNow<=0) return "Колектор. Сьогодні ти йому нічого не винен";
-                    return PayAmount>0 ? $"[E] Заплатити {PayAmount} $. Він чекає {DueNow} $" : $"Він чекає {DueNow} $. Каса порожня";
+                    if(Is(held,"Loot_GoldBar")) return $"[E] Hand over the gold bar. He credits ${CampaignRules.GoldCredit}";
+                    if(DueNow<=0) return "The collector. You owe him nothing today";
+                    return PayAmount>0 ? $"[E] Pay ${PayAmount}. He is waiting for ${DueNow}" : $"He is waiting for ${DueNow}. The cash box is empty";
 
                 case UseType.Saw:
-                    if(On(id)) return "Пила працює";
-                    if(On(Key(Kind.Sawmill,"done"))) return "На сьогодні все розпиляно";
-                    return held is CanisterItem ? $"[E] Залити каністру й запустити. Дадуть {CampaignRules.SawPay} $, почує весь ліс" :
-                        "Пилорама. Потрібна каністра";
+                    if(On(id)) return "The saw is running";
+                    if(On(Key(Kind.Sawmill,"done"))) return "Everything is sawn for today";
+                    return held is CanisterItem ? $"[E] Fill it up and start it. Pays ${CampaignRules.SawPay}, and the whole forest will hear" :
+                        "Saw. It needs a fuel can";
 
                 case UseType.Fire:
-                    if(On(id)) return "Вогнище горить";
-                    if(World==WorldCondition.Downpour) return "Дрова мокрі наскрізь";
-                    return On(Key(Kind.Camp,"burnt")) ? "Хмизу на сьогодні більше немає" : "[E] Розпалити вогнище. Видно здалеку";
+                    if(On(id)) return "The fire is burning";
+                    if(World==WorldCondition.Downpour) return "The wood is soaked through";
+                    return On(Key(Kind.Camp,"burnt")) ? "No more brushwood today" : "[E] Light the fire. It can be seen from far away";
 
                 case UseType.Kitchen:
-                    if(On(Key(Kind.Settlement,"cooked"))) return "Пайки на сьогодні закінчились";
+                    if(On(Key(Kind.Settlement,"cooked"))) return "No rations left today";
                     var health=inv.GetComponent<PlayerHealth>();
-                    return health.CurrentHearts<health.MaxHearts ? "[E] Поїсти. Повертає серце" : "Пайки для поранених";
+                    return health.CurrentHearts<health.MaxHearts ? "[E] Eat. Gives back a heart" : "Rations. For the wounded only";
 
                 case UseType.Cart:
-                    if(CartTaken) return CartPuller==inv.transform ? "[E] Відпустити візок" : "Візок уже тягнуть";
-                    if(held && held.StackCount<2 && CargoCount<CartSize) return $"[E] Покласти на візок {Named(Clean(held))} ({CargoCount} з {CartSize})";
-                    if(held) return CargoCount<CartSize ? "Гриби краще нести в кишені" : "Візок повний. Щоб тягнути, звільни руки";
-                    return CargoCount>0 ? $"[E] Тягнути візок ({CargoCount} з {CartSize}). R знімає річ" : "[E] Тягнути візок";
+                    if(CartTaken) return CartPuller==inv.transform ? "[E] Let go of the cart" : "Somebody is pulling the cart";
+                    if(held && held.StackCount<2 && CargoCount<CartSize) return $"[E] Put {Named(Clean(held))} on the cart ({CargoCount} of {CartSize})";
+                    if(held) return CargoCount<CartSize ? "Mushrooms are better off in your pocket" : "The cart is full. Empty your hands to pull it";
+                    return CargoCount>0 ? $"[E] Pull the cart ({CargoCount} of {CartSize}). R takes a thing off" : "[E] Pull the cart";
 
-                case UseType.Axe: return "[E] Взяти сокиру";
+                case UseType.Axe: return "[E] Take the axe";
 
                 case UseType.Freight:
-                    if(On(id)) return "Контейнер порожній";
-                    return Is(held,"Loot_OldTools") ? "[E] Зламати пломбу. Інструменти не вціліють" :
-                        held is AxeItem ? "[E] Зламати пломбу. Сокира не вціліє" :
-                        "Запечатано. Потрібні інструменти або сокира";
+                    if(On(id)) return "The container is empty";
+                    return Is(held,"Loot_OldTools") ? "[E] Break the seal. The tools won't survive it" :
+                        held is AxeItem ? "[E] Break the seal. The axe won't survive it" :
+                        "Sealed. You need tools or an axe";
 
                 case UseType.Mast:
-                    if((int)Level(id)==clock.CurrentDay+1) return "Щогла працює";
-                    return Is(held,"Loot_CopperCoil") ? "[E] Замінити обмотку" : "Обмотка згоріла. Потрібна мідна котушка";
+                    if((int)Level(id)==clock.CurrentDay+1) return "The mast is working";
+                    return Is(held,"Loot_CopperCoil") ? "[E] Replace the winding" : "The winding is burned out. It needs a copper coil";
 
                 case UseType.Truck:
                 {
-                    if(On(id+"/run")) return "Двигун прогрівається. Тримайтесь поруч";
+                    if(On(id+"/run")) return "The engine is warming up. Stay close";
                     string part=PartOf(held);
-                    if(part!=null && !On(id+"/"+part)) return $"[E] Поставити {Named(Clean(held))}";
+                    if(part!=null && !On(id+"/"+part)) return $"[E] Use {Named(Clean(held))} on the truck";
                     string need=Missing(id);
-                    return need.Length>0 ? "Вантажівка. Бракує: "+need : "[E] Завести й поїхати. Усі мають бути поруч";
+                    return need.Length>0 ? "Truck. It still needs: "+need : "[E] Start it and go. Everyone has to be close";
                 }
 
-                case UseType.LadderUp: return "[E] Вилізти на вежу";
-                case UseType.LadderDown: return "[E] Спуститись";
-                case UseType.Lamp: return On(id) ? "[E] Загасити лампу" : "[E] Засвітити лампу. Видно звідусіль";
+                case UseType.LadderUp: return "[E] Climb the tower";
+                case UseType.LadderDown: return "[E] Climb down";
+                case UseType.Lamp: return On(id) ? "[E] Put out the lamp" : "[E] Light the lamp. It can be seen from everywhere";
                 default: return "";
             }
         }

@@ -355,7 +355,7 @@ namespace DebtHunt.World
                 {
                     Log("Router: "+e);
                     if(turn!=mine) return;
-                    why="Роутер не відповів як слід. Грайте в одній домашній мережі або через VPN.";
+                    why="The router gave no proper answer. Play in the same home network or over a VPN.";
                     door=Door.Refused;
                 }
             });
@@ -389,13 +389,13 @@ namespace DebtHunt.World
             foreach(var place in Discover(mine))
                 if(Describe(place)) break;
             if(turn!=mine) return "";
-            if(control==null) return "Роутер не вміє відкривати гру сам (UPnP вимкнено). Грайте в одній домашній мережі або через VPN.";
+            if(control==null) return "The router can't open the game by itself (UPnP is off). Play in the same home network or over a VPN.";
             var here=LocalTo(control);
             var seen=Tag(Soap("GetExternalIPAddress",""),"NewExternalIPAddress");
             if(!IPAddress.TryParse(seen,out var address) || address.AddressFamily!=AddressFamily.InterNetwork || address.Equals(IPAddress.Any))
-                return "Роутер не знає своєї адреси в інтернеті. Перевір, чи є зв’язок.";
+                return "The router doesn't know its own internet address. Check that you are online.";
             if(IsHouse(address))
-                return "Провайдер ховає тебе за спільною адресою, тому код не спрацює. Хай хостом буде інший гравець, або грайте через VPN.";
+                return "Your provider hides you behind a shared address, so a code won't work. Let another player host, or play over a VPN.";
             for(int i=0;i<6;i++)
             {
                 if(turn!=mine) return "";
@@ -413,7 +413,7 @@ namespace DebtHunt.World
                 }
                 if(error!="718") break; // Taken by somebody else in the house.
             }
-            return "Роутер не дозволив відкрити порт. Дозволь UPnP у його налаштуваннях або грайте через VPN.";
+            return "The router refused to open a port. Allow UPnP in its settings, or play over a VPN.";
         }
 
         // Null means the port is open, otherwise the router's error number.

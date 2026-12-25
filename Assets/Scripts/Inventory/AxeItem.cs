@@ -9,8 +9,8 @@ public class AxeItem : LootItem
     {
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && localInv.IsFull)
-            return "Інвентар заповнений (4/4)";
+            return "Your pockets are full";
 
-        return "[E] Взяти сокиру (контейнер або один удар по вовку)";
+        return "[E] Take the axe. Good for one container or one blow";
     }
 }

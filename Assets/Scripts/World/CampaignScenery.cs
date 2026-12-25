@@ -214,13 +214,8 @@ namespace DebtHunt.World
                 light.shadows=z<0 ? LightShadows.Soft : LightShadows.None;
                 Flare(light.transform,new Color(1,.88f,.62f,.75f),.42f);
             }
-            var body=new GameObject("Body").transform;
-            body.SetParent(Truck,false);
-            var bounds=LocalBounds(Truck);
-            var solid=body.gameObject.AddComponent<BoxCollider>();
-            solid.center=bounds.center;
-            solid.size=bounds.size;
-            truckBody=solid;
+            // On the truck itself and while it is still awake: the reach of a hand is measured from this box.
+            truckBody=Solid(Truck);
             Drive(0,out var stop,out _);
             TruckStop=stop;
             Truck.gameObject.SetActive(false);
@@ -536,7 +531,7 @@ namespace DebtHunt.World
                     pole.radius=.09f;
                     for(int k=0;k<names.Length;k++)
                         Letter(post,new Vector3(0,k==0 ? 1.86f : 1.54f,-.094f),
-                            $"{Title(names[k].Key)}  {Mathf.RoundToInt(names[k].Value/10)*10} м");
+                            $"{Title(names[k].Key)}  {Mathf.RoundToInt(names[k].Value/10)*10} m");
                 }
         }
 

@@ -7,7 +7,7 @@ namespace DebtHunt.World
     /// <summary>The three typefaces of the game. Made on first use from the .ttf files in Resources/Fonts, so there is no baked font asset to keep up to date.</summary>
     public static class CampaignFonts
     {
-        const string Usual="АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя0123456789 .,:;!?'’\"«»()[]/+-–—…%$№·×";
+        const string Usual="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,:;!?'’\"“”()[]/+-−–…%$#&@_·×";
         static TMP_FontAsset text,strong,stamp;
 
         /// <summary>Running text, 13 points and up.</summary>

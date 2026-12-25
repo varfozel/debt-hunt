@@ -20,6 +20,9 @@ namespace DebtHunt.World
             site ? site.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith(prefix,StringComparison.Ordinal) &&
                 !(t.parent && t.parent.name.StartsWith(prefix,StringComparison.Ordinal))) : Enumerable.Empty<Transform>();
 
+        // More things with one id: every stove of the village, every switchboard of the mast.
+        readonly List<WorldDevice> handles=new();
+
         void BindPlaces()
         {
             var home=Home;
@@ -36,6 +39,7 @@ namespace DebtHunt.World
                 d.state=this;
                 d.action=first.action;
                 d.site=first.site;
+                handles.Add(d);
                 if(!target.GetComponent<Collider>()) Cover(target.gameObject);
             }
             Put(scenery.Generator,home,"generator",UseType.Generator);
@@ -90,13 +94,14 @@ namespace DebtHunt.World
 
         void RestorePlaces()
         {
-            if(data.cart!=Vector4.zero) cartPose=data.cart;
-            else cartPose=cartHome;
+            cartPose=data.cart!=Vector4.zero ? data.cart : cartHome;
+            scenery.CartAt(cartPose);
             cargo.Clear();
             foreach(var item in data.load) cargo.Add(item.prefab);
             PublishCargo();
             if(data.news.Length>0) SetWord("radio",data.news);
             Forage(clock.CurrentDay);
+            foreach(var timer in data.running) Run(timer.id,timer.value);
         }
 
         // --- dawn: the forest fills up again ---------------------------------------------------
@@ -138,7 +143,8 @@ namespace DebtHunt.World
                 SetLevel(crate.id+"/refill",day);
                 Set(crate,false);
             }
-            foreach(var old in spawned.Where(s=>s.Key.StartsWith("forage/") && s.Value && !s.Value.IsInInventory).ToArray())
+            // Only those nobody has picked. What a player laid down in the cabin is his.
+            foreach(var old in spawned.Where(s=>s.Key.StartsWith("forage/") && s.Value && !data.collected.Contains(s.Key)).ToArray())
                 old.Value.OnSold();
             Forage(day);
         }
@@ -179,58 +185,58 @@ namespace DebtHunt.World
                     break;
 
                 case UseType.Saw:
-                    if(On(device.id)) { Tell(actor,"Пила вже працює. Краще відійти."); return; }
-                    if(On(Key(Kind.Sawmill,"done"))) { Tell(actor,"Сьогодні все розпиляно. Колоди підвезуть уранці."); return; }
-                    if(held is not CanisterItem) { Tell(actor,"Двигун сухий. Потрібна каністра."); return; }
+                    if(On(device.id)) { Tell(actor,"The saw is already running. Better step away."); return; }
+                    if(On(Key(Kind.Sawmill,"done"))) { Tell(actor,"Everything is sawn for today. More logs come in the morning."); return; }
+                    if(held is not CanisterItem) { Tell(actor,"The engine is dry. It needs a fuel can."); return; }
                     Spend();
                     Run(device.id,SawTime);
                     SetLevel(Key(Kind.Sawmill,"done"),1);
                     game.AddMoney(CampaignRules.SawPay);
                     data.earned+=CampaignRules.SawPay;
-                    Say($"Пилорама завелась: +{CampaignRules.SawPay} $. Її чує весь ліс, і він теж.",9);
+                    Say($"The saw is running: +${CampaignRules.SawPay}. The whole forest hears it, and so does the wolf.",9);
                     break;
 
                 case UseType.Mast:
                     int tomorrow=clock.CurrentDay+1;
-                    if((int)Level(device.id)==tomorrow) { Tell(actor,"Рація вже налаштована: "+Forecast()); return; }
-                    if(!Is(held,"Loot_CopperCoil")) { Tell(actor,"Обмотка згоріла. Потрібна мідна котушка."); return; }
+                    if((int)Level(device.id)==tomorrow) { Tell(actor,"The radio is already tuned: "+Forecast()); return; }
+                    if(!Is(held,"Loot_CopperCoil")) { Tell(actor,"The winding is burned out. It needs a copper coil."); return; }
                     Spend();
                     SetLevel(device.id,tomorrow);
                     Sound("radio",at,1,40);
                     NoiseSystem.EmitNoise(at,26,"Radio");
-                    Say("Радіощогла: "+Forecast(),14);
+                    Say("Radio mast: "+Forecast(),14);
                     break;
 
                 case UseType.Fire:
                     if(On(device.id)) return;
-                    if(World==WorldCondition.Downpour) { Tell(actor,"Дрова мокрі наскрізь. У таку зливу не розпалити."); return; }
-                    if(On(Key(Kind.Camp,"burnt"))) { Tell(actor,"Сьогодні все вигоріло. Хмиз буде завтра."); return; }
+                    if(World==WorldCondition.Downpour) { Tell(actor,"The wood is soaked through. It won't light in this rain."); return; }
+                    if(On(Key(Kind.Camp,"burnt"))) { Tell(actor,"It has all burned down for today. There will be brushwood tomorrow."); return; }
                     Run(device.id,FireTime);
                     SetLevel(Key(Kind.Camp,"burnt"),1);
                     NoiseSystem.EmitNoise(at,90,"Fire");
-                    Say("Вогнище горить. У коло світла він не зайде, але бачить його здалеку.",7);
+                    Say("The fire is lit. The wolf won't step into its light, but it sees it from far away.",7);
                     break;
 
                 case UseType.Kitchen:
-                    if(On(Key(Kind.Settlement,"cooked"))) { Tell(actor,"Пайки на сьогодні закінчились."); return; }
+                    if(On(Key(Kind.Settlement,"cooked"))) { Tell(actor,"No rations left today."); return; }
                     var health=actor.GetComponent<PlayerHealth>();
-                    if(health.CurrentHearts>=health.MaxHearts) { Tell(actor,"Ти не поранений. Лиши пайки тому, кому вони потрібні."); return; }
+                    if(health.CurrentHearts>=health.MaxHearts) { Tell(actor,"You're not hurt. Leave the rations to somebody who needs them."); return; }
                     health.Heal(1);
                     SetLevel(Key(Kind.Settlement,"cooked"),1);
                     Sound("brew",at,.9f,14);
-                    Tell(actor,"Гаряча каша з бляшанки. Серце повернулось.");
+                    Tell(actor,"Hot porridge out of a tin. You got a heart back.");
                     break;
 
                 case UseType.Axe:
                     if(On(Key(Kind.Shed,"taken"))) return;
                     var axe=Give("Axe",at);
-                    if(!inv.ServerTryAddItem(axe,inv.SelectedSlotIndex,out _)) { axe.OnSold(); Tell(actor,"Кишені повні."); return; }
+                    if(!inv.ServerTryAddItem(axe,inv.SelectedSlotIndex,out _)) { axe.OnSold(); Tell(actor,"Your pockets are full."); return; }
                     SetLevel(Key(Kind.Shed,"taken"),1);
                     break;
 
                 case UseType.Freight:
                     if(On(device.id)) return;
-                    if(!Is(held,"Loot_OldTools") && held is not AxeItem) { Tell(actor,"Запечатано. Потрібні інструменти або сокира."); return; }
+                    if(!Is(held,"Loot_OldTools") && held is not AxeItem) { Tell(actor,"Sealed. You need tools or an axe."); return; }
                     Spend();
                     SetLevel(device.id,1);
                     Sound("container",at+Vector3.up,1,80);
@@ -243,14 +249,14 @@ namespace DebtHunt.World
                         var p=actor.transform.position-toward*.2f+Vector3.Cross(Vector3.up,toward)*((i-(things-1)*.5f)*.75f);
                         Place(device.id+"/contents/"+i,Roll(site,300+Number(device.id)*10+i),Ground(p,out var floor) ? floor : p);
                     }
-                    Tell(actor,"Замок тріснув, інструмент теж.");
+                    Tell(actor,"The seal broke. So did the tool.");
                     break;
 
                 case UseType.Lamp:
                     if(On(device.id)) { timers.Remove(device.id); SetLevel(device.id,0); return; }
                     Run(device.id,LampTime);
                     NoiseSystem.EmitNoise(site.transform.position,160,"Lamp");
-                    Say("На вежі горить лампа. Її видно звідусіль, йому теж.",7);
+                    Say("The lamp on the tower is lit. It can be seen from everywhere, and the wolf sees it, too.",7);
                     break;
 
                 case UseType.Truck: UseTruck(device,actor,inv); break;
@@ -262,24 +268,24 @@ namespace DebtHunt.World
         {
             var wolf=hunt ? hunt.Out.FirstOrDefault() : null;
             var place=Nearest(wolf ? wolf.transform.position : hunt ? hunt.Lair : Home.transform.position);
-            string text=$"завтра вдвічі дорожче беруть {Accusative(DoubleTomorrow)}. Вовк зараз біля: {PlaceName(place.kind)}.";
-            SetWord("radio",$"День {clock.CurrentDay+1}: удвічі дорожче {Accusative(DoubleTomorrow)}");
+            string text=$"tomorrow they pay double for {Goods(DoubleTomorrow)}. Right now the wolf is near the {PlaceName(place.kind).ToLowerInvariant()}.";
+            SetWord("radio",$"Day {clock.CurrentDay+1}: double for {Goods(DoubleTomorrow)}");
             return text;
         }
 
-        static string Accusative(string prefab) => prefab switch
+        static string Goods(string prefab) => prefab switch
         {
-            "Loot_ScrapMetal" => "металобрухт", "Loot_OldTools" => "інструменти", "Loot_CopperCoil" => "мідні котушки",
-            "Loot_SwampArtifact" => "болотні артефакти", _ => "військові кейси"
+            "Loot_ScrapMetal" => "scrap metal", "Loot_OldTools" => "old tools", "Loot_CopperCoil" => "copper coils",
+            "Loot_SwampArtifact" => "swamp relics", _ => "military cases"
         };
 
         internal WorldPoi Nearest(Vector3 p) => Grid.locations.OrderBy(l=>(l.transform.position-p).sqrMagnitude).First();
 
         internal static string PlaceName(Kind kind) => kind switch
         {
-            Kind.Base => "Хатина", Kind.Sawmill => "Лісопилка", Kind.Radio => "Радіощогла", Kind.Settlement => "Селище",
-            Kind.Storage => "Склад", Kind.Danger => "Лігво", Kind.Lookout => "Вежа", Kind.Camp => "Табір",
-            Kind.Shelter => "Навіс", Kind.Truck => "Вантажівка", _ => "Сарай"
+            Kind.Base => "Cabin", Kind.Sawmill => "Sawmill", Kind.Radio => "Radio mast", Kind.Settlement => "Village",
+            Kind.Storage => "Depot", Kind.Danger => "Den", Kind.Lookout => "Lookout", Kind.Camp => "Camp",
+            Kind.Shelter => "Shelter", Kind.Truck => "Truck", _ => "Woodshed"
         };
 
         // --- truck: the fourth way out ---------------------------------------------------------------
@@ -296,22 +302,22 @@ namespace DebtHunt.World
                 Sound(part=="fuel" ? "pour" : "repair",device.transform.position+Vector3.up,.9f,22);
                 NoiseSystem.EmitNoise(device.transform.position,16,"Repair");
                 var left=Missing(id);
-                Say(left.Length==0 ? "Вантажівка на ходу. Зберіться біля неї всі, і можна їхати." : "Вантажівка: ще потрібні "+left+".");
+                Say(left.Length==0 ? "The truck runs. You can leave as soon as everyone is beside it." : "The truck still needs: "+left+".");
                 return;
             }
             var need=Missing(id);
-            if(need.Length>0) { Tell(actor,"Не заведеться. Потрібні "+need+"."); return; }
-            if(Scattered(device.transform.position)) { Tell(actor,"Не всі тут. Свої лишаються в лісі?"); return; }
+            if(need.Length>0) { Tell(actor,"It won't start. It still needs: "+need+"."); return; }
+            if(Scattered(device.transform.position)) { Tell(actor,"Not everyone is here. Are you leaving your friends in the forest?"); return; }
             Run(id+"/run",EngineTime);
             Sound("engine_start",device.transform.position+Vector3.up,1,160);
             NoiseSystem.EmitNoise(device.transform.position,260,"Engine");
-            Say("Двигун прогрівається. Протримайтесь біля вантажівки.",10);
+            Say("The engine is warming up. Stay by the truck.",10);
         }
 
         static string PartOf(LootItem item) =>
             Is(item,"Loot_CopperCoil") ? "coil" : Is(item,"Loot_OldTools") ? "tools" : item is CanisterItem ? "fuel" : null;
 
-        internal string Missing(string truck) => string.Join(", ",new[]{("coil","мідна котушка"),("tools","інструменти"),("fuel","каністра")}
+        internal string Missing(string truck) => string.Join(", ",new[]{("coil","copper coil"),("tools","old tools"),("fuel","fuel can")}
             .Where(p=>!On(truck+"/"+p.Item1)).Select(p=>p.Item2));
 
         bool Scattered(Vector3 at) => players.Values.Any(p=>p && !p.GetComponent<PlayerHealth>().IsDead &&
@@ -329,6 +335,8 @@ namespace DebtHunt.World
         float squeak;
         void CartMoved(Vector4 old,Vector4 next) { if(!isServer) scenery.CartAt(next); }
         internal Vector4 CartPose => cartPose;
+        // Where the cart really stands, also while somebody pulls it.
+        Vector4 CartNow => scenery.Cart is Transform t && t ? new Vector4(t.position.x,t.position.y,t.position.z,t.eulerAngles.y) : cartPose;
         internal bool CartTaken => pulled;
         internal Transform CartPuller
         {
@@ -355,8 +363,8 @@ namespace DebtHunt.World
             var item=inv.SelectedItem;
             if(item)
             {
-                if(cargo.Count>=CartSize) { Tell(actor,"Візок повний."); return; }
-                if(item.StackCount>1) { Tell(actor,"Гриби краще нести в кишені."); return; }
+                if(cargo.Count>=CartSize) { Tell(actor,"The cart is full."); return; }
+                if(item.StackCount>1) { Tell(actor,"Mushrooms are better off in your pocket."); return; }
                 cargo.Add(Clean(item));
                 inv.ServerConsume(inv.SelectedSlotIndex);
                 PublishCargo();
@@ -366,7 +374,7 @@ namespace DebtHunt.World
             porter=player;
             puller=player.netId;
             pulled=true;
-            Tell(actor,"Візок рипить і любить дорогу. E відпустити, R вивантажити річ.",6);
+            Tell(actor,"The cart squeaks, and it likes the road. E to let go, R to take a thing off.",6);
         }
 
         void LetGo(PlayerController player)
@@ -374,8 +382,7 @@ namespace DebtHunt.World
             if(!pulled || porter!=player) return;
             pulled=false;
             porter=null;
-            var t=scenery.Cart;
-            if(t) cartPose=new Vector4(t.position.x,t.position.y,t.position.z,t.eulerAngles.y);
+            cartPose=CartNow;
             dirty=true;
         }
 
@@ -446,9 +453,10 @@ namespace DebtHunt.World
 
         void Expired(string id)
         {
-            if(!id.EndsWith("/truck/run")) return;
+            // The dead do not drive, and an ending that has come is not undone by an engine that still runs.
+            if(!id.EndsWith("/truck/run") || !Live || players.Values.All(p=>!p || p.GetComponent<PlayerHealth>().IsDead)) return;
             var truck=devices.Values.First(d=>d.action==UseType.Truck);
-            if(Scattered(truck.transform.position)) { Say("Без своїх не поїдемо. Двигун заглух, але заведеться знову."); return; }
+            if(Scattered(truck.transform.position)) { Say("Nobody gets left behind. The engine died, but it will start again."); return; }
             clock.SetPaused(true);
             hunt.Calm();
             Finish(GameManager.RunState.Escaped);

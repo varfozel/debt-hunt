@@ -150,8 +150,8 @@ namespace DebtHunt.World
             {
                 if(!message.accepted)
                 {
-                    session.Fail(message.stranger ? "Хост пускає з інтернету лише за кодом. Попроси в нього новий." :
-                        "Світ не збігається або профіль уже в грі.");
+                    session.Fail(message.stranger ? "From the internet, the host only lets people in with a code. Ask for a new one." :
+                        "The two worlds don't match, or this player is already in the game.");
                     StopClient();
                     return;
                 }
@@ -184,9 +184,9 @@ namespace DebtHunt.World
                 {
                     var info=JsonUtility.FromJson<Offer>(message.recipe);
                     if(info==null || info.protocol!=Protocol || info.world==null)
-                        throw new InvalidDataException($"Несумісна версія LAN. Потрібен протокол {Protocol}.");
+                        throw new InvalidDataException("The host runs a different version of the game. Both sides need the same one.");
                     if(info.content!=content)
-                        throw new InvalidDataException("Відрізняються об’єкти локацій або мережеві префаби. Оновіть гру на обох пристроях.");
+                        throw new InvalidDataException("The host runs a different build of the game. Both sides need the same one.");
                     var recipe=info.world;
                     if(recipe.Problem(session.Grid) is string error) throw new InvalidDataException(error);
                     campaign=WorldCampaign.Create(recipe,recipe.seed);
@@ -258,12 +258,12 @@ namespace DebtHunt.World
         public override void OnClientDisconnect()
         {
             base.OnClientDisconnect();
-            if(session) session.Fail("З’єднання закрито. Перевір IP, порт і версію світу.");
+            if(session) session.Fail("The connection was closed. Check the code or the address, and that both sides run the same version.");
         }
 
         public override void OnApplicationQuit()
         {
-            if(session && session.State) session.State.SaveNow();
+            if(session && session.State) session.State.Close();
             base.OnApplicationQuit();
         }
     }

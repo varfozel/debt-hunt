@@ -9,8 +9,8 @@ public class CanisterItem : LootItem
     {
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && localInv.IsFull)
-            return "Інвентар заповнений (4/4)";
+            return "Your pockets are full";
 
-        return "[E] Взяти каністру (генератор, пилорама або вантажівка)";
+        return "[E] Take the fuel can. For the generator, the sawmill or the truck";
     }
 }

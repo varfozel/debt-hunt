@@ -88,7 +88,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  itemName: "\u041C\u0435\u0442\u0430\u043B\u043E\u0431\u0440\u0443\u0445\u0442"
+  itemName: Scrap metal
   value: 50
   rarity: 0
   itemTypeId: 

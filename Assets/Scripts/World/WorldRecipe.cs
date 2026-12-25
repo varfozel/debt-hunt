@@ -19,18 +19,18 @@ namespace DebtHunt.World
         public string Problem(WorldGrid target=null)
         {
             static bool Range(float n,float min,float max) => n>=min && n<=max;
-            if(version!=Version) return $"Версія генератора {version}. Потрібна версія {Version}.";
-            if(!roads) return "Для кампанії потрібні дороги.";
+            if(version!=Version) return $"This world was made by generator {version}. Version {Version} is needed.";
+            if(!roads) return "A campaign needs roads.";
             if(size<500 || size>2000 || chunk<100 || chunk>500 || size%chunk!=0 || size/chunk>8)
-                return "Світ 500–2000 м, сектор 100–500 м. Потрібно до 8 цілих секторів на сторону.";
+                return "The world must be 500 to 2000 m wide, a sector 100 to 500 m, with no more than 8 whole sectors on a side.";
             if(resolution!=129 && resolution!=257 && resolution!=513)
-                return "Роздільність рельєфу має бути 129, 257 або 513.";
+                return "The terrain resolution must be 129, 257 or 513.";
             if(!Range(relief,.6f,1.15f) || !Range(biomes,.5f,1.5f) || !Range(trees,0,1.5f) ||
                 !Range(vegetation,0,2) || !Range(streaming,150,600) || !Range(lod,.5f,1.5f))
-                return "Параметри рельєфу, рослинності або видимості поза межами генератора.";
+                return "Terrain, plants or view distance are outside the limits of the generator.";
             if(target && (size!=target.size || chunk!=target.chunkSize || resolution!=target.resolution))
-                return $"Потрібна карта {size} м, сектор {chunk} м, роздільність {resolution}. "+
-                    $"Відкрито {target.size} / {target.chunkSize} / {target.resolution}.";
+                return $"This campaign needs a map of {size} m, sectors of {chunk} m and a resolution of {resolution}. "+
+                    $"The open one has {target.size} / {target.chunkSize} / {target.resolution}.";
             return null;
         }
 
@@ -101,9 +101,9 @@ namespace DebtHunt.World
         public bool called;
         public string news="";
         public List<CampaignState.Deeds> deeds=new();
-        public float fuel=-1;
+        public float fuel=-1, waited;
         public Vector4 cart;
-        public List<Mark> marks=new();
+        public List<Mark> marks=new(), running=new();
         public List<Item> load=new();
         public bool paid, night, permanent;
         public float progress;
@@ -154,7 +154,7 @@ namespace DebtHunt.World
                 Debug.LogWarning($"Campaign {seed} is damaged ({e.Message}), reading the previous copy.");
                 data=Load(System.IO.File.ReadAllText(path+".bak"));
             }
-            if(data.recipe.seed!=seed) throw new InvalidOperationException("Код світу не збігається з назвою збереження.");
+            if(data.recipe.seed!=seed) throw new InvalidOperationException("The world code doesn't match the name of the saved game.");
             if(data.recipe.Problem(grid) is string error) throw new InvalidOperationException(error);
             return data;
         }
@@ -162,13 +162,14 @@ namespace DebtHunt.World
         {
             var state=JsonUtility.FromJson<WorldCampaign>(json);
             if(state?.recipe?.version!=WorldRecipe.Version || state.collected==null || state.format<0 || state.format>1)
-                throw new InvalidOperationException("Несумісний формат збереження або версія генератора.");
+                throw new InvalidOperationException("The saved game comes from a different version.");
             // Early v2 snapshots contained only the recipe and consumed sockets.
             state.format=1;
             state.open??=new();
             state.dropped??=new();
             state.survivors??=new();
             state.marks??=new();
+            state.running??=new();
             state.load??=new();
             state.deeds??=new();
             state.news??="";
@@ -179,7 +180,7 @@ namespace DebtHunt.World
             void Reserve(Item item)
             {
                 if(item==null || string.IsNullOrEmpty(item.id) || !owned.Add(item.id))
-                    throw new InvalidOperationException("Invalid or duplicate saved item: "+item?.id);
+                    throw new InvalidOperationException("The saved game is damaged, one thing is in it twice: "+item?.id);
                 state.Take(item.id);
             }
             foreach(var item in state.dropped) Reserve(item);
@@ -187,7 +188,7 @@ namespace DebtHunt.World
             foreach(var profile in state.survivors)
             {
                 if(profile==null || string.IsNullOrEmpty(profile.key) || !profiles.Add(profile.key))
-                    throw new InvalidOperationException("Invalid or duplicate player profile");
+                    throw new InvalidOperationException("The saved game is damaged, one player is in it twice.");
                 profile.items??=new();
                 foreach(var item in profile.items) Reserve(item);
             }

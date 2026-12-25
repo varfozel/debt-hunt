@@ -64,10 +64,10 @@ public class BerryBush : NetworkBehaviour, IInteractable
     public string GetInteractionPrompt()
     {
         if (!hasBerries)
-            return "Кущ ягід (порожній — виростуть уранці)";
+            return "Berry bush. Empty until the morning";
 
         int unitValue = berryClusterPrefab != null ? berryClusterPrefab.Value : 25;
-        return $"[E] Зібрати лісові ягоди (${unitValue}/шт)";
+        return $"[E] Pick forest berries, ${unitValue} each";
     }
 
     public void Interact(GameObject interactor)

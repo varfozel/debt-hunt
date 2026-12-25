@@ -3,58 +3,54 @@ namespace DebtHunt.World
     // Everything the HUD says by itself. No engine types, so that a console check can read every line.
     internal static class HudWords
     {
-        // CampaignFonts paints the Ukrainian letters by itself.
-        internal const string Latin="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_";
+        internal const string Time="{0}:{1:00}",Money="${0}",Percent="{0}%",Metres="{0} m",Pieces="x{0}",Gain="+${0}",Loss="−${0}";
+        internal const string Cash="CASH",Machine="GENERATOR",Wolf="WOLF",Double="x2",You="You";
+        internal const string Paid="Debt paid",MyPack="Your backpack";
+        internal const string Exposed="It can't see a thing. Strike now";
+        internal const string RavenNight="You are a raven. Left button: caw. Dawn in {0}:{1:00}.",
+            RavenDay="You are a raven. Left button: caw. You'll be back at dawn.",
+            RavenLast="You are a raven. Left button: caw. There won't be another dawn.";
 
-        internal const string Time="{0}:{1:00}",Money="{0} $",Percent="{0} %",Metres="{0} м",Pieces="{0} шт.",Gain="+{0} $",Loss="−{0} $";
-        internal const string Cash="КАСА",Machine="ГЕНЕРАТОР",Wolf="ВОВК",Double="x2",You="Ти";
-        internal const string Paid="Борг сплачено",MyPack="Твій рюкзак";
-        internal const string Exposed="Він нічого не бачить. Бий зараз";
-        internal const string RavenNight="Ти ворон. Ліва кнопка: каркнути. Світанок через {0}:{1:00}.",
-            RavenDay="Ти ворон. Ліва кнопка: каркнути. Повернешся на світанку.",
-            RavenLast="Ти ворон. Ліва кнопка: каркнути. Світанку вже не буде.";
-
-        // "ІЗ", because a capital "З" between two numbers is read as a three.
-        internal static string Phase(int day,bool night,bool last) => last ? "ОСТАННЯ НІЧ" :
-            night ? $"НІЧ {day} ІЗ {CampaignRules.Nights}" :
-            day>CampaignRules.Nights ? "ОСТАННІЙ РАНОК" : $"ДЕНЬ {day} ІЗ {CampaignRules.Nights}";
+        internal static string Phase(int day,bool night,bool last) => last ? "THE LAST NIGHT" :
+            night ? $"NIGHT {day} OF {CampaignRules.Nights}" :
+            day>CampaignRules.Nights ? "THE LAST MORNING" : $"DAY {day} OF {CampaignRules.Nights}";
 
         // The big title of a day or a night, with a smaller word below it.
-        internal static string Title(int day,bool night,bool last) => last ? "ОСТАННЯ НІЧ" : night ? $"НІЧ {day}" :
-            day>CampaignRules.Nights ? "ОСТАННІЙ РАНОК" : $"ДЕНЬ {day}";
-        internal const string Payday="ДЕНЬ ВИПЛАТИ";
+        internal static string Title(int day,bool night,bool last) => last ? "THE LAST NIGHT" : night ? $"NIGHT {day}" :
+            day>CampaignRules.Nights ? "THE LAST MORNING" : $"DAY {day}";
+        internal const string Payday="COLLECTION DAY";
 
         internal static string Bite(int level) => level switch
         {
-            1 => "Укус. Ти гарчиш раз на хвилину",
-            2 => "Укус глибшає. Гарчиш двічі на хвилину",
-            _ => "Укус палає. Гарчиш тричі на хвилину"
+            1 => "Bitten. You growl once a minute",
+            2 => "The bite is spreading. You growl twice a minute",
+            _ => "The bite burns. You growl three times a minute"
         };
 
         // Collector: 0 away, 1 on the road, 2 waits, 3 leaves.
         internal static string Payment(int collector,int visit,int due,int owed)
         {
-            if(collector==1) return due>0 ? $"Їде колектор. Приготуй {due} $" : "Їде колектор. Виплата готова";
-            if(collector==2) return due>0 ? $"Колектор чекає {due} $" : "Колектор рахує гроші";
-            if(due<=0) return $"Виплату внесено. Лишилось {owed} $";
-            return visit>=CampaignRules.LastMorning ? $"До останнього ранку ще {due} $" : $"До ранку {visit}-го дня ще {due} $";
+            if(collector==1) return due>0 ? $"The collector is coming. Have ${due} ready" : "The collector is coming. The payment is ready";
+            if(collector==2) return due>0 ? $"The collector is waiting for ${due}" : "The collector is counting the money";
+            if(due<=0) return $"Payment made. ${owed} of the debt left";
+            return visit>=CampaignRules.LastMorning ? $"${due} still due by the last morning" : $"${due} still due by dawn of day {visit}";
         }
 
         // Low: the tank is empty before the night is over.
         internal static string Generator(bool taken,bool on,int tank,bool low,int minutes)
         {
-            if(taken) return "Колектор забрав його до завтра";
-            if(!on) return tank<=0 ? "Бак порожній. Паркан не тримає" : "Заглушено. Паркан не тримає";
-            if(low) return "До світанку пального не вистачить";
-            return minutes<1 ? "Пального менш як на хвилину" : $"Працює. Пального на {minutes} хв";
+            if(taken) return "The collector has it until tomorrow";
+            if(!on) return tank<=0 ? "The tank is empty. The fence is dead" : "Switched off. The fence is dead";
+            if(low) return "Not enough fuel to last until dawn";
+            return minutes<1 ? "Less than a minute of fuel left" : $"Running. Fuel for {minutes} min";
         }
 
         internal static string Short(string prefab) => prefab switch
         {
-            "Medkit" => "Аптечка", "Flare" => "Фаєр", "HuntingWeapon" => "Електроспис",
-            "Defibrillator" => "Дефібрилятор", "Canister" => "Каністра", "Axe" => "Сокира",
-            "Loot_ScrapMetal" => "Металобрухт", "Loot_OldTools" => "Інструменти", "Loot_CopperCoil" => "Котушка",
-            "Loot_SwampArtifact" => "Артефакт", "Loot_MilitaryCase" => "Кейс", "Loot_GoldBar" => "Злиток", _ => "Гриби"
+            "Medkit" => "Medkit", "Flare" => "Flare", "HuntingWeapon" => "Spear",
+            "Defibrillator" => "Defibrillator", "Canister" => "Fuel can", "Axe" => "Axe",
+            "Loot_ScrapMetal" => "Scrap", "Loot_OldTools" => "Tools", "Loot_CopperCoil" => "Coil",
+            "Loot_SwampArtifact" => "Relic", "Loot_MilitaryCase" => "Case", "Loot_GoldBar" => "Gold", _ => "Mushrooms"
         };
 
         internal static HudIcon Picture(string prefab) => prefab switch
@@ -70,19 +66,19 @@ namespace DebtHunt.World
         {
             text=prefab switch
             {
-                "Medkit" => healthy ? "Повертає серце. Зараз ти цілий" : "Повернути серце",
-                "Flare" => "Кинути. Осліпить вовка поруч",
-                "HuntingWeapon" => "Постріл. Осліпленого ранить учетверо сильніше",
-                "Defibrillator" => "Підняти друга біля його рюкзака",
-                "Axe" => "Один удар зупинить вовка, але сокира пропаде",
-                "Loot_SwampArtifact" => "Кинути приманку. Вовк піде до неї",
-                "Loot_MilitaryCase" => "Відкрити. Може бути порожнім",
-                "Canister" => "Для генератора, пилорами або вантажівки",
-                "Loot_OldTools" => "Зламає пломбу контейнера, полагодить вантажівку",
-                "Loot_CopperCoil" => "Для генератора, щогли або вантажівки",
-                "Loot_ScrapMetal" => "Підіпре зачинені двері",
-                "Loot_GoldBar" => $"Важкий, бігти не вийде. Колектор зарахує {CampaignRules.GoldCredit} $",
-                _ => $"На піч у хатині. На відвар треба {brew}"
+                "Medkit" => healthy ? "Gives back a heart. You're not hurt now" : "Get a heart back",
+                "Flare" => "Throw it. Blinds a wolf nearby",
+                "HuntingWeapon" => "Fire. Four times the damage to a blind wolf",
+                "Defibrillator" => "Bring a friend back at their backpack",
+                "Axe" => "One blow stops the wolf, but costs you the axe",
+                "Loot_SwampArtifact" => "Throw it as bait. The wolf will go to it",
+                "Loot_MilitaryCase" => "Open it. It may be empty",
+                "Canister" => "For the generator, the sawmill or the truck",
+                "Loot_OldTools" => "Break the seal of a container or fix the truck",
+                "Loot_CopperCoil" => "For the generator, the radio mast or the truck",
+                "Loot_ScrapMetal" => "Wedges a shut door",
+                "Loot_GoldBar" => $"Too heavy to run with. The collector credits ${CampaignRules.GoldCredit}",
+                _ => $"For the stove in the cabin. A brew takes {brew}"
             };
             return prefab is "Medkit" or "Flare" or "HuntingWeapon" or "Defibrillator" or "Axe" or "Loot_SwampArtifact" or "Loot_MilitaryCase";
         }

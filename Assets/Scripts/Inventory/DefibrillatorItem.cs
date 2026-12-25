@@ -16,9 +16,9 @@ public class DefibrillatorItem : LootItem
     {
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && localInv.IsFull)
-            return "Інвентар заповнений (4/4)";
+            return "Your pockets are full";
 
-        return $"[E] Підібрати {ItemName} (воскресіння напарника в полі)";
+        return "[E] Take the defibrillator. Brings a friend back at their backpack";
     }
 
     public override bool TryUse(GameObject user)

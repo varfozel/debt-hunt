@@ -27,7 +27,6 @@ namespace DebtHunt.World
                 var font=fonts[i]=(HudFace)i switch {HudFace.Stamp => CampaignFonts.Stamp, HudFace.Strong => CampaignFonts.Strong, _ => CampaignFonts.Text};
                 if(!font) { Debug.LogError("The HUD has no font."); continue; }
                 // A letter is painted when it is needed for the first time. Names bring Latin ones, and not in the middle of a chase.
-                if(i!=(int)HudFace.Stamp) font.TryAddCharacters(HudWords.Latin);
                 letters[i]=Shadowed(font);
             }
         }

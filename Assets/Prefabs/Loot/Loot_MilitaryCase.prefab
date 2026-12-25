@@ -88,7 +88,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  itemName: "\u0412\u0456\u0439\u0441\u044C\u043A\u043E\u0432\u0438\u0439 \u043A\u0435\u0439\u0441"
+  itemName: Military case
   value: 300
   rarity: 1
   itemTypeId: 

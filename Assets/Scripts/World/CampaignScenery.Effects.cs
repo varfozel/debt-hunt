@@ -608,6 +608,9 @@ namespace DebtHunt.World
                 me.Burdened=mine || gold;
                 me.SetSpeedMultiplier(mine ? OnRoad(me.transform.position) ? .82f : .58f : gold ? .9f : 1);
             }
+            // R takes the last thing off, while he pulls and while he only stands beside it.
+            if(me && Input.GetKeyDown(KeyCode.R) && !CampaignMenu.Open && (cart.position-me.transform.position).sqrMagnitude<16)
+                state.Unload(me.gameObject);
             if(!who)
             {
                 if(rolling)
@@ -634,7 +637,7 @@ namespace DebtHunt.World
             var left=Floor(axle+Vector3.Cross(Vector3.up,forward)*.65f+Vector3.up*2);
             var right=Floor(axle-Vector3.Cross(Vector3.up,forward)*.65f+Vector3.up*2);
             float roll=Mathf.Atan2(right.y-left.y,1.3f)*Mathf.Rad2Deg;
-            float lift=Mathf.Asin(Mathf.Clamp((who.position.y-.95f+.86f-(axle.y+.5f)+.18f)/Shaft,-.5f,.6f))*Mathf.Rad2Deg;
+            float lift=Mathf.Asin(Mathf.Clamp((who.position.y+.86f-(axle.y+.5f)+.18f)/Shaft,-.5f,.6f))*Mathf.Rad2Deg;
             var rotation=Quaternion.LookRotation(forward)*Quaternion.Euler(lift,0,roll);
             cart.SetPositionAndRotation((left+right)*.5f+Vector3.up*.5f-rotation*new Vector3(0,.5f,AxleZ),rotation);
             float speed=Vector3.Distance(before,axle)/Mathf.Max(.001f,Time.deltaTime);

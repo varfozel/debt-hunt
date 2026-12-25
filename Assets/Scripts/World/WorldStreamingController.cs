@@ -141,7 +141,7 @@ namespace DebtHunt.World
                     if(r.collision) r.collider=tile.gameObject.AddComponent<MeshCollider>();
                     if(r.collider) r.collider.sharedMesh=r.collision;
                 }
-                yield return $"Колізії {regions.Count}/{grid.chunks.Length}";
+                yield return $"Collisions {regions.Count}/{grid.chunks.Length}";
             }
         }
 

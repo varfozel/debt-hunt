@@ -196,8 +196,7 @@ namespace DebtHunt.World
         void Receive(string text,float seconds)
         {
             // The corner under the clock already says what this night is like, and says it for just as long. A raven has no corners.
-            if(state.Clock && !health.IsDead && text.StartsWith("Ніч ",StringComparison.Ordinal) &&
-                text.EndsWith(CampaignRules.Warning(CampaignRules.Rule(state.Clock.CurrentDay)),StringComparison.Ordinal)) return;
+            if(state.Clock && !health.IsDead && text==CampaignRules.Dusk(state.Clock.CurrentDay)) return;
             // Nobody reads faster than about eighteen letters a second.
             seconds=Mathf.Max(seconds,1.6f+text.Length/18f);
             // The same answer again only stays longer.

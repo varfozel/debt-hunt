@@ -176,7 +176,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   fuelAmount: 50
-  canisterName: "\u043A\u0430\u043D\u0456\u0441\u0442\u0440\u0443 \u0437 \u043F\u0430\u043B\u0438\u0432\u043E\u043C"
+  canisterName: fuel can
 --- !u!1001 &5378387156061805610
 PrefabInstance:
   m_ObjectHideFlags: 0

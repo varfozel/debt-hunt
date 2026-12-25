@@ -23,10 +23,11 @@ namespace DebtHunt.World
 
         void Dusk(int day)
         {
+            // He does not stay for the night, and neither does his offer.
+            if(CollectorHere) Settle();
             if(game.CurrentRunState!=GameManager.RunState.Playing) return;
             hunt.Night(day);
-            var rule=CampaignRules.Rule(day);
-            Say($"Ніч {day}. {CampaignRules.Title(rule)}. {CampaignRules.Warning(rule)}",10);
+            Say(CampaignRules.Dusk(day),10);
             wispRest=25;
         }
 
@@ -38,9 +39,9 @@ namespace DebtHunt.World
             {
                 if(!p) continue;
                 int bite=Bite(p);
-                if(bite<=0) continue;
-                SetLevel(BiteId(p),Mathf.Min(3,bite+1));
-                Tell(p.gameObject,"Укус розростається. Гарчання чутніше, ніж учора.",6);
+                if(bite is <=0 or >2) continue; // It does not get worse than that.
+                SetLevel(BiteId(p),bite+1);
+                Tell(p.gameObject,"The bite is spreading. The growling is louder than yesterday.",6);
             }
         }
 
@@ -68,7 +69,7 @@ namespace DebtHunt.World
             var id=BiteId(victim);
             if(Level(id)>=1) return;
             SetLevel(id,1);
-            Tell(victim.gameObject,"Вовк укусив. Ти відчуваєш, де він, але гарчиш у відповідь. Лікує відвар на печі в хатині.",11);
+            Tell(victim.gameObject,"The wolf bit you. You can feel where it is, but you growl back. A brew on the cabin stove will cure it.",11);
         }
 
         void Growl(float dt)
@@ -98,12 +99,7 @@ namespace DebtHunt.World
             wiped+=dt;
             if(wiped<7) return;
             wiped=0;
-            // There is no dawn after the last morning. The collector settles it with whatever is in the box.
-            if(clock.CurrentDay>=CampaignRules.LastMorning)
-            {
-                if(CollectorHere) Settle();
-                return;
-            }
+            // The last hunt may well begin on the last morning, so it is asked first.
             if(game.CurrentRunState==GameManager.RunState.EndlessHunt)
             {
                 clock.SetPaused(true);
@@ -111,12 +107,14 @@ namespace DebtHunt.World
                 Finish(GameManager.RunState.Defeated);
                 return;
             }
-            clock.SkipToDawn();
+            // He counts what is in the box before the day is skipped. After the last morning there is no dawn.
+            if(CollectorHere) Settle();
+            if(game.CurrentRunState==GameManager.RunState.Playing && clock.CurrentDay<CampaignRules.LastMorning) clock.SkipToDawn();
         }
 
         internal void WolfBeaten(WerewolfAI wolf)
         {
-            Say("Поранений вовк пішов у лігво. До світанку він не вийде.",8);
+            Say("The wounded wolf has gone to its den. It won't come out before dawn.",8);
         }
 
         internal void WolfWoken(WerewolfAI wolf) => Sound("roar",wolf.transform.position+Vector3.up*1.6f,1,90);
@@ -135,7 +133,7 @@ namespace DebtHunt.World
                 Deliver("Flare");
                 Deliver("Flare");
             }
-            Say("Борг закрито, але ніхто не поїхав. Списи й фаєри лежать біля ящика. Осліпіть його, тоді бийте.",12);
+            Say("The debt is paid, but nobody left. Spears and flares are by the crate. Blind the wolf first, then strike.",12);
         }
 
         internal void WolfDied()

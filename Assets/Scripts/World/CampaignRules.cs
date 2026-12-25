@@ -106,11 +106,11 @@ namespace DebtHunt.World
         public struct Ware { public string prefab,name,note; public int price; public bool team; }
         public static readonly Ware[] Shop=
         {
-            new() {prefab="Canister",name="Каністра",note="Пів бака генератора або одна зміна пилорами",price=80},
-            new() {prefab="Medkit",name="Аптечка",note="Повертає одне серце",price=60},
-            new() {prefab="Flare",name="Фаєр",note="Осліплює вовка на кілька секунд",price=70},
-            new() {prefab="HuntingWeapon",name="Електроспис",note="Ранить вовка. Осліпленого ранить учетверо сильніше",price=150},
-            new() {prefab="Defibrillator",name="Дефібрилятор",note="Піднімає напарника біля його рюкзака",price=200,team=true}
+            new() {prefab="Canister",name="Fuel can",note="Half a tank for the generator, or one run of the sawmill",price=80},
+            new() {prefab="Medkit",name="Medkit",note="Gives back one heart",price=60},
+            new() {prefab="Flare",name="Flare",note="Blinds the wolf for a few seconds",price=70},
+            new() {prefab="HuntingWeapon",name="Shock spear",note="Wounds the wolf. Four times the damage while it is blind",price=150},
+            new() {prefab="Defibrillator",name="Defibrillator",note="Brings a friend back at their backpack",price=200,team=true}
         };
 
         public static readonly string[] Valuables=
@@ -125,76 +125,79 @@ namespace DebtHunt.World
 
         public static string Title(NightRule rule) => rule switch
         {
-            NightRule.First => "Знайомство",
-            NightRule.Light => "Світло",
-            NightRule.Pair => "Двоє",
-            NightRule.Hearing => "Слух",
-            NightRule.Loner => "Одинак",
-            _ => "Облога"
+            NightRule.First => "Introductions",
+            NightRule.Light => "Light",
+            NightRule.Pair => "Two of them",
+            NightRule.Hearing => "Hearing",
+            NightRule.Loner => "The straggler",
+            _ => "Siege"
         };
 
         public static string Warning(NightRule rule) => rule switch
         {
-            NightRule.First => "Вовк тримається лігва. Не шуміть біля нього.",
-            NightRule.Light => "Сьогодні він бачить ліхтар удвічі далі.",
-            NightRule.Pair => "Сьогодні їх двоє.",
-            NightRule.Hearing => "Сьогодні він сліпий до світла, але чує вдвічі далі.",
-            NightRule.Loner => "Сьогодні він іде за тим, хто найдалі від хатини.",
-            _ => "Сьогодні вони прийдуть до хатини. Паркан тримає, поки є пальне."
+            NightRule.First => "The wolf keeps close to its den. Don't make noise near it.",
+            NightRule.Light => "Tonight it sees a flashlight from twice as far.",
+            NightRule.Pair => "There are two of them tonight.",
+            NightRule.Hearing => "Tonight it is blind to light, but it hears twice as far.",
+            NightRule.Loner => "Tonight it follows whoever is farthest from the cabin.",
+            _ => "Tonight they come to the cabin. The fence holds as long as there is fuel."
         };
+
+        // What everyone is told at dusk.
+        public static string Dusk(int day) => $"Night {day}. {Title(Rule(day))}. {Warning(Rule(day))}";
 
         public static string Title(WorldCondition world) => world switch
         {
-            WorldCondition.FullMoon => "Повня",
-            WorldCondition.Fog => "Туман",
-            WorldCondition.Downpour => "Злива",
-            WorldCondition.ShortFuel => "Мало пального",
-            WorldCondition.Pack => "Зграя",
-            WorldCondition.Greedy => "Жадібний колектор",
-            _ => "Звичайний ліс"
+            WorldCondition.FullMoon => "Full moon",
+            WorldCondition.Fog => "Fog",
+            WorldCondition.Downpour => "Downpour",
+            WorldCondition.ShortFuel => "Fuel shortage",
+            WorldCondition.Pack => "The pack",
+            WorldCondition.Greedy => "Greedy collector",
+            _ => "Ordinary forest"
         };
 
         public static string Note(WorldCondition world) => world switch
         {
-            WorldCondition.FullMoon => "Уночі видно без ліхтаря, але вовк швидший і бачить далі.",
-            WorldCondition.Fog => "Далі тридцяти метрів нічого не видно. Вовку теж, зате чує він краще.",
-            WorldCondition.Downpour => "Дощ глушить кроки. Багаття не горять.",
-            WorldCondition.ShortFuel => "Генератор порожній, каністра коштує вдвічі дорожче.",
-            WorldCondition.Pack => "Два вовки з першої ночі.",
-            WorldCondition.Greedy => "Перші дві виплати більші.",
-            _ => "Без особливих умов."
+            WorldCondition.FullMoon => "You can see at night without a flashlight, but the wolf is faster and sees farther.",
+            WorldCondition.Fog => "Nothing can be seen past thirty meters. The wolf sees no more than you, but it hears better.",
+            WorldCondition.Downpour => "Rain drowns out footsteps. Campfires will not light.",
+            WorldCondition.ShortFuel => "The generator is empty, and a fuel can costs twice as much.",
+            WorldCondition.Pack => "Two wolves from the first night on.",
+            WorldCondition.Greedy => "The first two payments are bigger.",
+            _ => "No special conditions."
         };
 
         public static string Title(Perk perk) => perk switch
         {
-            Perk.QuietBoots => "Тихі чоботи",
-            Perk.RedFilter => "Червоний фільтр",
-            Perk.SpareCanister => "Запасна каністра",
-            Perk.Herbalist => "Травник",
-            Perk.FirstAid => "Своя аптечка",
-            Perk.WolfFur => "Вовче хутро",
-            _ => "Без переваги"
+            Perk.QuietBoots => "Quiet boots",
+            Perk.RedFilter => "Red filter",
+            Perk.SpareCanister => "Spare can",
+            Perk.Herbalist => "Herbalist",
+            Perk.FirstAid => "Own medkit",
+            Perk.WolfFur => "Wolf fur",
+            _ => "No perk"
         };
 
         public static string Note(Perk perk) => perk switch
         {
-            Perk.QuietBoots => "Кроки чути на третину ближче.",
-            Perk.RedFilter => "Ліхтар тьмяніший, вовк бачить його вдвічі ближче.",
-            Perk.SpareCanister => "Починаєш із каністрою.",
-            Perk.Herbalist => "Відвар виходить із двох грибів.",
-            Perk.FirstAid => "Починаєш з аптечкою.",
-            Perk.WolfFur => "Вовк помічає тебе зблизька вдвічі пізніше.",
-            _ => "Звичайний боржник."
+            Perk.QuietBoots => "Your steps carry a third less far.",
+            Perk.RedFilter => "Your flashlight is dimmer, and the wolf sees it from half as far.",
+            Perk.SpareCanister => "You start with a fuel can.",
+            Perk.Herbalist => "The brew takes only two mushrooms.",
+            Perk.FirstAid => "You start with a medkit.",
+            Perk.WolfFur => "Up close, the wolf takes twice as long to notice you.",
+            _ => "An ordinary debtor."
         };
 
         public static string Source(Perk perk) => perk switch
         {
-            Perk.QuietBoots => "Сплати борг і поїдь додому",
-            Perk.RedFilter => "Прочитай шість записок",
-            Perk.SpareCanister => "Втечи вантажівкою",
-            Perk.Herbalist => "Вилікуй укус відваром",
-            Perk.FirstAid => "Програй колектору",
-            Perk.WolfFur => "Убий вовка",
+            Perk.QuietBoots => "Pay the debt and go home",
+            Perk.RedFilter => "Read six notes",
+            Perk.SpareCanister => "Escape in the truck",
+            Perk.Herbalist => "Cure a bite with the brew",
+            Perk.FirstAid => "Lose to the collector",
+            Perk.WolfFur => "Kill the wolf",
             _ => ""
         };
     }

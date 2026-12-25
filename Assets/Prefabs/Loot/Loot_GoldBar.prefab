@@ -348,7 +348,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  itemName: "\u0417\u043E\u043B\u043E\u0442\u0438\u0439 \u0437\u043B\u0438\u0442\u043E\u043A"
+  itemName: Gold bar
   value: 420
   rarity: 1
   itemTypeId: 

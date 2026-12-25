@@ -174,7 +174,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  itemName: "\u0411\u043E\u043B\u043E\u0442\u043D\u0438\u0439 \u0430\u0440\u0442\u0435\u0444\u0430\u043A\u0442"
+  itemName: Swamp relic
   value: 220
   rarity: 1
   itemTypeId: 

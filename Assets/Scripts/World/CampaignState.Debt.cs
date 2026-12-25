@@ -33,22 +33,31 @@ namespace DebtHunt.World
             // A campaign that was paid in one piece under the first rules stays paid.
             if(game.IsDebtPaid) paidIn=game.TargetDebt;
             FixDebt();
+            if(data.Finished) Recall(data.state);
             if(game.CurrentRunState==GameManager.RunState.DebtPaidDecision || data.Finished) clock.SetPaused(true);
-            else if(CampaignRules.IsVisit(clock.CurrentDay) && !clock.IsNight && !data.called) SetCall(Call.Arriving);
+            else if(CampaignRules.IsVisit(clock.CurrentDay) && !clock.IsNight && !data.called)
+            {
+                // He waits on from where he was. Loading a game gives nobody more time.
+                SetCall(data.waited>0 ? Call.Waiting : Call.Arriving);
+                callSince=Now-data.waited;
+                if(data.waited>0 && clock.CurrentDay>=CampaignRules.LastMorning) clock.SetPaused(true);
+            }
         }
 
         // More people owe more. A friend who joins or leaves in the middle of a day changes nothing before dawn.
         public void Crew(int count)
         {
             if(count>data.crew) data.crew=Mathf.Min(4,count);
+            crew=data.crew; // For the shop. The debt itself waits for dawn.
             hunt.Players(Mathf.Clamp(count,1,4));
             if(clock.CurrentDay==1 && !clock.IsNight) FixDebt();
         }
 
         void FixDebt()
         {
-            if(game.IsDebtPaid) return;
+            // The radio sells the defibrillator in the last hunt, too.
             crew=data.crew;
+            if(game.IsDebtPaid) return;
             int total=CampaignRules.Debt(data.crew)+data.extra;
             if(total!=game.TargetDebt) game.SetDebt(total);
         }
@@ -57,8 +66,8 @@ namespace DebtHunt.World
         {
             if(game.CurrentRunState!=GameManager.RunState.Playing || !CampaignRules.IsVisit(day)) return;
             SetCall(Call.Arriving);
-            Say(day==CampaignRules.LastMorning ? "Останній ранок. Колектор їде по решту боргу." :
-                $"Їде колектор. Сьогодні треба {DueNow} $.",9);
+            Say(day==CampaignRules.LastMorning ? "The last morning. The collector is coming for the rest of the debt." :
+                DueNow==0 ? "The collector is coming. You owe him nothing today." : $"The collector is coming. Today he wants ${DueNow}.",9);
         }
 
         void SetCall(Call next)
@@ -108,9 +117,10 @@ namespace DebtHunt.World
             {
                 strikes=1;
                 TakeGenerator();
-                Say($"Не вистачило {v.missing} $. Колектор забрав генератор до завтра. Удруге він забере все.",12);
+                Say($"${v.missing} short. The collector took the generator until tomorrow. Next time he takes everything.",12);
             }
-            else Say($"Колектор порахував гроші й поїхав. На світанку {CampaignRules.NextVisit(day)}-го дня чекатиме ще {DueNow} $.",10);
+            else Say(DueNow==0 ? "The collector counted the money and left. The next payment is already covered." :
+                $"The collector counted the money and left. At dawn of day {CampaignRules.NextVisit(day)} he wants another ${DueNow}.",10);
         }
 
         internal int PayAmount
@@ -124,10 +134,11 @@ namespace DebtHunt.World
 
         void PayIn(GameObject actor)
         {
+            if(game.IsDebtPaid) return;
             int sum=PayAmount;
             if(sum<=0)
             {
-                Tell(actor,"Каса порожня. Продай здобич на верстаку.");
+                Tell(actor,"The cash box is empty. Sell what you find at the workbench.");
                 return;
             }
             game.SpendMoney(sum);
@@ -139,8 +150,8 @@ namespace DebtHunt.World
             paidIn=Mathf.Min(game.TargetDebt,paidIn+sum);
             Sound("coins",Home.transform.position+Vector3.up,.9f,30);
             if(paidIn>=game.TargetDebt) Clear();
-            else if(DueNow==0) Say($"Виплата за {VisitDay}-й день закрита. Усього внесено {paidIn} з {game.TargetDebt} $.");
-            else Say($"Внесено {sum} $. До ранку {VisitDay}-го дня бракує {DueNow} $.");
+            else if(DueNow==0) Say($"The payment for day {VisitDay} is covered. ${paidIn} of ${game.TargetDebt} paid in so far.");
+            else Say(CollectorHere ? $"${sum} paid in. The collector is waiting for another ${DueNow}." : $"${sum} paid in. ${DueNow} still due by dawn of day {VisitDay}.");
             dirty=true;
         }
 
@@ -152,11 +163,11 @@ namespace DebtHunt.World
             {
                 inv.ServerConsume(inv.SelectedSlotIndex);
                 Track(actor,gold:CampaignRules.GoldCredit);
-                Say($"Колектор зважив злиток на долоні й кивнув: {CampaignRules.GoldCredit} $.");
+                Say($"The collector weighed the bar in his hand and nodded: ${CampaignRules.GoldCredit}.");
                 Credit(CampaignRules.GoldCredit);
                 return;
             }
-            if(DueNow==0) { Tell(actor,"«Сьогодні ти мені нічого не винен.»"); return; }
+            if(DueNow==0) { Tell(actor,"“You owe me nothing today.”"); return; }
             PayIn(actor);
         }
 
@@ -166,6 +177,7 @@ namespace DebtHunt.World
             if(Collector is Call.Arriving or Call.Waiting) SetCall(Call.Leaving);
             clock.SetPaused(true);
             hunt.Calm();
+            SetWisp(Vector3.zero);
             game.SettleDebt();
             SaveNow();
         }

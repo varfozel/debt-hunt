@@ -71,7 +71,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  itemName: "\u0410\u043F\u0442\u0435\u0447\u043A\u0430"
+  itemName: Medkit
   value: 1
   rarity: 1
   itemTypeId: 

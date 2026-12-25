@@ -71,7 +71,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  itemName: "\u0415\u043B\u0435\u043A\u0442\u0440\u043E-\u0441\u043F\u0438\u0441"
+  itemName: Shock spear
   value: 1
   rarity: 1
   itemTypeId: 

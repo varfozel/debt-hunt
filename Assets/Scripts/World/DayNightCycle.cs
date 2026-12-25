@@ -384,7 +384,7 @@ public class DayNightCycle : NetworkBehaviour
     public string GetFormattedTimeRemaining()
     {
         if (IsPermanentNight)
-            return "ПОСТІЙНА НІЧ";
+            return "ENDLESS NIGHT";
 
         int totalSeconds = Mathf.CeilToInt(PhaseTimeRemaining);
         int minutes = totalSeconds / 60;

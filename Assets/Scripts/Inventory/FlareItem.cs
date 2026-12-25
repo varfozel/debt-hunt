@@ -50,13 +50,13 @@ public class FlareItem : LootItem
     public override string GetInteractionPrompt()
     {
         if (isLit)
-            return "Сигнальний фаєр горить";
+            return "The flare is burning";
 
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && localInv.IsFull)
-            return "Інвентар заповнений (4/4)";
+            return "Your pockets are full";
 
-        return $"[E] Підібрати {ItemName} (ЛКМ: кинути й осліпити монстра)";
+        return "[E] Take the flare. Left button: throw it and blind the wolf";
     }
 
     public override bool TryUse(GameObject user)

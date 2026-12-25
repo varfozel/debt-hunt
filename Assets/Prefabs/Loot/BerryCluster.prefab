@@ -88,7 +88,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  itemName: "\u041B\u0456\u0441\u043E\u0432\u0456 \u044F\u0433\u043E\u0434\u0438"
+  itemName: Forest berries
   value: 25
   rarity: 0
   itemTypeId: berry_cluster

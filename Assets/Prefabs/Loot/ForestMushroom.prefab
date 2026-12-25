@@ -175,7 +175,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  itemName: "\u041B\u0456\u0441\u043E\u0432\u0438\u0439 \u0433\u0440\u0438\u0431"
+  itemName: Forest mushroom
   value: 20
   rarity: 0
   itemTypeId: forest_mushroom

@@ -15,52 +15,52 @@ namespace DebtHunt.World
         // The order follows WorldPoi.Kind. The last one lies in a second house of the settlement.
         public static readonly Note[] All=
         {
-            new("Зошит на столі у хатині",
-                "Хатина тепер твоя, доки не розрахуєшся.\n\nГенератор за рогом тримає паркан. Є струм, є межа, і звір її не переступить. "+
-                "Але генератор гуде, і звір завжди знає, де ти. Пальне бережи на ніч.\n\nЗнайдене в лісі продавай на верстаку, гроші клади на стіл. "+
-                "Він приїде на третій ранок. Він завжди приїздить.\n\nСтепан Гук, лісник"),
-            new("Журнал змін на лісопилці",
-                "Зміна 14. Залили каністру, пиляли хвилину, отримали сто вісімдесят. Іван каже, що чути було аж у селищі.\n\n"+
-                "Увечері він повернувся по рукавиці. Рукавиці ми знайшли.\n\nВідтепер пиляємо тільки вдень і тільки коли є куди бігти. "+
-                "І повз ворон біля дороги ходіть кроком. Їхній крик чути далі за пилу."),
-            new("Листок біля приймача",
-                "Обмотка знову згоріла, потрібна мідна котушка. Без неї щогла мовчить, і рації теж.\n\n"+
-                "Коли працює, я ловлю місто: там кажуть, що завтра братимуть дорожче. А вчора вночі хтось натиснув кнопку й дихав у рацію. Довго. "+
-                "Потім назвав моє ім’я Степановим голосом.\n\nСтепана немає з четверга.\n\nОля"),
-            new("Лист без конверта",
-                "Мамо, у нас усе добре. Їмо кашу з бляшанок. На ніч зачиняємо двері й підпираємо їх залізякою: тоді він б’ється, але не заходить.\n\n"+
-                "Тато каже не світити у вікна. Сусіди світили.\n\nПриїздити не треба. Краще ми до вас, коли полагодять машину."),
-            new("Накладна на складі",
-                "Контейнери опломбовано до приїзду власника. Власник не приїхав, ключів немає.\n\n"+
-                "Пломбу беруть інструменти або сокира, по одному на контейнер, і назад їх не отримаєш. Гуркіт такий, що чути за півсотні метрів.\n\n"+
-                "Відчинив, забирай і йди. Не сортуй на місці. Петро сортував."),
-            new("Вирвана сторінка",
-                "Удень я ще пам’ятаю, як мене звати. Тому пишу вдень.\n\nУкус гоїть відвар із трьох грибів. Я знав це, я сам казав іншим. "+
-                "Але того тижня грибів не було, а борг був.\n\nТепер я сплю тут. Не шуми. Якщо прокинусь, це буду вже не я.\n\nС."),
-            new("Напис на дошці, вежа",
-                "Звідси видно все, навіть у туман. Засвітиш лампу, і тебе теж видно звідусіль. Ми світили своїм, щоб знали, куди йти. Звір теж приходив.\n\n"+
-                "На драбину він не лізе. Стоїть унизу й чекає, доки догорить. Горить вона півтори хвилини.\n\n"+
-                "Учора внизу йшов ліхтар. Рівно, ні разу не хитнувся. Люди так не ходять. Не йдіть за ним."),
-            new("Сторінка щоденника, табір",
-                "Вогнище тримає його краще за паркан. Ходить колом, очі світяться, а ближче не йде.\n\n"+
-                "Біда в тому, що хмизу тут на півтори хвилини, а вогонь він бачить здалеку. Виходить, сам кличеш і сам не пускаєш.\n\n"+
-                "Олег каже, що двічі за ніч це не спрацює. Перевіряти не будемо. У дощ воно не горить узагалі."),
-            new("Цінник під навісом",
-                "Беру все. Плачу половину. Не подобається, неси до хатини, тут недалеко, лісом.\n\n"+
-                "Торгуватись після заходу сонця не раджу ні тобі, ні собі.\n\n"+
-                "Золотий злиток краще віддай тому, що їздить на вантажівці. Він спише за нього більше, ніж дадуть на верстаку. Любить блискуче."),
-            new("Записка під двірником",
-                "Машина жива. Бракує котушки, інструментів і каністри. Прогрівається секунд двадцять і реве на весь ліс.\n\n"+
-                "Поїдемо всі разом або ніхто.\n\nЯкщо ти це читаєш, а машина стоїть, значить, ми чекали на когось надто довго. "+
-                "Не чекай.\n\nНі. Чекай."),
-            new("Зарубки на одвірку",
-                "Сокира висить, бери. Щоранку вішаю нову, сам не знаю навіщо.\n\nВона застрягає в ньому, і ти лишаєшся з порожніми руками, зате маєш три секунди. "+
-                "Три секунди це багато. Я за три секунди добіг до дверей.\n\nСписом краще, але сліпого. Спершу фаєр в очі, потім спис."),
-            new("Остання сторінка",
-                "Я знаю, чому він дає в борг саме нам. Боржників ніхто не шукає.\n\n"+
-                "Ліс треба годувати, інакше звір вийде до траси, а там його дорога. Хто не приніс грошей, той лишається на ніч без паркана. "+
-                "Збереш усе, і він тебе відпустить. Слово він тримає.\n\nАле звір лишиться. І після тебе в хатині буде хтось інший. "+
-                "Степан колись теж був просто боржником.")
+            new("Notebook on the cabin table",
+                "The cabin is yours now, until you settle up.\n\nThe generator around the corner feeds the fence. While there is power there is a line, and the beast won't cross it. "+
+                "But the generator hums, and the beast always knows where you are. Save your fuel for the night.\n\nSell what you find in the forest at the workbench and put the money on the table. "+
+                "He comes on the third morning. He always comes.\n\nStepan Huk, ranger"),
+            new("Shift log at the sawmill",
+                "Shift 14. Filled the tank, sawed for a minute, got a hundred and eighty. Ivan says you could hear it all the way to the village.\n\n"+
+                "In the evening he went back for his gloves. We found the gloves.\n\nFrom now on we saw only by day, and only with somewhere to run. "+
+                "And walk past the crows by the road, don't run. You can hear them scream from a hundred meters."),
+            new("Sheet of paper by the receiver",
+                "The winding has burned out again, it needs a copper coil. Without it the mast is silent, and so are the radios.\n\n"+
+                "When it works I can pick up the city: they say what will sell for double tomorrow. Last night somebody pressed the button and breathed into the radio. For a long time. "+
+                "Then it said my name in Stepan's voice.\n\nStepan has been gone since Thursday.\n\nOlya"),
+            new("Letter without an envelope",
+                "Mom, we're all fine here. We eat porridge out of tins. At night we shut the door and wedge it with a piece of iron: then it slams against the door, but it doesn't get in.\n\n"+
+                "Dad says not to show a light in the windows. The neighbors did.\n\nYou don't need to come. We'll come to you instead, once they fix the truck."),
+            new("Waybill at the depot",
+                "Containers sealed until the owner arrives. The owner never arrived, and there are no keys.\n\n"+
+                "Tools or an axe will break a seal, one for each container, and you won't get them back. The crash can be heard fifty meters away.\n\n"+
+                "Open it, take what is there and leave. Don't sort it on the spot. Petro sorted it on the spot."),
+            new("Torn page",
+                "By day I still remember my name. That is why I write by day.\n\nA brew of three mushrooms heals the bite. I knew that, I told others so myself. "+
+                "But that week there were no mushrooms, and there was the debt.\n\nNow I sleep here. Keep quiet. If I wake up, it won't be me anymore.\n\nS."),
+            new("Writing on a board, the lookout",
+                "You can see everything from up here, even in fog. Light the lamp, and everyone can see you, too. We lit it for our own, so they would know where to go. The beast came as well.\n\n"+
+                "It doesn't climb the ladder. It stands below and waits for the lamp to burn out. That takes a minute and a half.\n\n"+
+                "Yesterday a light went by down there. Steady, it never swayed once. People don't walk like that. Don't follow it."),
+            new("Diary page, the camp",
+                "A fire holds it off better than a fence. It circles, its eyes shine, but it won't come closer.\n\n"+
+                "The trouble is, there is brushwood for a minute and a half, and it can see a fire from far away. So you are the one who calls it, and you are the one who won't let it in.\n\n"+
+                "Oleh says it won't work twice in one night. We are not going to find out. In the rain it won't burn at all."),
+            new("Price list under the shelter",
+                "I take everything. I pay half. If you don't like it, carry it to the cabin, it isn't far, just through the forest.\n\n"+
+                "I don't recommend haggling after sunset, not for your sake and not for mine.\n\n"+
+                "A gold bar is better given to the man with the truck. He writes off more for it than the workbench pays. He likes things that shine."),
+            new("Note under a windshield wiper",
+                "She still runs. She needs a coil, tools and a can of fuel. She takes about twenty seconds to warm up, and the whole forest hears it.\n\n"+
+                "We all go, or nobody goes.\n\nIf you are reading this and the truck is still here, we waited too long for somebody. "+
+                "Don't wait.\n\nNo. Wait."),
+            new("Notches on a doorpost",
+                "There is an axe on the nail, take it. I hang up a new one every morning, I don't know why.\n\nIt sticks in the thing and you are left with empty hands, but you have three seconds. "+
+                "Three seconds is a lot. I made it to the door in three.\n\nA spear is better, but only when it is blind. First a flare in its eyes, then the spear."),
+            new("The last page",
+                "I know why he lends to us, of all people. Nobody goes looking for debtors.\n\n"+
+                "The forest has to be fed. Otherwise the beast comes out to the highway, and the highway is his. Whoever doesn't bring the money spends the night without a fence. "+
+                "Bring all of it, and he will let you go. He keeps his word.\n\nBut the beast stays. And after you there will be somebody else in the cabin. "+
+                "Stepan was only a debtor once, too.")
         };
 
         // --- a sheet of paper from a distance ------------------------------------------------------
