@@ -76,7 +76,7 @@ namespace DebtHunt.World
         string DescribeBunk()
         {
             if(Lies(PlayerHealth.LocalPlayer)) return "[E] Get up";
-            return clock.IsNight ? "[E] Lie down until dawn" : "[E] Lie down until dusk";
+            return Restless() ?? (clock.IsNight ? "[E] Lie down until dawn" : "[E] Lie down until dusk");
         }
     }
 }

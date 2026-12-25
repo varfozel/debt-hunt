@@ -139,11 +139,12 @@ namespace DebtHunt.World
             RestorePlaces();
             RestoreNight();
             RestoreTraps();
+            if(On(CampaignRules.Atlas)) Stock(); // The file does not know what the ranger's map said this morning.
             if(clock.CurrentDay==1 && !clock.IsNight && clock.PhaseProgress<.1f)
             {
                 OfferWork(48);
                 if(CampaignRules.Raise(CampaignRules.Tier) is >0 and var more)
-                    Soon(30,$"You have paid before, so the lender trusts you with more. This debt is {more}% bigger.",8);
+                    Soon(30,$"The lender remembers you, and he asks for more. This debt is {more}% bigger.",8);
             }
             scenery.Refresh();
             // Last of all. A world that was restored only by half must never be saved over the good one.
@@ -158,6 +159,8 @@ namespace DebtHunt.World
         {
             Raise();
             FixDebt();
+            // A saw that only the dawn stops is paid to the end, and so is the job of that night.
+            if(On(Key(Kind.Sawmill,"saw")) && !On(Jam) && Level(NightWork+Over)==0 && NightWorkOf(day-1) is {job: CampaignRules.Job.Saw} last) PayWork(true,last);
             // Fires, lamps and saws stop at dawn. An engine that is warming up does not care.
             foreach(var id in timers.Keys.ToArray()) if(!id.EndsWith("/run")) Expire(id);
             WorkAtDawn(day); // Before the morning touches the generator.

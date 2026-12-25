@@ -113,6 +113,7 @@ namespace DebtHunt.World
                         "Saw. It needs a fuel can";
 
                 case UseType.Fire:
+                    if(On(id) && Wanted(CampaignRules.Job.Fire,true)) return "[E] Put more wood on the fire. It can be seen from far away";
                     if(On(id)) return Is(held,"ForestMushroom") ? "[E] Roast two mushrooms. Gives back a heart" : "The fire is burning";
                     if(World==WorldCondition.Downpour) return "The wood is soaked through";
                     return On(Key(Kind.Camp,"burnt")) ? "No more brushwood today" : "[E] Light the fire. It can be seen from far away";

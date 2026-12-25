@@ -133,6 +133,8 @@ namespace DebtHunt.World
                 // What was used up by day is ready once more for those who come in the dark.
                 case Job.Saw: SetLevel(Key(Kind.Sawmill,"done"),0); break;
                 case Job.Fire: SetLevel(Key(Kind.Camp,"burnt"),0); break;
+                // It rests for four minutes, longer than any of these nights.
+                case Job.Bell: timers.Remove(Key(Kind.Settlement,"bell")); SetLevel(Key(Kind.Settlement,"bell"),0); break;
                 case Job.Case:
                 {
                     var site=SiteOf((Kind)(int)w.place);

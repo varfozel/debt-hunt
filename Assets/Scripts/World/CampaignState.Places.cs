@@ -273,7 +273,8 @@ namespace DebtHunt.World
                     break;
 
                 case UseType.Fire:
-                    if(On(device.id)) { RoastOn(actor); return; }
+                    // After dark more wood on a fire that still burns from the day is as good as lighting it.
+                    if(On(device.id) && !Wanted(CampaignRules.Job.Fire,true)) { RoastOn(actor); return; }
                     if(World==WorldCondition.Downpour) { Tell(actor,"The wood is soaked through. It won't light in this rain."); return; }
                     if(On(Key(Kind.Camp,"burnt"))) { Tell(actor,"It has all burned down for today. There will be brushwood tomorrow."); return; }
                     Run(device.id,FireTime);

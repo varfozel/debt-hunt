@@ -82,7 +82,7 @@ namespace DebtHunt.World
             for(int i=2;i<=4;i++) owedMany+=", "+Money(CampaignRules.Debt(i,tier));
         }
 
-        static string Raised(int tier) => CampaignRules.Raise(tier) is >0 and var more ? $"They know that you pay: {more}% more than usual." : "";
+        static string Raised(int tier) => CampaignRules.Raise(tier) is >0 and var more ? $"They remember you: {more}% more than usual." : "";
 
         Slip Read(int seed,DateTime date)
         {

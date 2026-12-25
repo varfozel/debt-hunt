@@ -651,7 +651,9 @@ namespace DebtHunt.World
             Use(bell);
             yield return Frames(2);
             Same("it needs a rest",Noise("Bell"),loud);
-            yield return Until("it comes to rest",95,()=>!State.On(bell));
+            Check("it rests for four minutes",Clocks.TryGetValue(bell,out float rest) && rest>200,rest);
+            Clocks[bell]=3;                                             // nobody waits for that here
+            yield return Until("it comes to rest",20,()=>!State.On(bell));
             if(sleeper && !sleeper.IsAsleep) yield return BackToBed(sleeper);
         }
 
