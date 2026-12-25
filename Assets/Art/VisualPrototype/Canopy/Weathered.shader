@@ -2,7 +2,7 @@ Shader "DebtHunt/Weathered"
 {
     // URP Lit for things that stand in the forest. The same properties and the same look, and three things more:
     // rain makes it dark and shiny, inside of the cabin the sky gives little light, bark leans with its tree in a storm.
-    // While the globals of Weather.hlsl are zero it is exactly Lit.
+    // While the globals of Weather.hlsl are zero it is Lit with darker moss.
     Properties
     {
         _WorkflowMode("WorkflowMode", Float) = 1.0
@@ -125,6 +125,10 @@ Shader "DebtHunt/Weathered"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 SurfaceData surface;
                 InitializeStandardLitSurfaceData(input.uv,surface);
+                // Moss is painted on many props as bright as a road sign. The real one is dark and has more red in it.
+                half3 paint=surface.albedo;
+                half moss=smoothstep(.34,.14,paint.b/max(paint.g,.001))*smoothstep(.04,.2,1-paint.r/max(paint.g,.001))*DhTune().y;
+                surface.albedo=paint*lerp(1,half3(.52,.43,.78),moss);
                 #ifdef LOD_FADE_CROSSFADE
                     LODFadeCrossFade(input.positionCS);
                 #endif

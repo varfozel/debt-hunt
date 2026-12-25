@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -29,7 +30,7 @@ namespace DebtHunt.World
             for(int i=0;i<atX.Length;i++) atX[i]=int.MinValue;
             rain=Make("Rain",CampaignKit.Tint(CampaignKit.Active.rain,Color.white),1100,ParticleSystemRenderMode.Stretch);
             splash=Make("Splashes",look.splash,260,ParticleSystemRenderMode.VerticalBillboard);
-            mist=Make("Mist",CampaignKit.Tint(CampaignKit.Active.smoke,Color.white),48,ParticleSystemRenderMode.Billboard);
+            mist=Make("Mist",look.veil,40,ParticleSystemRenderMode.VerticalBillboard);
             if(rain)
             {
                 var r=rain.GetComponent<ParticleSystemRenderer>();
@@ -45,11 +46,11 @@ namespace DebtHunt.World
             if(mist)
             {
                 Fade(mist.colorOverLifetime,.35f,0,.65f,0);
-                var turn=mist.rotationOverLifetime;
-                turn.enabled=true;
-                turn.z=new ParticleSystem.MinMaxCurve(-.05f,.05f);
-                // Far cards first, they must not flicker through each other.
-                mist.GetComponent<ParticleSystemRenderer>().sortMode=ParticleSystemSortMode.Distance;
+                var main=mist.main;
+                main.startSize3D=true;
+                // Two random numbers for every bank, so that no two of them show the same wisps.
+                mist.GetComponent<ParticleSystemRenderer>().SetActiveVertexStreams(new List<ParticleSystemVertexStream>
+                    {ParticleSystemVertexStream.Position,ParticleSystemVertexStream.Color,ParticleSystemVertexStream.UV,ParticleSystemVertexStream.StableRandomXY});
             }
         }
 
@@ -160,16 +161,16 @@ namespace DebtHunt.World
             cards=haze<.03f ? 0 : Mathf.Min(cards+look.mistCards*share*haze*dt/Life,2);
             for(;cards>=1;cards--)
             {
-                float a=Random.value*Mathf.PI*2,r=Random.Range(7f,24f);
+                float a=Random.value*Mathf.PI*2,r=Random.Range(7f,26f);
                 float x=at.x+Mathf.Cos(a)*r,z=at.z+Mathf.Sin(a)*r;
                 if(!Ground(x,z,out float ground)) continue;
-                float size=Random.Range(5f,9.5f);
+                float wide=Random.Range(9f,16f),high=Random.Range(2.2f,4f);
                 var card=new ParticleSystem.EmitParams
                 {
                     // Lies low: in hollows it is a lake, on slopes a veil.
-                    position=new Vector3(x,ground+size*Random.Range(.10f,.26f),z),
+                    position=new Vector3(x,ground+high*.36f,z),
                     velocity=new Vector3(wind.x*.3f+Random.Range(-.12f,.12f),.02f,wind.y*.3f+Random.Range(-.12f,.12f)),
-                    startLifetime=Life*Random.Range(.8f,1.25f),startSize=size,rotation=Random.Range(0,360f),
+                    startLifetime=Life*Random.Range(.8f,1.25f),startSize3D=new Vector3(wide,high,1),
                     startColor=new Color(1,1,1,look.mistCard*Mathf.Lerp(.5f,1,haze))
                 };
                 mist.Emit(card,1);

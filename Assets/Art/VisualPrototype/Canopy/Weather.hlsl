@@ -4,12 +4,17 @@
 // Written by CampaignWeather every frame. Everything is zero in other scenes: dry, calm, no world map.
 float4 _DhWet;          // x wet surfaces, y water standing in hollows, z rain falling now, w glitter of sun or moon that clouds take away
 float4 _DhWind;         // x extra strength of a storm, y its own clock in seconds, z 1 when that clock runs
-float4 _DhWorld;        // xy corner of the habitat map, z one over its size in metres, w 1 when it exists
+float4 _DhWorld;        // xy corner of the maps, z one over their size in metres, w 1 when the habitat map exists, 2 when the yards do, too
 float4x4 _DhHome;       // world to the inside of the cabin, which becomes the box -1..1
 float4 _DhShelter;      // x 1 when there is a cabin, y share of the sky's light that enters it
 float4 _DhHearth;       // what the walls of the cabin throw back from its fire and its lamps
 float4 _DhMoonDir;      // towards the moon, w its size, 0 when the sun lights the forest
+// Numbers of CampaignLook.asset that can only be judged on the screen. w is 1 when they are set.
+float4 _DhTune;         // x sun left on the far side of a distant crown, y how much painted moss is darkened, z light through needles and blades
+float4 _DhNeedles;      // tint of all needles
+float4 _DhMeadow;       // tint of the meadow, blades and ground alike
 TEXTURE2D(_DhHabitat);  // r tree crowns, g open meadow, b moist ground, a distance from the middle of a road
+TEXTURE2D(_DhYard);     // r distance to the next thing that stands on the ground, 1 is three metres, g trodden bare
 
 float DhHash(float2 p)
 {
@@ -31,6 +36,12 @@ half4 DhHabitat(float2 xz)
     return SAMPLE_TEXTURE2D_LOD(_DhHabitat,sampler_LinearClamp,(xz-_DhWorld.xy)*_DhWorld.z,0);
 }
 
+half2 DhYard(float2 xz)
+{
+    if(_DhWorld.w<1.5) return half2(1,0);
+    return SAMPLE_TEXTURE2D_LOD(_DhYard,sampler_LinearClamp,(xz-_DhWorld.xy)*_DhWorld.z,0).rg;
+}
+
 // Straw on open slopes and dark heath. The ground and the plants on it read the same patches.
 half2 DhPatches(half3 broad,half3 wide,half3 fine,half crown)
 {
@@ -40,6 +51,15 @@ half2 DhPatches(half3 broad,half3 wide,half3 fine,half crown)
 #define DH_BROAD(xz) ((xz)*.0113)        // patches of 8 to 40 metres
 #define DH_WIDE(xz) ((xz).yx*.0041+.21)  // whole slopes
 #define DH_FINE(xz) ((xz)*.071+.37)
+
+// Large patches of different light and colour, so that a hillside is not one carpet. The grass of the clearings has the same.
+half3 DhMood(half3 broad,half3 wide,half fine)
+{
+    return lerp(half3(1.14,1.04,.88),half3(.82,.94,.98),broad.r)*lerp(.62,1.38,wide.b*.45+broad.g*.35+fine*.2);
+}
+half3 DhTune() { return _DhTune.w>.5 ? _DhTune.xyz : half3(.05,1,1); }
+half3 DhTint(float4 t) { return t.w>.5 ? t.rgb : 1; }
+half3 DhStraw(half2 patch) { return DhTint(_DhMeadow)*lerp(1,half3(1.62,1.40,1.10),patch.x)*lerp(1,half3(.50,.38,.40),patch.y); }
 
 float DhClock() { return _DhWind.z>.5 ? _DhWind.y : _Time.y; }
 

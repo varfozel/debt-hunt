@@ -32,7 +32,11 @@ namespace DebtHunt.World
             }
             var roads=new List<Vector3[]>();
             if(grid.routes!=null) foreach(var r in grid.routes) if(r.points!=null) roads.Add(r.points);
-            work=Task.Run(()=>Draw(tiles,roads));
+            // x, z and radius of the clearings.
+            var yards=new List<Vector3>();
+            for(int i=0;grid.locations!=null && i<grid.locations.Length;i++)
+                if(grid.locations[i]) yards.Add(new Vector3(grid.locations[i].transform.position.x,grid.locations[i].transform.position.z,YardPlan.Pad(i)));
+            work=Task.Run(()=>Draw(tiles,roads,yards));
         }
 
         // Ask every frame until it says yes.
@@ -75,7 +79,7 @@ namespace DebtHunt.World
 
         // --- on the other thread: plain numbers only ----------------------------------------------------------
 
-        byte[] Draw(List<Tile> tiles,List<Vector3[]> roads)
+        byte[] Draw(List<Tile> tiles,List<Vector3[]> roads,List<Vector3> yards)
         {
             int n=size;
             var crown=new float[n*n];
@@ -92,6 +96,17 @@ namespace DebtHunt.World
                         damp[i]=biome switch { Biome.Wetlands => 1, Biome.DenseForest => .75f, Biome.PineForest => .45f, Biome.RockyHills => .35f, _ => .15f };
                     }
                 Trees(t.bytes,crown);
+            }
+            // Where trees were felled for a house, grass grows.
+            foreach(var y in yards)
+            {
+                float x0=y.x-corner.x,z0=y.y-corner.y,reach=y.z+8;
+                for(int z=Math.Max(0,(int)(z0-reach));z<=Math.Min(n-1,(int)(z0+reach));z++)
+                    for(int x=Math.Max(0,(int)(x0-reach));x<=Math.Min(n-1,(int)(x0+reach));x++)
+                    {
+                        float dx=x+.5f-x0,dz=z+.5f-z0,away=(float)Math.Sqrt(dx*dx+dz*dz);
+                        open[z*n+x]=Math.Max(open[z*n+x],1-YardPlan.Fade(y.z+1,y.z+8,away));
+                    }
             }
             var spare=new float[n*n];
             Blur(open,spare);

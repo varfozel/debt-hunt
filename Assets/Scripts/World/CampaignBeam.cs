@@ -7,6 +7,7 @@ namespace DebtHunt.World
     internal static class CampaignBeam
     {
         const float Reach=140,Fade=25;      // nobody sees a beam through more fog than this
+        const float Deep=.88f;              // the last part of the range is too weak to be seen in the fog
         const int Rings=6,Sides=20;         // the shader counts with the same numbers
 
         static readonly int LampId=Shader.PropertyToID("_Lamp"),ConeId=Shader.PropertyToID("_Cone"),GlassId=Shader.PropertyToID("_Glass"),
@@ -77,12 +78,20 @@ namespace DebtHunt.World
                 if(range!=lamp.range || angle!=lamp.spotAngle) Fit(round);
                 var color=lamp.color.linear*(lamp.intensity*near);
                 color.a=Own ? 1 : 0;
-                float half=angle*.5f*Mathf.Deg2Rad,rim=Mathf.Cos(half);
-                // In the fog no lamp has the hard rim that it draws on a wall.
-                float soft=1/Mathf.Max(Mathf.Cos(Mathf.Min(lamp.innerSpotAngle,angle*.45f)*.5f*Mathf.Deg2Rad)-rim,.01f);
+                Vector4 cone=new Vector4(-2,1,0,range*Deep),glass=new Vector4(.2f,Mathf.PI,1);
+                if(!round)
+                {
+                    // In the fog no lamp has the hard rim that it draws on a wall, what is left of its light there is too weak to be
+                    // seen. Of the own lamp, seen from inside, only the middle counts.
+                    float half=angle*.5f*Mathf.Deg2Rad,rim=half*(Own ? .6f : .74f),inner=lamp.innerSpotAngle*.5f*Mathf.Deg2Rad;
+                    cone.x=Mathf.Cos(rim);
+                    cone.y=1/Mathf.Max(Mathf.Cos(Mathf.Min(inner,rim*.48f))-cone.x,.01f);
+                    cone.z=1/(1-Mathf.Cos(half));
+                    glass=new Vector4(lamp.cookie ? .12f : .16f,rim);
+                }
                 block.SetVector(LampId,color);
-                block.SetVector(ConeId,round ? new Vector4(-2,1,0,range) : new Vector4(rim,soft,1/(1-rim),range));
-                block.SetVector(GlassId,round ? new Vector4(.2f,Mathf.PI,1) : new Vector4(lamp.cookie ? .12f : .16f,half));
+                block.SetVector(ConeId,cone);
+                block.SetVector(GlassId,glass);
                 body.SetPropertyBlock(block);
             }
 
@@ -93,7 +102,7 @@ namespace DebtHunt.World
                 angle=Mathf.Clamp(lamp.spotAngle,2,170);
                 var scale=lamp.transform.lossyScale;
                 transform.localScale=new Vector3(Whole(scale.x),Whole(scale.y),Whole(scale.z));
-                float far=range*1.05f,wide=round || angle>120 ? far : Mathf.Sin(angle*.5f*Mathf.Deg2Rad+.04f)*far*1.02f;
+                float far=range*Deep*1.05f,wide=round || angle>120 ? far : Mathf.Sin(angle*.5f*Mathf.Deg2Rad)*far*1.02f;
                 float back=round ? far : 1.6f;
                 body.localBounds=new Bounds(new Vector3(0,0,(far-back)*.5f),new Vector3(wide*2,wide*2,far+back));
             }

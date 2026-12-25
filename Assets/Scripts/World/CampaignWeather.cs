@@ -16,17 +16,20 @@ namespace DebtHunt.World
         // Names of Weather.hlsl and Overcast.shader.
         static readonly int Wet=Id("_DhWet"),Wind=Id("_DhWind"),Home=Id("_DhHome"),Shelter=Id("_DhShelter"),Hearth=Id("_DhHearth"),
             Zenith=Id("_DhZenith"),Horizon=Id("_DhHorizon"),Cloud=Id("_DhCloud"),Shade=Id("_DhShade"),Glow=Id("_DhGlow"),SunDir=Id("_DhSunDir"),
-            Band=Id("_DhBand"),MoonDir=Id("_DhMoonDir"),Moon=Id("_DhMoon"),Stars=Id("_DhStars"),Flash=Id("_DhFlash");
+            Band=Id("_DhBand"),MoonDir=Id("_DhMoonDir"),Moon=Id("_DhMoon"),Stars=Id("_DhStars"),Flash=Id("_DhFlash"),
+            Tune=Id("_DhTune"),Needles=Id("_DhNeedles"),Meadow=Id("_DhMeadow");
         static int Id(string name) => Shader.PropertyToID(name);
 
         CampaignState state;
         CampaignScenery scenery;
         CampaignLook look;
         ForestMap map;
+        ForestYard yards;
         ForestAir air;
         ForestEye eyes;
         Light sun;
         Light[] lamps;
+        Matrix4x4 room;
         float yaw,high,soaked,pools,blow,drift;
 
         internal void Setup(CampaignState campaign,CampaignScenery forest)
@@ -40,17 +43,20 @@ namespace DebtHunt.World
             foreach(var tile in state.Grid.chunks)
                 if(tile && tile.surface) tile.surface.basemapDistance=2000;
             map=new ForestMap(state.Grid);
+            yards=new ForestYard(state.Grid,scenery,look);
             air=new ForestAir(transform,scenery,state.Grid,map,look);
             eyes=new ForestEye(transform);
             // Where the sky never clears, it does not begin with a clear minute.
             if(state.World==WorldCondition.Downpour) Storm=soaked=pools=1;
             if(state.World==WorldCondition.Fog) Mist=1;
             // The room of the cabin becomes a box from -1 to 1, the shaders ask only whether a point is in it.
-            var room=Matrix4x4.TRS(new Vector3(0,1.7f,0),Quaternion.identity,new Vector3(3.25f,1.95f,2.65f));
-            Shader.SetGlobalMatrix(Home,(state.Home.transform.localToWorldMatrix*room).inverse);
+            room=(state.Home.transform.localToWorldMatrix*Matrix4x4.TRS(new Vector3(0,1.7f,0),Quaternion.identity,new Vector3(3.25f,1.95f,2.65f))).inverse;
+            Shader.SetGlobalMatrix(Home,room);
             // Lamps hang on their props already, see CampaignScenery.Effects. The one on the porch and the camp fire are outside.
+            // The fire in the stove may be a spot, daylight in the windows is one, too, and does not count.
             lamps=System.Array.FindAll(state.Home.GetComponentsInChildren<Light>(true),l=>
             {
+                if(l.type!=LightType.Point && l.name!="Lamp light") return false;
                 var q=state.Home.transform.InverseTransformPoint(l.transform.position);
                 return Abs(q.x)<3.2f && Abs(q.z)<2.6f && q.y<3.6f;
             });
@@ -59,10 +65,11 @@ namespace DebtHunt.World
         void OnDestroy()
         {
             map?.Forget();
+            yards?.Forget();
             air?.Forget();
             eyes?.Forget();
             // Other scenes draw with the same shaders and know nothing of this weather.
-            foreach(int id in new[]{Wet,Wind,Shelter,Hearth,Zenith,Horizon,Cloud,Shade,Glow,SunDir,Band,MoonDir,Moon,Stars,Flash})
+            foreach(int id in new[]{Wet,Wind,Shelter,Hearth,Zenith,Horizon,Cloud,Shade,Glow,SunDir,Band,MoonDir,Moon,Stars,Flash,Tune,Needles,Meadow})
                 Shader.SetGlobalVector(id,Vector4.zero);
         }
 
@@ -78,7 +85,7 @@ namespace DebtHunt.World
 
             Fronts(night,day,p,dt);
             if(scenery.Ears) scenery.Ears.Storm=Storm;
-            map.Ready();
+            bool ground=map.Ready();
 
             float dark=Darkness(night,endless,day,p);
             var hour=Clear(night,endless,day,p);
@@ -101,7 +108,10 @@ namespace DebtHunt.World
 
             bool swamp=night && map.Damp(at)>.8f;
             air.Step(look,eye,Storm,Max(Mist,swamp ? .5f : 0),new Vector2(.93f,.37f)*(.5f+2.2f*Storm*gust),dt);
-            eyes.Look(look,hour,eye,dark,!night && p>.6f || night && (p<.2f || p>.8f) || Storm>.05f && Storm<.95f,dt);
+            var q=room.MultiplyPoint3x4(at);
+            eyes.Look(look,hour,eye,dark,Max(Abs(q.x),Max(Abs(q.y),Abs(q.z)))<1,!night && p>.6f || night && (p<.2f || p>.8f) || Storm>.05f && Storm<.95f,dt);
+            // Last, because nothing else waits for the grass.
+            yards.Tick(eye ? eye.GetComponent<Camera>() : null,ground);
         }
 
         // --- time --------------------------------------------------------------------------------------------
@@ -243,9 +253,12 @@ namespace DebtHunt.World
         {
             var warm=Color.clear;
             foreach(var lamp in lamps)
-                if(lamp && lamp.enabled && lamp.type==LightType.Point) warm+=lamp.color.linear*lamp.intensity;
+                if(lamp && lamp.enabled) warm+=lamp.color.linear*lamp.intensity;
             Shader.SetGlobalVector(Hearth,warm*look.hearth);
             Shader.SetGlobalVector(Shelter,new Vector4(1,look.indoorSky,0,0));
+            Shader.SetGlobalVector(Tune,new Vector4(look.crownShade,look.mossDark,look.through,1));
+            Shader.SetGlobalVector(Needles,With(look.needles.linear,1));
+            Shader.SetGlobalVector(Meadow,With(look.grass.linear,1));
         }
 
         // --- lightning ---------------------------------------------------------------------------------------

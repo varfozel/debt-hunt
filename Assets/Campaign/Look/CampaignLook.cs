@@ -45,16 +45,16 @@ namespace DebtHunt.World
         };
         public Hour day=new Hour
         {
-            light=new Color(1,.93f,.81f),power=2.1f,sky=new Color(.5f,.55f,.6f),equator=new Color(.4f,.43f,.44f),
-            ground=new Color(.23f,.215f,.18f),mirror=.75f,fog=new Color(.6f,.67f,.7f),density=.005f,
+            light=new Color(1,.93f,.81f),power=2.1f,sky=new Color(.52f,.57f,.625f),equator=new Color(.47f,.505f,.52f),
+            ground=new Color(.29f,.27f,.23f),mirror=.75f,fog=new Color(.6f,.67f,.7f),density=.005f,
             zenith=new Color(.33f,.45f,.57f),horizon=new Color(.63f,.7f,.74f),haze=.04f,cloud=new Color(.8f,.83f,.85f),
             shade=new Color(.46f,.51f,.56f),cover=.6f,glow=new Color(.9f,.72f,.48f),tight=9,band=new Color(0,0,0),bandHeight=.1f,
             moon=new Color(0,0,0),moonSize=0,phase=0,stars=0,exposure=.05f,contrast=0,saturation=0
         };
         public Hour golden=new Hour
         {
-            light=new Color(1,.66f,.37f),power=2.3f,sky=new Color(.43f,.46f,.56f),equator=new Color(.43f,.37f,.33f),
-            ground=new Color(.21f,.165f,.125f),mirror=.65f,fog=new Color(.7f,.56f,.44f),density=.0085f,
+            light=new Color(1,.66f,.37f),power=2.3f,sky=new Color(.44f,.475f,.58f),equator=new Color(.46f,.405f,.37f),
+            ground=new Color(.25f,.195f,.145f),mirror=.65f,fog=new Color(.7f,.56f,.44f),density=.0085f,
             zenith=new Color(.27f,.36f,.5f),horizon=new Color(.8f,.62f,.47f),haze=.05f,cloud=new Color(.98f,.7f,.5f),
             shade=new Color(.38f,.37f,.44f),cover=.52f,glow=new Color(1.5f,.75f,.28f),tight=14,band=new Color(.9f,.42f,.14f),
             bandHeight=.12f,moon=new Color(0,0,0),moonSize=0,phase=0,stars=0,exposure=.1f,contrast=0,saturation=4
@@ -123,10 +123,13 @@ namespace DebtHunt.World
         [Tooltip("Brightness of the forest in a flash")] [Range(0,4)] public float lightning=1.5f;
         [Tooltip("Drops per second in a full storm")] [Range(0,3000)] public float rain=1250;
         [Tooltip("Splashes per second in a full storm")] [Range(0,1500)] public float splashes=420;
-        [Tooltip("Clouds of mist around the player at most")] [Range(0,40)] public float mistCards=14;
-        [Tooltip("Strength of one cloud of mist")] [Range(0,1)] public float mistCard=.30f;
+        [Tooltip("Banks of mist around the player at most")] [Range(0,40)] public float mistCards=18;
+        [Tooltip("Strength of one bank of mist")] [Range(0,1)] public float mistCard=.55f;
+        [Header("Clearings, read when a campaign starts")]
+        [Tooltip("How dense the grass around houses and camps is")] [Range(0,1.5f)] public float meadow=1;
+        [Range(.4f,1.8f)] public float meadowHeight=1;
         [Header("Cabin")]
-        [Tooltip("Share of the sky's light that comes in through windows and door")] [Range(0,1)] public float indoorSky=.40f;
+        [Tooltip("Share of the sky's light that comes in through windows and door")] [Range(0,1)] public float indoorSky=.30f;
         [Tooltip("What boards and floor throw back from the lamps")] [Range(0,.1f)] public float hearth=.020f;
         [Header("Eye")]
         [Tooltip("Steps of exposure the eye closes at night when one's own flashlight lies on something four metres away. Twice as many at two metres")] [Range(-1,0)] public float dazzle=-.40f;
@@ -135,7 +138,14 @@ namespace DebtHunt.World
         [Range(0,2)] public float bloomFrom=.95f;
         [Range(0,1)] public float bloomSpread=.62f;
         [Range(0,1)] public float grain=.16f;
-        public Material splash;
+        [Tooltip("Stops by which the eye opens inside the cabin by day")] [Range(0,2)] public float roomEye=.6f;
+        [Header("Forest, judged on the screen")]
+        [Tooltip("Tint of all needles")] public Color needles=new Color(1,1,1);
+        [Tooltip("Tint of the meadow, blades and ground alike")] public Color grass=new Color(1,1,1);
+        [Tooltip("Light that shines through needles and blades")] [Range(0,3)] public float through=1;
+        [Tooltip("Sun that is left on the far side of a crown behind the end of the shadows")] [Range(0,1)] public float crownShade=.05f;
+        [Tooltip("How much the painted moss on roofs, logs and stones is darkened")] [Range(0,1)] public float mossDark=1;
+        public Material splash,veil,flame;
 
         static CampaignLook active;
         internal static CampaignLook Active

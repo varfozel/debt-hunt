@@ -5,7 +5,7 @@ Shader "DebtHunt/Moving Needles"
         [MainTexture] _BaseMap("Needles",2D)="white"{}
         [MainColor] _BaseColor("Tint",Color)=(1,1,1,1)
         _Cutoff("Alpha cutoff",Range(0,1))=.46
-        _Through("Light through the needles",Range(0,2))=.75
+        _Through("Light through the needles",Range(0,2))=.5
         _Vary("Difference between trees",Range(0,1))=.6
         [HideInInspector] _Smoothness("Smoothness",Range(0,1))=.04
         [HideInInspector] _Metallic("Metallic",Range(0,1))=0
@@ -125,9 +125,10 @@ Shader "DebtHunt/Moving Needles"
                 card*=dot(card,s.view)<0 ? -1 : 1;
                 // Mostly the shape of the crown, a little of the single spray.
                 s.normal=normalize(card*.55+i.out_.xyz*.9);
-                s.albedo=map.rgb*i.tint;
-                s.through=s.albedo*half3(1.5,1.55,.55)*_Through*i.out_.w;
+                s.albedo=map.rgb*i.tint*DhTint(_DhNeedles);
+                s.through=s.albedo*half3(1.25,1.3,.72)*_Through*i.out_.w;
                 s.open=i.out_.w;
+                s.crown=i.out_.xyz;
                 return half4(MixFog(DhShade(s,p,i.clip),i.world.w),1);
             }
             ENDHLSL

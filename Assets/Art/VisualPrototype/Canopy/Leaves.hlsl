@@ -17,6 +17,7 @@ struct Leaf
     half3 through;   // colour of the light that comes through
     half3 normal;    // turned to the eye
     half3 view;      // towards the eye
+    half3 crown;     // away from the trunk, zero for everything that is no tree
     half open;       // share of the sky it sees
 };
 
@@ -38,10 +39,15 @@ half3 DhShade(Leaf s,float3 p,float4 clip)
         inputData.shadowCoord=TransformWorldToShadowCoord(p);
     #endif
     AmbientOcclusionFactor ao=CreateAmbientOcclusionFactor(inputData.normalizedScreenSpaceUV,s.open);
+    half3 tune=DhTune();
+    s.through*=tune.z;
     half3 color=(SampleSH(s.normal)*s.albedo+SampleSH(-s.normal)*s.through*.5)*ao.indirectAmbientOcclusion;
     Light sun=GetMainLight(inputData,half4(1,1,1,1),ao);
     // Deep in a crown little of the sun is left even where the shadow map says nothing.
     sun.shadowAttenuation*=lerp(.35,1,s.open);
+    // Behind the end of the shadow map a crown still has a dark side, and its neighbours still stand in its light.
+    half side=saturate(dot(s.crown,sun.direction)*.7+.3);
+    sun.shadowAttenuation*=lerp(1,tune.x+.5*side,GetMainLightShadowFade(p)*saturate(dot(s.crown,s.crown)));
     // The eye sees hardly any colour by moonlight, green needles would look painted.
     Leaf far_=s;
     half moon=step(1e-4,_DhMoonDir.w);

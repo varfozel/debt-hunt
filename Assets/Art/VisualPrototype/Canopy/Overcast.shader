@@ -45,9 +45,16 @@ Shader "DebtHunt/Overcast"
                 return lerp(lerp(hash21(c),hash21(c+float2(1,0)),f.x),
                     lerp(hash21(c+float2(0,1)),hash21(c+1),f.x),f.y);
             }
+            // Every octave is turned against the one before. In one direction their lattices add up to streaks like combed hair.
+            // Two octaves are folded: folded noise has round lumps with narrow gaps, which is how a layer of cloud breaks up.
             float Billow(float2 p)
             {
-                return valueNoise(p)*.5+valueNoise(p*2.07+3.1)*.26+valueNoise(p*4.3+7.7)*.14+valueNoise(p*8.9+1.3)*.07+valueNoise(p*18.1)*.03;
+                const float2x2 turn=float2x2(.8,.6,-.6,.8);
+                float sum=valueNoise(p)*.44;
+                p=mul(turn,p)*2.03+3.1; sum+=(.18+abs(valueNoise(p)*2-1)*.95)*.27;
+                p=mul(turn,p)*2.11+7.7; sum+=(.18+abs(valueNoise(p)*2-1)*.95)*.16;
+                p=mul(turn,p)*2.05+1.3; sum+=valueNoise(p)*.09;
+                p=mul(turn,p)*2.09;     return sum+valueNoise(p)*.04;
             }
 
             half4 Prototype(float3 d)
@@ -74,7 +81,8 @@ Shader "DebtHunt/Overcast"
                 float sun=saturate(dot(d,_DhSunDir.xyz));
 
                 // Clouds are lit from the side of the light: compare the thickness here with the thickness a step closer to it.
-                float2 uv=d.xz*float2(1.15,2.1)/(y+.16)+_DhShade.w*float2(1,.35);
+                // Clouds are as high as they are wide. A flat ceiling (a small number here) would draw them out into threads above the forest.
+                float2 uv=d.xz*float2(2.5,2.9)/(y+.46)+_DhShade.w*float2(1,.35);
                 float3 light=_DhMoonDir.w>0 ? _DhMoonDir.xyz : _DhSunDir.xyz;
                 float thick=Billow(uv),near=Billow(uv+light.xz*.17);
                 float edge=1-_DhCloud.w;

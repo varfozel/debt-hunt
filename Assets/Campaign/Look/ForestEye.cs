@@ -18,7 +18,7 @@ namespace DebtHunt.World
         Transform dressed;
         PlayerFlashlight hand;
         Light beam;
-        float close,full,given,nextMirror;
+        float close,full,given,nextMirror,room;
         int step=-1;
 
         internal ForestEye(Transform parent)
@@ -59,12 +59,15 @@ namespace DebtHunt.World
             mirror.size=Vector3.one*6000;
         }
 
-        // dark 0 by day and 1 at night, haste asks for a new mirror soon because the sky changes quickly.
-        internal void Look(CampaignLook look,in CampaignLook.Hour hour,Transform eye,float dark,bool haste,float dt)
+        // dark 0 by day and 1 at night, home is true inside the cabin, haste asks for a new mirror soon because the sky changes quickly.
+        internal void Look(CampaignLook look,in CampaignLook.Hour hour,Transform eye,float dark,bool home,bool haste,float dt)
         {
             Dress(eye);
             Glare(eye,dt);
-            Set(color.postExposure,hour.exposure+look.dazzle*close*dark);
+            Spare(eye);
+            // Who comes in from the daylight sees a dim room, and after a second he sees what is in it.
+            room=Mathf.MoveTowards(room,home ? 1-dark : 0,dt*1.1f);
+            Set(color.postExposure,hour.exposure+look.dazzle*close*dark+look.roomEye*room);
             Set(color.contrast,hour.contrast);
             Set(color.saturation,hour.saturation);
             Set(bloom.threshold,look.bloomFrom);
@@ -115,6 +118,41 @@ namespace DebtHunt.World
 
         const float Near=.6f;   // 60 percent at four metres, full power from seven metres on
 
+        // The lamp is held next to the eye. Arms and whatever they carry are a hand away from it, would burn white in its light and
+        // throw a shadow as big as a barn. They move to a layer of light of their own that every other lamp of the forest has, too.
+        const uint Own=1u<<7;
+        readonly System.Collections.Generic.List<Renderer> arms=new(),spared=new();
+        float nextArms,nextLamps;
+        void Spare(Transform eye)
+        {
+            if(!eye || Time.unscaledTime<nextArms) return;
+            nextArms=Time.unscaledTime+.3f;
+            // Thrown or laid down: it belongs to the forest again.
+            for(int i=spared.Count-1;i>=0;i--)
+            {
+                var r=spared[i];
+                if(r && r.transform.IsChildOf(eye)) continue;
+                if(r) r.renderingLayerMask=1;
+                spared.RemoveAt(i);
+            }
+            eye.GetComponentsInChildren(true,arms);
+            foreach(var r in arms)
+                if(r.renderingLayerMask!=Own)
+                {
+                    r.renderingLayerMask=Own;
+                    if(!spared.Contains(r)) spared.Add(r);
+                }
+            // A flare that somebody lights shows on the hands a moment later.
+            if(Time.unscaledTime<nextLamps) return;
+            nextLamps=Time.unscaledTime+1.5f;
+            foreach(var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if(l==beam) continue;
+                var data=l.GetUniversalAdditionalLightData();
+                if((data.renderingLayers&Own)==0) data.renderingLayers|=Own;
+            }
+        }
+
         static void Set(VolumeParameter<float> parameter,float value)
         {
             parameter.overrideState=true;
@@ -141,6 +179,7 @@ namespace DebtHunt.World
         internal void Forget()
         {
             if(beam && beam.intensity==given) beam.intensity=full;
+            foreach(var r in spared) if(r) r.renderingLayerMask=1;
             foreach(var part in profile.components) CoreUtils.Destroy(part);
             CoreUtils.Destroy(profile);
             CoreUtils.Destroy(body);

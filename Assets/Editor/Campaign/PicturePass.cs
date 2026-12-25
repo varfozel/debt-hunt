@@ -141,6 +141,7 @@ namespace DebtHunt.EditorTools
                 EditorUtility.SetDirty(t);
                 changed++;
             }
+            Pines();
             var sky=AssetDatabase.LoadAssetAtPath<Material>(Palette+"Haze.mat");
             if(sky && RenderSettings.skybox!=sky) { RenderSettings.skybox=sky; changed++; }
             if(!RenderSettings.sun) Bad("the scene has no sun");
@@ -149,6 +150,34 @@ namespace DebtHunt.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             if(!EditorSceneManager.SaveScene(scene)) Bad("the scene could not be saved");
             else Say($"{changed-before} settings of the scene changed");
+        }
+
+        // Firs and pines shared one drawn branch. The three tints stay paired: 0 to 2 are the firs, 3 to 5 the same ones for pines.
+        static void Pines()
+        {
+            var trees=UnityEngine.Object.FindFirstObjectByType<WorldStreamingController>(FindObjectsInactive.Include);
+            if(!trees || trees.models==null) { Bad("the scene has no trees"); return; }
+            int pines=0,dressed=0;
+            foreach(var m in trees.models)
+            {
+                if(m.tiers==null || m.tiers.Length==0 || m.materials==null ||
+                    !Path.GetFileName(AssetDatabase.GetAssetPath(m.tiers[0])).StartsWith("Pine")) continue;
+                pines++;
+                for(int i=0;i<m.materials.Length;i++)
+                    for(int k=0;k<3;k++)
+                    {
+                        if(!m.materials[i] || m.materials[i].name!="Needles"+k) continue;
+                        var own=AssetDatabase.LoadAssetAtPath<Material>(Palette+"Needles"+(k+3)+".mat");
+                        if(!own) { Bad("missing Needles"+(k+3)+".mat"); continue; }
+                        m.materials[i]=own;
+                        dressed++;
+                        break;
+                    }
+            }
+            if(dressed==0) return;
+            EditorUtility.SetDirty(trees);
+            changed+=dressed;
+            Say($"{dressed} of {pines} pines have needles of their own now");
         }
 
         // Everything the world is built of, from one shader to the other. All numbers, pictures and keywords stay.

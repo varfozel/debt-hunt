@@ -50,11 +50,11 @@ Material:
     - _Size: 14
     - _Spread: 1
     - _Start: 1.5
-    - _Steps: 4
+    - _Steps: 2
     - _Wide: 0.5
     m_Colors:
-    - _Cone: {r: 0.8, g: 8, b: 5, a: 38}
-    - _Glass: {r: 0.1, g: 0.6458, b: 0, a: 0}
+    - _Cone: {r: 0.888, g: 11.6, b: 5, a: 33.4}
+    - _Glass: {r: 0.12, g: 0.478, b: 0, a: 0}
     - _Lamp: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

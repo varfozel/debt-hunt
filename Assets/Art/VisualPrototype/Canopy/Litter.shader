@@ -16,6 +16,7 @@ Shader "DebtHunt/Forest litter"
         SAMPLER(sampler_LitterMap);
         TEXTURE2D(_Breakup);
         float _CoverDistance;
+        float _Meadow;      // 1 for the grass of the clearings, see ForestYard. It has the colour of the ground it stands on
         half _Through;
         struct Input
         {
@@ -49,6 +50,11 @@ Shader "DebtHunt/Forest litter"
             float wind=fade*(1-smoothstep(.28,.9,distance01))*v.color.a;
             float gust=.72+.28*sin(dot(p.xz,float2(.083,.056))+t*.62);
             p.xz+=float2(.029,.012)*wind*((1+_DhWind.x*2.3)*gust*sin(dot(p.xz,float2(.76,1.12))+t*1.8)+_DhWind.x*2.2*gust);
+            // Blades give way to the legs of the one who looks.
+            float2 away=p.xz-_WorldSpaceCameraPos.xz;
+            float press=saturate(1.2-length(away)*1.7)*height;
+            p.xz+=normalize(away+.001)*press*.2;
+            p.y-=press*.55*max(p.y-origin.y,0);
             o.world=float4(p,0);
             o.position=TransformWorldToHClip(p);
             o.world.w=ComputeFogFactor(o.position.z);
@@ -56,10 +62,13 @@ Shader "DebtHunt/Forest litter"
             half3 c=v.color.rgb;
             half green=saturate((c.g-c.r)*12);
             #define NOISE(uv) SAMPLE_TEXTURE2D_LOD(_Breakup,sampler_LinearRepeat,uv,0).rgb
-            half2 patch=DhPatches(NOISE(DH_BROAD(origin.xz)),NOISE(DH_WIDE(origin.xz)),NOISE(DH_FINE(origin.xz)),0);
+            half3 broad=NOISE(DH_BROAD(origin.xz)),wide=NOISE(DH_WIDE(origin.xz)),fine=NOISE(DH_FINE(origin.xz));
+            half2 patch=DhPatches(broad,wide,fine,0);
+            half3 meadow=c*DhStraw(patch*.55)*lerp(1,DhMood(broad,wide,fine.r),.55)*(.88+.24*frac(chance*7.3));
             c=lerp(c,Luminance(c).xxx,.22*green);
             c*=lerp(1,half3(1.62,1.18,.86),patch.x*green*.8)*lerp(1,half3(.86,.66,.68),patch.y*green);
             c*=.78+.44*frac(chance*7.3);
+            c=_Meadow>.5 ? meadow : c;
             o.color=half4(c*lerp(1,.66,saturate(_DhWet.x)),.62+.38*height);
             return o;
         }
@@ -100,6 +109,7 @@ Shader "DebtHunt/Forest litter"
                 s.albedo=i.color.rgb*(.75+.73*saturate(grain*3.5));
                 s.through=s.albedo*half3(1.35,1.45,.5)*_Through;
                 s.open=i.color.a;
+                s.crown=0;
                 return half4(MixFog(DhShade(s,p,i.position),i.world.w),1);
             }
             ENDHLSL

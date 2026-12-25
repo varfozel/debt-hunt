@@ -41,9 +41,9 @@ MonoBehaviour:
   day:
     light: {r: 1, g: 0.93, b: 0.81, a: 1}
     power: 2.1
-    sky: {r: 0.5, g: 0.55, b: 0.6, a: 1}
-    equator: {r: 0.4, g: 0.43, b: 0.44, a: 1}
-    ground: {r: 0.23, g: 0.215, b: 0.18, a: 1}
+    sky: {r: 0.52, g: 0.57, b: 0.625, a: 1}
+    equator: {r: 0.47, g: 0.505, b: 0.52, a: 1}
+    ground: {r: 0.29, g: 0.27, b: 0.23, a: 1}
     mirror: 0.75
     fog: {r: 0.6, g: 0.67, b: 0.7, a: 1}
     density: 0.005
@@ -67,9 +67,9 @@ MonoBehaviour:
   golden:
     light: {r: 1, g: 0.66, b: 0.37, a: 1}
     power: 2.3
-    sky: {r: 0.43, g: 0.46, b: 0.56, a: 1}
-    equator: {r: 0.43, g: 0.37, b: 0.33, a: 1}
-    ground: {r: 0.21, g: 0.165, b: 0.125, a: 1}
+    sky: {r: 0.44, g: 0.475, b: 0.58, a: 1}
+    equator: {r: 0.46, g: 0.405, b: 0.37, a: 1}
+    ground: {r: 0.25, g: 0.195, b: 0.145, a: 1}
     mirror: 0.65
     fog: {r: 0.7, g: 0.56, b: 0.44, a: 1}
     density: 0.0085
@@ -277,9 +277,11 @@ MonoBehaviour:
   lightning: 1.5
   rain: 1250
   splashes: 420
-  mistCards: 14
-  mistCard: 0.3
-  indoorSky: 0.4
+  mistCards: 18
+  mistCard: 0.55
+  meadow: 1
+  meadowHeight: 1
+  indoorSky: 0.3
   hearth: 0.02
   dazzle: -0.4
   vignette: 0.22
@@ -287,4 +289,12 @@ MonoBehaviour:
   bloomFrom: 0.95
   bloomSpread: 0.62
   grain: 0.16
+  roomEye: 0.6
+  through: 1
+  crownShade: 0.05
+  mossDark: 1
+  needles: {r: 1, g: 1, b: 1, a: 1}
+  grass: {r: 1, g: 1, b: 1, a: 1}
   splash: {fileID: 2100000, guid: 8b1f2b88604f4ef595633e9097794591, type: 2}
+  veil: {fileID: 2100000, guid: d4fea91188fe8630bea2460b46f06aec, type: 2}
+  flame: {fileID: 2100000, guid: fb8bd1ead5979da8d8cc65ed8012d13a, type: 2}
