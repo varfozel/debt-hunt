@@ -12,10 +12,18 @@ using UseType=DebtHunt.World.WorldDevice.Action;
 namespace DebtHunt.World
 {
     // Only this shared identity replicates interactive scenery. Never spawn the scenery itself.
-    public sealed class CampaignState : NetworkBehaviour
+    // The rules live in CampaignRules. The other parts of this class: Debt, Base, Places, Items, Night.
+    public sealed partial class CampaignState : NetworkBehaviour
     {
+        public static CampaignState Active { get; private set; }
         public WorldExplorer session;
         public readonly SyncDictionary<string,bool> changes=new();
+        // Fuel, repairs, burning fires, bites. Zero is never sent for something that was never touched.
+        public readonly SyncDictionary<string,float> shared=new();
+        readonly Dictionary<string,float> levels=new();
+        readonly Dictionary<string,float> timers=new();
+        readonly List<string> expired=new();
+        internal event Action<string,float> LevelChanged;
         public readonly Dictionary<string,WorldDevice> devices=new();
         readonly Dictionary<string,LootItem> spawned=new();
         readonly Dictionary<string,PlayerController> players=new();
@@ -23,19 +31,63 @@ namespace DebtHunt.World
         WorldCampaign data;
         GameManager game;
         DayNightCycle clock;
-        LootDropZone sale;
+        CampaignHunt hunt;
+        CampaignScenery scenery;
         bool ownsCampaign,dirty;
         float nextSave;
         internal int DoorChangedFrame { get; private set; } = -2;
-        WorldGrid Grid => session.Grid;
+        internal WorldGrid Grid => session.Grid;
+        internal GameManager Game => game;
+        internal DayNightCycle Clock => clock;
+        internal CampaignScenery Scenery => scenery;
+        internal bool Owner => ownsCampaign;
+        internal WorldCondition World { get; private set; }
+        internal WorldPoi Home => Grid.locations[(int)WorldGrid.Site.Base];
+        static bool Networked => NetworkServer.active || NetworkClient.active;
+        internal static double Now => Networked ? NetworkTime.time : Time.timeAsDouble;
+        internal bool Live => game && game.CurrentRunState is GameManager.RunState.Playing or GameManager.RunState.EndlessHunt;
+
+        void Awake() => Active=this;
+        void OnDestroy() { if(Active==this) Active=null; }
+
+        internal float Level(string id) => levels.TryGetValue(id,out float v) ? v : 0;
+        internal bool On(string id) => Level(id)>.5f;
+
+        void SetLevel(string id,float value)
+        {
+            if(Mathf.Approximately(Level(id),value)) return;
+            levels[id]=value;
+            if(isServer) shared[id]=value;
+            dirty=true;
+            LevelChanged?.Invoke(id,value);
+        }
+
+        // On for a while. The clock of it stays with the owner of the campaign.
+        void Run(string id,float seconds)
+        {
+            timers[id]=seconds;
+            SetLevel(id,1);
+        }
+
+        void Received(SyncIDictionary<string,float>.Operation op,string id,float value)
+        {
+            if(id==null) return;
+            levels[id]=value;
+            LevelChanged?.Invoke(id,value);
+        }
 
         public override void OnStartServer() => Initialize();
         public override void OnStartClient()
         {
             if(isServer) return;
+            foreach(var level in shared) levels[level.Key]=level.Value;
             Bind();
-            foreach(var change in changes) devices[change.Key].Apply(change.Value);
+            foreach(var change in changes)
+                if(devices.TryGetValue(change.Key,out var device)) device.Apply(change.Value);
             changes.Callback+=Changed;
+            shared.Callback+=Received;
+            scenery.CartAt(cartPose);
+            scenery.Refresh();
         }
 
         void Changed(SyncIDictionary<string,bool>.Operation op,string id,bool value)
@@ -46,16 +98,18 @@ namespace DebtHunt.World
         public void Initialize()
         {
             data=Grid.Campaign;
+            foreach(var mark in data.marks) levels[mark.id]=mark.value;
+            if(isServer) foreach(var level in levels) shared[level.Key]=level.Value;
             Bind();
             game.RestoreCampaign(data);
+            clock.lastMorning=true;
             clock.RestoreCampaign(data);
             foreach(var id in data.open)
                 if(devices.TryGetValue(id,out var device)) Set(device,true);
-            foreach(var entry in CoopCatalogue.Load().identities)
-                if(entry.prefab.TryGetComponent<LootItem>(out var loot)) prefabs.Add(entry.prefab.name,loot);
-            var hunt=gameObject.AddComponent<CampaignHunt>();
-            hunt.Setup(Grid);
+            hunt=gameObject.AddComponent<CampaignHunt>();
+            hunt.Setup(this);
             clock.OnDayStarted+=Dawn;
+            clock.OnNightStarted+=Dusk;
             foreach(var site in Grid.locations)
             {
                 // The base has one guaranteed starter pickup on the porch.
@@ -71,28 +125,115 @@ namespace DebtHunt.World
             game.OnEconomyChanged+=Economy;
             ownsCampaign=true;
             dirty=true;
+            RestoreDebt();
+            RestoreBase();
+            RestorePlaces();
+            RestoreNight();
+            scenery.Refresh();
         }
+
+        // Every machine has the same list of sockets, so a new thing needs only a name and a day.
+        static string Again(string socket,int day) => socket+"#"+day;
 
         void Dawn(int day)
         {
+            Raise();
+            FixDebt();
+            foreach(var pair in timers.Keys.ToArray()) Expire(pair);
+            BaseAtDawn();
+            PlacesAtDawn(day);
+            NightIsOver(day);
+            DebtAtDawn(day);
+            data.called=!CampaignRules.IsVisit(day);
+            dirty=true;
+        }
+
+        // Dawn brings everyone back. It costs money, never the evening of a friend who has to sit and watch.
+        void Raise()
+        {
+            int back=0;
             foreach(var profile in data.survivors)
-                if(profile.hearts==0 && !players.ContainsKey(profile.key)) profile.hearts=2;
+                if(profile.hearts==0 && !players.ContainsKey(profile.key)) { profile.hearts=2; back++; }
             foreach(var p in players.Values)
             {
                 if(!p) continue;
                 var health=p.GetComponent<PlayerHealth>();
-                if(!health.IsDead || game.IsDebtPaid) continue;
+                if(!health.IsDead) continue;
                 game.NotifyPlayerRevivedInField(health);
                 var pose=session.Spawn();
                 health.Respawn(pose.position,pose.rotation);
+                back++;
             }
+            if(back==0) return;
+            int cost=back*CampaignRules.ReviveCost,taken=Mathf.Min(cost,game.CurrentMoney);
+            if(taken>0) game.SpendMoney(taken);
+            data.extra+=cost-taken;
+            Say(taken==cost ? $"Лісники принесли загиблих до хатини. З каси пішло {cost} $." :
+                $"Лісники принесли загиблих до хатини. Каси не вистачило, {cost-taken} $ додано до боргу.");
         }
+
+        void Update()
+        {
+            if(ownsCampaign) Tick(Time.deltaTime);
+        }
+
+        void Tick(float dt)
+        {
+            if(timers.Count>0)
+            {
+                expired.Clear();
+                foreach(var id in timers.Keys.ToArray()) if((timers[id]-=dt)<=0) expired.Add(id);
+                foreach(var id in expired) Expire(id);
+            }
+            TickDebt();
+            Follow(dt);
+            if(!Live) return;
+            TickBase(dt);
+            TickPlaces(dt);
+            TickNight(dt);
+        }
+
+        void Expire(string id)
+        {
+            timers.Remove(id);
+            SetLevel(id,0);
+            Expired(id);
+        }
+
+        // Messages and sounds reach everyone, also a game without a network.
+        internal void Say(string text,float seconds=7)
+        {
+            if(isServer) RpcSay(text,seconds);
+            else CampaignHud.Say(text,seconds);
+        }
+        [ClientRpc] void RpcSay(string text,float seconds) => CampaignHud.Say(text,seconds);
+
+        void Tell(GameObject actor,string text,float seconds=4)
+        {
+            var to=actor ? actor.GetComponent<NetworkIdentity>().connectionToClient : null;
+            if(isServer && to!=null) TargetSay(to,text,seconds);
+            else if(!Networked) CampaignHud.Say(text,seconds);
+        }
+        [TargetRpc] void TargetSay(NetworkConnectionToClient client,string text,float seconds) => CampaignHud.Say(text,seconds);
+
+        internal void Sound(string clip,Vector3 position,float volume=1,float range=40)
+        {
+            if(isServer) RpcSound(clip,position,volume,range);
+            else CampaignSound.At(clip,position,volume,range);
+        }
+        [ClientRpc] void RpcSound(string clip,Vector3 position,float volume,float range) =>
+            CampaignSound.At(clip,position,volume,range);
 
         void Bind()
         {
             game=GetComponent<GameManager>();
+            game.fixedDebt=true;
             clock=GetComponent<DayNightCycle>();
-            sale=gameObject.AddComponent<LootDropZone>();
+            World=CampaignRules.Condition(Grid.recipe.Stream(WorldRecipe.Domain.Condition));
+            foreach(var entry in CoopCatalogue.Load().identities)
+                if(entry.prefab.TryGetComponent<LootItem>(out var loot)) prefabs[entry.prefab.name]=loot;
+            scenery=gameObject.AddComponent<CampaignScenery>();
+            scenery.Build(this);
             foreach(var site in Grid.locations)
             {
                 int chest=0,door=0;
@@ -116,7 +257,7 @@ namespace DebtHunt.World
                         d.Door(new Vector3(0,.11f,2.8f),Quaternion.identity);
                         d.Apply(false);
                     }
-                    if(site.kind!=Kind.Base && t.name=="WoodenCrate") Add(t,"crate/"+chest++,UseType.Chest);
+                    if(site.kind is not (Kind.Base or Kind.Shelter) && t.name=="WoodenCrate") Add(t,"crate/"+chest++,UseType.Chest);
                     if(t.name!="KitPortal") continue;
                     var leaves=t.parent.Cast<Transform>().Where(l=>l.name=="KitLeaf" &&
                         Vector3.Distance(l.position,t.position)<1.6f).OrderBy(l=>l.localPosition.x).ToArray();
@@ -129,10 +270,26 @@ namespace DebtHunt.World
                     left.Apply(false);
                 }
             }
+            BindPlaces();
+        }
+
+        // One more thing to use. Its id depends on the place alone, so every machine agrees on it.
+        internal WorldDevice Offer(GameObject target,WorldPoi site,string key,UseType action)
+        {
+            if(!target) return null;
+            if(!target.GetComponent<Collider>()) Cover(target);
+            var d=target.AddComponent<WorldDevice>();
+            d.id=site.Socket(key);
+            d.state=this;
+            d.action=action;
+            d.site=site;
+            devices.Add(d.id,d);
+            return d;
         }
 
         public void Use(string id,GameObject actor)
         {
+            if(id!=null && devices.TryGetValue(id,out var device) && UseLocally(device,actor)) return;
             if(NetworkClient.active) CmdUse(id);
             else Execute(id,actor);
         }
@@ -143,27 +300,34 @@ namespace DebtHunt.World
             if(sender?.identity) Execute(id,sender.identity.gameObject);
         }
 
+        // Large things are used from their edge, not from the middle.
+        static bool Near(GameObject actor,WorldDevice device,float reach=3.4f)
+        {
+            var from=actor.transform.position+Vector3.up;
+            if(Vector3.Distance(from,device.transform.position)<reach) return true;
+            return device.TryGetComponent<Collider>(out var c) && c.enabled && c.bounds.SqrDistance(from)<reach*reach;
+        }
+
         void Execute(string id,GameObject actor)
         {
-            if(!ownsCampaign || id==null || !devices.TryGetValue(id,out var device) || !actor ||
-                actor.GetComponent<PlayerHealth>().IsDead || game.CurrentRunState!=GameManager.RunState.Playing ||
-                !(Vector3.Distance(actor.transform.position,device.transform.position)<4f)) return;
+            if(!ownsCampaign || id==null || !devices.TryGetValue(id,out var device) || !device || !actor || !Live ||
+                actor.GetComponent<PlayerHealth>().IsDead || !Near(actor,device)) return;
             switch(device.action)
             {
-                case UseType.Payment: game.TryPayFullDebt(); break;
-                case UseType.Sale: sale.Interact(actor); break;
-                case UseType.Door:
-                    Set(device,device.opened);
-                    break;
+                case UseType.Payment: PayIn(actor); break;
+                case UseType.Sale: Sell(actor); break;
+                case UseType.Door: UseDoor(device,actor); break;
                 case UseType.Chest:
                     if(device.opened) return;
-                    var site=device.site;
                     var point=device.GetComponent<Collider>().bounds;
-                    string reward=id+"/contents";
-                    Place(reward,Roll(site,100+int.Parse(id.Substring(id.LastIndexOf('/')+1))),
+                    int since=(int)Level(id+"/refill");
+                    string reward=since>0 ? Again(id+"/contents",since) : id+"/contents";
+                    Place(reward,Roll(device.site,100+int.Parse(id.Substring(id.LastIndexOf('/')+1))+since*31),
                         point.center+Vector3.up*(point.extents.y+.08f)+device.transform.right*.25f);
                     Set(device,true);
+                    Sound("crate",point.center,.8f,18);
                     break;
+                default: UsePlace(device,actor); break;
             }
             dirty=true;
         }
@@ -180,30 +344,40 @@ namespace DebtHunt.World
         string Roll(WorldPoi site,int index)
         {
             var rng=new System.Random(data.recipe.Stream(WorldRecipe.Domain.Loot,(int)site.kind,index));
-            // Common and rare pools use the existing values and rarity on the prefabs.
-            var (common,rare,weight)=site.kind switch
-            {
-                Kind.Sawmill => ("OldTools","MilitaryCase",24),
-                Kind.Radio => ("CopperCoil","GoldBar",38),
-                Kind.Settlement => ("ScrapMetal","MilitaryCase",14),
-                Kind.Storage => ("CopperCoil","MilitaryCase",65),
-                Kind.Danger => ("SwampArtifact","GoldBar",88),
-                _ => ("OldTools","MilitaryCase",10)
-            };
-            return "Loot_"+(rng.Next(100)<weight ? rare : common);
+            return CampaignRules.Loot((WorldPoiKind)(int)site.kind,rng.Next(100),rng.Next(6));
         }
 
-        void Place(string id,string prefab,Vector3 floor)
+        LootItem Place(string id,string prefab,Vector3 floor,int count=1)
         {
-            if(data.collected.Contains(id)) return;
+            if(data.collected.Contains(id) || spawned.ContainsKey(id)) return null;
+            if(!prefabs.TryGetValue(prefab,out var model))
+            {
+                Debug.LogError("No network item "+prefab);
+                return null;
+            }
+            var box=model.GetComponent<BoxCollider>();
+            float bottom=box ? (box.size.y*.5f-box.center.y)*box.transform.localScale.y : .18f;
+            return Spawn(new Item {id=id,prefab=prefab,count=count,position=floor+Vector3.up*(bottom+.015f)});
+        }
+
+        // Things that appear during play carry a running number instead of a socket.
+        LootItem Give(string prefab,Vector3 floor,int count=1)
+        {
+            string id="made/"+(++data.made);
+            data.Take(id);
             var box=prefabs[prefab].GetComponent<BoxCollider>();
             float bottom=box ? (box.size.y*.5f-box.center.y)*box.transform.localScale.y : .18f;
-            Spawn(new Item {id=id,prefab=prefab,count=1,position=floor+Vector3.up*(bottom+.015f)});
+            return Spawn(new Item {id=id,prefab=prefab,count=count,position=floor+Vector3.up*(bottom+.015f)});
         }
 
         LootItem Spawn(Item item)
         {
-            var loot=Instantiate(prefabs[item.prefab],item.position,Quaternion.identity);
+            if(!prefabs.TryGetValue(item.prefab,out var model))
+            {
+                Debug.LogError("No network item "+item.prefab);
+                return null;
+            }
+            var loot=Instantiate(model,item.position,Quaternion.identity);
             loot.name=item.prefab;
             loot.Sold+=()=>spawned.Remove(item.id);
             loot.stackCount=item.count;
@@ -212,20 +386,34 @@ namespace DebtHunt.World
             return loot;
         }
 
-        public void Enter(string key,PlayerController player)
+        public void Enter(string key,PlayerController player,Perk perk=Perk.None,string name="")
         {
             var inv=player.GetComponent<PlayerInventory>();
             players.Add(key,player);
+            perks[player]=perk;
+            Introduce(player,name);
+            // A host hears of a death twice, once as the owner and once as a client.
+            var health=player.GetComponent<PlayerHealth>();
+            health.OnPlayerDied+=()=> { if(fallen.Add(health)) Fell(health); };
+            health.OnPlayerRespawned+=()=>fallen.Remove(health);
             var saved=data.survivors.Find(p=>p.key==key);
-            if(saved==null) data.survivors.Add(new Survivor { key=key });
+            if(saved==null)
+            {
+                data.survivors.Add(new Survivor { key=key });
+                string gift=perk==Perk.SpareCanister ? "Canister" : perk==Perk.FirstAid ? "Medkit" : null;
+                if(gift!=null) inv.ServerTryAddItem(Give(gift,player.transform.position),0,out _);
+            }
             else
             {
-                player.GetComponent<PlayerHealth>().RestoreHearts(saved.hearts);
+                SetLevel(BiteId(player),saved.bite);
+                if(saved.hearts==0) fallen.Add(health);
+                health.RestoreHearts(saved.hearts);
                 player.GetComponent<PlayerFlashlight>().SetOn(saved.light,false);
                 foreach(var item in saved.items)
                 {
                     item.position=player.transform.position;
-                    inv.ServerTryAddItem(Spawn(item),item.slot,out _);
+                    var held=Spawn(item);
+                    if(held) inv.ServerTryAddItem(held,item.slot,out _);
                 }
                 inv.SelectSlot(saved.selected);
                 if(isServer) TargetSlot(player.connectionToClient,saved.selected);
@@ -233,6 +421,8 @@ namespace DebtHunt.World
             inv.OnInventoryChanged+=InventoryChanged;
             dirty=true;
         }
+
+        readonly HashSet<PlayerHealth> fallen=new();
 
         [TargetRpc]
         void TargetSlot(NetworkConnectionToClient client,int slot)
@@ -254,6 +444,11 @@ namespace DebtHunt.World
             if(!players.TryGetValue(key,out var actor) || !actor) return;
             SaveNow();
             players.Remove(key);
+            perks.Remove(actor);
+            LetGo(actor);
+            SetLevel(BiteId(actor),0);
+            Say(NameOf(actor.gameObject)+" пішов. Його речі повернуться разом із ним.",5);
+            hunt.Players(Mathf.Max(1,players.Count));
             var inv=actor.GetComponent<PlayerInventory>();
             inv.OnInventoryChanged-=InventoryChanged;
             foreach(var item in data.survivors.Find(s=>s.key==key).items)
@@ -274,6 +469,16 @@ namespace DebtHunt.World
             data.night=clock.IsNight;
             data.permanent=clock.IsPermanentNight;
             data.progress=clock.PhaseProgress;
+            data.paidIn=paidIn;
+            data.strikes=strikes;
+            data.fuel=fuel;
+            data.cart=cartPose;
+            data.news=Word("radio");
+            SaveCargo();
+            data.marks.Clear();
+            foreach(var level in levels)
+                if(level.Value!=0 && !timers.ContainsKey(level.Key) && !level.Key.StartsWith("bite/"))
+                    data.marks.Add(new Mark {id=level.Key,value=level.Value});
             var carried=new HashSet<string>();
             foreach(var pair in players)
             {
@@ -282,6 +487,7 @@ namespace DebtHunt.World
                 var profile=data.survivors.Find(s=>s.key==pair.Key);
                 profile.hearts=actor.GetComponent<PlayerHealth>().CurrentHearts;
                 profile.light=actor.GetComponent<PlayerFlashlight>().IsOn;
+                profile.bite=(int)Level(BiteId(actor));
                 var inv=actor.GetComponent<PlayerInventory>();
                 profile.selected=inv.SelectedSlotIndex;
                 profile.items.Clear();
@@ -298,20 +504,24 @@ namespace DebtHunt.World
             data.dropped.Clear();
             foreach(var pair in spawned)
             {
-                if(!pair.Value || carried.Contains(pair.Key)) continue;
-                if(data.collected.Contains(pair.Key) || pair.Key.EndsWith("/contents"))
+                if(!pair.Value || carried.Contains(pair.Key) || pair.Value is FlareItem {Burning:true}) continue;
+                if(data.collected.Contains(pair.Key) || pair.Key.Contains("/contents") || pair.Key.Contains('#'))
                     data.dropped.Add(Record(pair.Key,pair.Value));
             }
-            string path=session.SavePath;
             try
             {
-                File.WriteAllText(path+".tmp",data.Save());
-                if(File.Exists(path)) File.Replace(path+".tmp",path,null);
-                else File.Move(path+".tmp",path);
+                Write(session.SavePath,data.Save());
                 dirty=false;
+                troubled=false;
             }
-            catch(IOException e) { Debug.LogError("Campaign save failed: "+e.Message); }
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException)
+            {
+                Debug.LogError("Campaign save failed: "+e.Message);
+                if(!troubled) Say("Не вдалося зберегти гру: "+e.Message,12);
+                troubled=true;
+            }
         }
+        bool troubled;
 
         void LateUpdate()
         {

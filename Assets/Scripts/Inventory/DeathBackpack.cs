@@ -17,7 +17,8 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
     private PlayerHealth ownerHealth;
 
     public bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
-    public string OwnerName => ownerName;
+    public string OwnerName => DebtHunt.World.CampaignState.Active != null && OwnerHealth != null
+        ? DebtHunt.World.CampaignState.Active.NameOf(OwnerHealth.gameObject) : ownerName;
     public PlayerHealth OwnerHealth => ResolveOwnerHealth();
     public bool CanFieldRevive => OwnerHealth != null && OwnerHealth.IsDead;
     public int StoredItemCount => IsNetworkActive ? syncedStoredUnitCount : CalculateLocalUnitCount();
@@ -62,13 +63,13 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
 
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && localInv.SelectedItem is DefibrillatorItem && CanFieldRevive)
-            return $"[E / ЛКМ] Воскресити {ownerName} дефібрилятором (1 серце, гучний розряд!)";
+            return $"[E / ЛКМ] Воскресити: {OwnerName}. Дефібрилятор, 1 серце, гучний розряд!";
 
         int count = StoredItemCount;
         if (count == 0)
-            return $"Рюкзак {ownerName} порожній";
+            return $"Рюкзак порожній: {OwnerName}";
 
-        return $"[E] Забрати речі з рюкзака {ownerName} ({count} шт.)";
+        return $"[E] Забрати речі з рюкзака: {OwnerName} ({count} шт.)";
     }
 
     public void Interact(GameObject interactor)
@@ -85,6 +86,12 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
         if (inventory == null)
         {
             Debug.LogWarning("[DeathBackpack] На гравці відсутній компонент PlayerInventory!", interactor);
+            return;
+        }
+
+        if (inventory.SelectedItem is DefibrillatorItem && CanFieldRevive && DebtHunt.World.CampaignState.Active != null)
+        {
+            DebtHunt.World.CampaignState.Active.UseHeld(inventory);
             return;
         }
 

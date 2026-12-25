@@ -756,6 +756,9 @@ public class PlayerInventory : NetworkBehaviour
 
     private LootItem SpawnSingleUnitForDrop(LootItem sourceItem, Vector3 dropPos, Quaternion dropRot)
     {
+        if (DebtHunt.World.CampaignState.Active != null)
+            return DebtHunt.World.CampaignState.Active.Split(sourceItem, dropPos);
+
         LootItem prefab = FindMatchingSpawnPrefab(sourceItem.ItemTypeId);
         LootItem spawned;
 
@@ -845,8 +848,52 @@ public class PlayerInventory : NetworkBehaviour
             else CmdUseEquipment(selectedSlotIndex,activeItem.netId,aim);
             return;
         }
+        if (DebtHunt.World.CampaignState.Active != null && DebtHunt.World.CampaignState.Active.UseHeld(this))
+            return;
         if (activeItem.TryUse(gameObject))
             ClearSelectedSlot();
+    }
+
+    // --- campaign authority: take, spend, count ---
+
+    internal LootItem ServerTake(int slot)
+    {
+        LootItem item = GetSlot(slot);
+        if (item == null || (IsNetworkActive && !isServer)) return null;
+        item.DetachFromLocalHolder();
+        ServerClearSlot(slot);
+        return item;
+    }
+
+    internal void ServerConsume(int slot)
+    {
+        LootItem item = GetSlot(slot);
+        if (item == null || (IsNetworkActive && !isServer)) return;
+        ServerClearSlot(slot);
+        item.OnSold();
+    }
+
+    internal int CountUnits(string typeId)
+    {
+        int count = 0;
+        for (int i = 0; i < SlotCount; i++)
+            if (slots[i] != null && slots[i].ItemTypeId == typeId) count += slots[i].StackCount;
+        return count;
+    }
+
+    internal bool ServerConsumeUnits(string typeId, int units)
+    {
+        if (CountUnits(typeId) < units) return false;
+        for (int i = 0; i < SlotCount && units > 0; i++)
+        {
+            LootItem item = slots[i];
+            if (item == null || item.ItemTypeId != typeId) continue;
+            int take = Mathf.Min(units, item.StackCount);
+            units -= take;
+            if (take == item.StackCount) ServerConsume(i);
+            else item.SetStackCountAuthoritative(item.StackCount - take);
+        }
+        return true;
     }
 
     [Command]

@@ -84,8 +84,9 @@ public class AmbientAudioManager : MonoBehaviour
         float rate = crossfadeDuration > 0.05f ? (Time.deltaTime / crossfadeDuration) : 1f;
         nightBlend = Mathf.MoveTowards(nightBlend, targetBlend, rate);
 
-        WerewolfAI wolf = WerewolfAI.ActiveInstance;
-        bool isChased = wolf != null && wolf.IsChasingPlayer;
+        bool isChased = false;
+        for (int i = 0; i < WerewolfAI.All.Count; i++)
+            isChased |= WerewolfAI.All[i] != null && WerewolfAI.All[i].IsChasingPlayer;
         float chaseTarget = isChased ? 1f : 0f;
         float chaseRate = isChased
             ? (chaseFadeInDuration > 0.05f ? Time.deltaTime / chaseFadeInDuration : 1f)

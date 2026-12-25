@@ -256,7 +256,12 @@ public class DayNightCycle : NetworkBehaviour
         }
 
         if (isPaused || isCycleFinished || isPermanentNight)
+        {
+            // Weather is laid over these values every frame.
+            if (DebtHunt.World.CampaignState.Active != null)
+                UpdateLighting(isPermanentNight ? 0.5f : PhaseProgress);
             return;
+        }
 
         phaseElapsed += Time.deltaTime * timeScaleMultiplier;
         float progress = currentPhaseDuration > 0.001f ? Mathf.Clamp01(phaseElapsed / currentPhaseDuration) : 1f;
@@ -279,7 +284,7 @@ public class DayNightCycle : NetworkBehaviour
 
     private void HandleDebugHotkeys()
     {
-        if (!enableDebugHotkeys || !IsAuthoritative)
+        if (!Application.isEditor || !enableDebugHotkeys || !IsAuthoritative || DebtHunt.World.CampaignState.Active != null)
             return;
 
         if (forceNightKey != KeyCode.None && Input.GetKeyDown(forceNightKey))
@@ -388,11 +393,22 @@ public class DayNightCycle : NetworkBehaviour
     }
 
     bool restored;
+    // The campaign has one more morning after the last night: the collector's.
+    internal bool lastMorning;
+    private int LastDay => TotalDays + (lastMorning ? 1 : 0);
+
+    // Everyone is dead. Nobody has to watch the rest of the night.
+    internal void SkipToDawn()
+    {
+        if ((IsNetworkActive && !isServer) || isPermanentNight || isCycleFinished || currentDay >= LastDay) return;
+        BeginDay(currentDay + 1);
+    }
+
     internal void RestoreCampaign(DebtHunt.World.WorldCampaign save)
     {
         if (IsNetworkActive && !isServer) return;
         restored=true;
-        BeginDay(Mathf.Clamp(save.day,1,TotalDays));
+        BeginDay(Mathf.Clamp(save.day,1,LastDay));
         if (save.permanent) { EnterPermanentNight(); return; }
         if (save.night) BeginNight();
         phaseElapsed=Mathf.Clamp01(save.progress)*currentPhaseDuration;
@@ -454,7 +470,7 @@ public class DayNightCycle : NetworkBehaviour
             return;
         }
 
-        if (currentDay >= TotalDays && !isEndlessMode)
+        if (currentDay >= LastDay && !isEndlessMode)
         {
             isCycleFinished = true;
             Debug.Log($"[DayNightCycle] Фінальна {currentDay}-та ніч завершилася!", this);

@@ -1,0 +1,224 @@
+using System;
+using System.Linq;
+using DebtHunt.Art;
+using Mirror;
+using UnityEngine;
+using Kind=DebtHunt.World.WorldPoi.Kind;
+
+namespace DebtHunt.World
+{
+    // The cabin: generator, fence, shop, stove, propped doors.
+    public sealed partial class CampaignState
+    {
+        internal const string Fuel="base/fuel",Power="base/on",Hostage="base/hostage",Coil="base/coil";
+        float fuel;
+        int parcels;
+
+        void RestoreBase()
+        {
+            fuel=data.fuel>=0 ? data.fuel : World==WorldCondition.ShortFuel ? 0 : CampaignRules.StartFuel;
+            SetLevel(Fuel,Mathf.Ceil(fuel));
+            hunt.Fence(On(Power));
+        }
+
+        void BaseAtDawn()
+        {
+            if(On(Hostage) && !CampaignRules.IsVisit(clock.CurrentDay))
+            {
+                SetLevel(Hostage,0);
+                Say("Генератор повернули. Він стоїть на місці.");
+            }
+            // Doors are mended and the props taken away.
+            foreach(var id in levels.Keys.Where(k=>k.EndsWith("/prop") || k.EndsWith("/broken")).ToArray()) SetLevel(id,0);
+        }
+
+        void TakeGenerator()
+        {
+            Switch(false);
+            SetLevel(Hostage,1);
+        }
+
+        void Switch(bool on)
+        {
+            if(on==On(Power)) return;
+            SetLevel(Power,on ? 1 : 0);
+            hunt.Fence(on);
+            Sound(on ? "generator_start" : "generator_stop",scenery.GeneratorPosition,.9f,45);
+        }
+
+        void TickBase(float dt)
+        {
+            if(!On(Power)) return;
+            float use=CampaignRules.FuelPerSecond;
+            if(On(Coil)) use*=.5f;
+            // Every wolf that leans on the wire costs fuel.
+            use*=1+.9f*hunt.AtFence;
+            fuel=Mathf.Max(0,fuel-use*dt);
+            SetLevel(Fuel,Mathf.Ceil(fuel));
+            if(fuel>0) return;
+            Switch(false);
+            Say("Генератор заглух. Паркан більше не тримає.",9);
+        }
+
+        void UseGenerator(GameObject actor)
+        {
+            if(On(Hostage)) { Tell(actor,"Генератор у колектора. Поверне завтра."); return; }
+            var inv=actor.GetComponent<PlayerInventory>();
+            if(inv.SelectedItem is CanisterItem)
+            {
+                if(fuel>CampaignRules.TankSize-10) { Tell(actor,"Бак уже повний."); return; }
+                inv.ServerConsume(inv.SelectedSlotIndex);
+                fuel=Mathf.Min(CampaignRules.TankSize,fuel+CampaignRules.CanisterFuel);
+                SetLevel(Fuel,Mathf.Ceil(fuel));
+                Sound("pour",scenery.GeneratorPosition,.8f,16);
+                return;
+            }
+            if(Is(inv.SelectedItem,"Loot_CopperCoil") && !On(Coil))
+            {
+                inv.ServerConsume(inv.SelectedSlotIndex);
+                SetLevel(Coil,1);
+                Say("Котушку вставлено. Генератор їсть удвічі менше пального.");
+                Sound("repair",scenery.GeneratorPosition,.8f,16);
+                return;
+            }
+            if(!On(Power) && fuel<=0) { Tell(actor,"Бак порожній. Потрібна каністра."); return; }
+            Switch(!On(Power));
+        }
+
+        // --- shop -----------------------------------------------------------------
+
+        internal int Price(int ware)
+        {
+            int price=CampaignRules.Shop[ware].price;
+            return World==WorldCondition.ShortFuel && CampaignRules.Shop[ware].prefab=="Canister" ? price*2 : price;
+        }
+
+        internal bool Sold(int ware) => !CampaignRules.Shop[ware].team || crew>1;
+
+        internal void Buy(int ware,GameObject actor)
+        {
+            if(NetworkClient.active) CmdBuy(ware);
+            else ExecuteBuy(ware,actor);
+        }
+
+        [Command(requiresAuthority=false)]
+        void CmdBuy(int ware,NetworkConnectionToClient sender=null)
+        {
+            if(sender?.identity) ExecuteBuy(ware,sender.identity.gameObject);
+        }
+
+        void ExecuteBuy(int ware,GameObject actor)
+        {
+            if(!ownsCampaign || !Live || ware<0 || ware>=CampaignRules.Shop.Length || !Sold(ware) || !actor ||
+                actor.GetComponent<PlayerHealth>().IsDead ||
+                !devices.TryGetValue(Home.Socket("radio"),out var radio) || !Near(actor,radio,4.5f)) return;
+            int price=Price(ware);
+            if(game.CurrentMoney<price) { Tell(actor,$"Бракує {price-game.CurrentMoney} $."); return; }
+            game.SpendMoney(price);
+            Deliver(CampaignRules.Shop[ware].prefab);
+            Say($"{CampaignRules.Shop[ware].name}: лежить біля ящика надворі.");
+            Sound("coins",radio.transform.position,.8f,16);
+            dirty=true;
+        }
+
+        // Parcels go around the crate beside the fire, never on top of one another.
+        void Deliver(string prefab)
+        {
+            for(int i=0;i<12;i++)
+            {
+                int n=parcels++;
+                float angle=(n%8)*45*Mathf.Deg2Rad,r=1.05f+(n/8%2)*.55f;
+                var at=scenery.CratePosition+new Vector3(Mathf.Cos(angle)*r,0,Mathf.Sin(angle)*r);
+                if(!Ground(at,out var floor)) continue;
+                if(spawned.Values.Any(x=>x && !x.IsInInventory && (x.transform.position-floor).sqrMagnitude<.3f)) continue;
+                Give(prefab,floor);
+                return;
+            }
+            Give(prefab,scenery.CratePosition+Vector3.up);
+        }
+
+        internal bool Ground(Vector3 at,out Vector3 floor)
+        {
+            floor=at;
+            var tile=Grid.At(at);
+            if(!tile) return false;
+            var ground=tile.GetComponent<TerrainCollider>();
+            if(!ground.Raycast(new Ray(new Vector3(at.x,at.y+60,at.z),Vector3.down),out var hit,200)) return false;
+            floor=hit.point;
+            return true;
+        }
+
+        // --- stove ----------------------------------------------------------------
+
+        internal static string BiteId(Component player) => "bite/"+player.GetComponent<NetworkIdentity>().netId;
+        internal int Bite(Component player) => (int)Level(BiteId(player));
+
+        internal int BrewNeeds(PlayerController player) =>
+            CampaignRules.MushroomsPerBrew-(perks.TryGetValue(player,out var p) && p==Perk.Herbalist ? 1 : 0);
+
+        void UseStove(GameObject actor)
+        {
+            var inv=actor.GetComponent<PlayerInventory>();
+            var player=actor.GetComponent<PlayerController>();
+            int need=BrewNeeds(player);
+            if(!inv.ServerConsumeUnits("forest_mushroom",need))
+            {
+                Tell(actor,$"Для відвару треба грибів: {need}. Вони ростуть у лісі біля доріг.");
+                return;
+            }
+            Sound("brew",actor.transform.position,.8f,14);
+            int bite=Bite(player);
+            actor.GetComponent<PlayerHealth>().Heal(1);
+            if(bite>0)
+            {
+                SetLevel(BiteId(player),0);
+                data.cured++;
+                TellAchievement(actor,Perk.Herbalist);
+                Tell(actor,"Відвар гіркий, але рана більше не пече. Укус загоївся.",7);
+            }
+            else Tell(actor,"Гарячий відвар. Стало легше.");
+        }
+
+        // --- doors ----------------------------------------------------------------
+
+        void UseDoor(WorldDevice device,GameObject actor)
+        {
+            string prop=device.id+"/prop";
+            var inv=actor.GetComponent<PlayerInventory>();
+            if(On(device.id+"/broken")) { Tell(actor,"Двері вибиті. Полагодять на світанку."); return; }
+            if(!device.opened && !On(prop) && Is(inv.SelectedItem,"Loot_ScrapMetal"))
+            {
+                inv.ServerConsume(inv.SelectedSlotIndex);
+                SetLevel(prop,1);
+                Sound("prop",device.transform.position,.9f,20);
+                return;
+            }
+            if(On(prop)) SetLevel(prop,0);
+            Set(device,device.opened);
+            Sound("door",device.transform.position,.7f,18);
+            NoiseSystem.EmitNoise(device.transform.position,7,"Door");
+        }
+
+        internal WorldDevice ShutDoorNear(Vector3 point,float within)
+        {
+            WorldDevice best=null;
+            float limit=within*within;
+            foreach(var d in devices.Values)
+            {
+                if(!d || d.action!=WorldDevice.Action.Door || d.opened) continue;
+                float distance=(d.transform.position-point).sqrMagnitude;
+                if(distance<limit) { limit=distance; best=d; }
+            }
+            return best;
+        }
+
+        internal bool Propped(WorldDevice door) => On(door.id+"/prop");
+
+        internal void BreakDoor(WorldDevice door)
+        {
+            Set(door,false);
+            SetLevel(door.id+"/broken",1);
+            Sound("door_break",door.transform.position,1,60);
+        }
+    }
+}

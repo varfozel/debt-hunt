@@ -47,7 +47,7 @@ namespace DebtHunt.World
         public static int RandomSeed() => BitConverter.ToInt32(Guid.NewGuid().ToByteArray(),0);
 
         // Domain values are part of the versioned world format.
-        public enum Domain { Terrain=1, Water=2, Biomes=3, Sites=4, Roads=5, Forest=6, Grass=7, Props=8, Loot=9, SoloSpawn=10 }
+        public enum Domain { Terrain=1, Water=2, Biomes=3, Sites=4, Roads=5, Forest=6, Grass=7, Props=8, Loot=9, SoloSpawn=10, Condition=11, Forage=12, Notes=13, Prices=14, Hunt=15, Wisp=16 }
         public int Stream(Domain domain,int x=0,int z=0,int cell=0)
         {
             unchecked
@@ -86,11 +86,25 @@ namespace DebtHunt.World
         [Serializable] public class Survivor
         {
             public string key;
-            public int hearts, selected;
+            public int hearts, selected, bite;
             public bool light;
             public List<Item> items=new();
         }
+        [Serializable] public class Mark
+        {
+            public string id;
+            public float value;
+        }
         public int format=1, balance, debt, day=1;
+        // Everything below may be missing in older saves. Field defaults then stand for a fresh campaign.
+        public int paidIn, strikes, crew=1, extra, made, earned, deaths, hits, cured, kills;
+        public bool called;
+        public string news="";
+        public List<CampaignState.Deeds> deeds=new();
+        public float fuel=-1;
+        public Vector4 cart;
+        public List<Mark> marks=new();
+        public List<Item> load=new();
         public bool paid, night, permanent;
         public float progress;
         public GameManager.RunState state;
@@ -115,12 +129,31 @@ namespace DebtHunt.World
         }
 
         public string Save() => JsonUtility.ToJson(this);
+        public WorldCondition Condition => CampaignRules.Condition(recipe.Stream(WorldRecipe.Domain.Condition));
+        public bool Finished => state is not (GameManager.RunState.Playing or GameManager.RunState.DebtPaidDecision
+            or GameManager.RunState.EndlessHunt);
         public static string PathFor(int seed) => System.IO.Path.Combine(Application.persistentDataPath,
             $"world-v{WorldRecipe.Version}-{seed}.json");
 
+        // The previous file stays beside the new one. A crash or a full disk never leaves an empty campaign.
+        public static void Write(string path,string json)
+        {
+            string fresh=path+".tmp";
+            System.IO.File.WriteAllText(fresh,json);
+            if(System.IO.File.Exists(path)) System.IO.File.Replace(fresh,path,path+".bak");
+            else System.IO.File.Move(fresh,path);
+        }
+
         public static WorldCampaign ReadSlot(int seed,WorldGrid grid)
         {
-            var data=Load(System.IO.File.ReadAllText(PathFor(seed)));
+            WorldCampaign data;
+            string path=PathFor(seed);
+            try { data=Load(System.IO.File.ReadAllText(path)); }
+            catch(Exception e) when(System.IO.File.Exists(path+".bak"))
+            {
+                Debug.LogWarning($"Campaign {seed} is damaged ({e.Message}), reading the previous copy.");
+                data=Load(System.IO.File.ReadAllText(path+".bak"));
+            }
             if(data.recipe.seed!=seed) throw new InvalidOperationException("Код світу не збігається з назвою збереження.");
             if(data.recipe.Problem(grid) is string error) throw new InvalidOperationException(error);
             return data;
@@ -135,6 +168,10 @@ namespace DebtHunt.World
             state.open??=new();
             state.dropped??=new();
             state.survivors??=new();
+            state.marks??=new();
+            state.load??=new();
+            state.deeds??=new();
+            state.news??="";
             // Legacy snapshots can contain a carried/drop record without its consumed socket.
             // Reserve the ID before the POI tables run. Ambiguous ownership cannot be restored safely.
             var owned=new HashSet<string>(StringComparer.Ordinal);
@@ -146,6 +183,7 @@ namespace DebtHunt.World
                 state.Take(item.id);
             }
             foreach(var item in state.dropped) Reserve(item);
+            foreach(var item in state.load) Reserve(item);
             foreach(var profile in state.survivors)
             {
                 if(profile==null || string.IsNullOrEmpty(profile.key) || !profiles.Add(profile.key))

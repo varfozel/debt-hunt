@@ -12,7 +12,7 @@ namespace DebtHunt.World
     public sealed class WorldNetworkManager : PrototypeNetworkManager
     {
         // Independent of the terrain and save versions. Advance for incompatible session rules.
-        public const int Protocol=1;
+        public const int Protocol=2;
         [Serializable]
         sealed class Offer
         {
@@ -23,9 +23,10 @@ namespace DebtHunt.World
         }
         string offer,content;
         public struct Layout : NetworkMessage { public string recipe; }
-        public struct Proof : NetworkMessage { public string digest, token; }
+        public struct Proof : NetworkMessage { public string digest, token, name; public byte perk; }
         public struct Admission : NetworkMessage { public bool accepted; }
         readonly Dictionary<int,string> admitted=new();
+        readonly Dictionary<int,(string name,Perk perk)> guests=new();
         WorldExplorer session;
         GameObject wolf;
         protected override GameObject Predator => wolf;
@@ -199,7 +200,7 @@ namespace DebtHunt.World
                     PlayerPrefs.SetString(key,token);
                     PlayerPrefs.Save();
                 }
-                NetworkClient.Send(new Proof {digest=SessionProof,token=token});
+                NetworkClient.Send(new Proof {digest=SessionProof,token=token,name=CampaignProfile.Name,perk=(byte)CampaignProfile.Chosen});
             }
             catch(Exception e) { session.Fail(e.Message); Debug.LogException(e); StopClient(); }
         }
@@ -212,7 +213,11 @@ namespace DebtHunt.World
             string key=conn==NetworkServer.localConnection ? "owner" : proof.token;
             bool ok=proof.digest==SessionProof && (conn==NetworkServer.localConnection ||
                 Guid.TryParseExact(key,"N",out _)) && !admitted.ContainsValue(key);
-            if(ok) admitted.Add(conn.connectionId,key);
+            if(ok)
+            {
+                admitted.Add(conn.connectionId,key);
+                guests[conn.connectionId]=(proof.name,Enum.IsDefined(typeof(Perk),(int)proof.perk) ? (Perk)proof.perk : Perk.None);
+            }
             conn.Send(new Admission {accepted=ok});
         }
 
@@ -228,13 +233,14 @@ namespace DebtHunt.World
             var pose=session.Spawn(numPlayers);
             var avatar=Instantiate(playerPrefab,pose.position,pose.rotation);
             NetworkServer.AddPlayerForConnection(conn,avatar);
-            session.State.Enter(key,avatar.GetComponent<PlayerController>());
-            GameManager.Instance.UpdateDebtForPlayerCount(numPlayers);
-            if(WerewolfAI.ActiveInstance) WerewolfAI.ActiveInstance.UpdateHealthForPlayerCount(numPlayers);
+            guests.TryGetValue(conn.connectionId,out var guest);
+            session.State.Enter(key,avatar.GetComponent<PlayerController>(),guest.perk,guest.name);
+            session.State.Crew(numPlayers);
         }
 
         public override void OnServerDisconnect(NetworkConnectionToClient conn)
         {
+            guests.Remove(conn.connectionId);
             if(admitted.Remove(conn.connectionId,out var key) && session && session.State)
                 session.State.Depart(key);
             base.OnServerDisconnect(conn);

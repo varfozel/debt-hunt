@@ -232,6 +232,7 @@ public class PlayerHealth : NetworkBehaviour
 
         if (GameHUD.ActiveInstance != null)
             GameHUD.ActiveInstance.TriggerDamageFlash(0.58f);
+        DebtHunt.World.CampaignHud.Hurt();
 
         if (GameAudioLibrary.Instance != null && GameAudioLibrary.Instance.playerHurtClip != null)
             GameAudioLibrary.Play2D(GameAudioLibrary.Instance.playerHurtClip, 0.82f, 0.06f);
@@ -477,7 +478,7 @@ public class PlayerHealth : NetworkBehaviour
 
     private void HandleDebugKeys()
     {
-        if (!enableDebugKeys)
+        if (!enableDebugKeys || !Application.isEditor || DebtHunt.World.CampaignState.Active != null)
             return;
 
         if (!IsDead && debugDamageKey != KeyCode.None && Input.GetKeyDown(debugDamageKey))

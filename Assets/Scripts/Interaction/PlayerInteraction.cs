@@ -36,6 +36,13 @@ public class PlayerInteraction : NetworkBehaviour
         if (!HasLocalControl || !interactionEnabled)
             return;
 
+        if (DebtHunt.World.CampaignMenu.Open)
+        {
+            currentInteractable = null;
+            if (interactionUI != null) interactionUI.HidePrompt();
+            return;
+        }
+
         CheckForInteractable();
         HandleInteractionInput();
     }
@@ -61,7 +68,8 @@ public class PlayerInteraction : NetworkBehaviour
 
         if (Physics.Raycast(ray, out RaycastHit hit, interactionRange))
         {
-            if (hit.collider.TryGetComponent(out IInteractable interactable))
+            IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
+            if (interactable != null)
             {
                 currentInteractable = interactable;
 

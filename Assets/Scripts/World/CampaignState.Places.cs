@@ -1,0 +1,457 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DebtHunt.Art;
+using Mirror;
+using UnityEngine;
+using Kind=DebtHunt.World.WorldPoi.Kind;
+using UseType=DebtHunt.World.WorldDevice.Action;
+
+namespace DebtHunt.World
+{
+    // One reason to go to every place, and one price for it.
+    public sealed partial class CampaignState
+    {
+        internal const int CartSize=6;
+        const float SawTime=60,FireTime=100,LampTime=90,EngineTime=18;
+        internal WorldPoi SiteOf(Kind kind) => Array.Find(Grid.locations,l=>l && l.kind==kind);
+        internal static Transform Find(WorldPoi site,string prefix,int index=0) => FindAll(site,prefix).Skip(index).FirstOrDefault();
+        internal static IEnumerable<Transform> FindAll(WorldPoi site,string prefix) =>
+            site ? site.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith(prefix,StringComparison.Ordinal) &&
+                !(t.parent && t.parent.name.StartsWith(prefix,StringComparison.Ordinal))) : Enumerable.Empty<Transform>();
+
+        void BindPlaces()
+        {
+            var home=Home;
+            void Put(Component target,WorldPoi site,string key,UseType action)
+            {
+                if(target) Offer(target.gameObject,site,key,action);
+                else Debug.LogWarning($"Nothing to use as {site.Id}/{key}");
+            }
+            void Also(Component target,string id)
+            {
+                if(!target || !devices.TryGetValue(id,out var first) || target.GetComponent<WorldDevice>()) return;
+                var d=target.gameObject.AddComponent<WorldDevice>();
+                d.id=id;
+                d.state=this;
+                d.action=first.action;
+                d.site=first.site;
+                if(!target.GetComponent<Collider>()) Cover(target.gameObject);
+            }
+            Put(scenery.Generator,home,"generator",UseType.Generator);
+            Put(scenery.Radio,home,"radio",UseType.Shop);
+            Put(Find(home,"IronStove"),home,"stove",UseType.Stove);
+            Also(Find(home,"Kettle"),home.Socket("stove"));
+            Put(Find(home,"DH_MAP_BOARD"),home,"map",UseType.Map);
+            Put(scenery.Truck,home,"collector",UseType.Collector);
+            var mill=SiteOf(Kind.Sawmill);
+            if(mill) Put(Find(mill,"KitMillSaw"),mill,"saw",UseType.Saw);
+            var mast=SiteOf(Kind.Radio);
+            if(mast)
+            {
+                Put(Find(mast,"DH_RADIO_RECEIVER"),mast,"mast",UseType.Mast);
+                foreach(var board in FindAll(mast,"KitSwitchboard")) Also(board,mast.Socket("mast"));
+            }
+            var village=SiteOf(Kind.Settlement);
+            if(village)
+            {
+                Put(Find(village,"IronStove"),village,"kitchen",UseType.Kitchen);
+                foreach(var stove in FindAll(village,"IronStove").Skip(1)) Also(stove,village.Socket("kitchen"));
+                Put(Find(village,"DH_HANDCART"),village,"cart",UseType.Cart);
+            }
+            var depot=SiteOf(Kind.Storage);
+            if(depot)
+            {
+                int i=0;
+                foreach(var box in FindAll(depot,"KitFreight")) Put(box,depot,"freight/"+i++,UseType.Freight);
+            }
+            var camp=SiteOf(Kind.Camp);
+            if(camp) Put(Find(camp,"FireRing"),camp,"fire",UseType.Fire);
+            var shelter=SiteOf(Kind.Shelter);
+            if(shelter) Put(Find(shelter,"WoodenCrate"),shelter,"buyer",UseType.Buyer);
+            var wreck=SiteOf(Kind.Truck);
+            if(wreck) Put(Find(wreck,"KitTruck"),wreck,"truck",UseType.Truck);
+            var shed=SiteOf(Kind.Shed);
+            if(shed) Put(Find(shed,"DH_AXE"),shed,"axe",UseType.Axe);
+            var tower=SiteOf(Kind.Lookout);
+            if(tower)
+            {
+                Put(scenery.LadderFoot,tower,"ladder",UseType.LadderUp);
+                Put(scenery.LadderTop,tower,"hatch",UseType.LadderDown);
+                Put(scenery.TowerLamp,tower,"lamp",UseType.Lamp);
+            }
+            int note=0;
+            foreach(var book in scenery.Books) Offer(book.gameObject,home,"note/"+note++,UseType.Note);
+            cart=SiteOf(Kind.Settlement) ? Find(SiteOf(Kind.Settlement),"DH_HANDCART") : null;
+            if(cart) cartHome=new Vector4(cart.position.x,cart.position.y,cart.position.z,cart.eulerAngles.y);
+        }
+
+        internal string Key(Kind kind,string key) => SiteOf(kind) ? SiteOf(kind).Socket(key) : key;
+
+        void RestorePlaces()
+        {
+            if(data.cart!=Vector4.zero) cartPose=data.cart;
+            else cartPose=cartHome;
+            cargo.Clear();
+            foreach(var item in data.load) cargo.Add(item.prefab);
+            PublishCargo();
+            if(data.news.Length>0) SetWord("radio",data.news);
+            Forage(clock.CurrentDay);
+        }
+
+        // --- dawn: the forest fills up again ---------------------------------------------------
+
+        void PlacesAtDawn(int day)
+        {
+            if(day<2) return;
+            foreach(var key in new[]{Key(Kind.Shed,"taken"),Key(Kind.Camp,"burnt"),Key(Kind.Settlement,"cooked"),Key(Kind.Sawmill,"done")})
+                SetLevel(key,0);
+            int wanted=CampaignRules.Refill(players.Count);
+            var sockets=new List<(string id,WorldPoi site,int index)>();
+            foreach(var site in Grid.locations)
+            {
+                if(site.kind==Kind.Base) continue;
+                for(int i=0;i<site.loot.Length;i++)
+                {
+                    string id=site.Socket("loot/"+i);
+                    var at=site.transform.TransformPoint(site.loot[i]);
+                    if(!data.collected.Contains(id) || spawned.Any(s=>s.Value && !s.Value.IsInInventory && (s.Value.transform.position-at).sqrMagnitude<1) ||
+                        players.Values.Any(p=>p && Vector3.Distance(p.transform.position,at)<25)) continue;
+                    sockets.Add((id,site,i));
+                }
+            }
+            var rng=new System.Random(data.recipe.Stream(WorldRecipe.Domain.Loot,777,day));
+            for(int i=0;i<wanted && sockets.Count>0;i++)
+            {
+                int pick=rng.Next(sockets.Count);
+                var (id,site,index)=sockets[pick];
+                sockets.RemoveAt(pick);
+                Place(Again(id,day),Roll(site,index+1000*day),site.transform.TransformPoint(site.loot[index]));
+            }
+            // A few crates are full again, too. Their contents get a new number.
+            var empty=devices.Values.Where(d=>d.action==UseType.Chest && d.opened &&
+                !players.Values.Any(p=>p && Vector3.Distance(p.transform.position,d.transform.position)<25)).OrderBy(d=>d.id,StringComparer.Ordinal).ToList();
+            for(int i=0;i<Mathf.Max(1,wanted/2) && empty.Count>0;i++)
+            {
+                var crate=empty[rng.Next(empty.Count)];
+                empty.Remove(crate);
+                SetLevel(crate.id+"/refill",day);
+                Set(crate,false);
+            }
+            foreach(var old in spawned.Where(s=>s.Key.StartsWith("forage/") && s.Value && !s.Value.IsInInventory).ToArray())
+                old.Value.OnSold();
+            Forage(day);
+        }
+
+        // --- using a place ----------------------------------------------------------------------
+
+        // Menus and ladders belong to the one who presses the key.
+        bool UseLocally(WorldDevice device,GameObject actor)
+        {
+            switch(device.action)
+            {
+                case UseType.Shop: CampaignMenu.Show(CampaignMenu.Page.Shop); return true;
+                case UseType.Map: CampaignMenu.Show(CampaignMenu.Page.Board); return true;
+                case UseType.Note: CampaignMenu.Read(Number(device.id)); return false;
+                case UseType.LadderUp: scenery.Climb(actor,true); return true;
+                case UseType.LadderDown: scenery.Climb(actor,false); return true;
+                default: return false;
+            }
+        }
+
+        static int Number(string id) => int.Parse(id.Substring(id.LastIndexOf('/')+1));
+
+        void UsePlace(WorldDevice device,GameObject actor)
+        {
+            var inv=actor.GetComponent<PlayerInventory>();
+            var held=inv.SelectedItem;
+            void Spend() => inv.ServerConsume(inv.SelectedSlotIndex);
+            var site=device.site;
+            var at=device.transform.position;
+            switch(device.action)
+            {
+                case UseType.Generator: UseGenerator(actor); break;
+                case UseType.Stove: UseStove(actor); break;
+                case UseType.Collector: PayCollector(actor); break;
+                case UseType.Buyer: Sell(actor,true); break;
+                case UseType.Note:
+                    if(Number(device.id)<CampaignNotes.All.Length) SetLevel("note/"+Number(device.id),1);
+                    break;
+
+                case UseType.Saw:
+                    if(On(device.id)) { Tell(actor,"Пила вже працює. Краще відійти."); return; }
+                    if(On(Key(Kind.Sawmill,"done"))) { Tell(actor,"Сьогодні все розпиляно. Колоди підвезуть уранці."); return; }
+                    if(held is not CanisterItem) { Tell(actor,"Двигун сухий. Потрібна каністра."); return; }
+                    Spend();
+                    Run(device.id,SawTime);
+                    SetLevel(Key(Kind.Sawmill,"done"),1);
+                    game.AddMoney(CampaignRules.SawPay);
+                    data.earned+=CampaignRules.SawPay;
+                    Say($"Пилорама завелась: +{CampaignRules.SawPay} $. Її чує весь ліс, і він теж.",9);
+                    break;
+
+                case UseType.Mast:
+                    int tomorrow=clock.CurrentDay+1;
+                    if((int)Level(device.id)==tomorrow) { Tell(actor,"Рація вже налаштована: "+Forecast()); return; }
+                    if(!Is(held,"Loot_CopperCoil")) { Tell(actor,"Обмотка згоріла. Потрібна мідна котушка."); return; }
+                    Spend();
+                    SetLevel(device.id,tomorrow);
+                    Sound("radio",at,1,40);
+                    NoiseSystem.EmitNoise(at,26,"Radio");
+                    Say("Радіощогла: "+Forecast(),14);
+                    break;
+
+                case UseType.Fire:
+                    if(On(device.id)) return;
+                    if(World==WorldCondition.Downpour) { Tell(actor,"Дрова мокрі наскрізь. У таку зливу не розпалити."); return; }
+                    if(On(Key(Kind.Camp,"burnt"))) { Tell(actor,"Сьогодні все вигоріло. Хмиз буде завтра."); return; }
+                    Run(device.id,FireTime);
+                    SetLevel(Key(Kind.Camp,"burnt"),1);
+                    NoiseSystem.EmitNoise(at,90,"Fire");
+                    Say("Вогнище горить. У коло світла він не зайде, але бачить його здалеку.",7);
+                    break;
+
+                case UseType.Kitchen:
+                    if(On(Key(Kind.Settlement,"cooked"))) { Tell(actor,"Пайки на сьогодні закінчились."); return; }
+                    var health=actor.GetComponent<PlayerHealth>();
+                    if(health.CurrentHearts>=health.MaxHearts) { Tell(actor,"Ти не поранений. Лиши пайки тому, кому вони потрібні."); return; }
+                    health.Heal(1);
+                    SetLevel(Key(Kind.Settlement,"cooked"),1);
+                    Sound("brew",at,.9f,14);
+                    Tell(actor,"Гаряча каша з бляшанки. Серце повернулось.");
+                    break;
+
+                case UseType.Axe:
+                    if(On(Key(Kind.Shed,"taken"))) return;
+                    var axe=Give("Axe",at);
+                    if(!inv.ServerTryAddItem(axe,inv.SelectedSlotIndex,out _)) { axe.OnSold(); Tell(actor,"Кишені повні."); return; }
+                    SetLevel(Key(Kind.Shed,"taken"),1);
+                    break;
+
+                case UseType.Freight:
+                    if(On(device.id)) return;
+                    if(!Is(held,"Loot_OldTools") && held is not AxeItem) { Tell(actor,"Запечатано. Потрібні інструменти або сокира."); return; }
+                    Spend();
+                    SetLevel(device.id,1);
+                    Sound("container",at+Vector3.up,1,80);
+                    NoiseSystem.EmitNoise(at,45,"Container");
+                    var front=device.transform.TransformPoint(CampaignScenery.LocalBounds(device.transform).center);
+                    var toward=Vector3.ProjectOnPlane(actor.transform.position-front,Vector3.up).normalized;
+                    int things=2+(new System.Random(data.recipe.Stream(WorldRecipe.Domain.Loot,500,Number(device.id))).Next(100)<45 ? 1 : 0);
+                    for(int i=0;i<things;i++)
+                    {
+                        var p=actor.transform.position-toward*.2f+Vector3.Cross(Vector3.up,toward)*((i-(things-1)*.5f)*.75f);
+                        Place(device.id+"/contents/"+i,Roll(site,300+Number(device.id)*10+i),Ground(p,out var floor) ? floor : p);
+                    }
+                    Tell(actor,"Замок тріснув, інструмент теж.");
+                    break;
+
+                case UseType.Lamp:
+                    if(On(device.id)) { timers.Remove(device.id); SetLevel(device.id,0); return; }
+                    Run(device.id,LampTime);
+                    NoiseSystem.EmitNoise(site.transform.position,160,"Lamp");
+                    Say("На вежі горить лампа. Її видно звідусіль, йому теж.",7);
+                    break;
+
+                case UseType.Truck: UseTruck(device,actor,inv); break;
+                case UseType.Cart: UseCart(actor,inv); break;
+            }
+        }
+
+        internal string Forecast()
+        {
+            var wolf=hunt ? hunt.Out.FirstOrDefault() : null;
+            var place=Nearest(wolf ? wolf.transform.position : hunt ? hunt.Lair : Home.transform.position);
+            string text=$"завтра вдвічі дорожче беруть {Accusative(DoubleTomorrow)}. Вовк зараз біля: {PlaceName(place.kind)}.";
+            SetWord("radio",$"День {clock.CurrentDay+1}: удвічі дорожче {Accusative(DoubleTomorrow)}");
+            return text;
+        }
+
+        static string Accusative(string prefab) => prefab switch
+        {
+            "Loot_ScrapMetal" => "металобрухт", "Loot_OldTools" => "інструменти", "Loot_CopperCoil" => "мідні котушки",
+            "Loot_SwampArtifact" => "болотні артефакти", _ => "військові кейси"
+        };
+
+        internal WorldPoi Nearest(Vector3 p) => Grid.locations.OrderBy(l=>(l.transform.position-p).sqrMagnitude).First();
+
+        internal static string PlaceName(Kind kind) => kind switch
+        {
+            Kind.Base => "Хатина", Kind.Sawmill => "Лісопилка", Kind.Radio => "Радіощогла", Kind.Settlement => "Селище",
+            Kind.Storage => "Склад", Kind.Danger => "Лігво", Kind.Lookout => "Вежа", Kind.Camp => "Табір",
+            Kind.Shelter => "Навіс", Kind.Truck => "Вантажівка", _ => "Сарай"
+        };
+
+        // --- truck: the fourth way out ---------------------------------------------------------------
+
+        void UseTruck(WorldDevice device,GameObject actor,PlayerInventory inv)
+        {
+            string id=device.id;
+            if(On(id+"/run")) return;
+            string part=PartOf(inv.SelectedItem);
+            if(part!=null && !On(id+"/"+part))
+            {
+                inv.ServerConsume(inv.SelectedSlotIndex);
+                SetLevel(id+"/"+part,1);
+                Sound(part=="fuel" ? "pour" : "repair",device.transform.position+Vector3.up,.9f,22);
+                NoiseSystem.EmitNoise(device.transform.position,16,"Repair");
+                var left=Missing(id);
+                Say(left.Length==0 ? "Вантажівка на ходу. Зберіться біля неї всі, і можна їхати." : "Вантажівка: ще потрібні "+left+".");
+                return;
+            }
+            var need=Missing(id);
+            if(need.Length>0) { Tell(actor,"Не заведеться. Потрібні "+need+"."); return; }
+            if(Scattered(device.transform.position)) { Tell(actor,"Не всі тут. Свої лишаються в лісі?"); return; }
+            Run(id+"/run",EngineTime);
+            Sound("engine_start",device.transform.position+Vector3.up,1,160);
+            NoiseSystem.EmitNoise(device.transform.position,260,"Engine");
+            Say("Двигун прогрівається. Протримайтесь біля вантажівки.",10);
+        }
+
+        static string PartOf(LootItem item) =>
+            Is(item,"Loot_CopperCoil") ? "coil" : Is(item,"Loot_OldTools") ? "tools" : item is CanisterItem ? "fuel" : null;
+
+        internal string Missing(string truck) => string.Join(", ",new[]{("coil","мідна котушка"),("tools","інструменти"),("fuel","каністра")}
+            .Where(p=>!On(truck+"/"+p.Item1)).Select(p=>p.Item2));
+
+        bool Scattered(Vector3 at) => players.Values.Any(p=>p && !p.GetComponent<PlayerHealth>().IsDead &&
+            Vector3.Distance(p.transform.position,at)>13);
+
+        // --- cart -------------------------------------------------------------------------------------
+
+        [SyncVar] uint puller;
+        [SyncVar] bool pulled;
+        [SyncVar(hook=nameof(CartMoved))] Vector4 cartPose;
+        internal Transform cart;
+        Vector4 cartHome;
+        PlayerController porter;
+        readonly List<string> cargo=new();
+        float squeak;
+        void CartMoved(Vector4 old,Vector4 next) { if(!isServer) scenery.CartAt(next); }
+        internal Vector4 CartPose => cartPose;
+        internal bool CartTaken => pulled;
+        internal Transform CartPuller
+        {
+            get
+            {
+                if(!pulled) return null;
+                if(!Networked) return porter ? porter.transform : null;
+                return NetworkClient.spawned.TryGetValue(puller,out var id) && id ? id.transform :
+                    NetworkServer.active && NetworkServer.spawned.TryGetValue(puller,out id) && id ? id.transform : null;
+            }
+        }
+        internal int CargoCount => Word("cart").Length==0 ? 0 : Word("cart").Split(';').Length;
+
+        void PublishCargo() => SetWord("cart",string.Join(";",cargo));
+
+        void UseCart(GameObject actor,PlayerInventory inv)
+        {
+            var player=actor.GetComponent<PlayerController>();
+            if(pulled)
+            {
+                if(porter==player) LetGo(player);
+                return;
+            }
+            var item=inv.SelectedItem;
+            if(item)
+            {
+                if(cargo.Count>=CartSize) { Tell(actor,"Візок повний."); return; }
+                if(item.StackCount>1) { Tell(actor,"Гриби краще нести в кишені."); return; }
+                cargo.Add(Clean(item));
+                inv.ServerConsume(inv.SelectedSlotIndex);
+                PublishCargo();
+                Sound("crate",cart.position+Vector3.up*.6f,.6f,14);
+                return;
+            }
+            porter=player;
+            puller=player.netId;
+            pulled=true;
+            Tell(actor,"Візок рипить і любить дорогу. E відпустити, R вивантажити річ.",6);
+        }
+
+        void LetGo(PlayerController player)
+        {
+            if(!pulled || porter!=player) return;
+            pulled=false;
+            porter=null;
+            var t=scenery.Cart;
+            if(t) cartPose=new Vector4(t.position.x,t.position.y,t.position.z,t.eulerAngles.y);
+            dirty=true;
+        }
+
+        internal void Unload(GameObject actor)
+        {
+            if(NetworkClient.active) CmdUnload();
+            else ExecuteUnload(actor);
+        }
+        [Command(requiresAuthority=false)]
+        void CmdUnload(NetworkConnectionToClient sender=null) { if(sender?.identity) ExecuteUnload(sender.identity.gameObject); }
+
+        void ExecuteUnload(GameObject actor)
+        {
+            var t=scenery.Cart;
+            if(!ownsCampaign || !Live || !t || cargo.Count==0 || actor.GetComponent<PlayerHealth>().IsDead ||
+                Vector3.Distance(actor.transform.position,t.position)>4.5f) return;
+            string prefab=cargo[^1];
+            cargo.RemoveAt(cargo.Count-1);
+            PublishCargo();
+            var p=actor.transform.position+actor.transform.right*.55f+actor.transform.forward*.5f;
+            Give(prefab,Ground(p,out var floor) ? floor : p);
+            dirty=true;
+        }
+
+        int SellCart(Vector3 bench)
+        {
+            var t=scenery.Cart;
+            if(!t || Vector3.Distance(t.position,bench)>13) return 0;
+            int sum=0;
+            for(int i=cargo.Count-1;i>=0;i--)
+            {
+                if(!prefabs.TryGetValue(cargo[i],out var model) || !model.CanBeSold) continue;
+                sum+=model.Value*(cargo[i]==DoubleToday ? 2 : 1);
+                cargo.RemoveAt(i);
+            }
+            PublishCargo();
+            return sum;
+        }
+
+        void SaveCargo()
+        {
+            data.load.Clear();
+            for(int i=0;i<cargo.Count;i++) data.load.Add(new WorldCampaign.Item {id="cart/"+data.made+"/"+i,prefab=cargo[i],count=1});
+        }
+
+        void TickPlaces(float dt)
+        {
+            sawNoise-=dt;
+            string saw=Key(Kind.Sawmill,"saw");
+            if(On(saw) && sawNoise<=0)
+            {
+                sawNoise=6;
+                NoiseSystem.EmitNoise(SiteOf(Kind.Sawmill).transform.position,420,"Sawmill");
+                hunt.Lure(devices[saw].transform.position,420);
+            }
+            if(pulled && porter)
+            {
+                if(porter.GetComponent<PlayerHealth>().IsDead) LetGo(porter);
+                else if((squeak-=dt)<=0 && Moving(porter))
+                {
+                    squeak=1.35f;
+                    NoiseSystem.EmitNoise(porter.transform.position,20,"Cart");
+                }
+            }
+        }
+        float sawNoise;
+        bool Moving(PlayerController p) { Hurrying(p); return strides.TryGetValue(p,out var s) && s.speed>.5f; }
+
+        void Expired(string id)
+        {
+            if(!id.EndsWith("/truck/run")) return;
+            var truck=devices.Values.First(d=>d.action==UseType.Truck);
+            if(Scattered(truck.transform.position)) { Say("Без своїх не поїдемо. Двигун заглух, але заведеться знову."); return; }
+            clock.SetPaused(true);
+            hunt.Calm();
+            Finish(GameManager.RunState.Escaped);
+        }
+    }
+}

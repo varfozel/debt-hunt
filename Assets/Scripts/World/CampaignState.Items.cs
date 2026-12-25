@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DebtHunt.Art;
+using Mirror;
+using UnityEngine;
+
+namespace DebtHunt.World
+{
+    // What a thing in the hand is good for. The owner of the campaign spends it, never the client.
+    public sealed partial class CampaignState
+    {
+        readonly Dictionary<PlayerController,Perk> perks=new();
+        sealed class Bait { public Vector3 at; public float until; public LootItem item; }
+        readonly List<Bait> baits=new();
+
+        internal static bool Is(LootItem item,string prefab) => item && item.name.StartsWith(prefab,StringComparison.Ordinal);
+        internal Perk PerkOf(Component player) =>
+            player && perks.TryGetValue(player.GetComponent<PlayerController>(),out var perk) ? perk : Perk.None;
+
+        // --- selling ----------------------------------------------------------------
+
+        internal string DoubleToday => CampaignRules.DoublePrice(Grid.recipe.Stream(WorldRecipe.Domain.Prices),clock.CurrentDay);
+        internal string DoubleTomorrow => CampaignRules.DoublePrice(Grid.recipe.Stream(WorldRecipe.Domain.Prices),clock.CurrentDay+1);
+
+        internal int Worth(LootItem item,bool half=false)
+        {
+            if(!item || !item.CanBeSold) return 0;
+            int sum=item.TotalValue;
+            if(half) return sum/2;
+            return Is(item,DoubleToday) ? sum*2 : sum;
+        }
+
+        // One thing from the hand. Everything at once when the hand holds nothing for sale.
+        internal int Offered(PlayerInventory inv,bool half,out bool all)
+        {
+            all=false;
+            if(!inv) return 0;
+            int one=Worth(inv.SelectedItem,half);
+            if(one>0) return one;
+            all=true;
+            int sum=0;
+            for(int i=0;i<PlayerInventory.SlotCount;i++) sum+=Worth(inv.GetSlot(i),half);
+            return sum;
+        }
+
+        void Sell(GameObject actor,bool half=false)
+        {
+            var inv=actor.GetComponent<PlayerInventory>();
+            int sum=Offered(inv,half,out bool all);
+            if(all)
+            {
+                for(int i=0;i<PlayerInventory.SlotCount;i++)
+                    if(Worth(inv.GetSlot(i))>0) inv.ServerConsume(i);
+                if(!half) sum+=SellCart(actor.transform.position);
+            }
+            else inv.ServerConsume(inv.SelectedSlotIndex);
+            if(sum<=0)
+            {
+                Tell(actor,half ? "Перекупник чекає на товар." : "Немає чого продати. Здобич лежить у лісі.");
+                return;
+            }
+            game.AddMoney(sum);
+            data.earned+=sum;
+            Track(actor,gold:sum);
+            Sound("coins",actor.transform.position+Vector3.up,.9f,24);
+            Say($"+{sum} $. У касі {game.CurrentMoney} $.",4);
+        }
+
+        // --- left mouse button --------------------------------------------------------
+
+        // True when the campaign has an answer for this thing. Flares and medkits keep their own path.
+        internal bool UseHeld(PlayerInventory inv)
+        {
+            var item=inv.SelectedItem;
+            bool mine=Is(item,"Loot_SwampArtifact") || Is(item,"Loot_MilitaryCase") || item is AxeItem or HuntingWeaponItem or DefibrillatorItem;
+            if(!mine) return item is CanisterItem || (item && item.CanBeSold);
+            var eye=inv.GetComponentInChildren<Camera>().transform;
+            if(item is HuntingWeaponItem spear && !spear.Ready) return true;
+            if(NetworkClient.active) CmdUseHeld((byte)inv.SelectedSlotIndex,item.netId,eye.position,eye.forward);
+            else Held(inv,inv.SelectedSlotIndex,eye.position,eye.forward);
+            return true;
+        }
+
+        [Command(requiresAuthority=false)]
+        void CmdUseHeld(byte slot,uint expected,Vector3 eye,Vector3 aim,NetworkConnectionToClient sender=null)
+        {
+            if(!sender?.identity || !sender.identity.TryGetComponent<PlayerInventory>(out var inv)) return;
+            var item=inv.GetSlot(slot);
+            if(!item || item.netId!=expected || !(aim.sqrMagnitude>.9f && aim.sqrMagnitude<1.1f) ||
+                !(Vector3.Distance(eye,inv.transform.position+Vector3.up*1.2f)<2.2f)) return;
+            Held(inv,slot,eye,aim);
+        }
+
+        void Held(PlayerInventory inv,int slot,Vector3 eye,Vector3 aim)
+        {
+            if(!ownsCampaign || !Live || inv.GetComponent<PlayerHealth>().IsDead) return;
+            var item=inv.GetSlot(slot);
+            var actor=inv.gameObject;
+            if(Is(item,"Loot_SwampArtifact")) Throw(inv,slot,eye,aim);
+            else if(Is(item,"Loot_MilitaryCase")) Open(inv,slot);
+            else if(item is AxeItem) Swing(inv,slot,eye,aim);
+            else if(item is HuntingWeaponItem spear) Fire(spear,actor,eye,aim);
+            else if(item is DefibrillatorItem) Shock(inv,slot);
+            dirty=true;
+        }
+
+        // The artifact draws the wolf to where it lies. He takes it with him.
+        void Throw(PlayerInventory inv,int slot,Vector3 eye,Vector3 aim)
+        {
+            var item=inv.ServerTake(slot);
+            if(!item) return;
+            var p=eye+aim*.6f;
+            var v=aim*13+Vector3.up*3.2f;
+            var floor=p;
+            for(int i=0;i<90;i++)
+            {
+                var step=v*.03f;
+                if(Physics.Raycast(p,step.normalized,out var hit,step.magnitude+.12f,~0,QueryTriggerInteraction.Ignore) &&
+                    !hit.collider.transform.IsChildOf(inv.transform))
+                {
+                    p=hit.point+hit.normal*.15f;
+                    if(hit.normal.y>.5f) break;
+                    v=Vector3.Reflect(v,hit.normal)*.25f;
+                }
+                else p+=step;
+                v+=Vector3.down*.5f;
+                floor=p;
+            }
+            if(Physics.Raycast(p+Vector3.up*.3f,Vector3.down,out var ground,30,~0,QueryTriggerInteraction.Ignore)) floor=ground.point;
+            item.DropToWorldAuthoritative(floor+Vector3.up*.2f,Quaternion.Euler(0,inv.transform.eulerAngles.y,0));
+            baits.Add(new Bait {at=floor,until=Time.time+45,item=item});
+            Sound("whisper",floor,.8f,30);
+            Tell(inv.gameObject,"Артефакт шепоче. Вовк почує його раніше за тебе.");
+            hunt.Lure(floor,120);
+        }
+
+        internal bool Baited(Vector3 near,out Vector3 at)
+        {
+            at=near;
+            foreach(var b in baits)
+                if(b.item && !b.item.IsInInventory && Time.time<b.until && Vector3.Distance(near,b.at)<120) { at=b.at; return true; }
+            return false;
+        }
+
+        internal void TakeBait(Vector3 at)
+        {
+            int i=baits.FindIndex(b=>(b.at-at).sqrMagnitude<9);
+            if(i<0) return;
+            var item=baits[i].item;
+            baits.RemoveAt(i);
+            if(item && !item.IsInInventory) item.OnSold();
+        }
+
+        void Open(PlayerInventory inv,int slot)
+        {
+            string id=spawned.FirstOrDefault(x=>x.Value==inv.GetSlot(slot)).Key ?? "case";
+            uint n=2166136261;
+            foreach(char c in id) n=(n^c)*16777619;
+            int roll=new System.Random(data.recipe.Stream(WorldRecipe.Domain.Loot,99,(int)(n&0xffffff))).Next(100);
+            inv.ServerConsume(slot);
+            Sound("crate",inv.transform.position+Vector3.up,.9f,22);
+            NoiseSystem.EmitNoise(inv.transform.position,14,"Case");
+            string prefab=CampaignRules.CaseContents(roll);
+            if(prefab==null) { Tell(inv.gameObject,"Порожньо. Краще було продати."); return; }
+            inv.ServerTryAddItem(Give(prefab,inv.transform.position+inv.transform.forward*.7f),slot,out _);
+            Tell(inv.gameObject,"У кейсі: "+Name(prefab)+".");
+        }
+
+        internal static string Name(string prefab) => prefab switch
+        {
+            "Medkit" => "аптечка", "Flare" => "фаєр", "HuntingWeapon" => "електроспис",
+            "Defibrillator" => "дефібрилятор", "Canister" => "каністра", "Axe" => "сокира",
+            "Loot_ScrapMetal" => "металобрухт", "Loot_OldTools" => "інструменти", "Loot_CopperCoil" => "мідна котушка",
+            "Loot_SwampArtifact" => "болотний артефакт", "Loot_MilitaryCase" => "військовий кейс",
+            "Loot_GoldBar" => "золотий злиток", _ => "гриби"
+        };
+
+        WerewolfAI WolfInReach(Vector3 eye,Vector3 aim,float reach,float width)
+        {
+            foreach(var wolf in WerewolfAI.All)
+            {
+                if(!wolf || !wolf.IsActiveInWorld) continue;
+                var to=wolf.transform.position+Vector3.up*1.2f-eye;
+                if(to.magnitude<reach && Vector3.Angle(aim,to)<width) return wolf;
+            }
+            return null;
+        }
+
+        void Swing(PlayerInventory inv,int slot,Vector3 eye,Vector3 aim)
+        {
+            Sound("swing",eye,.7f,14);
+            var wolf=WolfInReach(eye,aim,3.6f,55);
+            if(!wolf) return;
+            wolf.ApplyFlareBlind(3.2f,5);
+            wolf.TakeWeaponDamage(20,20,wolf.transform.position);
+            inv.ServerConsume(slot);
+            Sound("axe",wolf.transform.position+Vector3.up,1,40);
+            Say("Сокира лишилась у вовчій лапі. Біжіть.",5);
+        }
+
+        // The owner measures the shot, everyone sees the spark.
+        void Fire(HuntingWeaponItem spear,GameObject actor,Vector3 eye,Vector3 aim)
+        {
+            if(!spear.Load()) return;
+            var end=eye+aim*spear.Range;
+            var hits=Physics.SphereCastAll(eye,.25f,aim,spear.Range,~0,QueryTriggerInteraction.Ignore);
+            Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
+            foreach(var hit in hits)
+            {
+                if(hit.collider.transform.IsChildOf(actor.transform)) continue;
+                end=hit.distance>0 ? hit.point : eye+aim*.6f;
+                var wolf=hit.collider.GetComponentInParent<WerewolfAI>();
+                if(wolf) wolf.TakeWeaponDamage(spear.Damage,spear.CriticalDamage,end);
+                break;
+            }
+            NoiseSystem.EmitNoise(eye,spear.Loudness,"HuntingWeapon");
+            Track(actor,noise:spear.Loudness);
+            if(isServer) RpcSpark(spear.netId,actor.GetComponent<NetworkIdentity>().netId,eye,end);
+            else spear.Spark(actor,eye,end);
+        }
+
+        [ClientRpc]
+        void RpcSpark(uint spear,uint actor,Vector3 from,Vector3 to)
+        {
+            if(NetworkClient.spawned.TryGetValue(spear,out var item) && item &&
+                NetworkClient.spawned.TryGetValue(actor,out var owner) && owner)
+                item.GetComponent<HuntingWeaponItem>().Spark(owner.gameObject,from,to);
+        }
+
+        void Shock(PlayerInventory inv,int slot)
+        {
+            DeathBackpack best=null;
+            float limit=3.5f*3.5f;
+            foreach(var bag in FindObjectsByType<DeathBackpack>(FindObjectsSortMode.None))
+            {
+                float d=(bag.transform.position-inv.transform.position).sqrMagnitude;
+                if(bag.CanFieldRevive && d<limit) { limit=d; best=bag; }
+            }
+            if(!best) { Tell(inv.gameObject,"Підійди до рюкзака загиблого."); return; }
+            inv.ServerConsume(slot);
+            var at=best.transform.position+Vector3.up*.8f;
+            Sound("defib",at,1,40);
+            best.RequestServerFieldRevive(1,28);
+        }
+
+        // --- mushrooms ----------------------------------------------------------------
+
+        // Forest mushrooms grow near the roads again every dawn. They are for the kettle, not for the bench.
+        void Forage(int day)
+        {
+            int count=2+Mathf.Clamp(players.Count,1,4);
+            for(int i=0;i<count;i++)
+            {
+                var rng=new System.Random(data.recipe.Stream(WorldRecipe.Domain.Forage,day,i));
+                for(int attempt=0;attempt<24;attempt++)
+                {
+                    var road=Grid.routes[rng.Next(Grid.routes.Length)];
+                    int j=rng.Next(1,road.points.Length-1);
+                    var side=Vector3.Cross(Vector3.up,road.points[j+1]-road.points[j-1]).normalized;
+                    var p=road.points[j]+side*((rng.Next(2)*2-1)*(6+(float)rng.NextDouble()*9));
+                    if(!Ground(p,out var floor) || Vector3.Distance(floor,Home.transform.position)<24 ||
+                        Physics.CheckSphere(floor+Vector3.up*.55f,.4f,~0,QueryTriggerInteraction.Ignore)) continue;
+                    Place($"forage/{day}/{i}","ForestMushroom",floor,1+rng.Next(2));
+                    break;
+                }
+            }
+        }
+    }
+}

@@ -80,7 +80,7 @@ public class PlayerCamera : MonoBehaviour
             mouseX = Input.GetAxis("Mouse X");
             mouseY = Input.GetAxis("Mouse Y");
 
-            verticalRotation -= mouseY * mouseSensitivity;
+            verticalRotation -= mouseY * mouseSensitivity * PlayerController.LookScale;
             verticalRotation = Mathf.Clamp(verticalRotation, minVerticalAngle, maxVerticalAngle);
         }
 
@@ -99,13 +99,28 @@ public class PlayerCamera : MonoBehaviour
         }
 
         UpdateHeadBobOffset();
+        UpdateGroundLag();
 
         float crouchY = playerController != null ? playerController.CurrentCrouchOffsetY : 0f;
-        transform.localPosition = baseLocalPos + new Vector3(0f, crouchY, 0f) + currentBobOffset + shakeOffset;
+        transform.localPosition = baseLocalPos + new Vector3(0f, crouchY + groundLag, 0f) + currentBobOffset + shakeOffset;
         transform.localRotation = Quaternion.Euler(verticalRotation, 0f, shakeRoll);
 
         if (enableEquipmentInertia)
             UpdateEquipmentInertia(mouseX, mouseY);
+    }
+
+    // Steps, roots and door sills: the eyes follow the feet a moment later instead of jumping.
+    private float groundLag;
+    private float lastFeet;
+
+    private void UpdateGroundLag()
+    {
+        float feet = playerController != null ? playerController.transform.position.y : 0f;
+        float jump = lastFeet - feet;
+        lastFeet = feet;
+        if (playerController != null && playerController.IsGrounded && Mathf.Abs(jump) < 0.6f)
+            groundLag = Mathf.Clamp(groundLag + jump, -0.32f, 0.32f);
+        groundLag = Mathf.Lerp(groundLag, 0f, 1f - Mathf.Exp(-13f * Time.deltaTime));
     }
 
     public void TriggerCameraShake(float intensity, float duration)

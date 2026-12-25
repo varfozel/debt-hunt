@@ -16,7 +16,8 @@ public class GameManager : NetworkBehaviour
         Extracted,
         EndlessHunt,
         CompleteVictory,
-        Defeated
+        Defeated,
+        Escaped
     }
 
     public static GameManager Instance { get; private set; }
@@ -218,7 +219,7 @@ public class GameManager : NetworkBehaviour
         if (IsNetworkActive && !isServer)
             return;
 
-        if (IsDebtPaid)
+        if (IsDebtPaid || fixedDebt)
             return;
 
         int scaledDebt = CalculateDebtForPlayerCount(playerCount);
@@ -228,6 +229,38 @@ public class GameManager : NetworkBehaviour
 
         Debug.Log($"[GameManager] Масштабування боргу для {Mathf.Clamp(playerCount, 1, 4)} гравців → цільовий борг: ${scaledDebt}.", this);
         OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
+    }
+
+    // --- campaign: the debt is settled in parts and changes only at dawn ---
+
+    internal bool fixedDebt;
+
+    internal void SetDebt(int total)
+    {
+        if (IsNetworkActive && !isServer) return;
+        targetDebt = Mathf.Max(1, total);
+        if (IsNetworkActive) syncedTargetDebt = targetDebt;
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
+    }
+
+    internal void SettleDebt()
+    {
+        if ((IsNetworkActive && !isServer) || IsDebtPaid) return;
+        localIsDebtPaid = true;
+        if (IsNetworkActive) syncedIsDebtPaid = true;
+        SetRunState(RunState.DebtPaidDecision);
+        OnEconomyChanged?.Invoke(CurrentMoney, TargetDebt);
+        OnDebtPaid?.Invoke();
+    }
+
+    internal void BeginLastHunt()
+    {
+        if (!IsNetworkActive || isServer) SetRunState(RunState.EndlessHunt);
+    }
+
+    internal void Finish(RunState end)
+    {
+        if (!IsNetworkActive || isServer) SetRunState(end);
     }
 
     public void AddMoney(int amount)

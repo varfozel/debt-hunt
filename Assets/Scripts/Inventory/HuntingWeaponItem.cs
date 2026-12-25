@@ -20,6 +20,40 @@ public class HuntingWeaponItem : LootItem
 
     public override bool CanBeSold => false;
 
+    // The campaign measures the shot on its own authority and only asks for the numbers and the light.
+    internal bool Ready => Time.time >= nextFireTime;
+    internal float Range => range;
+    internal float Damage => normalDamage;
+    internal float CriticalDamage => exposedCriticalDamage;
+    internal float Loudness => shotNoiseRadius;
+
+    internal bool Load()
+    {
+        if (!Ready) return false;
+        nextFireTime = Time.time + fireCooldown;
+        return true;
+    }
+
+    internal void Spark(GameObject actor, Vector3 from, Vector3 to)
+    {
+        nextFireTime = Mathf.Max(nextFireTime, Time.time + fireCooldown);
+        EnsureAudioAndMuzzle();
+        AudioClip clip = GameAudioLibrary.Instance != null && GameAudioLibrary.Instance.electroSpearShotClip != null
+            ? GameAudioLibrary.Instance.electroSpearShotClip
+            : synthShotClip;
+        GameAudioLibrary.Play3D(clip, from, 0.95f, 70f);
+        muzzleLight.transform.position = from + (to - from).normalized * 0.8f;
+        muzzleLight.enabled = true;
+        muzzleTimer = 0.08f;
+        PlayerHealth owner = actor != null ? actor.GetComponent<PlayerHealth>() : null;
+        if (owner != null && owner == PlayerHealth.LocalPlayer)
+        {
+            PlayerCamera cam = actor.GetComponentInChildren<PlayerCamera>();
+            if (cam != null) cam.TriggerCameraShake(0.08f, 0.14f);
+        }
+        ShowElectricDischargeVFX(from + (to - from).normalized * 0.7f + Vector3.down * 0.12f, to);
+    }
+
     public override string GetInteractionPrompt()
     {
         PlayerInventory localInv = PlayerInventory.LocalInventory;

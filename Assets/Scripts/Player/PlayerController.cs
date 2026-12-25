@@ -70,6 +70,11 @@ public class PlayerController : NetworkBehaviour
     public bool IsCrouching => IsNetworkActive ? syncedIsCrouching : isCrouching;
     public bool IsSprinting => isSprinting;
     public bool IsMovementEnabled => movementEnabled;
+
+    // Settings and the campaign: mouse, a heavy load, quiet boots.
+    internal static float LookScale = 1f;
+    internal bool Burdened;
+    internal float NoiseScale = 1f;
     public bool IsAdrenalineActive => adrenalineTimer > 0f;
     public float SpeedMultiplier => environmentSpeedMultiplier * adrenalineSpeedMultiplier;
     public float CurrentHorizontalSpeed => characterController != null ? new Vector2(characterController.velocity.x, characterController.velocity.z).magnitude : 0f;
@@ -87,9 +92,9 @@ public class PlayerController : NetworkBehaviour
                 return 0f;
 
             if (isCrouching)
-                return crouchNoiseRadius;
+                return crouchNoiseRadius * NoiseScale;
 
-            return isSprinting ? sprintNoiseRadius : walkNoiseRadius;
+            return (isSprinting ? sprintNoiseRadius : walkNoiseRadius) * NoiseScale;
         }
     }
 
@@ -158,7 +163,7 @@ public class PlayerController : NetworkBehaviour
         if (Cursor.lockState != CursorLockMode.Locked)
             return;
 
-        float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
+        float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity * LookScale;
         transform.Rotate(Vector3.up * mouseX);
     }
 
@@ -184,15 +189,16 @@ public class PlayerController : NetworkBehaviour
                 CmdSetCrouching(isCrouching);
         }
 
-        float horizontal = Input.GetAxis("Horizontal");
-        float vertical = Input.GetAxis("Vertical");
+        bool busy = DebtHunt.World.CampaignMenu.Open;
+        float horizontal = busy ? 0f : Input.GetAxis("Horizontal");
+        float vertical = busy ? 0f : Input.GetAxis("Vertical");
 
         Vector3 move = transform.right * horizontal + transform.forward * vertical;
         if (move.sqrMagnitude > 1f)
             move.Normalize();
 
         bool hasMoveInput = move.sqrMagnitude > 0.01f;
-        bool wantsSprint = !isCrouching && hasMoveInput && Input.GetKey(KeyCode.LeftShift);
+        bool wantsSprint = !isCrouching && hasMoveInput && !Burdened && Input.GetKey(KeyCode.LeftShift);
         UpdateStamina(wantsSprint);
 
         float baseSpeed = isCrouching ? crouchSpeed : (isSprinting ? runSpeed : walkSpeed);
@@ -200,7 +206,7 @@ public class PlayerController : NetworkBehaviour
 
         characterController.Move(move * finalSpeed * Time.deltaTime);
 
-        if (Input.GetButtonDown("Jump") && isGrounded)
+        if (!busy && !Burdened && Input.GetButtonDown("Jump") && isGrounded)
         {
             velocity.y = jumpForce;
             EmitPlayerNoise(transform.position, jumpLandNoiseRadius, "PlayerJump");
@@ -338,6 +344,7 @@ public class PlayerController : NetworkBehaviour
 
     private void EmitPlayerNoise(Vector3 pos, float radius, string sourceTag)
     {
+        radius *= NoiseScale;
         NoiseSystem.EmitNoise(pos, radius, sourceTag);
 
         if (IsNetworkActive && !isServer && isLocalPlayer)

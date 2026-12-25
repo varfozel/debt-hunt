@@ -5,7 +5,8 @@ namespace DebtHunt.World
 {
     public sealed class WorldDevice : MonoBehaviour,IInteractable
     {
-        public enum Action { Door, Chest, Sale, Payment }
+        public enum Action { Door, Chest, Sale, Payment, Generator, Shop, Stove, Map, Note, Collector, Saw, Fire, Kitchen,
+            Cart, Truck, Axe, Freight, Mast, Buyer, LadderUp, LadderDown, Lamp }
         public string id;
         public Action action;
         public WorldPoi site;
@@ -43,20 +44,42 @@ namespace DebtHunt.World
             {
                 // Doors are authored open. The replicated bit means closed.
                 opened=!used;
-                transform.SetLocalPositionAndRotation(opened?rest:closed,opened?rotation:shut);
+                goal=opened ? rest : closed;
+                target=opened ? rotation : shut;
+                if(!down) transform.SetLocalPositionAndRotation(goal,target);
                 if(obstacle) obstacle.enabled=used;
                 if(pair) pair.Apply(used);
             }
             else opened=used;
         }
 
-        public string GetInteractionPrompt() => action switch
+        Quaternion target;
+        Vector3 goal;
+        bool down;
+        Matrix4x4 Frame => transform.parent ? transform.parent.localToWorldMatrix : Matrix4x4.identity;
+        // The foot of the shut door and the way into the house, also while the leaf stands open.
+        internal Vector3 ClosedAt => Frame.MultiplyPoint3x4(closed);
+        internal Vector3 Inward
         {
-            Action.Door => opened ? "[E] Зачинити" : "[E] Відчинити",
-            Action.Sale => "[E] Продати здобич",
-            Action.Payment => "[E] Погасити спільний борг",
-            _ => opened ? "Порожньо" : "[E] Обшукати ящик"
-        };
+            get
+            {
+                var n=Frame.MultiplyVector(shut*Vector3.forward).normalized;
+                return Vector3.Dot(n,site.transform.position-ClosedAt)>0 ? n : -n;
+            }
+        }
+
+        // A door that was beaten in lies on the floor behind its frame until dawn.
+        internal void Fallen(bool broken)
+        {
+            down=broken;
+            if(broken)
+                transform.SetLocalPositionAndRotation(closed+shut*new Vector3(0,.07f,.95f),shut*Quaternion.Euler(-86,0,4));
+            else transform.SetLocalPositionAndRotation(goal,target);
+            if(TryGetComponent<Collider>(out var box)) box.enabled=!broken;
+            if(pair) pair.Fallen(broken);
+        }
+
+        public string GetInteractionPrompt() => state.Prompt(this);
 
         public void Interact(GameObject actor) => state.Use(id,actor);
     }

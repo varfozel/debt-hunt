@@ -217,13 +217,16 @@ public class FlareItem : LootItem
     private void TryBlindWerewolf()
     {
         if (IsNetworkActive && !isServer) return;
-        WerewolfAI werewolf = WerewolfAI.ActiveInstance;
-        if (werewolf == null || !werewolf.IsActiveInWorld || werewolf.IsDead)
-            return;
+        for (int i = 0; i < WerewolfAI.All.Count; i++)
+        {
+            WerewolfAI werewolf = WerewolfAI.All[i];
+            if (werewolf == null || !werewolf.IsActiveInWorld || werewolf.IsDead)
+                continue;
 
-        float dist = Vector3.Distance(transform.position, werewolf.transform.position);
-        if (dist <= blindRadius)
-            werewolf.ApplyFlareBlind(stunDuration, exposedDuration);
+            float dist = Vector3.Distance(transform.position, werewolf.transform.position);
+            if (dist <= blindRadius)
+                werewolf.ApplyFlareBlind(stunDuration, exposedDuration);
+        }
     }
 
     private static AudioClip CreateFlareIgniteClip()

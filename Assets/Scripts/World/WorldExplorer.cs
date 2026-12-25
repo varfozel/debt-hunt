@@ -32,6 +32,8 @@ namespace DebtHunt.World
             Cursor.lockState=CursorLockMode.None;
             Cursor.visible=true;
             Application.runInBackground=true;
+            CampaignProfile.Apply();
+            if(CampaignAutotest.Wanted) CampaignAutotest.Begin(this);
         }
 
         void OnGUI()
@@ -79,7 +81,7 @@ namespace DebtHunt.World
                     player.GetComponent<CharacterController>().Move(Vector3.down*.2f);
                     CreateState();
                     State.Initialize();
-                    State.Enter("owner",player);
+                    State.Enter("owner",player,CampaignProfile.Chosen,CampaignProfile.Name);
                     Play(player);
                     yield break;
                 }
@@ -148,13 +150,33 @@ namespace DebtHunt.World
             var view=player.GetComponentInChildren<Camera>();
             view.nearClipPlane=.03f;
             view.farClipPlane=Mathf.Max(500,Grid.recipe.streaming+100);
-            view.fieldOfView=72;
+            view.fieldOfView=CampaignProfile.Fov;
             view.GetUniversalAdditionalCameraData().renderPostProcessing=true;
             view.gameObject.AddComponent<PrototypeHands>().Setup(player,sleeve,leather,trim,glove);
-            PrototypeExpedition.BuildHud(transform,player,GameManager.Instance);
+            CampaignHud.Build(transform,player,State);
+            CampaignMenu.Build(this,State,player);
+            CampaignBodies.Attach(State,player);
+            CampaignGhost.Attach(State,player);
+            CampaignVoice.Attach(State,player);
+            CampaignProfile.Changed+=Settings;
+            Settings();
             player.SetCursorLocked(true);
             Debug.Log($"Campaign playable {Grid.seed}");
         }
+
+        void Settings()
+        {
+            CampaignProfile.Apply();
+            if(player && player.GetComponentInChildren<PlayerCamera>(true) is PlayerCamera eyes)
+            {
+                eyes.EnableHeadBob=CampaignProfile.HeadBob;
+                eyes.GetComponent<Camera>().fieldOfView=CampaignProfile.Fov;
+            }
+        }
+
+        internal bool Playing => playing;
+        internal bool Failed => failed;
+        internal string Message => message;
 
         internal void Fail(string reason)
         {
@@ -168,14 +190,20 @@ namespace DebtHunt.World
             if(busy && !leaving) StartCoroutine(Leave());
         }
 
-        void OnDestroy() => traversal?.Dispose();
+        void OnDestroy()
+        {
+            Time.timeScale=1;
+            CampaignProfile.Changed-=Settings;
+            traversal?.Dispose();
+        }
 
         void Update()
         {
             if(!busy || leaving) return;
             if(!playing && !failed && manager && NetworkClient.localPlayer && State)
                 Play(NetworkClient.localPlayer.GetComponent<PlayerController>());
-            if(playing && Cursor.lockState!=CursorLockMode.Locked && Input.GetMouseButtonDown(0)) player.SetCursorLocked(true);
+            if(playing && player && !CampaignMenu.Open && Cursor.lockState!=CursorLockMode.Locked && Input.GetMouseButtonDown(0))
+                player.SetCursorLocked(true);
             if(playing && player) traversal.Update(player.transform.position);
             if(Input.GetKeyDown(KeyCode.F10) || (manager && manager.disconnected && playing))
                 ReturnToMenu();
@@ -184,6 +212,7 @@ namespace DebtHunt.World
         System.Collections.IEnumerator Leave()
         {
             leaving=true;
+            Time.timeScale=1;
             if(State) State.SaveNow();
             if(manager && NetworkServer.active) manager.StopHost();
             else if(manager && NetworkClient.active) manager.StopClient();
@@ -208,6 +237,7 @@ namespace DebtHunt.World
             float radius=controller.radius+.12f;
             var rng=new System.Random(grid.recipe.Stream(WorldRecipe.Domain.SoloSpawn,slot));
             var axis=Vector3.ProjectOnPlane(road-entry,Vector3.up).normalized;
+            Pose? spare=null;
             for(int i=0;i<64;i++)
             {
                 var p=entry+axis*(4.5f+(float)rng.NextDouble()*5)+home.transform.right*((float)rng.NextDouble()-.5f)*Mathf.Min(i,32)*.32f;
@@ -231,11 +261,14 @@ namespace DebtHunt.World
                             !obstacle.collider.GetComponentInParent<LootItem>()) return true;
                     return false;
                 }
-                if(Physics.CheckCapsule(lower,upper,radius,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
-                    || Blocked(entry) || Blocked(road)) continue;
+                if(Physics.CheckCapsule(lower,upper,radius,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) continue;
                 var facing=Quaternion.LookRotation(Vector3.ProjectOnPlane(entry-foot,Vector3.up));
-                return new Pose(foot+Vector3.up*(controller.height*.5f-controller.center.y),facing);
+                var pose=new Pose(foot+Vector3.up*(controller.height*.5f-controller.center.y),facing);
+                if(!Blocked(entry) && !Blocked(road)) return pose;
+                spare??=pose;
             }
+            // During play parcels, a shut gate or the cart may stand in the straight line. A free spot in the yard is enough.
+            if(Application.isPlaying && State && spare.HasValue) return spare.Value;
             throw new InvalidOperationException("No safe walking route between the cabin entrance and road.");
         }
     }
