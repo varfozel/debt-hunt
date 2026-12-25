@@ -23,8 +23,8 @@ namespace DebtHunt.World
         }
         string offer,content;
         public struct Layout : NetworkMessage { public string recipe; }
-        public struct Proof : NetworkMessage { public string digest, token, name; public byte perk; }
-        public struct Admission : NetworkMessage { public bool accepted; }
+        public struct Proof : NetworkMessage { public string digest, token, name; public byte perk; public ushort invite; }
+        public struct Admission : NetworkMessage { public bool accepted, stranger; }
         readonly Dictionary<int,string> admitted=new();
         readonly Dictionary<int,(string name,Perk perk)> guests=new();
         WorldExplorer session;
@@ -148,7 +148,13 @@ namespace DebtHunt.World
             NetworkClient.RegisterHandler<Layout>(Generate);
             NetworkClient.RegisterHandler<Admission>(message=>
             {
-                if(!message.accepted) { session.Fail("Світ не збігається або профіль уже в грі."); StopClient(); return; }
+                if(!message.accepted)
+                {
+                    session.Fail(message.stranger ? "Хост пускає з інтернету лише за кодом. Попроси в нього новий." :
+                        "Світ не збігається або профіль уже в грі.");
+                    StopClient();
+                    return;
+                }
                 NetworkClient.Ready();
                 NetworkClient.AddPlayer();
             });
@@ -200,25 +206,28 @@ namespace DebtHunt.World
                     PlayerPrefs.SetString(key,token);
                     PlayerPrefs.Save();
                 }
-                NetworkClient.Send(new Proof {digest=SessionProof,token=token,name=CampaignProfile.Name,perk=(byte)CampaignProfile.Chosen});
+                NetworkClient.Send(new Proof {digest=SessionProof,token=token,name=CampaignProfile.Name,perk=(byte)CampaignProfile.Chosen,
+                    invite=Invite});
             }
             catch(Exception e) { session.Fail(e.Message); Debug.LogException(e); StopClient(); }
         }
 
         string SessionProof => $"{Protocol}.{content}.{session.Digest}";
+        internal ushort Invite; // Read from the friend's code.
 
         void Check(NetworkConnectionToClient conn,Proof proof)
         {
             if(admitted.ContainsKey(conn.connectionId)) { conn.Disconnect(); return; }
-            string key=conn==NetworkServer.localConnection ? "owner" : proof.token;
-            bool ok=proof.digest==SessionProof && (conn==NetworkServer.localConnection ||
-                Guid.TryParseExact(key,"N",out _)) && !admitted.ContainsValue(key);
+            bool here=conn==NetworkServer.localConnection;
+            string key=here ? "owner" : proof.token;
+            bool stranger=!here && !CampaignOnline.Admits(conn.address,proof.invite);
+            bool ok=!stranger && proof.digest==SessionProof && (here || Guid.TryParseExact(key,"N",out _)) && !admitted.ContainsValue(key);
             if(ok)
             {
                 admitted.Add(conn.connectionId,key);
                 guests[conn.connectionId]=(proof.name,Enum.IsDefined(typeof(Perk),(int)proof.perk) ? (Perk)proof.perk : Perk.None);
             }
-            conn.Send(new Admission {accepted=ok});
+            conn.Send(new Admission {accepted=ok,stranger=stranger});
         }
 
         public override void OnServerReady(NetworkConnectionToClient conn)

@@ -20,6 +20,9 @@ namespace DebtHunt.World
         int seed;
         string message="";
         bool busy, playing, leaving, failed;
+        ushort invite,open;
+        CampaignOnline.Door told;
+        int shown=-1;
         CampaignLobby lobby;
         CampaignTraversal traversal;
         WorldNetworkManager manager;
@@ -49,6 +52,13 @@ namespace DebtHunt.World
             seed=worldSeed;
             busy=true;
             message="Підготовка світу…";
+            invite=0;
+            CampaignOnline.StopSearch();
+            if(mode=="join" && !CampaignOnline.Read(ip,udp,out ip,out udp,out invite))
+            {
+                Fail("Це не схоже ні на код, ні на адресу. Попроси друга надіслати код ще раз.");
+                return;
+            }
             StartCoroutine(Begin(mode,ip,udp));
         }
 
@@ -94,9 +104,15 @@ namespace DebtHunt.World
                 manager.transport=kcp;
                 manager.Configure(this);
                 manager.networkAddress=ip;
+                manager.Invite=invite;
                 go.SetActive(true);
                 message="Підключення…  F10 — меню";
-                if(mode=="host") manager.StartHost();
+                if(mode=="host")
+                {
+                    manager.StartHost();
+                    open=udp;
+                    if(CampaignOnline.Welcome) CampaignOnline.Open(udp);
+                }
                 else manager.StartClient();
             }
             catch(Exception e) { Fail(e.Message); Debug.LogException(e); }
@@ -174,6 +190,7 @@ namespace DebtHunt.World
             }
         }
 
+        internal ushort Port => open; // Zero unless this machine is the host.
         internal bool Playing => playing;
         internal bool Failed => failed;
         internal string Message => message;
@@ -190,9 +207,25 @@ namespace DebtHunt.World
             if(busy && !leaving) StartCoroutine(Leave());
         }
 
+        // The host's card for the others in the house, and what became of the door to the internet.
+        void Door()
+        {
+            int now=manager.numPlayers*100+State.Clock.CurrentDay;
+            if(shown!=now)
+            {
+                shown=now;
+                CampaignOnline.Show(WorldNetworkManager.Protocol,CampaignProfile.Name,seed,open,manager.numPlayers,State.Clock.CurrentDay);
+            }
+            if(told==CampaignOnline.State) return;
+            told=CampaignOnline.State;
+            if(told==CampaignOnline.Door.Open) CampaignHud.Say($"Друзі з інтернету заходять за кодом {CampaignOnline.Code}. Він є в паузі.",16);
+            else if(told==CampaignOnline.Door.Refused) CampaignHud.Say(CampaignOnline.Why,16);
+        }
+
         void OnDestroy()
         {
             Time.timeScale=1;
+            CampaignOnline.Leave();
             CampaignProfile.Changed-=Settings;
             traversal?.Dispose();
         }
@@ -205,6 +238,7 @@ namespace DebtHunt.World
             if(playing && player && !CampaignMenu.Open && Cursor.lockState!=CursorLockMode.Locked && Input.GetMouseButtonDown(0))
                 player.SetCursorLocked(true);
             if(playing && player) traversal.Update(player.transform.position);
+            if(playing && open!=0 && State) Door();
             if(Input.GetKeyDown(KeyCode.F10) || (manager && manager.disconnected && playing))
                 ReturnToMenu();
         }
