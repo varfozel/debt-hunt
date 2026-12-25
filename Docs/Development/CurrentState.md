@@ -1,5 +1,16 @@
 # Debt Hunt — Campaign menu and compatibility
 
+## Engine update to 6000.0.85f2 (prepared, not opened in Unity yet)
+
+- Reason: [CVE-2025-59489](https://unity.com/en/security/sept-2025-01) affects every player built with a 6000.0 release before 6000.0.58f2. 6000.0.85f2 is the newest 6000.0 release that Unity Hub offers without an extended support plan.
+- Changed: ProjectVersion.txt and the version named in README, AGENTS and TECHNICAL_STANDARDS. No code, scene, prefab or package changes. Prepared on a machine without Unity, so nothing here has been compiled or played.
+- On first open the Editor reimports the project and rewrites Packages (URP 17.0.3 to 17.0.4) and possibly some ProjectSettings files. Review that diff and commit it to the same branch.
+- Check before merging: no compile errors, **Validate Open World**, a new solo seed with save and reload, a host and client on two PCs, one Windows build. Compare an F8 capture with the old version. 6000.0.85f2 lists a [known issue](https://issuetracker.unity.com/api/v1.0/redirects/guid/UUM-156125) where a player can hang after repeated SceneManager.LoadSceneAsync calls. The campaign calls LoadScene instead, but still leave to the menu with F10 and start again several times.
+- Players built with 6000.0.34f1 stay vulnerable. Rebuild them or stop sharing them.
+- Test results below were recorded on 6000.0.34f1.
+
+## Campaign menu
+
 The Pass 9.5 follow-up runs on the Pass 10.1 world. Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. No scene regeneration is needed. Both peers need the updated scripts.
 
 - **Соло** and **Створити сервер** share the owner's local save list, sorted by modification time. Select a world code to see the day, balance and debt. Use **Оновити** after an external save change. An unused code starts a new campaign. Invalid slots stay on disk with launch disabled. **Приєднатися** uses the host address and UDP port independently of local saves. F10 returns to the menu.

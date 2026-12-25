@@ -12,7 +12,7 @@ Cooperative first-person survival horror. Leave the base, gather loot, survive, 
 
 ## Tools and budgets
 
-- Unity 6000.0.34f1, C#, URP 17.0.3, Terrain, AI Navigation 2.0.5, Mirror 83.0.0/KCP. Keep .meta files with assets. Avoid committing Library, logs or machine-specific paths.
+- Unity 6000.0.85f2, C#, URP 17.0.4, Terrain, AI Navigation 2.0.5, Mirror 83.0.0/KCP. Keep .meta files with assets. Avoid committing Library, logs or machine-specific paths.
 - `Assets/Art/VisualPrototype` holds runtime presentation including audio. Keep the 100 m layout, tree LODs, spatial culling and GPU instancing. No per-plant objects or per-tree audio. Target 60+ FPS at 1080p on RTX 2060. Measure before claiming performance.
 - Author static props in `Tools/ArtPipeline/Sculta`. Use `npx.cmd -y -p sculta-3d@0.4.7 sculta eval --strict --scene --out Assets/Art/ProceduralProps/Name.glb Tools/ArtPipeline/Sculta/Name.sculta` for a single prop. Generate.ps1 rebuilds the entire set. Reuse existing GLBs and prefabs. Keep generation separate from Unity builds. Record free asset sources and licenses. No global installs or agent configuration changes without consent.
 - Check status and branch first. Work on `feature/stylized-realism`, preserve user changes, update [CurrentState](Docs/Development/CurrentState.md) after each pass and commit only scoped changes locally. Ask before push or merge.

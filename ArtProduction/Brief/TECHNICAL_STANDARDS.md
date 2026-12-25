@@ -2,7 +2,7 @@
 
 ## Limits of this assignment
 
-The target is Unity 6000.0.34f1, URP, Mirror/KCP, procedural world v2. Use the checked out files read-only. Change only ArtProduction/Source, Exports, Textures, Previews and Reports for assigned IDs. No direct import, prefab edits, script generation in Assets, changes to generators, packages, GUIDs, .meta, saves or scenes. Keep original OBJ, FBX, Sculta, GLB and vendor files. Contact the integrator when a fit requires code. No networking components, colliders, cameras, lights, audio, particles, scripts or empty helper meshes in exports.
+The target is Unity 6000.0.85f2, URP, Mirror/KCP, procedural world v2. Use the checked out files read-only. Change only ArtProduction/Source, Exports, Textures, Previews and Reports for assigned IDs. No direct import, prefab edits, script generation in Assets, changes to generators, packages, GUIDs, .meta, saves or scenes. Keep original OBJ, FBX, Sculta, GLB and vendor files. Contact the integrator when a fit requires code. No networking components, colliders, cameras, lights, audio, particles, scripts or empty helper meshes in exports.
 
 Open Brief/ASSET_MANIFEST.json. Select assets where batch matches the assigned batch and action is not KEEP. The IDs remain stable across revisions. Follow measured interfaces first, then appearance targets. A null prefab means no direct prefab swap. Empty attachment and motion lists require no new attachments and a rigid rest pose. All proposed budgets, tolerances and NEW dimensions are production decisions. The source of each dimensional constraint is recorded. A collider limit is a maximum, not a request to fill every axis. Cross-check affected POI sockets in poi_layouts before touching a silhouette.
 

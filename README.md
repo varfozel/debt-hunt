@@ -61,7 +61,7 @@
 
 | Компонент | Версія / Деталі | Джерело |
 | :--- | :--- | :--- |
-| **Рушій** | **Unity 6 (`6000.0.34f1`, rev `5ab2d9ed9190`)** | `ProjectSettings/ProjectVersion.txt` |
+| **Рушій** | **Unity 6 (`6000.0.85f2`, rev `b028303d8e7d`)** | `ProjectSettings/ProjectVersion.txt` |
 | **Рендер-пайплайн** | Universal Render Pipeline (`com.unity.render-pipelines.universal`) **17.0.3** | `Packages/manifest.json` |
 | **Мережа (Co-op)** | **Mirror Networking `v83.0.0`** + `KcpTransport` (`kcp2k`) + `NetworkTransformReliable` | `Assets/Mirror/` |
 | **Навігація (AI)** | Unity AI Navigation (`com.unity.ai.navigation`) **2.0.5** (`NavMeshSurface`, `NavMeshObstacle`) | `Packages/manifest.json` |
@@ -392,7 +392,7 @@ Debt Hunt/
 ## 7. Інструкція із запуску, генерації сцени та тестування кооперативу
 
 ### Крок 1. Генерація повної сцени в один клік
-1. Відкрийте проєкт у **Unity `6000.0.34f1`**.
+1. Відкрийте проєкт у **Unity `6000.0.85f2`**.
 2. Відкрийте робочу сцену (наприклад, `Assets/Scenes/TerrainScene.unity`, `SampleScene.unity` або створіть нову порожню через **File → New Scene**).
 3. У верхньому меню виберіть **`DebtHunt → Generate Full Scene (One-Click)`** та підтвердьте генерацію.
 4. Дочекайтеся завершення прогрес-бару й перевірте в **Console** підсумок перевірок `[OK]` (без `[WARN]`).
