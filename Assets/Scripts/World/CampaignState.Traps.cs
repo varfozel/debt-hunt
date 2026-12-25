@@ -149,7 +149,7 @@ namespace DebtHunt.World
                     Spring(id,at,Snapped);
                     Sound("trap_rattle",at+Vector3.up*.2f,.8f,25);
                     Catch(p);
-                    Tell(p.gameObject,"The trap has your boot. The whole forest heard it.",5);
+                    Tell(p.gameObject,"The whole forest heard that.",5);
                     break;
                 }
             }

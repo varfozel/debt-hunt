@@ -170,7 +170,7 @@ namespace DebtHunt.World
         TextMeshProUGUI source,ask,capText;
         Image askMouse,askButton,askCloud;
         string asked="";
-        bool usable;
+        bool usable,facesMap;
         float dotSize;
 
         // A key as it looks on the keyboard. Its width follows the letters.
@@ -208,13 +208,47 @@ namespace DebtHunt.World
             source.enabled=false;
             ui.BindPrompt(source);
             if(player.TryGetComponent<PlayerInteraction>(out var hands)) hands.SetInteractionUI(ui);
+
+            snare=Make("Snare",living.transform);
+            Picture(Box(snare.rect,"Halo",middle,0,0,HudLook.SnareRing*1.9f,HudLook.SnareRing*1.9f),HudArt.Glow,Of(HudLook.Shadow,.6f));
+            Picture(Box(snare.rect,"Ring",middle,0,0,HudLook.SnareRing,HudLook.SnareRing),HudArt.Ring,Of(HudLook.Light,HudLook.SnareBack));
+            snareArc=Picture(Box(snare.rect,"Arc",middle,0,0,HudLook.SnareRing,HudLook.SnareRing),HudArt.Ring,Of(HudLook.Light));
+            snareArc.type=Image.Type.Filled;
+            snareArc.fillMethod=Image.FillMethod.Radial360;
+            snareArc.fillOrigin=(int)Image.Origin360.Top;
+            snareArc.fillClockwise=false;
+            var cloud=Box(snare.rect,"Cloud",middle,0,-HudLook.PromptDrop,0,HudLook.KeySize+HudLook.SayPadY*2);
+            Picture(cloud,HudArt.Soft,Of(HudLook.Shadow,HudLook.SayPlate),true,HudLook.CloudCorner);
+            var words=Text(Box(snare.rect,"Words",middle,0,-HudLook.PromptDrop,HudLook.PromptWide,HudLook.KeySize),HudLook.PromptSize,Of(HudLook.Light),
+                TextAlignmentOptions.Capline,HudWords.Snare,HudFace.Strong);
+            cloud.sizeDelta=new Vector2(words.preferredWidth+HudLook.SayPadX*2,cloud.sizeDelta.y);
+        }
+
+        Block snare;
+        Image snareArc;
+
+        // Iron around the boot: a ring that empties until it lets go. Counted by the clock of this machine, as CampaignState.Stuck does.
+        bool Held(bool dead,float dt)
+        {
+            float left=dead ? 0 : (float)(state.HeldUntil-Time.timeAsDouble);
+            bool held=left>0;
+            if(held || snare.Shown>0) snareArc.fillAmount=Mathf.Clamp01(left/CampaignRules.TrapPlayer);
+            snare.Step(held ? 1 : 0,dt,.12f,.3f);
+            return held;
         }
 
         void Middle(bool dead,float dt)
         {
-            string words=!dead && source.gameObject.activeSelf ? source.text : "";
+            // Nobody opens a door with his boot in the iron.
+            bool held=Held(dead,dt);
+            string words=!dead && !held && source.gameObject.activeSelf ? source.text : "";
             bool has=!string.IsNullOrEmpty(words);
-            if(has && words!=asked) Ask(words);
+            if(has && words!=asked)
+            {
+                Ask(words);
+                facesMap=Faces(WorldDevice.Action.Map);
+            }
+            mapped=has && facesMap;
             prompt.Step(has ? 1 : 0,dt,.1f,.16f);
             // Bigger over something that answers to a key, not over every closed box.
             dotSize=Mathf.MoveTowards(dotSize,has && usable ? 1 : 0,dt*9);

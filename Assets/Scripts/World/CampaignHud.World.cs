@@ -11,9 +11,11 @@ namespace DebtHunt.World
         // --- rim of the screen --------------------------------------------------------------
 
         Block rim;
-        Image dark,sense,flash,wound,slash;
+        Image dark,lurk,sense,flash,wound,slash;
         float beatIn=.3f,beatAt=-9,fear,senseShown,woundAt=-9;
-        Vector2 senseSide=Vector2.up;
+        float lurkShown,lurkBeat,nextLit;
+        bool lit;
+        Vector2 senseSide=Vector2.up,lurkSide=Vector2.up;
         Vector3 woundFrom;
         bool woundKnown;
 
@@ -21,11 +23,12 @@ namespace DebtHunt.World
         {
             rim=Make("Rim",root);
             dark=Picture(Whole(rim.rect,"Dark"),HudArt.Edge,Color.black);
+            lurk=Picture(Box(rim.rect,"Lurk",middle,0,0,900,900),HudArt.Glow,Color.black);
             sense=Picture(Box(rim.rect,"Sense",middle,0,0,900,900),HudArt.Glow,Of(HudLook.Blood));
             wound=Picture(Whole(rim.rect,"Wound"),HudArt.Wound,Of(HudLook.Blood));
             flash=Picture(Whole(rim.rect,"Flash"),null,Of(HudLook.Blood));
             slash=Picture(Box(rim.rect,"Blow",middle,0,0,HudLook.BlowSize,HudLook.BlowSize),HudArt.Slash,Of(HudLook.Blow));
-            foreach(var i in new[] {dark,sense,wound,flash,slash}) i.canvasRenderer.SetAlpha(0);
+            foreach(var i in new[] {dark,lurk,sense,wound,flash,slash}) i.canvasRenderer.SetAlpha(0);
         }
 
         // Called for the local player only. On a host the same blow is told twice.
@@ -35,7 +38,8 @@ namespace DebtHunt.World
             woundAt=Time.time;
             hearts.Wake(HudLook.WakeLong);
             woundKnown=false;
-            float near=30*30;
+            // Iron bites from below. Whoever is held can only be struck by a wolf that stands beside him.
+            float near=state.HeldUntil>Time.timeAsDouble ? 5*5 : 30*30;
             foreach(var w in WerewolfAI.All)
             {
                 if(!w || !w.IsActiveInWorld) continue;
@@ -61,14 +65,16 @@ namespace DebtHunt.World
 
         void Rim(bool dead,float dt)
         {
-            float near=float.MaxValue;
+            float near=float.MaxValue,far=HudLook.StalkFar;
             var where=Vector3.zero;
+            WerewolfAI stalker=null;
             if(eye && !dead)
                 foreach(var w in WerewolfAI.All)
                 {
                     if(!w || !w.IsActiveInWorld || w.IsAsleep) continue;
                     float d=Vector3.Distance(w.transform.position,eye.transform.position);
                     if(d<near) { near=d; where=w.transform.position; }
+                    if(d<far && w.CurrentState==WerewolfState.Stalking) { far=d; stalker=w; }
                 }
 
             // The same steps as CampaignSound.Dread takes, so that the dark comes with the sound of the heart.
@@ -78,19 +84,14 @@ namespace DebtHunt.World
             fear=Mathf.MoveTowards(fear,close,dt*1.6f);
             float black=fear*(HudLook.DreadRest+HudLook.DreadBeat*Pulse(Time.time-beatAt));
             Dim(dark,black);
+            Lurk(stalker,far,dt);
 
             float scent=!dead && bitten>0 && near<HudLook.SenseFar ? Mathf.Lerp(HudLook.SenseLow,HudLook.SenseHigh,Mathf.Pow(1-near/HudLook.SenseFar,1.4f)) : 0;
             senseShown=Mathf.MoveTowards(senseShown,scent,dt*.7f);
             if(senseShown>0)
             {
                 if(scent>0) senseSide=Turn(senseSide,Bearing(where),1-Mathf.Exp(-7*dt));
-                var half=size*.5f;
-                var at=senseSide*Mathf.Min(half.x/Mathf.Max(.001f,Mathf.Abs(senseSide.x)),half.y/Mathf.Max(.001f,Mathf.Abs(senseSide.y)));
-                // Tall at the sides, wide above and below.
-                float side=Ease(Mathf.InverseLerp(.55f,1,Mathf.Abs(at.x)/half.x));
-                var glow=sense.rectTransform;
-                glow.anchoredPosition=at;
-                glow.localScale=new Vector3(Mathf.Lerp(1.7f,.8f,side),Mathf.Lerp(.62f,1.35f,side),1);
+                Lean(sense.rectTransform,senseSide,1);
                 Dim(sense,senseShown*(.86f+.14f*Mathf.Sin(Time.time*2.1f)));
             }
             else Dim(sense,0);
@@ -106,7 +107,55 @@ namespace DebtHunt.World
                 slash.rectTransform.localRotation=Quaternion.Euler(0,0,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg);
             }
             Dim(slash,blow);
-            rim.Set(black>0 || senseShown>0 || red>0 || rest>0 || blow>0 ? 1 : 0);
+            rim.Set(black>0 || lurkShown>0 || senseShown>0 || red>0 || rest>0 || blow>0 ? 1 : 0);
+        }
+
+        // He keeps to the edge of the light and waits for a back. No arrow, no word: his side of the picture grows dark and breathes
+        // with the heart until the player turns to him. A lamp on him, no matter whose, takes most of it away.
+        void Lurk(WerewolfAI stalker,float far,float dt)
+        {
+            float goal=0;
+            if(stalker)
+            {
+                if(Time.time>=nextLit)
+                {
+                    nextLit=Time.time+.2f;
+                    lit=Lit(stalker);
+                }
+                var way=Bearing(stalker.transform.position);
+                goal=Mathf.Lerp(HudLook.StalkHigh,HudLook.StalkLow,Mathf.InverseLerp(6,HudLook.StalkFar,far))*
+                    Ease(Mathf.InverseLerp(HudLook.StalkAhead,HudLook.StalkAside,way.y))*(lit ? HudLook.StalkLit : 1);
+                lurkSide=lurkShown<=0 ? way : Turn(lurkSide,way,1-Mathf.Exp(-7*dt));
+            }
+            lurkShown=Mathf.MoveTowards(lurkShown,goal,dt*.7f);
+            // The beat, but slowly, as a chest rises.
+            lurkBeat=Mathf.Lerp(lurkBeat,Pulse(Time.time-beatAt),1-Mathf.Exp(-4.5f*dt));
+            if(lurkShown>0) Lean(lurk.rectTransform,lurkSide,HudLook.StalkWide);
+            Dim(lurk,lurkShown*(1-HudLook.StalkBeat+HudLook.StalkBeat*Mathf.Clamp01(lurkBeat*2.4f)));
+        }
+
+        // Is anybody's lamp on him, with nothing in between? Every machine finds out for itself: it knows all lamps.
+        static bool Lit(WerewolfAI w)
+        {
+            var chest=w.transform.position+Vector3.up*1.4f;
+            foreach(var p in PlayerHealth.AllPlayers)
+            {
+                if(!p || p.IsDead || !p.TryGetComponent<PlayerFlashlight>(out var l) || !l.IsOn || !l.IsPointInLightCone(chest)) continue;
+                var from=p.transform.position+Vector3.up*1.5f;
+                if(!Physics.Linecast(from+(chest-from).normalized*.7f,chest,out var hit,~0,QueryTriggerInteraction.Ignore) ||
+                    hit.collider.transform.IsChildOf(w.transform)) return true;
+            }
+            return false;
+        }
+
+        // A glow on the rim, on the side something is: tall at the left and the right, wide above and below.
+        void Lean(RectTransform glow,Vector2 way,float big)
+        {
+            var half=size*.5f;
+            var at=way*Mathf.Min(half.x/Mathf.Max(.001f,Mathf.Abs(way.x)),half.y/Mathf.Max(.001f,Mathf.Abs(way.y)));
+            float side=Ease(Mathf.InverseLerp(.55f,1,Mathf.Abs(at.x)/half.x));
+            glow.anchoredPosition=at;
+            glow.localScale=new Vector3(Mathf.Lerp(1.7f,.8f,side)*big,Mathf.Lerp(.62f,1.35f,side)*big,1);
         }
 
         // Around the shorter side, also when the wolf jumps from one edge to the other.
@@ -140,7 +189,8 @@ namespace DebtHunt.World
             internal TextMeshProUGUI name,away;
             internal Vector3 at;
             internal string who="";
-            internal float born,until,alpha;
+            internal float born,until,alpha,told=-99,size=1;
+            internal Vector3 to;                    // where a sign that moves is on its way to
             internal int metres=-1;
             internal DeathBackpack bag;
             internal bool mine;
@@ -154,7 +204,8 @@ namespace DebtHunt.World
         void BuildSigns()
         {
             signs=Make("Signs",living.transform);
-            for(int i=0;i<4;i++) marks.Add(NewSign(HudIcon.Mark,HudLook.Amber));
+            // Four players may point at once, and the binoculars find the wolf and something in the grass.
+            for(int i=0;i<6;i++) marks.Add(NewSign(HudIcon.Mark,HudLook.Amber));
         }
 
         Sign NewSign(HudIcon icon,float[] tone)
@@ -172,22 +223,50 @@ namespace DebtHunt.World
             return s;
         }
 
+        // What the game marks by itself comes under these names and has a sign of its own. Every other name is a friend.
+        const string Beast="Wolf",Crate="Crate",Crows="Crows";
+
         void Pin(Vector3 at,string who)
         {
             who??="";
-            // One mark a person. The oldest one goes when more people point than there are marks.
+            bool beast=who==Beast;
             Sign s=null;
-            foreach(var m in marks) if(m.until>Time.time && m.who==who) { s=m; break; }
+            if(beast)
+            {
+                // He is told again and again while he walks, and in some nights there are two of him: every one keeps the sign
+                // that is nearest and has not been moved in the same breath.
+                float near=60*60;
+                foreach(var m in marks)
+                {
+                    if(m.until<=Time.time || m.who!=who || Time.time-m.told<1) continue;
+                    float d=(m.to-at).sqrMagnitude;
+                    if(d<near) { near=d; s=m; }
+                }
+            }
+            // One mark a person. The oldest one goes when more people point than there are marks.
+            else foreach(var m in marks) if(m.until>Time.time && m.who==who) { s=m; break; }
+            bool walks=beast && s!=null;
             if(s==null)
             {
                 s=marks[0];
                 foreach(var m in marks) if(m.until<s.until) s=m;
             }
-            s.at=at;
-            s.who=who;
-            s.born=Time.time;
+            s.to=at;
+            s.told=Time.time;
             s.until=Time.time+HudLook.MarkTime;
+            if(walks) return;
+            s.at=at;
+            s.born=Time.time;
+            s.who=who;
             s.name.text=who;
+            var (icon,tone,big)=who switch
+            {
+                Beast => (HudIcon.Wolf,HudLook.Rust,1.2f), Crate => (HudIcon.Crate,HudLook.Light,1), Crows => (HudIcon.Crow,HudLook.Light,1.15f),
+                _ => (HudIcon.Mark,HudLook.Amber,1f)
+            };
+            s.size=big;
+            s.icon.sprite=HudArt.Icon(icon);
+            s.icon.color=s.arrowIcon.color=Of(tone);
         }
 
         void Point()
@@ -219,7 +298,7 @@ namespace DebtHunt.World
             if(s.group.alpha!=s.alpha) s.group.alpha=s.alpha;
             if(s.alpha<=0) return false;
             s.rect.anchoredPosition=p;
-            float pop=1+.5f*Mathf.Exp(-(Time.time-s.born)*9);
+            float pop=s.size*(1+.5f*Mathf.Exp(-(Time.time-s.born)*9));
             s.icon.rectTransform.localScale=new Vector3(pop,pop,1);
             if(s.arrowIcon.enabled==inside) s.arrowIcon.enabled=!inside;
             if(!inside)
@@ -245,8 +324,10 @@ namespace DebtHunt.World
                 foreach(var m in marks)
                 {
                     float left=m.until-Time.time;
+                    m.at=Vector3.Lerp(m.at,m.to,1-Mathf.Exp(-1.8f*dt));
                     any|=Show(m,m.at,left>0 ? Mathf.Clamp01(left/.7f) : 0,true,dt);
                 }
+                any|=Ways(dt);
                 any|=Packs(dt);
                 any|=Friends(dt);
             }

@@ -3,10 +3,11 @@ namespace DebtHunt.World
     // Everything the HUD says by itself. No engine types, so that a console check can read every line.
     internal static class HudWords
     {
-        internal const string Time="{0}:{1:00}",Money="${0}",Percent="{0}%",Metres="{0} m",Pieces="x{0}",Gain="+${0}",Loss="−${0}";
+        internal const string Time="{0}:{1:00}",Money="${0}",Percent="{0}%",Metres="{0} m",Pieces="x{0}",Gain="+${0}",Loss="−${0}",
+            Progress="{0}/{1}";
         internal const string Cash="CASH",Machine="GENERATOR",Wolf="WOLF",Double="x2",You="You";
         internal const string Paid="Debt paid",MyPack="Your backpack";
-        internal const string Exposed="It can't see a thing. Strike now";
+        internal const string Exposed="It can't see a thing. Strike now",Snare="The trap has your boot";
         internal const string RavenNight="You are a raven. Space: up. Shift: down. Left button: caw. Dawn in {0}:{1:00}.",
             RavenDay="You are a raven. Space: up. Shift: down. Left button: caw. You'll be back at dawn.",
             RavenLast="You are a raven. Space: up. Shift: down. Left button: caw. You're back in about a minute.";
@@ -50,7 +51,7 @@ namespace DebtHunt.World
             "Medkit" => "Medkit", "Flare" => "Flare", "HuntingWeapon" => "Spear",
             "Defibrillator" => "Defibrillator", "Canister" => "Fuel can", "Axe" => "Axe",
             "Loot_ScrapMetal" => "Scrap", "Loot_OldTools" => "Tools", "Loot_CopperCoil" => "Coil",
-            "Loot_SwampArtifact" => "Relic", "Loot_MilitaryCase" => "Case", "Loot_GoldBar" => "Gold", _ => "Mushrooms"
+            "Loot_SwampArtifact" => "Relic", "Loot_MilitaryCase" => "Case", "Loot_GoldBar" => "Gold", "Trap" => "Trap", _ => "Mushrooms"
         };
 
         internal static HudIcon Picture(string prefab) => prefab switch
@@ -58,10 +59,12 @@ namespace DebtHunt.World
             "Medkit" => HudIcon.Medkit, "Flare" => HudIcon.Flare, "HuntingWeapon" => HudIcon.Spear,
             "Defibrillator" => HudIcon.Defibrillator, "Canister" => HudIcon.Can, "Axe" => HudIcon.Axe,
             "Loot_ScrapMetal" => HudIcon.Scrap, "Loot_OldTools" => HudIcon.Tools, "Loot_CopperCoil" => HudIcon.Coil,
-            "Loot_SwampArtifact" => HudIcon.Artifact, "Loot_MilitaryCase" => HudIcon.Case, "Loot_GoldBar" => HudIcon.Gold, _ => HudIcon.Mushroom
+            "Loot_SwampArtifact" => HudIcon.Artifact, "Loot_MilitaryCase" => HudIcon.Case, "Loot_GoldBar" => HudIcon.Gold,
+            "Trap" => HudIcon.Trap, _ => HudIcon.Mushroom
         };
 
         // What the thing in the hand is for. True when the left mouse button does it, false when it is used on something with E.
+        // The button stands before the first sentence, so that one says what the button does.
         internal static bool Use(string prefab,bool healthy,int brew,out string text)
         {
             text=prefab switch
@@ -73,14 +76,16 @@ namespace DebtHunt.World
                 "Axe" => "One blow stops the wolf, but costs you the axe",
                 "Loot_SwampArtifact" => "Throw it as bait. The wolf will go to it",
                 "Loot_MilitaryCase" => "Open it. It may be empty",
+                "Trap" => "Set the trap. It holds the wolf",
+                "Loot_ScrapMetal" => "Throw it to make a noise. Or wedge a shut door with it",
+                "Loot_OldTools" => "Throw them to make a noise. Or break a container's seal, or fix the truck",
+                "Loot_CopperCoil" => "Throw it to make a noise. Or fit it to the generator, the radio mast or the truck",
+                "Loot_GoldBar" => $"Throw it to make a noise. Or give it to the collector for ${CampaignRules.GoldCredit}. You can't run with it",
                 "Canister" => "For the generator, the sawmill or the truck",
-                "Loot_OldTools" => "Break the seal of a container or fix the truck",
-                "Loot_CopperCoil" => "For the generator, the radio mast or the truck",
-                "Loot_ScrapMetal" => "Wedges a shut door against one attack",
-                "Loot_GoldBar" => $"Too heavy to run with. The collector credits ${CampaignRules.GoldCredit}",
                 _ => $"For the stove in the cabin. A brew takes {brew}"
             };
-            return prefab is "Medkit" or "Flare" or "HuntingWeapon" or "Defibrillator" or "Axe" or "Loot_SwampArtifact" or "Loot_MilitaryCase";
+            return prefab is "Medkit" or "Flare" or "HuntingWeapon" or "Defibrillator" or "Axe" or "Trap" ||
+                prefab.StartsWith("Loot_",System.StringComparison.Ordinal);
         }
     }
 }

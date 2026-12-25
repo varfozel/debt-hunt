@@ -8,7 +8,7 @@ namespace DebtHunt.World
         Heart, HeartLost, Sun, Moon, Coin, Can, LampOn, LampOff, Bite, Mouse,
         MouseLeft, Mark, Arrow, Pack, Mic, NoiseSource, Noise1, Noise2, Noise3, Noise4,
         Medkit, Flare, Spear, Defibrillator, Axe, Scrap, Tools, Coil, Artifact, Case,
-        Gold, Mushroom, Dot
+        Gold, Mushroom, Trap, Check, Wolf, Crate, Crow, Dot
     }
 
     // The pictures of the HUD, painted from distances to simple shapes: smooth edges, nothing to import.
@@ -93,7 +93,14 @@ namespace DebtHunt.World
         static readonly float[] ingotFront={-.92f,-.52f,.44f,-.52f,.28f,.06f,-.72f,.06f};
         static readonly float[] ingotTop={-.66f,.18f,.26f,.18f,.60f,.50f,-.26f,.50f};
         static readonly float[] ingotSide={.56f,-.50f,.92f,-.16f,.72f,.42f,.40f,.10f};
+        static readonly float[] wolfHead={-.10f,-.94f,.13f,-.94f,.27f,-.58f,.42f,-.36f,.86f,-.20f,.67f,.12f,.80f,.96f,.31f,.54f,-.10f,.46f};
+        static readonly float[] beak={.58f,.66f,1.04f,.40f,.58f,.30f};
+        static readonly float[] tail={-.16f,.08f,-1.0f,-.46f,-.84f,-.70f,-.04f,-.36f};
         static readonly float[] hexagon={.5f,0,.25f,.433f,-.25f,.433f,-.5f,0,-.25f,-.433f,.25f,-.433f};
+
+        // Stands on a line and points up.
+        static float Spike(float x,float y,float half,float tall) =>
+            MathF.Max((MathF.Abs(x)*tall-half*(tall-y))/Length(tall,half),-y);
 
         static float Handle(float x,float y,float half,float foot) =>
             MathF.Max(Line(Slab(x,y-foot,half,.22f,.12f),.065f),foot-y);
@@ -213,6 +220,30 @@ namespace DebtHunt.World
                     cap=Cut(Cut(Cut(cap,Disc(x+.40f,y-.34f,.12f)),Disc(x-.08f,y-.54f,.13f)),Disc(x-.48f,y-.28f,.10f));
                     return Both(cap,Cut(Slab(x,y+.42f,.25f,.50f,.20f),Slab(x,y-.10f,1,.18f,0)));
                 }
+                case HudIcon.Trap:
+                {
+                    // Two jaws wide open, seven teeth that fit into one another, a spring at both ends.
+                    float side=MathF.Abs(x);
+                    float jaws=Bow(x,MathF.Abs(y)+.131f,.791f,9.5f,170.5f,.078f);
+                    float above=Both(Spike(side-.15f,.626f-y,.115f,.38f),Spike(side-.45f,.500f-y,.115f,.38f));
+                    float below=Both(Spike(side,.640f+y,.115f,.38f),Spike(side-.30f,.581f+y,.115f,.38f));
+                    return Both(Both(jaws,Both(above,below)-.012f),Both(Disc(side-.78f,y,.15f),Stick(side,y,.80f,0,.90f,0,.095f)));
+                }
+                case HudIcon.Wolf: return Cut(Polygon(MathF.Abs(x),y,wolfHead)-.015f,Stick(MathF.Abs(x),y,.17f,-.01f,.42f,.16f,.062f));
+                case HudIcon.Crate:
+                {
+                    // Boards in a frame, one nailed across them. Only the gaps are cut out.
+                    float inside=Slab(x,y,.55f,.55f,.02f),across=MathF.Abs(x-y)*.70711f-.21f;
+                    float gaps=Both(Line(across,.042f),MathF.Max(Line(MathF.Abs(y)-.20f,.036f),-across));
+                    return Cut(Slab(x,y,.82f,.82f,.08f),Both(Line(inside,.042f),MathF.Max(gaps,inside)));
+                }
+                case HudIcon.Crow:
+                {
+                    float body=Both(Stick(x,y,-.22f,-.16f,.24f,.14f,.31f),Both(Disc(x-.44f,y-.46f,.27f),Both(Polygon(x,y,beak),Polygon(x,y,tail))-.015f));
+                    float legs=Both(Stick(x,y,-.02f,-.40f,-.06f,-.86f,.05f),Stick(x,y,.18f,-.34f,.18f,-.86f,.05f));
+                    return Cut(Both(body,legs),Disc(x-.50f,y-.52f,.06f));
+                }
+                case HudIcon.Check: return Both(Stick(x,y,-.62f,.0f,-.18f,-.46f,.115f),Stick(x,y,-.18f,-.46f,.66f,.50f,.115f));
                 default: return Disc(x,y,.92f);
             }
         }

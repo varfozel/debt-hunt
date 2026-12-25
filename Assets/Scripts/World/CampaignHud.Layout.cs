@@ -9,7 +9,8 @@ namespace DebtHunt.World
         // Colours of the lobby. Its ink is brighter than a forest at night and would lie there as a pale box, so everything that
         // has to darken the picture uses Shadow. Blood and Blow are only for the rim and the wound, never for words.
         internal static readonly float[] Light={.9f,.93f,.88f},Muted={.62f,.75f,.73f},
-            Amber={1,.69f,.34f},Alarm={1,.58f,.45f},Shadow={.008f,.016f,.018f},Blood={.36f,.020f,.014f},Blow={.86f,.13f,.08f};
+            Amber={1,.69f,.34f},Alarm={1,.58f,.45f},Shadow={.008f,.016f,.018f},Blood={.36f,.020f,.014f},Blow={.86f,.13f,.08f},
+            Rust={.79f,.36f,.23f};                                  // the wolf among the signs
 
         // Four corner blocks
         internal const float Side=46,Top=38,Bottom=36;
@@ -19,9 +20,13 @@ namespace DebtHunt.World
         internal const float ShadeWide=700,ShadeTall=360,Shade=.96f;
 
         // Words under the clock: rule of the night, condition of the forest
-        internal const float NoteDrop=22,NoteBar=2,NoteIndent=14,NoteWide=330,NoteGap=4,
+        internal const float NoteDrop=22,NoteIn=7,NoteBar=2,NoteIndent=15,NoteWide=330,NoteGap=4,
             NoteShadeWide=1100,NoteShadeTall=520,NoteShade=.80f;
         internal const float PayDrop=13;                            // from the ring to the line with the next payment
+
+        // Work from the radio, below the words under the clock: a line for the day, a line for the dark
+        internal const float WorkDrop=11,WorkStep=25,WorkTall=22,WorkIcon=18,WorkIndent=24,WorkSpace=13,WorkStrike=1.6f,WorkSlide=14,
+            WorkShade=.45f;
 
         // Lower left: the body. The lamp stands after the hearts, the noise after the lamp.
         internal const float HeartSize=30,HeartStep=35,LampSize=30,LampLeft=88,NoiseSize=36,NoiseLeft=46;
@@ -41,6 +46,7 @@ namespace DebtHunt.World
         // Middle of the screen
         internal const float DotSmall=5,DotLarge=9.5f,DotAlpha=.55f;
         internal const float PromptDrop=66,PromptSize=18.5f,PromptWide=640,KeySize=29,KeyText=15.5f,KeyGap=11;
+        internal const float SnareRing=50,SnareBack=.22f;
 
         // Last hunt
         internal const float WolfDrop=34,WolfWide=460,WolfTall=5,WolfHintDrop=42;
@@ -48,9 +54,12 @@ namespace DebtHunt.World
         // Rim of the screen
         internal const float DreadRest=.20f,DreadBeat=.46f,SenseLow=.16f,SenseHigh=.74f,FlashHigh=.20f,WoundHigh=.86f,WoundTime=1.7f,
             BlowTime=1.2f,BlowSize=430;
+        // The wolf that only watches: how dark his side is at the edge of the light and close by, how much of it the heart moves,
+        // what is left of it under a lamp. Straight ahead there is nothing to point at.
+        internal const float StalkLow=.72f,StalkHigh=.95f,StalkBeat=.30f,StalkLit=.30f,StalkWide=1.6f,StalkAhead=.88f,StalkAside=.47f;
 
         // Signs in the world
-        internal const float MarkIcon=24,MarkName=14,MarkAway=13,MarkRim=70,MarkArrow=17,NameSize=14.5f,HeadHeight=2.02f,CrouchHeight=1.5f;
+        internal const float MarkIcon=24,MarkName=14,MarkAway=13,MarkRim=70,MarkArrow=17,NameSize=14.5f,HeadHeight=2.02f,CrouchHeight=1.5f,WayApart=52;
 
         // Raven
         internal const float RavenRise=62,RavenSize=18.5f;
@@ -66,9 +75,11 @@ namespace DebtHunt.World
         // Seconds
         internal const float WakeStart=9,WakeShort=4,WakeLong=6,RuleTime=10,WorldTime=12,UseTime=6,MarkTime=6,GainTime=2.6f,
             LastSeconds=30,AllFallenTime=7;                         // the last one as in CampaignState.Wiped
+        internal const float WorkFresh=12,WorkDone=6,WorkFailed=4;
+        internal const float WorkFirst=48,WorkDawn=13,WorkPayday=20;    // when the radio speaks, as in CampaignState.OfferWork
 
         // Metres
-        internal const float BaseNear=40,NameNear=25,SenseFar=80,DreadFar=42,PointFar=300;
+        internal const float BaseNear=40,NameNear=25,SenseFar=80,DreadFar=42,PointFar=300,StalkFar=26,WayNear=12,WayClear=20;
         // How far a noise carries before each of the four waves begins and before it is bright.
         internal static readonly float[] NoiseSteps={.4f,1.5f,3,6,8,14,16,28};
         // Percent in the tank that is an alarm at night

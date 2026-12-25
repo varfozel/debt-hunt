@@ -102,6 +102,7 @@ namespace DebtHunt.World
             BuildCurtain();
             WakeAll(HudLook.WakeStart);
             NoiseSystem.OnNoiseEmitted+=Heard;
+            state.LevelChanged+=Told;
             foreach(var e in early) if(Time.unscaledTime-e.at<30) Say(e.text,e.seconds);
             early.Clear();
         }
@@ -109,6 +110,7 @@ namespace DebtHunt.World
         void OnDestroy()
         {
             NoiseSystem.OnNoiseEmitted-=Heard;
+            if(state is not null) state.LevelChanged-=Told;
             if(active!=this) return;
             active=null;
             log.Clear();
@@ -259,7 +261,7 @@ namespace DebtHunt.World
         void BuildRaven()
         {
             raven=Make("Raven",root);
-            Picture(Box(raven.rect,"Cloud",lowerMiddle,0,HudLook.RavenRise-24,760,70),HudArt.Soft,Of(HudLook.Shadow,HudLook.SayPlate),true,HudLook.CloudCorner);
+            Picture(Box(raven.rect,"Cloud",lowerMiddle,0,HudLook.RavenRise-24,860,70),HudArt.Soft,Of(HudLook.Shadow,HudLook.SayPlate),true,HudLook.CloudCorner);
             ravenText=Text(Box(raven.rect,"Words",lowerMiddle,0,HudLook.RavenRise,900,24),HudLook.RavenSize,Of(HudLook.Light),TextAlignmentOptions.Capline);
         }
 

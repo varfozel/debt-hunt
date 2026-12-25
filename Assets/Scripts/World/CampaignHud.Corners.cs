@@ -12,7 +12,7 @@ namespace DebtHunt.World
 
         void BuildCorners()
         {
-            // Two lines of text reach further into the sky than the shade of the clock. Both shades lie under both texts.
+            // The words below the clock reach further into the sky than its shade. Both shades lie under both texts.
             noteShade=Make("Note shade",living.transform);
             var shade=Box(noteShade.rect,"Shade",upperLeft,0,0,HudLook.NoteShadeWide,HudLook.NoteShadeTall);
             shade.pivot=Vector2.zero;
@@ -20,6 +20,7 @@ namespace DebtHunt.World
             Picture(shade,HudArt.Corner,Of(HudLook.Shadow,HudLook.NoteShade));
             sun=new Gauge(Make("Clock",living.transform),upperLeft,HudIcon.Sun,false);
             BuildNote();
+            BuildWork();
             cash=new Gauge(Make("Money",living.transform),upperRight,HudIcon.Coin,true);
             BuildMoney();
             machine=new Gauge(Make("Generator",living.transform),lowerRight,HudIcon.Can,true);
@@ -35,6 +36,7 @@ namespace DebtHunt.World
             hearts.Wake(time);
             torch.Wake(time);
             slots.Wake(time);
+            foreach(var e in errands) if(e.stage==Stage.Open) e.block.Wake(time);
         }
 
         void Corners(float dt)
@@ -44,6 +46,7 @@ namespace DebtHunt.World
             Note(dt);
             Money(dt);
             Machine(dt);
+            Errands(dt);
             Body(dt);
         }
 
@@ -144,13 +147,13 @@ namespace DebtHunt.World
         void BuildNote()
         {
             note=Make("Note",living.transform);
-            float y=HudLook.Top+HudLook.Ring+HudLook.NoteDrop,x=HudLook.Side+HudLook.NoteBar+HudLook.NoteIndent;
+            float y=HudLook.Top+HudLook.Ring+HudLook.NoteDrop,x=HudLook.Side+HudLook.NoteIn+HudLook.NoteBar+HudLook.NoteIndent;
             noteTitle=Text(Box(note.rect,"Title",upperLeft,x,y,HudLook.NoteWide,26),HudLook.TitleSize,Of(HudLook.Light),TextAlignmentOptions.TopLeft,"",HudFace.Strong);
             var more=Box(note.rect,"More",upperLeft,x,y+24+HudLook.NoteGap,HudLook.NoteWide,60);
             noteMore=more.gameObject.AddComponent<CanvasGroup>();
             noteText=Text(more,HudLook.LineSize,Of(HudLook.Light,.88f),TextAlignmentOptions.TopLeft);
             noteText.textWrappingMode=TextWrappingModes.Normal;
-            noteBar=Box(note.rect,"Bar",upperLeft,HudLook.Side,y+2,HudLook.NoteBar,20);
+            noteBar=Box(note.rect,"Bar",upperLeft,HudLook.Side+HudLook.NoteIn,y+2,HudLook.NoteBar,20);
             Picture(noteBar,null,Of(HudLook.Amber));
         }
 
@@ -175,11 +178,15 @@ namespace DebtHunt.World
             if(noteMore.alpha!=moreShown) noteMore.alpha=moreShown;
             float tall=Mathf.Lerp(19,noteTall,Ease(moreShown));
             if(!Mathf.Approximately(noteBar.sizeDelta.y,tall)) noteBar.sizeDelta=new Vector2(HudLook.NoteBar,tall);
-            note.Step(wanted!=topic || topic==Topic.None ? 0 : full ? 1 : Quiet(HudLook.RestClock),dt,.5f,.7f);
-            noteShade.Set(note.Shown*moreShown);
+            // The lines about the work stand in its place. They step aside first.
+            bool crowded=workSeen && workTop<HudLook.NoteDrop+Room()-5;
+            note.Step(wanted!=topic || topic==Topic.None || (crowded && note.Shown<=0) ? 0 : full ? 1 : Quiet(HudLook.RestClock),dt,.5f,.7f);
         }
 
         float noteTall;
+
+        // What the note takes away from the lines below it. They follow when its words are gone, not while they fade.
+        float Room() => topic==Topic.None || (wanted!=topic && note.Shown<=0) ? 0 : (moreShown>0 ? noteTall : 19)+HudLook.WorkDrop;
 
         void Words(string title,string more)
         {
@@ -491,7 +498,7 @@ namespace DebtHunt.World
             if(!player || tag==null) return;
             bool steps=tag.StartsWith("Player",StringComparison.Ordinal);
             if(!steps && !(tag is "FlashlightClick" or "MedkitUse" or "HuntingWeapon" or "SignalFlare" or "Case" or "Bite" or "Cart" or "Door" or
-                "Swamp" or "BerryBush" or "Container" or "Repair" or "Defibrillator" or "Voice")) return;
+                "Swamp" or "BerryBush" or "Container" or "Repair" or "Defibrillator" or "Voice" or "Whistle" or "Trap" or "Crate" or "Radio" or "Bell")) return;
             float reach=steps ? .8f : 3.2f;
             if((at-player.transform.position).sqrMagnitude<=reach*reach) loud=Mathf.Max(loud,Mathf.Min(radius,30));
         }
