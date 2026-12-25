@@ -15,6 +15,8 @@ MonoBehaviour:
   props:
   - name: DH_BASE_GENERATOR_V01
     prefab: {fileID: 3052816069517104888, guid: cfe179bce086eb842adea7192189c9be, type: 3}
+  - name: DH_HANDCART_V01
+    prefab: {fileID: 6934996809500941857, guid: 452b9218a8d2533419b13515ccfbc14c, type: 3}
   - name: DH_KIT_FENCE_V01
     prefab: {fileID: 2625169120144225873, guid: 418e16d617be06b4fbd1b76922ef8b03, type: 3}
   - name: DH_KIT_TRUCK_V01
@@ -30,134 +32,392 @@ MonoBehaviour:
   - name: DH_WAYPOST_V01
     prefab: {fileID: 4457715161688519398, guid: d45f6eda12e64e745ae28f8f3fb61063, type: 3}
   sounds:
+  - name: axe
+    clips:
+    - {fileID: 8300000, guid: 05bd36280838473cba34f1e00b3fccd6, type: 3}
+    - {fileID: 8300000, guid: 3e7047df89684903afba7a1a26e188b4, type: 3}
+    - {fileID: 8300000, guid: 12ece88b11474d37ae1c65bf08a15221, type: 3}
+    - {fileID: 8300000, guid: bf1803abdcfd412d9e4165c3000450ac, type: 3}
   - name: bird
     clips:
-    - {fileID: 8300000, guid: 2474a3dcb66a552458f95f1423f84e38, type: 3}
-    - {fileID: 8300000, guid: 22f0ddf6fa11e624e9fae7ba1a53297a, type: 3}
-    - {fileID: 8300000, guid: dbb38ee4a3415b641b9381fccd88d972, type: 3}
-    - {fileID: 8300000, guid: ffe0d930dd256414b9b6756accb3c104, type: 3}
-    - {fileID: 8300000, guid: 4acc17502e1eabd43a9e9004bb7d67c0, type: 3}
-    - {fileID: 8300000, guid: 619391b120f7b8441b021e894b253086, type: 3}
-    - {fileID: 8300000, guid: f5534ca0b79b2b34f91042b668b0b399, type: 3}
-    - {fileID: 8300000, guid: ed4392944744c4d49b1b6ee4a353a9e2, type: 3}
+    - {fileID: 8300000, guid: b21d42fca2d944248da8dcbd54a3854d, type: 3}
+    - {fileID: 8300000, guid: c1ef2a2ea24c43c7a8bd8c106e252ee1, type: 3}
+    - {fileID: 8300000, guid: beac3f2dc49a45cdaa70e5e0cdd3ecea, type: 3}
+    - {fileID: 8300000, guid: 51f708ebbd364cc28c92d10a3bbe54a1, type: 3}
+    - {fileID: 8300000, guid: c42fb8946c504c9280bdedf710bc924f, type: 3}
+    - {fileID: 8300000, guid: cfd39f4981a24ba8a9b8e4e99a1ae562, type: 3}
+    - {fileID: 8300000, guid: 3015d3dcb8614656ab0a14460a723751, type: 3}
+    - {fileID: 8300000, guid: a14147bc2d104dcb93d3f046098fb3b2, type: 3}
   - name: branch
     clips:
-    - {fileID: 8300000, guid: 5596fa499af18d3468da93b9a143d2b0, type: 3}
+    - {fileID: 8300000, guid: af045df30c0f43d984f1abf162205d72, type: 3}
+    - {fileID: 8300000, guid: 8d06672608e144a9b4c7fa7a05d7b336, type: 3}
+    - {fileID: 8300000, guid: 86302294ef774d228c14badde2dafe98, type: 3}
+    - {fileID: 8300000, guid: 2c213486595040cd932ae7c737fe83fa, type: 3}
+    - {fileID: 8300000, guid: feecde63bee94878ae637d815b8e5240, type: 3}
   - name: breath
     clips:
-    - {fileID: 8300000, guid: 4499cf7de0553b04390116120f5772f0, type: 3}
+    - {fileID: 8300000, guid: 63c31ea02a5542488ecdccdc7f1837d9, type: 3}
+    - {fileID: 8300000, guid: 13fb2824a0694c12ae9e024ba60df861, type: 3}
+    - {fileID: 8300000, guid: 9539597698034fd5ab298dae542d2c8f, type: 3}
   - name: breeze
     clips:
-    - {fileID: 8300000, guid: 17b6a2fcd43f22343b6918b6d7696155, type: 3}
+    - {fileID: 8300000, guid: 3bbd24bf1bec4087a8f14aaef95003e5, type: 3}
+  - name: brew
+    clips:
+    - {fileID: 8300000, guid: 5499c9b697c6421bbd4a33d0a4550a64, type: 3}
   - name: canopy
     clips:
-    - {fileID: 8300000, guid: bebfa2d5fc865fb4788bcf967171353c, type: 3}
+    - {fileID: 8300000, guid: 5e99d386a5cf412e826b8f6f770d140a, type: 3}
+  - name: cart
+    clips:
+    - {fileID: 8300000, guid: ee8ddfac08624884958ddadd7113ae10, type: 3}
+  - name: caw
+    clips:
+    - {fileID: 8300000, guid: 0f35fe58b3eb431bbd015cf7a7121762, type: 3}
+    - {fileID: 8300000, guid: 2d95ed944bba4f2fbc1a68ab4e56c9e3, type: 3}
+    - {fileID: 8300000, guid: 25b5ee028ecb4e99b2013fdcd866bb42, type: 3}
   - name: chase
     clips:
-    - {fileID: 8300000, guid: dd465b729fa63834abdacaac59fe3d06, type: 3}
+    - {fileID: 8300000, guid: 2a4878316f6f4f7ba58131ebaab923a5, type: 3}
   - name: click
     clips:
-    - {fileID: 8300000, guid: 511f1dc96ba7f9d4c9a84626dd9f5da4, type: 3}
+    - {fileID: 8300000, guid: bbced3993e7c4ccfa078765b1ab895d8, type: 3}
+    - {fileID: 8300000, guid: 3bcee01457f34650b5b60b17159fe9f8, type: 3}
+    - {fileID: 8300000, guid: 97c3c35e418d48488c0fed08545a1551, type: 3}
+  - name: climb
+    clips:
+    - {fileID: 8300000, guid: 7a5256889f2c46fb9f0686da58796836, type: 3}
+    - {fileID: 8300000, guid: 9b9788511ff647ecad25c593f8f0973f, type: 3}
+    - {fileID: 8300000, guid: d9819a03a04e463196ac4abf91c35e4b, type: 3}
+    - {fileID: 8300000, guid: 19345c0474924c35b315268b0bf41618, type: 3}
+    - {fileID: 8300000, guid: 26e97d9501e043f4a32fe1f41cecbfef, type: 3}
   - name: coins
     clips:
-    - {fileID: 8300000, guid: 8331e3327d6c6b545ad24fb7292e9b4e, type: 3}
+    - {fileID: 8300000, guid: c32618fa75ff4351b3a7af2365f717c0, type: 3}
+    - {fileID: 8300000, guid: a8d73b30320b4e8f857bb75d5f7bfd7a, type: 3}
+    - {fileID: 8300000, guid: 06f5a4eba71b41d5b38d380e0a7c089a, type: 3}
+  - name: container
+    clips:
+    - {fileID: 8300000, guid: baabce5c96e9438fab5f2e4f7023428a, type: 3}
   - name: crackle
     clips:
-    - {fileID: 8300000, guid: f1c75a76dcd2245498001401fb70675c, type: 3}
+    - {fileID: 8300000, guid: a3ac17536f5a4e878be1a9dca7920b32, type: 3}
+  - name: crackle_short
+    clips:
+    - {fileID: 8300000, guid: 66d58a033b3142829bc1353cb9319de1, type: 3}
+    - {fileID: 8300000, guid: 3d5288588c9345b480a5d837d1fb4cbd, type: 3}
+    - {fileID: 8300000, guid: 813aa44075f84015a08a9b2471e84d3b, type: 3}
+    - {fileID: 8300000, guid: cad421e6e1a04c7ea1a9aa893b8b50f0, type: 3}
+    - {fileID: 8300000, guid: d2d4d01ba1454f2a84a91eecceae6b67, type: 3}
+  - name: crate
+    clips:
+    - {fileID: 8300000, guid: f3e7d0101b134e80ba5b4e292e14d44c, type: 3}
+    - {fileID: 8300000, guid: 861e7caf6eab437b88b5fbfc48722163, type: 3}
+    - {fileID: 8300000, guid: d6dd0e90c1384ca6a2e3b32906be9a62, type: 3}
+  - name: crows
+    clips:
+    - {fileID: 8300000, guid: 6b29e5d849254a649635721ccb0dabbb, type: 3}
+    - {fileID: 8300000, guid: 0aff2cd161094aa2a445e0d0a730fd73, type: 3}
   - name: defib
     clips:
-    - {fileID: 8300000, guid: 33d8f64405d00c84fa60889bf08b72bb, type: 3}
+    - {fileID: 8300000, guid: 513066e22ea04d379c58b1a5ba77c20d, type: 3}
   - name: distant
     clips:
-    - {fileID: 8300000, guid: fdf78113566bcee4fb51509e126910ce, type: 3}
+    - {fileID: 8300000, guid: c2b2d972be864a178ff68af3007983c5, type: 3}
+    - {fileID: 8300000, guid: 2ef12613b85d4712a4ce37f6b8f0a385, type: 3}
+    - {fileID: 8300000, guid: 7a812c5cd80446c88ef4d0e249ee1cbf, type: 3}
+    - {fileID: 8300000, guid: 1f4ac85ef9d941e39e723481461fc4dc, type: 3}
+    - {fileID: 8300000, guid: dc643d038b7a4f9d8db4133abea30da5, type: 3}
+    - {fileID: 8300000, guid: e198a81e44174eb1b5e185aac9f7c7d8, type: 3}
+  - name: door
+    clips:
+    - {fileID: 8300000, guid: 08b9f7bb11ca42a3b26e3addfe099101, type: 3}
+    - {fileID: 8300000, guid: d79c781014fd4948b0f24b53508dd5d0, type: 3}
+    - {fileID: 8300000, guid: 5568ecb09efe406e96db4adc50fcff5f, type: 3}
+    - {fileID: 8300000, guid: 74ad213bdc794936a3960a549b1b10a9, type: 3}
+  - name: door_break
+    clips:
+    - {fileID: 8300000, guid: cff11b6c659448838ae96e2f06296c82, type: 3}
+    - {fileID: 8300000, guid: ac7d52e46bb74cb7bbeb74b76ee601c6, type: 3}
+  - name: door_hit
+    clips:
+    - {fileID: 8300000, guid: d69dbf0062b843c7b2f2f2951ded55fe, type: 3}
+    - {fileID: 8300000, guid: 6e3b17c9adef4708bc1469324cba0cae, type: 3}
+    - {fileID: 8300000, guid: 7ebcf1f79d2240c6b0eb0a432214f3ca, type: 3}
+    - {fileID: 8300000, guid: c6599de0a56746a78a07b4642814b126, type: 3}
+  - name: dread
+    clips:
+    - {fileID: 8300000, guid: ebf6ce46a4a24300a304b9485a2d91e8, type: 3}
+  - name: ending_bad
+    clips:
+    - {fileID: 8300000, guid: 9df8ea1ec4a64878a6ad00d5c809af29, type: 3}
+  - name: ending_good
+    clips:
+    - {fileID: 8300000, guid: e44fb144558348ec99bbc318276f1af2, type: 3}
+  - name: ending_truck
+    clips:
+    - {fileID: 8300000, guid: 8153f11d65a24181bf3962a5c8a2e01c, type: 3}
+  - name: ending_wolf
+    clips:
+    - {fileID: 8300000, guid: c7e53b2e40c84724bfc7a75248a2bc7b, type: 3}
   - name: engine
     clips:
-    - {fileID: 8300000, guid: 49a249a202b5c2c4e8153767afd37fdd, type: 3}
+    - {fileID: 8300000, guid: bf00ead1e91e42269f385e02c576f889, type: 3}
+  - name: engine_start
+    clips:
+    - {fileID: 8300000, guid: ac704ca35b4849ba8982486c6735c9bc, type: 3}
   - name: fire
     clips:
-    - {fileID: 8300000, guid: 24c02452e4594cf41bad383809368167, type: 3}
+    - {fileID: 8300000, guid: 26a2e672afce4ec28aac91ab2da65875, type: 3}
   - name: flare
     clips:
-    - {fileID: 8300000, guid: 64ea7ba64b9428d458c4c675f7b85b05, type: 3}
+    - {fileID: 8300000, guid: bee2ae4001504e0eb6d9a19b0969fcfb, type: 3}
   - name: forage
     clips:
-    - {fileID: 8300000, guid: f098cb2345a09514a82765625d360cf6, type: 3}
+    - {fileID: 8300000, guid: c52b09383a06482e95b8c9368ba74805, type: 3}
+    - {fileID: 8300000, guid: 3e8f8049b2634251b5c623fcdaf7b6c0, type: 3}
+    - {fileID: 8300000, guid: e57121257cdc4514a99879389cacbfc6, type: 3}
+    - {fileID: 8300000, guid: d13e1e23fa5240f193a3738072609a14, type: 3}
   - name: generator
     clips:
-    - {fileID: 8300000, guid: 49a249a202b5c2c4e8153767afd37fdd, type: 3}
+    - {fileID: 8300000, guid: 15f96c651019437fbf655d8e46b52646, type: 3}
+  - name: generator_start
+    clips:
+    - {fileID: 8300000, guid: bb793c355f434130a93500bde8ce0e94, type: 3}
+  - name: generator_stop
+    clips:
+    - {fileID: 8300000, guid: 86a0949939a24ee6902308888663e64b, type: 3}
   - name: growl
     clips:
-    - {fileID: 8300000, guid: 8aa530499a97b144091a49252c75569b, type: 3}
+    - {fileID: 8300000, guid: 36adf77b434f4b0686b6b5577588611c, type: 3}
+    - {fileID: 8300000, guid: 61197061beb44b8781672fdee33dd0ca, type: 3}
+    - {fileID: 8300000, guid: 47410c7bb6ff4382a4745a3a6e2e15a2, type: 3}
   - name: growl_wolf
     clips:
-    - {fileID: 8300000, guid: 8aa530499a97b144091a49252c75569b, type: 3}
+    - {fileID: 8300000, guid: 64c9162cd05e43d0b85a54e7378ca7f6, type: 3}
+    - {fileID: 8300000, guid: 590edd1f0ad14e339d678c69fc096165, type: 3}
+    - {fileID: 8300000, guid: 6a01379fe8ee4167a37b64929c47c706, type: 3}
+    - {fileID: 8300000, guid: c2826f37190644648e0733301166c752, type: 3}
+  - name: heart
+    clips:
+    - {fileID: 8300000, guid: b4d7de01bb344ba49f0d7652c4e9a057, type: 3}
   - name: hearth
     clips:
-    - {fileID: 8300000, guid: 2ac26192ed91fc74d981f69d01db388b, type: 3}
+    - {fileID: 8300000, guid: c16df240569b4aa587405785b71c6e2c, type: 3}
+  - name: horn
+    clips:
+    - {fileID: 8300000, guid: 7590d221258e45a6a19dc530cd03ec56, type: 3}
+    - {fileID: 8300000, guid: 4985136292d34aa09807974bed045ceb, type: 3}
+  - name: howl
+    clips:
+    - {fileID: 8300000, guid: 4dce37c5ae8448e2a09aa211f8662c28, type: 3}
+    - {fileID: 8300000, guid: 315461254e7043a6a28ecb39e53354be, type: 3}
+    - {fileID: 8300000, guid: a4bdd715a76242b39efad9c053c97864, type: 3}
   - name: hurt
     clips:
-    - {fileID: 8300000, guid: 91cd4934c05dec049bcc24c6121a07d2, type: 3}
+    - {fileID: 8300000, guid: fd4907b27ac846dbbbe29c5f37089e98, type: 3}
+    - {fileID: 8300000, guid: 5e2b7c82d99f4c1ab69dafc10b18ce63, type: 3}
+    - {fileID: 8300000, guid: 59ad12ac76864e62b87a0758050d4ef5, type: 3}
+    - {fileID: 8300000, guid: e5124f2a451c4526b49353d26c7b755f, type: 3}
+  - name: lamp
+    clips:
+    - {fileID: 8300000, guid: 8bc19ebc05bc42919f21031a713e6984, type: 3}
+    - {fileID: 8300000, guid: 2fe93613f74b45a5b8390a235b5f90c0, type: 3}
+  - name: last_hunt
+    clips:
+    - {fileID: 8300000, guid: 32b5cb744d564a48a5e14984bf94ad03, type: 3}
+  - name: menu
+    clips:
+    - {fileID: 8300000, guid: 5bad381af934455f9c761a15e56bced7, type: 3}
+  - name: music_day
+    clips:
+    - {fileID: 8300000, guid: 9b49a90aa5d8455393e7a7db24d625d7, type: 3}
+    - {fileID: 8300000, guid: 9be64044609948e4ae1d03dce1df2106, type: 3}
+  - name: music_night
+    clips:
+    - {fileID: 8300000, guid: c80b7f6e10bd45af8a708c4657f54752, type: 3}
+    - {fileID: 8300000, guid: e8090a4e0c964db7b6793f7ff2a974a5, type: 3}
   - name: night
     clips:
-    - {fileID: 8300000, guid: 0e7c8e052672a164882fb9fb7531b5b3, type: 3}
+    - {fileID: 8300000, guid: 7d076e962a9e4d109e47a6f628dbe6c0, type: 3}
+  - name: paper
+    clips:
+    - {fileID: 8300000, guid: 66b412042bb84a9eb6c4f56fdcb2fb57, type: 3}
+    - {fileID: 8300000, guid: 5781a1b37cbe45d5b0eb4ec74e0bf91d, type: 3}
+    - {fileID: 8300000, guid: 4df5a637c4974551acafd7df7393a7fd, type: 3}
   - name: pickup
     clips:
-    - {fileID: 8300000, guid: 6504837161a8ced4795fe841db9cdd79, type: 3}
+    - {fileID: 8300000, guid: ab8363c10fe84a42b695960093a09c30, type: 3}
+    - {fileID: 8300000, guid: cafc471b3ee445e986d1151fb101d8a4, type: 3}
+    - {fileID: 8300000, guid: 7af1c820d3cf4d92ace0be451420ded1, type: 3}
+    - {fileID: 8300000, guid: e5e7e133b9a6487ba93d95e4b142906b, type: 3}
+  - name: pour
+    clips:
+    - {fileID: 8300000, guid: 09cac25c59b04af3bed7968a62553201, type: 3}
+  - name: prop
+    clips:
+    - {fileID: 8300000, guid: 9a9a778fb0944c36a233f345486f4bc8, type: 3}
+  - name: radio
+    clips:
+    - {fileID: 8300000, guid: 8dfbfbbe2b364ab6ada81a86cb2317c8, type: 3}
+  - name: rain
+    clips:
+    - {fileID: 8300000, guid: 6c0c13ef3ef84d668f08a8ff2d3756cd, type: 3}
+  - name: rain_roof
+    clips:
+    - {fileID: 8300000, guid: 34384c1801ed4313b17d0d52886f4582, type: 3}
+  - name: repair
+    clips:
+    - {fileID: 8300000, guid: ed776a89d4344267b2d17a1538f8cbed, type: 3}
   - name: roar
     clips:
-    - {fileID: 8300000, guid: d9fb4ad75a7e5594ebfcd85f57b58b5e, type: 3}
+    - {fileID: 8300000, guid: 1b28d3983d4b4f6d9783e994b80e3dda, type: 3}
+    - {fileID: 8300000, guid: 5e6060c926fe4dd6a062e09684517a6d, type: 3}
+    - {fileID: 8300000, guid: df1a8175ef2e489891f215522e626fef, type: 3}
+  - name: saw
+    clips:
+    - {fileID: 8300000, guid: 7f9e2a6b8d154396a6df3d16a8f873b1, type: 3}
+  - name: siege
+    clips:
+    - {fileID: 8300000, guid: 8624a29fd2204cc0b98eb2b5f09a5c2e, type: 3}
+  - name: snarl
+    clips:
+    - {fileID: 8300000, guid: 759c39cc75944a1e8389737d80658a20, type: 3}
+    - {fileID: 8300000, guid: 0ec84cd1dea147a790f6c20a6d2abafe, type: 3}
+    - {fileID: 8300000, guid: ee16deb0bd544d9a8507467abfda1213, type: 3}
   - name: spear
     clips:
-    - {fileID: 8300000, guid: af99fca44fdbe27418f1eee7f64af024, type: 3}
+    - {fileID: 8300000, guid: 375e13ceedf84efd9e4dc51b5cb6b144, type: 3}
+    - {fileID: 8300000, guid: 676459dcb12548688abbc939faab3ac8, type: 3}
+    - {fileID: 8300000, guid: e73f2eab0c0e4111b766a627ec4150c8, type: 3}
   - name: step_dirt
     clips:
-    - {fileID: 8300000, guid: dd66f24cdf3f6a347b4523d19e6c4b01, type: 3}
-    - {fileID: 8300000, guid: 6e721e206d20e344cb7c46cdf47a9a48, type: 3}
-    - {fileID: 8300000, guid: bc61bc617f1756f458209a9e11b3b078, type: 3}
-    - {fileID: 8300000, guid: 6dba83390bfbc11429cd732aa3654840, type: 3}
-    - {fileID: 8300000, guid: b7da607468d86b84a9ccd5f836aaba33, type: 3}
-    - {fileID: 8300000, guid: 265cbd5e22e50884b9d298e41416f31e, type: 3}
+    - {fileID: 8300000, guid: 001177c1cf004c8dad5737bbe6ce05b5, type: 3}
+    - {fileID: 8300000, guid: abe6e4d841cb461d87af396ec7f5f36f, type: 3}
+    - {fileID: 8300000, guid: f21a43bd3ab1472983b527d5fa10d5b1, type: 3}
+    - {fileID: 8300000, guid: fbbcbd08b8664018b9c841de480d7bdb, type: 3}
+    - {fileID: 8300000, guid: 169c56e62c1b475f9e55727d41cf17b7, type: 3}
+    - {fileID: 8300000, guid: 99d281cb634543fabdd0d4bfd7a4283f, type: 3}
   - name: step_grass
     clips:
-    - {fileID: 8300000, guid: d15146c1df1b8e942a8c8e6c3d4d9d0f, type: 3}
-    - {fileID: 8300000, guid: 1f75f70afeeda164d87f848a34768555, type: 3}
-    - {fileID: 8300000, guid: c40d471b91e736c439c2d1cef147643e, type: 3}
-    - {fileID: 8300000, guid: 93fa5d82122166345af362f0e40de9da, type: 3}
-    - {fileID: 8300000, guid: 11e60c37e23af9d47ace9b466052df0e, type: 3}
-    - {fileID: 8300000, guid: f183c5e260aa4f744bf6912d7b5572a4, type: 3}
+    - {fileID: 8300000, guid: 30d2631a39474be88d5952edc2ec7e6c, type: 3}
+    - {fileID: 8300000, guid: c0f1c37fec134efd8c12d147270787a9, type: 3}
+    - {fileID: 8300000, guid: 163886163c5947658345d7bd26494615, type: 3}
+    - {fileID: 8300000, guid: f6c02814f61a4a9a8e046f9c39a115f5, type: 3}
+    - {fileID: 8300000, guid: 9c60865ecbcd4138a247cd99a23585ac, type: 3}
+    - {fileID: 8300000, guid: 1e6b94952bf2417296baed69ae6909b7, type: 3}
   - name: step_gravel
     clips:
-    - {fileID: 8300000, guid: a9a622f837013994eb203f382cd7fdf8, type: 3}
-    - {fileID: 8300000, guid: 6dc97033a43d73e4e9a9a95679c1c0e5, type: 3}
-    - {fileID: 8300000, guid: 2718cd1a89eebe740afe61a104f12fb1, type: 3}
-    - {fileID: 8300000, guid: 2e000f25f321e8346832cae0c2dee336, type: 3}
-    - {fileID: 8300000, guid: 6664ce48ec212f14593862bf65e0a507, type: 3}
-    - {fileID: 8300000, guid: 048203788d9a10444921218f844402ee, type: 3}
+    - {fileID: 8300000, guid: f182f93e5d4246ffb8fa79ffc874d45f, type: 3}
+    - {fileID: 8300000, guid: 38885ef58a5b4c429788961598bb35d4, type: 3}
+    - {fileID: 8300000, guid: 053393b588124bb09ce719b243de24f8, type: 3}
+    - {fileID: 8300000, guid: b5831f735e3f4c5f9b1c06f037afed6c, type: 3}
+    - {fileID: 8300000, guid: 47964b32c8f0483f8c27dbd374e10a25, type: 3}
+    - {fileID: 8300000, guid: 066c093f36754886bc3696b9d1e0313b, type: 3}
+  - name: step_mud
+    clips:
+    - {fileID: 8300000, guid: d33c6548d92e4db6b78e0f631f219d44, type: 3}
+    - {fileID: 8300000, guid: 1249b2673abc4f5a820b606cba33ff8e, type: 3}
+    - {fileID: 8300000, guid: 0773c2cd834244998fb3e366eb9ce850, type: 3}
+    - {fileID: 8300000, guid: e12847df38ee45c6b711d0bc4ded0d74, type: 3}
+    - {fileID: 8300000, guid: 24714d758deb4dfca24ea5d023a4866c, type: 3}
+    - {fileID: 8300000, guid: e54824d8891b419c85b303ded2cfabec, type: 3}
   - name: step_stone
     clips:
-    - {fileID: 8300000, guid: 8b4887cb4165829498db5e9eb0cf4d37, type: 3}
-    - {fileID: 8300000, guid: 51f2067716f7a1547945d5bbcf28ddce, type: 3}
-    - {fileID: 8300000, guid: 5ce67c4298c995043884b6156ecab3fc, type: 3}
-    - {fileID: 8300000, guid: 7c02f73edce80ce48b41901f0ac1e20c, type: 3}
-    - {fileID: 8300000, guid: 3f2901d979e029949a055138a43148b4, type: 3}
-    - {fileID: 8300000, guid: 75239618e82a85c44900272fe1f16fb4, type: 3}
+    - {fileID: 8300000, guid: e320e325821d4ae08fd6f0357bdb52b8, type: 3}
+    - {fileID: 8300000, guid: 06e0e2ea83c442738b9a1ca18e171784, type: 3}
+    - {fileID: 8300000, guid: 73752dd5126744d88b6313107947cbb5, type: 3}
+    - {fileID: 8300000, guid: 0098c007886c480c85c52da15117e46b, type: 3}
+    - {fileID: 8300000, guid: 9fc6b7779a8749fbb77927535c8f7cc6, type: 3}
+    - {fileID: 8300000, guid: 6c133db275a545feabe39c52e94b5984, type: 3}
   - name: step_wolf
     clips:
-    - {fileID: 8300000, guid: 887af2f1b715ff14db4b7ae1b4edd708, type: 3}
+    - {fileID: 8300000, guid: 1766dce6a5d34466a86efadcfd8bc7ce, type: 3}
+    - {fileID: 8300000, guid: 969bbfa06391430a8364cda934c5c9e8, type: 3}
+    - {fileID: 8300000, guid: d389068c570d4f269a98673eb019311d, type: 3}
+    - {fileID: 8300000, guid: a02dceea589f454e950e5439adc06fff, type: 3}
   - name: step_wood
     clips:
-    - {fileID: 8300000, guid: c470bbddf66c07e45b29035061fd392f, type: 3}
-    - {fileID: 8300000, guid: 33b5fbb509f6ea14fb1d78b223c8a162, type: 3}
-    - {fileID: 8300000, guid: 21ffd047f764339449883234176ce6e4, type: 3}
-    - {fileID: 8300000, guid: 912e44581d7f7fc488766b318e9d5cbc, type: 3}
-    - {fileID: 8300000, guid: d569d4e45b8d86245843f64522e0bc55, type: 3}
-    - {fileID: 8300000, guid: 0921d1ad94488f94080d5781f7fa13aa, type: 3}
+    - {fileID: 8300000, guid: 8abdc73e79f146d18ed00481d798fd0a, type: 3}
+    - {fileID: 8300000, guid: 82db0d964bf34ae7b9d7fe43864c77f7, type: 3}
+    - {fileID: 8300000, guid: 0ac7000532c8443a83087a21973a1d34, type: 3}
+    - {fileID: 8300000, guid: 796638411bed4b8aa3e60105f5f6d63e, type: 3}
+    - {fileID: 8300000, guid: a874cc08495146bb9e5aeb5e022ed22e, type: 3}
+    - {fileID: 8300000, guid: 3909cdd9aa614f1c8fd8c9e0015b50d9, type: 3}
+  - name: stinger_bite
+    clips:
+    - {fileID: 8300000, guid: f6addceb6d0b46909f3b567169d1c51b, type: 3}
+  - name: stinger_dawn
+    clips:
+    - {fileID: 8300000, guid: 8c57245d5d39496f90ba7d9927772f1f, type: 3}
+  - name: stinger_dusk
+    clips:
+    - {fileID: 8300000, guid: 3ff840ea15cd423a8b1baba29755c983, type: 3}
+  - name: stinger_visit
+    clips:
+    - {fileID: 8300000, guid: 2be206ab234445dcbc9eeddc0399ce2c, type: 3}
   - name: stun
     clips:
-    - {fileID: 8300000, guid: e6bd529a72541494c8b528ee893ae840, type: 3}
+    - {fileID: 8300000, guid: bfb2b337704d4c2c92052b9b356e1049, type: 3}
+    - {fileID: 8300000, guid: d2fc4838731e469a8e9aea64c0ddbe72, type: 3}
+    - {fileID: 8300000, guid: 5045ccecf6d04c95b5ba003405fbbf18, type: 3}
+  - name: swing
+    clips:
+    - {fileID: 8300000, guid: 32df20d4df9a4f8380d305b93538654b, type: 3}
+    - {fileID: 8300000, guid: 8039e3705fcf446f9c9842bee831dd89, type: 3}
+    - {fileID: 8300000, guid: e6adbd67f58e4c49962c5e836af0d23f, type: 3}
+    - {fileID: 8300000, guid: 9e7c1800e34542399a71248bf2506adb, type: 3}
+  - name: thunder
+    clips:
+    - {fileID: 8300000, guid: 1d3ab3c0f3bc4a7f994ac03952eb1651, type: 3}
+    - {fileID: 8300000, guid: f537bedd350f47d28e942fb870bf6dbb, type: 3}
+    - {fileID: 8300000, guid: 8788b15b60b0430a84f8c255b853ce1c, type: 3}
+  - name: ui_buy
+    clips:
+    - {fileID: 8300000, guid: 5672578c88c7443a9a45a1c8dbf60f65, type: 3}
+  - name: ui_click
+    clips:
+    - {fileID: 8300000, guid: 9b065134ffc242c58c600dde7eb69c6b, type: 3}
+  - name: ui_close
+    clips:
+    - {fileID: 8300000, guid: 9a571c32463643fa80286e18600b12af, type: 3}
+  - name: ui_deny
+    clips:
+    - {fileID: 8300000, guid: 4d9e0389198e40faa16bb42c0ea6494b, type: 3}
+  - name: ui_message
+    clips:
+    - {fileID: 8300000, guid: 9fcb5ad0a1394c08ad4bcc1169a01913, type: 3}
+  - name: ui_open
+    clips:
+    - {fileID: 8300000, guid: d3a661f305f747459ec11ab9fe408ef4, type: 3}
+  - name: ui_unlock
+    clips:
+    - {fileID: 8300000, guid: 89bcb4ba606046b98b9014ba4a9286b3, type: 3}
+  - name: whisper
+    clips:
+    - {fileID: 8300000, guid: c14ecb1419c9483a9358fbd952e4382d, type: 3}
+    - {fileID: 8300000, guid: 9cbb84f657b64fc3808f690d40a50d4a, type: 3}
+    - {fileID: 8300000, guid: 84525b1c09394a7f891bcc8164c9482e, type: 3}
+  - name: wolf_breath
+    clips:
+    - {fileID: 8300000, guid: e7beaff8bba24c2b93e602345b290dff, type: 3}
+  - name: wolf_death
+    clips:
+    - {fileID: 8300000, guid: b3d75167dcf447fca75e8f59b5ecef92, type: 3}
+  - name: wolf_sleep
+    clips:
+    - {fileID: 8300000, guid: 789c9588361e4d828b95a30d3a99f5a4, type: 3}
+  - name: wolf_sniff
+    clips:
+    - {fileID: 8300000, guid: 0656ca937f0b45a3b54543d24e9acff0, type: 3}
+    - {fileID: 8300000, guid: 01d8b689289a49069150b05cfc26d7aa, type: 3}
+    - {fileID: 8300000, guid: 020dd4a778924fdcbf34d35de7ee6742, type: 3}
   - name: zap
     clips:
-    - {fileID: 8300000, guid: 33d8f64405d00c84fa60889bf08b72bb, type: 3}
+    - {fileID: 8300000, guid: 2276164407e34830843bd4463e71fe7d, type: 3}
+    - {fileID: 8300000, guid: 8ba8b118f0e04377959ed35ecf3474a2, type: 3}
+    - {fileID: 8300000, guid: 5673ae3c6d6d423089b41b40d597bd04, type: 3}
   glow: {fileID: 2100000, guid: aa2d3f059be6468fa7258ced0b7a28e9, type: 2}
   smoke: {fileID: 2100000, guid: 297bd9379e8b4056a799c48f9a1084fc, type: 2}
   rain: {fileID: 2100000, guid: bf96ff4085654414950fd2e6f4b37c28, type: 2}
