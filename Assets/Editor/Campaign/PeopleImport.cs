@@ -307,7 +307,9 @@ namespace DebtHunt.EditorTools
             {
                 var s=at.AddState(name,place+=new Vector3(0,70));
                 s.motion=motion;
-                s.writeDefaultValues=false;                     // an empty state lets the layer below through
+                // The lowest layer puts back every bone its clip does not mention (Unity leaves out what stands in the rest pose),
+                // or a piece of the last gesture stays in the body. Above it an empty state must let the layer below through.
+                s.writeDefaultValues=c.layers.Length==1;
                 return s;
             }
 

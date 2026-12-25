@@ -294,7 +294,7 @@ MonoBehaviour:
   crownShade: 0.05
   mossDark: 1
   needles: {r: 1, g: 1, b: 1, a: 1}
-  grass: {r: 1, g: 1, b: 1, a: 1}
+  grass: {r: 0.945277, g: 1.01799, b: 1.25561, a: 1}
   splash: {fileID: 2100000, guid: 8b1f2b88604f4ef595633e9097794591, type: 2}
   veil: {fileID: 2100000, guid: d4fea91188fe8630bea2460b46f06aec, type: 2}
   flame: {fileID: 2100000, guid: fb8bd1ead5979da8d8cc65ed8012d13a, type: 2}

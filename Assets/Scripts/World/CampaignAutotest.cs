@@ -268,6 +268,7 @@ namespace DebtHunt.World
             "work" => Extras(),
             "things" => Things(),
             "life" => Life(),
+            "look" => Look(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)
         };
 
