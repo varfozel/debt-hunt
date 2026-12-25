@@ -264,12 +264,12 @@ namespace DebtHunt.World
 
         // --- the way there --------------------------------------------------------------------------
 
-        // Shown while the job is new, while Tab is held and while the player looks at the map.
+        // Shown while the job is new, while Tab is held, and while the player looks at the map or through the binoculars.
         bool Ways(float dt)
         {
             foreach(var e in errands)
             {
-                e.led=e.stage==Stage.Open && !last && (asking || Time.time<e.fresh+HudLook.WorkFresh);
+                e.led=e.stage==Stage.Open && !last && (asking || peers || Time.time<e.fresh+HudLook.WorkFresh);
                 if(!e.led || Time.time<e.nextPlace) continue;
                 e.nextPlace=Time.time+.5f; // a cart is on the move
                 e.place=state.WorkPlace(e.night);
@@ -298,7 +298,7 @@ namespace DebtHunt.World
         {
             Vector2 p=a.anchoredPosition,way=b.anchoredPosition-p;
             if(Mathf.Abs(way.x)>=HudLook.WayApart || Mathf.Abs(way.y)>=HudLook.WayApart) return;
-            bool upright=Mathf.Abs(p.x)>size.x*.5f-HudLook.MarkRim-1;
+            bool upright=peers ? Mathf.Abs(p.x)>Mathf.Abs(p.y) : Mathf.Abs(p.x)>size.x*.5f-HudLook.MarkRim-1;
             float now=upright ? way.y : way.x,push=(HudLook.WayApart-Mathf.Abs(now))*.5f*(now<0 ? -1 : 1);
             var shift=upright ? new Vector2(0,push) : new Vector2(push,0);
             a.anchoredPosition-=shift;

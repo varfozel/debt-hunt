@@ -179,9 +179,17 @@ namespace DebtHunt.World
 
         Block Make(string name,Transform parent)
         {
-            var b=new Block(name,parent,living && parent==living.transform);
+            bool near=living && parent==living.transform;
+            var b=new Block(name,parent,near || (afar && parent==afar.transform),near);
             blocks.Add(b);
             return b;
+        }
+
+        CanvasGroup Group(string name)
+        {
+            var g=Whole(root,name).gameObject.AddComponent<CanvasGroup>();
+            g.interactable=g.blocksRaycasts=false;
+            return g;
         }
 
         // A part of the screen that wakes up when something happens, rests dimly and goes out.
@@ -190,15 +198,16 @@ namespace DebtHunt.World
         sealed class Block
         {
             internal readonly RectTransform rect;
-            internal readonly bool living;
+            internal readonly bool living,near;     // goes out with his life; goes away while his eyes are at the binoculars
             readonly Canvas canvas;
             readonly CanvasGroup group;
             float until,shown;
             bool covered;
 
-            internal Block(string name,Transform parent,bool ofLiving)
+            internal Block(string name,Transform parent,bool ofLiving,bool onHim)
             {
                 living=ofLiving;
+                near=onHim;
                 rect=Whole(parent,name);
                 canvas=rect.gameObject.AddComponent<Canvas>();
                 canvas.additionalShaderChannels=Channels;

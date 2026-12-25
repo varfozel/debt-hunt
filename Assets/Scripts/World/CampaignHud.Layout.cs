@@ -61,6 +61,10 @@ namespace DebtHunt.World
         // Signs in the world
         internal const float MarkIcon=24,MarkName=14,MarkAway=13,MarkRim=70,MarkArrow=17,NameSize=14.5f,HeadHeight=2.02f,CrouchHeight=1.5f,WayApart=52;
 
+        // Binoculars: radius of the two openings against half of the screen, distance of their middles from the middle of the screen
+        // against the radius, the angle the eyes see (as in PlayerCamera) for the scale, how much of the light on the glass is left at night
+        internal const float GlassTall=.95f,GlassApart=.62f,GlassView=12,GlassWords=32,GlassNight=.16f,GlassIn=.15f,GlassOut=.2f;
+
         // Raven
         internal const float RavenRise=62,RavenSize=18.5f;
 

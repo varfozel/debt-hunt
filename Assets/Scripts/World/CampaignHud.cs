@@ -30,7 +30,8 @@ namespace DebtHunt.World
         float nextEye,shown,life=1,glare=1;
         bool wasDead,wasCovered;
         RectTransform root;
-        CanvasGroup everything,living;
+        Canvas screen;
+        CanvasGroup everything,living,afar;
         Vector2 size;
 
         internal static void Build(Transform owner,PlayerController player,CampaignState state)
@@ -86,12 +87,15 @@ namespace DebtHunt.World
             own=me.GetComponentInChildren<Camera>(true);
             HudArt.Load();
             root=Surface(transform,"Screen",100);
+            screen=root.GetComponent<Canvas>();
             everything=root.gameObject.AddComponent<CanvasGroup>();
             everything.interactable=everything.blocksRaycasts=false;
             everything.alpha=0;
             BuildRim();
-            living=Whole(root,"Living").gameObject.AddComponent<CanvasGroup>();
-            living.interactable=living.blocksRaycasts=false;
+            BuildGlass();
+            // What lies out there is seen through the binoculars, too. What he has on him is not.
+            afar=Group("Afar");
+            living=Group("Living");
             BuildSigns();
             BuildCorners();
             BuildHands();
@@ -139,8 +143,10 @@ namespace DebtHunt.World
             life=Mathf.MoveTowards(life,dead ? 0 : 1,dt*1.4f);
             // A bright number costs the eyes their night.
             if(ready) glare=Mathf.MoveTowards(glare,state.Clock.IsNight ? HudLook.NightDim : 1,dt*.1f);
-            if(living.alpha!=life*glare) living.alpha=life*glare;
-            foreach(var b in blocks) b.Cover(shown<=0 || (b.living && life<=0));
+            float seen=life*glare,near=seen*(1-glass.Shown);
+            if(afar.alpha!=seen) afar.alpha=seen;
+            if(living.alpha!=near) living.alpha=near;
+            foreach(var b in blocks) b.Cover(shown<=0 || (b.living && seen<=0) || (b.near && near<=0));
             if(!ready || shown<=0) return;
 
             size=root.rect.size;
@@ -151,6 +157,7 @@ namespace DebtHunt.World
             wasDead=dead;
             wasCovered=covered;
             Rim(dead,dt);
+            Glass(dead,dt);
             Messages(dt);
             Raven(dead,dt);
             if(life<=0) return;

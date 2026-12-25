@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace DebtHunt.World
 {
@@ -389,6 +390,111 @@ namespace DebtHunt.World
             return ((h^(h>>16))&0xffff)/65535f;
         }
 
+        // --- binoculars: triangles instead of pixels, because this one fills the screen and has to be clean at every size -----------
+
+        // From the middle between two round openings to their common edge, in a direction whose length is one.
+        internal static float Opening(float x,float y,float radius,float apart) =>
+            apart*MathF.Abs(x)+MathF.Sqrt(MathF.Max(0,radius*radius-apart*apart*y*y));
+
+        // Pairs across the edge: how far outside of it in shares of the radius, how strong. The black of the tubes comes in softly,
+        // the light lies as a veil on the dirty glass before it and as a thin rim on the metal behind it.
+        static readonly float[] tube={-.27f,0,-.21f,.025f,-.16f,.075f,-.12f,.145f,-.085f,.25f,-.056f,.39f,-.033f,.57f,-.016f,.77f,-.005f,.92f,.004f,1},
+            veil={-.30f,0,-.19f,.45f,-.10f,1,-.045f,.8f,0,0},rim={.0045f,0,.008f,1,.010f,.75f,.0155f,0};
+        const int Turns=180;
+
+        // Half: from the middle of the screen to its edges. Mil: a thousandth of the distance as it is seen through them.
+        internal static void Glass(HudMesh m,float halfX,float halfY,float radius,float apart,float mil,float pixel,bool night)
+        {
+            m.Clear();
+            float light=night ? HudLook.GlassNight : 1;
+            Band(m,veil,radius,apart,1,.05f*light,.25f,.9f,0);
+            Dust(m,radius,apart);
+            Scale(m,halfX,halfY,apart,mil,pixel,night);
+            Band(m,tube,radius,apart,0,1,1,0,Length(halfX,halfY)*1.03f);
+            Band(m,rim,radius,apart,1,.24f*light,.05f,2.3f,0);
+        }
+
+        // Rings along the edge of both openings. Light comes from one side, and only a part of it from everywhere. Black reaches as
+        // far as the corners of the screen.
+        static void Band(HudMesh m,float[] steps,float radius,float apart,float tone,float strength,float even,float side,float reach)
+        {
+            int first=m.Count,rings=steps.Length/2+(reach>0 ? 1 : 0);
+            for(int i=0;i<=Turns;i++)
+            {
+                float turn=i*2*MathF.PI/Turns,x=MathF.Cos(turn),y=MathF.Sin(turn),middle=x<0 ? -apart : apart;
+                float edge=Opening(x,y,radius,apart),around=MathF.Atan2(edge*y,edge*x-middle),seed=x<0 ? 4.1f : 1.3f;
+                // Nobody has turned these tubes on a good lathe.
+                float uneven=.0032f*MathF.Sin(3*around+seed)+.0021f*MathF.Sin(7*around+seed*2.3f)+.0012f*MathF.Sin(16*around+seed*.7f);
+                float lit=even+(1-even)*Smooth(.5f+.5f*MathF.Cos(around-side));
+                for(int k=0;k<steps.Length;k+=2)
+                {
+                    float far=Opening(x,y,radius*(1+steps[k]+uneven),apart),a=steps[k+1]*strength*lit;
+                    // Blending is linear, the eye is not.
+                    m.Corner(x*far,y*far,tone,tone>0 ? a : 1-MathF.Pow(1-a,2.2f));
+                }
+                if(reach>0) m.Corner(x*reach,y*reach,tone,1);
+                if(i==0) continue;
+                int now=first+i*rings,last=now-rings;
+                for(int k=0;k<rings-1;k++) m.Quad(last+k,last+k+1,now+k+1,now+k);
+            }
+        }
+
+        // Specks, far too near to be sharp.
+        static void Dust(HudMesh m,float radius,float apart)
+        {
+            const int corners=9;
+            for(int i=0;i<24;i++)
+            {
+                float turn=Hash(i,1)*2*MathF.PI,far=radius*(.16f+.76f*MathF.Sqrt(Hash(i,2))),big=radius*(.003f+.017f*MathF.Pow(Hash(i,3),3));
+                float x=(i%2==0 ? apart : -apart)+MathF.Cos(turn)*far,y=MathF.Sin(turn)*far;
+                int middle=m.Corner(x,y,0,.10f+.24f*Hash(i,4));
+                for(int k=0;k<corners;k++)
+                {
+                    float a=k*2*MathF.PI/corners;
+                    m.Corner(x+MathF.Cos(a)*big,y+MathF.Sin(a)*big,0,0);
+                    m.Face(middle,middle+1+k,middle+1+(k+1)%corners);
+                }
+            }
+        }
+
+        // The scale in the right tube is true: from one mark to the next it is five thousandths of the distance. A wolf of two metres
+        // who is four marks high stands a hundred metres away.
+        static void Scale(HudMesh m,float halfX,float halfY,float middle,float mil,float pixel,bool night)
+        {
+            float thin=MathF.Max(1,MathF.Floor(1.1f/pixel+.25f))*pixel,step=5*mil;
+            void Lay(float left,float low,float wide,float tall,float tone,float a)
+            {
+                int c=m.Corner(left,low,tone,a);
+                m.Corner(left,low+tall,tone,a);
+                m.Corner(left+wide,low+tall,tone,a);
+                m.Corner(left+wide,low,tone,a);
+                m.Quad(c,c+1,c+2,c+3);
+            }
+            // On whole pixels: a line of one pixel would be two in one place and none in another.
+            void Bar(float left,float low,float wide,float tall)
+            {
+                left=MathF.Round((left+halfX)/pixel)*pixel-halfX;
+                low=MathF.Round((low+halfY)/pixel)*pixel-halfY;
+                wide=MathF.Max(1,MathF.Round(wide/pixel))*pixel;
+                tall=MathF.Max(1,MathF.Round(tall/pixel))*pixel;
+                // Etched lines are black against the sky and shine against the forest. At night there is only a little of the shine.
+                if(!night) Lay(left+thin,low-thin,wide,tall,0,.40f);
+                Lay(left,low,wide,tall,1,night ? .10f : .24f);
+            }
+            float half=thin*.5f,gap=1.4f*mil;
+            Bar(middle-8.6f*step,-half,8.6f*step-gap,thin);
+            Bar(middle+gap,-half,8.6f*step-gap,thin);
+            for(int i=1;i<=8;i++)
+            {
+                float tall=(i%2==0 ? 4.6f : 2.3f)*mil;
+                Bar(middle-i*step-half,half,thin,tall);
+                Bar(middle+i*step-half,half,thin,tall);
+                if(i>4) continue;
+                Bar(middle-tall*.5f,i*step-half,tall,thin);
+                Bar(middle-tall*.5f,-i*step-half,tall,thin);
+            }
+        }
+
         // Where the blow came from: a thin crescent on the right side of the picture, turned by the caller.
         internal static byte[] Slash()
         {
@@ -402,6 +508,43 @@ namespace DebtHunt.World
                     a[y*SlashSize+x]=(byte)(Cover(d,SlashSize*.5f)*fade);
                 }
             return a;
+        }
+    }
+
+    // A picture made of triangles, drawn in the order in which they were added. Four numbers a corner: x, y, tone (0 black,
+    // 1 the light of the letters), alpha.
+    internal sealed class HudMesh
+    {
+        internal readonly List<float> corners=new();
+        internal readonly List<int> faces=new();
+        internal int Count => corners.Count/4;
+
+        internal void Clear()
+        {
+            corners.Clear();
+            faces.Clear();
+        }
+
+        internal int Corner(float x,float y,float tone,float alpha)
+        {
+            corners.Add(x);
+            corners.Add(y);
+            corners.Add(tone);
+            corners.Add(alpha);
+            return Count-1;
+        }
+
+        internal void Face(int a,int b,int c)
+        {
+            faces.Add(a);
+            faces.Add(b);
+            faces.Add(c);
+        }
+
+        internal void Quad(int a,int b,int c,int d)
+        {
+            Face(a,b,c);
+            Face(c,d,a);
         }
     }
 }

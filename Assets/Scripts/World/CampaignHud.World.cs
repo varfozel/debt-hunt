@@ -167,13 +167,24 @@ namespace DebtHunt.World
 
         // --- signs in the world -----------------------------------------------------------------
 
-        // Where a point of the world is, counted from the middle of the canvas. When it is out of sight the point lies on the rim.
+        // Where a point of the world is, counted from the middle of the canvas. When it is out of sight the point lies on the rim,
+        // at the binoculars on the edge of the two openings.
         bool Project(Vector3 at,float margin,out Vector2 p)
         {
             var v=eye.WorldToViewportPoint(at);
             p=new Vector2((v.x-.5f)*size.x,(v.y-.5f)*size.y);
             if(v.z<0) p=-p;
             if(!float.IsFinite(p.x) || !float.IsFinite(p.y)) p=Vector2.down;
+            if(peers)
+            {
+                float far=p.magnitude;
+                if(v.z>.05f && far<1) return true;
+                var way=far<1 ? Vector2.down : p/far;
+                float room=HudShapes.Opening(way.x,way.y,tubes.Radius-margin,tubes.Apart);
+                if(v.z>.05f && far<=room) return true;
+                p=way*room;
+                return false;
+            }
             var half=size*.5f-new Vector2(margin,margin);
             if(v.z>.05f && Mathf.Abs(p.x)<=half.x && Mathf.Abs(p.y)<=half.y) return true;
             if(p.sqrMagnitude<1) p=Vector2.down;
@@ -203,7 +214,7 @@ namespace DebtHunt.World
 
         void BuildSigns()
         {
-            signs=Make("Signs",living.transform);
+            signs=Make("Signs",afar.transform);
             // Four players may point at once, and the binoculars find the wolf and something in the grass.
             for(int i=0;i<6;i++) marks.Add(NewSign(HudIcon.Mark,HudLook.Amber));
         }
