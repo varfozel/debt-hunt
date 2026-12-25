@@ -176,6 +176,13 @@ namespace DebtHunt.World
             "Loot_GoldBar" => "золотий злиток", _ => "гриби"
         };
 
+        // The same thing after a verb: sell, put, spend what.
+        internal static string Named(string prefab) => prefab switch
+        {
+            "Medkit" => "аптечку", "Canister" => "каністру", "Axe" => "сокиру", "Loot_CopperCoil" => "мідну котушку",
+            _ => Name(prefab)
+        };
+
         WerewolfAI WolfInReach(Vector3 eye,Vector3 aim,float reach,float width)
         {
             foreach(var wolf in WerewolfAI.All)

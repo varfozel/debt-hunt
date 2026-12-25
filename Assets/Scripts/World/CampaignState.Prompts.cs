@@ -52,7 +52,7 @@ namespace DebtHunt.World
                     int sum=Offered(inv,false,out bool all)+(all ? CartWorth(inv.transform.position) : 0);
                     if(sum<=0) return "Верстак. Тут продають здобич";
                     if(all) return $"[E] Продати все: {sum} $";
-                    return $"[E] Продати, {Name(Clean(held))}: {sum} ${(Is(held,DoubleToday) ? ", сьогодні вдвічі дорожче" : "")}";
+                    return $"[E] Продати {Named(Clean(held))}: {sum} ${(Is(held,DoubleToday) ? ", сьогодні вдвічі дорожче" : "")}";
                 }
 
                 case UseType.Buyer:
@@ -109,7 +109,7 @@ namespace DebtHunt.World
 
                 case UseType.Cart:
                     if(CartTaken) return CartPuller==inv.transform ? "[E] Відпустити візок" : "Візок уже тягнуть";
-                    if(held && held.StackCount<2 && CargoCount<CartSize) return $"[E] Покласти на візок: {Name(Clean(held))} ({CargoCount} з {CartSize})";
+                    if(held && held.StackCount<2 && CargoCount<CartSize) return $"[E] Покласти на візок {Named(Clean(held))} ({CargoCount} з {CartSize})";
                     if(held) return CargoCount<CartSize ? "Гриби краще нести в кишені" : "Візок повний. Щоб тягнути, звільни руки";
                     return CargoCount>0 ? $"[E] Тягнути візок ({CargoCount} з {CartSize}). R знімає річ" : "[E] Тягнути візок";
 
@@ -117,7 +117,8 @@ namespace DebtHunt.World
 
                 case UseType.Freight:
                     if(On(id)) return "Контейнер порожній";
-                    return Is(held,"Loot_OldTools") || held is AxeItem ? $"[E] Зламати пломбу, витратити: {Name(Clean(held))}" :
+                    return Is(held,"Loot_OldTools") ? "[E] Зламати пломбу. Інструменти не вціліють" :
+                        held is AxeItem ? "[E] Зламати пломбу. Сокира не вціліє" :
                         "Запечатано. Потрібні інструменти або сокира";
 
                 case UseType.Mast:
@@ -128,7 +129,7 @@ namespace DebtHunt.World
                 {
                     if(On(id+"/run")) return "Двигун прогрівається. Тримайтесь поруч";
                     string part=PartOf(held);
-                    if(part!=null && !On(id+"/"+part)) return $"[E] Поставити: {Name(Clean(held))}";
+                    if(part!=null && !On(id+"/"+part)) return $"[E] Поставити {Named(Clean(held))}";
                     string need=Missing(id);
                     return need.Length>0 ? "Вантажівка. Бракує: "+need : "[E] Завести й поїхати. Усі мають бути поруч";
                 }
