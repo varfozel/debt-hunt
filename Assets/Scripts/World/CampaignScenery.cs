@@ -23,6 +23,7 @@ namespace DebtHunt.World
         internal Transform Generator { get; private set; }
         internal Transform Radio { get; private set; }
         internal Transform Interior { get; private set; }
+        internal Transform Shell { get; private set; }
         internal Transform Truck { get; private set; }
         internal Transform LadderFoot { get; private set; }
         internal Transform LadderTop { get; private set; }
@@ -89,6 +90,8 @@ namespace DebtHunt.World
             // Everything that Stepan Huk left behind. Same origin as the cabin and a part of it, so its lamp counts for the light of the room.
             Interior=CampaignKit.Place("DH_CABIN_INTERIOR_V01",at,at.position,at.rotation);
             CabinDaylight.Attach(Interior);
+            // Weathered boards, windows and a foot of stones in front of the bare walls.
+            Shell=CampaignKit.Place("DH_CABIN_EXTERIOR_V01",at,at.position,at.rotation);
             Road(home);
             Tower();
             Notes();
@@ -108,6 +111,7 @@ namespace DebtHunt.World
         {
             foreach(var set in glass) foreach(var pane in set) Destroy(pane);
             if(Interior) Destroy(Interior.gameObject);
+            if(Shell) Destroy(Shell.gameObject);
             foreach(var fire in fires.Values) fire.Forget();
             if(root) Destroy(root.gameObject);
         }
