@@ -44,7 +44,7 @@ namespace DebtHunt.World
             lying[me]=me.transform.position;
             SetLevel(LieId(me),1);
             int up=players.Values.Count(p=>p && !lying.ContainsKey(p) && !p.GetComponent<PlayerHealth>().IsDead);
-            Tell(actor,up==0 ? $"You close your eyes. A step gets you up." : up==1 ? "You lie down. One of you is still up." : $"You lie down. {up} of you are still up.",5);
+            Tell(actor,up==0 ? "You close your eyes. A step gets you up." : up==1 ? "You lie down. One of you is still up." : $"You lie down. {up} of you are still up.",5);
         }
 
         void GetUp(PlayerController who)

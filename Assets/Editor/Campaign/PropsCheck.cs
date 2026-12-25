@@ -37,6 +37,8 @@ namespace DebtHunt.EditorTools
             ("DH_BINOCULARS_V01","Tubes",new(0,1.068f,0),new(-.111f,1.0232f,-.122f),new(.111f,1.1128f,.1725f),2556),
             ("DH_CRATE_LOST_V01","",new(0,0,0),new(-.5328f,-.0851f,-.5821f),new(.6764f,.5968f,.314f),3078),
             ("DH_CRATE_LOST_V01","Lid",new(.0227f,.5731f,.2316f),new(-.4356f,.4888f,-.3767f),new(.4768f,.6472f,.242f),516),
+            ("DH_PACK_DEAD_V01","",new(0,0,0),new(-.6346f,-.0202f,-.4129f),new(.6421f,.3487f,.347f),4105),
+            ("DH_PACK_DEAD_V01","Full",new(-.0172f,.2557f,.0405f),new(-.1392f,-.0014f,-.2921f),new(.1855f,.4345f,.1328f),652),
             ("DH_BRACES_V01","",new(0,0,0),new(-.7288f,.1952f,-.0289f),new(.718f,2.0817f,.053f),1285),
             ("DH_TINS_V01","",new(0,0,0),new(-1.5002f,-.3537f,-.073f),new(1.5002f,.0034f,.0537f),3408),
             ("DH_YARD_LIGHT_V01","",new(0,0,0),new(-.2068f,-.176f,-.1977f),new(.2068f,.1815f,.164f),1970),

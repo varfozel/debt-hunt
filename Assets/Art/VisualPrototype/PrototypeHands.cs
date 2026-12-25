@@ -297,7 +297,7 @@ namespace DebtHunt.Art
             if (dt <= 0) return;
             Motion(dt);
             Climb(dt);
-            // Dead hands, hands on the cart and on the binoculars are out of the picture.
+            // Dead hands, hands on the cart, on the binoculars and under the blanket are out of the picture.
             bool away = stow >= 1;
             if (space.gameObject.activeSelf == away) space.gameObject.SetActive(!away);
             if (!away) Pose(dt);
@@ -306,7 +306,8 @@ namespace DebtHunt.Art
         void Clicks()
         {
             var state = CampaignState.Active;
-            bool busy = (health && health.IsDead) || (eyes && eyes.Glass.HasValue) || (state && state.CartPuller == motor.transform);
+            bool busy = (health && health.IsDead) || (eyes && eyes.Glass.HasValue) || (state && state.CartPuller == motor.transform) ||
+                CampaignBodies.Resting;
             stow = Mathf.MoveTowards(stow, busy ? 1 : 0, Time.deltaTime * 3.4f);
             // The click that only catches the cursor again is not a blow.
             bool now = !busy && Cursor.lockState == CursorLockMode.Locked && !CampaignMenu.Open;

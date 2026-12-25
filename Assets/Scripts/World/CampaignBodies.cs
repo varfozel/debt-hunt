@@ -52,10 +52,46 @@ namespace DebtHunt.World
         {
             foreach(var b in bodies) b.Dispose();
             bodies.Clear();
+            Resting=false;
         }
 
         // The own body is seen only by the raven above it. That is the same camera, only somewhere else.
         bool Outside(Transform player) => eye && (eye.transform.position-player.position-Vector3.up*.6f).sqrMagnitude>1.6f;
+
+        // --- the bunk ------------------------------------------------------------------------------------
+
+        // Where they lie, seen from the bunk: two on it side by side, the others on the floor beside it.
+        static readonly Vector3[] beds={new Vector3(.21f,.55f,0),new Vector3(-.21f,.55f,0),
+            new Vector3(-.98f,0,-.5f),new Vector3(-1.62f,0,-.5f)};
+        Transform bunk;
+        float seek;
+
+        // The own player lies there. For the hands in front of his eye.
+        internal static bool Resting { get; private set; }
+
+        bool Lies(PlayerHealth who,Vector3 at)
+        {
+            if(!bunk && Time.time>=seek && state.Grid)
+            {
+                seek=Time.time+10;
+                bunk=CampaignState.Find(state.Home,"Bunk");
+            }
+            return bunk && (at-bunk.position).sqrMagnitude<16 && state.Lies(who);
+        }
+
+        // Where his eyes are then: they look past his feet into the room and up at the boards.
+        Pose Pillow(int bed) => new(bunk.TransformPoint(beds[bed]+new Vector3(0,.23f,.76f)),Quaternion.LookRotation(Vector3.up*.7f-bunk.forward*.7f,bunk.forward));
+
+        int Bed()
+        {
+            for(int i=0;i<beds.Length;i++)
+            {
+                bool free=true;
+                for(int k=0;k<bodies.Count;k++) if(bodies[k].Bed==i) free=false;
+                if(free) return i;
+            }
+            return beds.Length-1;
+        }
 
         // --- shared small things ------------------------------------------------------------------------
 
@@ -241,6 +277,13 @@ namespace DebtHunt.World
             int leap; // Which movement: the left hand carries him, or the right one while the left one holds the torch.
             Vector3 crest,over;
 
+            // On the bunk: he stays where he stood, only what the others see of him goes to bed.
+            float rest,ask,tall;
+            bool rests;
+            Quaternion bedded=Quaternion.identity;
+            internal int Bed { get; private set; }=-1;
+            PlayerCamera eyes;
+
             // Death.
             bool down,landed,gone,taken;
             float since,drop,dropping,lookFor,sink;
@@ -274,6 +317,7 @@ namespace DebtHunt.World
 
             internal void Dispose()
             {
+                if(mine) Resting=false;
                 if(setup) setup.Gestured-=Gesture;
                 if(torch && lamp && torch.Grip==lamp) torch.Grip=null;
                 if(figure) Destroy(figure.gameObject);
@@ -361,6 +405,7 @@ namespace DebtHunt.World
                 figure.localRotation=upright;
                 sole=footL!=null ? footL.at.position.y-player.position.y : .1f;
                 low=hips ? Mathf.Clamp(hips.position.y-player.position.y-.27f,.3f,.7f) : .5f;
+                tall=head!=null ? Mathf.Clamp(head.at.position.y-player.position.y+.2f,1.4f,2) : 1.75f;
                 if(jaw!=null) mouth=Quaternion.Inverse(jaw.at.rotation)*(player.rotation*Vector3.right);
                 if(head!=null) gaze=Quaternion.Inverse(head.at.rotation)*(player.rotation*Vector3.forward);
                 if(mine) { Shade(true); return; }
@@ -408,6 +453,7 @@ namespace DebtHunt.World
                 if(left<hearts && left>0) Set(HitId,1);
                 hearts=left;
 
+                Rest(now,dt);
                 if(down) Lie(now,dt);
                 else Walk(now,dt);
                 if(!figure) Stiff(dt);
@@ -445,7 +491,7 @@ namespace DebtHunt.World
                 // The capsule hovers a skin's width over the ground and higher on a slope. Boots do not.
                 float want=grounded && hop<=0 ? Mathf.Clamp(gap,-.06f,.34f) : .08f;
                 sunk=fresh ? want : Mathf.Lerp(sunk,want,1-Mathf.Exp(-16*dt));
-                stand=Mathf.MoveTowards(stand,grounded && climb<0 && hop<=0 ? 1 : 0,dt*6);
+                stand=Mathf.MoveTowards(stand,grounded && climb<0 && hop<=0 && rest<=0 ? 1 : 0,dt*6);
 
                 // A look around does not turn the boots. They follow when he walks or turns far.
                 float yaw=player.eulerAngles.y;
@@ -458,8 +504,8 @@ namespace DebtHunt.World
                     off=Mathf.DeltaAngle(facing,yaw);
                     if(!walks && Mathf.Abs(off)<3) turning=false;
                 }
-                twist=off;
-                pitch=Mathf.Lerp(pitch,setup ? setup.LookPitch : 0,fresh ? 1 : 1-Mathf.Exp(-13*dt));
+                twist=off*(1-rest);
+                pitch=Mathf.Lerp(pitch,setup && !rests ? setup.LookPitch : 0,fresh ? 1 : 1-Mathf.Exp(-13*dt));
                 if(!figure) return;
 
                 var at=now+Vector3.down*(sunk+low*tuck);
@@ -477,7 +523,39 @@ namespace DebtHunt.World
                 if(pull>0) at-=turn*Vector3.forward*(.1f*pull);
                 // The shadow of the own head must not fall on the hands in front of the eye.
                 if(mine) at-=turn*Vector3.forward*.3f;
+                if(rest>0)
+                {
+                    // On his back, the crown at the headboard, the hips as high over the mattress as they are thick.
+                    var way=all.bunk.forward;
+                    var front=figure.rotation*Quaternion.Inverse(upright)*Vector3.forward;
+                    float deep=hips ? Vector3.Dot(hips.position-figure.position,front) : 0;
+                    var lies=all.bunk.TransformPoint(beds[Bed])+way*(.9f-tall)+Vector3.up*(.13f-deep);
+                    float w=rest*rest*(3-2*rest);
+                    at=Vector3.Lerp(at,lies,w);
+                    turn=Quaternion.Slerp(turn,Quaternion.LookRotation(Vector3.up,way),w);
+                    bedded=turn;
+                }
                 figure.SetPositionAndRotation(at,turn*upright);
+            }
+
+            // Asked now and then, and only beside the bunk: the answer costs a string.
+            void Rest(Vector3 now,float dt)
+            {
+                ask-=dt;
+                if(ask<=0)
+                {
+                    ask=.2f;
+                    rests=!down && setup && all.Lies(health,now);
+                    if(rests && Bed<0) Bed=all.Bed();
+                    if(mine)
+                    {
+                        Resting=rests;
+                        if(!eyes) eyes=player.GetComponentInChildren<PlayerCamera>(true);
+                        if(eyes) eyes.Bed=rests ? all.Pillow(Bed) : null;
+                    }
+                }
+                rest=down ? 0 : fresh && rests ? 1 : Mathf.MoveTowards(rest,rests ? 1 : 0,dt*2);
+                if(rest<=0 && !rests) Bed=-1;
             }
 
             // Told by where he is, not by a clock: the news of the climb is faster than his smoothed way.
@@ -519,16 +597,16 @@ namespace DebtHunt.World
 
             void Knobs(float dt)
             {
-                bool climbing=climb>=0,free=!down && !climbing && !pulls && !leaps;
+                bool climbing=climb>=0,free=!down && !climbing && !pulls && !leaps && !rests;
                 var spear=setup ? setup.Shown as HuntingWeaponItem : null;
                 kick*=Mathf.Exp(-9*dt);
                 if(spear && charged && !spear.Ready) { kick=1; Act(ThrustId,UseId,.1f); }
                 charged=!spear || spear.Ready;
                 var flat=Quaternion.Inverse(Quaternion.Euler(0,facing,0))*velocity;
-                if(flat.x*flat.x+flat.z*flat.z<.006f) flat=Vector3.zero;
+                if(rests || flat.x*flat.x+flat.z*flat.z<.006f) flat=Vector3.zero;
                 Set(SpeedId,down ? 0 : climbing ? (climbsUp ? Rungs : -Rungs) : flat.z);
                 Set(SideId,down || climbing ? 0 : flat.x);
-                Set(CrouchId,motor.IsCrouching && !down);
+                Set(CrouchId,motor.IsCrouching && !down && !rests);
                 Set(GroundedId,grounded || climbing || down);
                 Set(HoldingId,free && setup && setup.Model);
                 Set(SpearId,free && spear && !torch.IsOn);
@@ -700,16 +778,17 @@ namespace DebtHunt.World
                     else hipsSource=hips.localPosition;
                 }
                 bool busy=down || climb>=0;
-                lit=Mathf.MoveTowards(lit,torch.IsOn && !busy && !pulls ? 1 : 0,dt*5);
-                holding=Mathf.MoveTowards(holding,!busy && !pulls && !leaps && setup && setup.Model ? 1 : 0,dt*5);
+                lit=Mathf.MoveTowards(lit,torch.IsOn && !busy && !pulls && !rests ? 1 : 0,dt*5);
+                holding=Mathf.MoveTowards(holding,!busy && !pulls && !leaps && !rests && setup && setup.Model ? 1 : 0,dt*5);
                 pull=Mathf.MoveTowards(pull,pulls && !busy ? 1 : 0,dt*3);
-                bool two=setup && setup.Shown is HuntingWeaponItem && !torch.IsOn && !busy && !pulls && !leaps && knobs.ContainsKey(SpearId);
+                bool two=setup && setup.Shown is HuntingWeaponItem && !torch.IsOn && !busy && !pulls && !leaps && !rests &&
+                    knobs.ContainsKey(SpearId);
                 both=Mathf.MoveTowards(both,two ? 1 : 0,dt*5);
                 // Who gets up from the ground looks around only when he stands.
                 risen=Mathf.MoveTowards(risen,1,dt/1.8f);
                 if(!busy)
                 {
-                    float awake=Mathf.SmoothStep(0,1,risen*2.5f-1.5f),yaw=facing+twist,nod=pitch*awake;
+                    float awake=Mathf.SmoothStep(0,1,risen*2.5f-1.5f)*(1-rest),yaw=facing+twist,nod=pitch*awake;
                     var right=Quaternion.Euler(0,yaw,0)*Vector3.right;
                     if(pulls)
                     {
@@ -732,6 +811,7 @@ namespace DebtHunt.World
                     else if(stand>0) Legs();
                     if(brace>0) Lean();
                     if(pull>0) Shafts();
+                    if(rest>0) Doze();
                 }
                 Speak(dt);
                 Thing(dt);
@@ -745,6 +825,21 @@ namespace DebtHunt.World
                 if(head==null) return;
                 Swing(neck,head.at.rotation*gaze,look,.35f*weight);
                 Swing(head,head.at.rotation*gaze,look,.85f*weight);
+            }
+
+            // The back is straight, the head on the pillow if there is one, the hands on the belly.
+            void Doze()
+            {
+                float w=Mathf.SmoothStep(0,1,rest*1.6f-.6f);
+                Vector3 right=bedded*Vector3.right,front=bedded*Vector3.forward,up=bedded*Vector3.up;
+                Bend(spine,0,-3*w,right);
+                Bend(chest,0,-4*w,right);
+                Bend(ribs,0,-4*w,right);
+                Face(Quaternion.AngleAxis(Bed<2 ? 16 : 3,right)*front,w);
+                if(!hips || !fistL || !fistR) return;
+                var belly=hips.position+up*.17f+front*.13f;
+                Grab(armL,foreL,palmL,fistL,belly-right*.05f,right,-1,w);
+                Grab(armR,foreR,palmR,fistR,belly+right*.05f+up*.07f,right,1,w);
             }
 
             // The spear points where he looks and jumps when it fires. Short things are lifted into the light.
@@ -863,7 +958,7 @@ namespace DebtHunt.World
             {
                 var thing=setup ? setup.Model : null;
                 if(!thing || !fistR) { shown=null; return; }
-                bool visible=!pulls && climb<0;
+                bool visible=!pulls && climb<0 && !rests;
                 if(thing.gameObject.activeSelf!=visible) thing.gameObject.SetActive(visible);
                 if(!visible) return;
                 var pose=setup.Pose;
@@ -896,7 +991,7 @@ namespace DebtHunt.World
                     if(torch.Grip!=grip) torch.Grip=grip;
                     if(grip)
                     {
-                        if(!pulls && climb<0) lamp.SetPositionAndRotation(fistL.position+fistL.forward*Torch.Reach,fistL.rotation);
+                        if(!pulls && climb<0 && !rests) lamp.SetPositionAndRotation(fistL.position+fistL.forward*Torch.Reach,fistL.rotation);
                         else
                         {
                             // Both hands are busy: the torch hangs on the strap of the backpack.

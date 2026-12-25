@@ -39,12 +39,12 @@ namespace DebtHunt.World
             SetLevel(Hostage,1);
         }
 
-        void Switch(bool on)
+        void Switch(bool on,string cue=null)
         {
             if(on==On(Power)) return;
             SetLevel(Power,on ? 1 : 0);
             hunt.Fence(on);
-            Sound(on ? "generator_start" : "generator_stop",scenery.GeneratorPosition,.9f,45);
+            Sound(cue ?? (on ? "generator_start" : "generator_stop"),scenery.GeneratorPosition,cue==null ? .9f : 1,cue==null ? 45 : 60);
         }
 
         void TickBase(float dt)

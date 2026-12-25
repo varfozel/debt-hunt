@@ -43,6 +43,9 @@ public class PlayerCamera : MonoBehaviour
     internal float Tilt; // The body rolls over a rail.
     internal Vector3? Glass; // The binoculars he looks through. The eyes go there, and the view becomes narrow.
     private const float GlassView = 12f;
+    internal Pose? Bed; // He lies on the bunk: the eyes sink onto the pillow, and only the head still turns.
+    private Pose bed;
+    private float lies, heading;
     private Vector3 glass;
     private float zoom;
     private float weight, stepRoll, lean, dip, dipSpeed, breath, kick;
@@ -124,9 +127,26 @@ public class PlayerCamera : MonoBehaviour
 
         if (zoom > 0f)
             transform.position = Vector3.Lerp(transform.position, glass, Mathf.SmoothStep(0f, 1f, zoom));
+        UpdateBed();
 
         if (enableEquipmentInertia)
             UpdateEquipmentInertia(mouseX, mouseY);
+    }
+
+    private void UpdateBed()
+    {
+        if (lies == 0f && !Bed.HasValue)
+            return;
+        float yaw = transform.parent != null ? transform.parent.eulerAngles.y : 0f;
+        if (Bed.HasValue)
+            bed = Bed.Value;
+        if (lies == 0f)
+            heading = yaw;
+        lies = Mathf.MoveTowards(lies, Bed.HasValue ? 1f : 0f, Time.deltaTime * 1.5f);
+        float w = Mathf.SmoothStep(0f, 1f, lies);
+        Quaternion head = Quaternion.Euler(Mathf.Clamp(verticalRotation * 0.5f, -25f, 25f), Mathf.Clamp(Mathf.DeltaAngle(heading, yaw) * 0.5f, -45f, 45f), 0f);
+        transform.position = Vector3.Lerp(transform.position, bed.position, w);
+        transform.rotation = Quaternion.Slerp(transform.rotation, bed.rotation * head, w);
     }
 
     private void UpdateGlass()
@@ -147,7 +167,8 @@ public class PlayerCamera : MonoBehaviour
     private void OnDisable()
     {
         Glass = null;
-        zoom = 0f;
+        Bed = null;
+        zoom = lies = 0f;
         staleView = true;
         PlayerController.LookSlow = 1f;
     }

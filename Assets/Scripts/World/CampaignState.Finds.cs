@@ -151,8 +151,7 @@ namespace DebtHunt.World
                 choke=float.PositiveInfinity;
                 if(On(Power))
                 {
-                    Sound("choke",scenery.GeneratorPosition,1,60);
-                    Switch(false);
+                    Switch(false,"choke");
                     SetLevel(Choke,1);
                     Say("The generator coughs and dies. The fuel line is clogged. Somebody has to go out and clear it.",9);
                 }

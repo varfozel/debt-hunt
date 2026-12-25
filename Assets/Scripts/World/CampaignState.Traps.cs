@@ -139,6 +139,7 @@ namespace DebtHunt.World
                 if(caught)
                 {
                     Spring(id,at,Bent);
+                    Sound("trap_rattle",at+Vector3.up*.2f,1,45);
                     caught.ApplyFlareBlind(CampaignRules.TrapWolf,CampaignRules.TrapWolf);
                     Near(at,60,"The trap has the wolf. Now is the time.",5);
                     continue;
