@@ -1185,7 +1185,7 @@ public class WerewolfAI : NetworkBehaviour
         currentState = WerewolfState.Breaking;
         arrivedAtDestination = false;
         stateTimer = den.DoorHold(shut);
-        bangTimer = 0.6f;
+        bangTimer = 1.2f; // He has to stand still before the claws can swing.
         bangSwung = false;
         SyncNetworkVariables();
         agent.isStopped = false;
@@ -1311,10 +1311,10 @@ public class WerewolfAI : NetworkBehaviour
         patience = patient = Random.Range(16f, 26f);
         unseen = nextStep = stare = loseTargetTimer = 0f;
         yielding = false;
+        turnStart = -9f;
         lastKnownPlayerPos = who.transform.position;
         SyncNetworkVariables();
         growlTimer = Random.Range(3f, 5f);
-        BroadcastSound(SoundGrowl, 0.85f);
         den.Stalks(this);
         if (agent != null && agent.enabled)
             agent.isStopped = false;
@@ -1413,7 +1413,7 @@ public class WerewolfAI : NetworkBehaviour
                 Pounce("терпець урвався");
                 return;
             }
-            nextStalk = Time.time + 20f;
+            nextStalk = Time.time + 6f;
             BroadcastSound(SoundSnarl, 0.7f);
             EnterRetreatAfterHit(at);
             stateTimer = Random.Range(6f, 9f);
@@ -1424,12 +1424,15 @@ public class WerewolfAI : NetworkBehaviour
             return;
 
         float near = Mathf.Lerp(8f, 15f, patience / patient);
-        if (faced && distance < 20f)
+        if ((faced && distance < 20f) || Time.time - turnStart < TurnSeconds)
         {
-            // He stands and stares. Under a lamp from close by he gives a little ground.
-            RotateTowardsPosition(at, 7f);
+            // He stands and stares. Under a lamp from close by he gives a little ground, but first he turns to it.
+            bool canStep = animator != null && animator.runtimeAnimatorController != null && animator.HasState(0, TurnLeftHash);
+            bool steps = canStep && StepsAround(at);
             stare += Time.deltaTime;
-            bool yields = yielding = lit && distance < 10f;
+            bool yields = yielding = lit && distance < 10f && !steps;
+            if (yields || !canStep)
+                RotateTowardsPosition(at, 7f);
             agent.isStopped = !yields;
             if (yields && Time.time > nextStep)
             {
@@ -1460,6 +1463,54 @@ public class WerewolfAI : NetworkBehaviour
         RotateTowardsPosition(at, 5f);
     }
 
+    private static readonly int TurnLeftHash = Animator.StringToHash("TurnLeft90"), TurnRightHash = Animator.StringToHash("TurnRight90");
+    private const float TurnSeconds = 0.7f;
+    private float turnStart = -9f, turnFrom, turnBy;
+
+    // Standing he follows the player with the head alone. Past 60 degrees he steps around, a quarter turn at a time.
+    // The paws of the turn clips keep their place on the ground only if the body turns exactly like this: 90 degrees between 0.03 and 0.64 s.
+    private bool StepsAround(Vector3 at)
+    {
+        float t = Time.time - turnStart;
+        if (t > TurnSeconds + 0.25f)
+        {
+            Vector3 to = at - transform.position;
+            to.y = 0f;
+            float off = Vector3.SignedAngle(transform.forward, to, Vector3.up);
+            if (Mathf.Abs(off) < 60f)
+                return false;
+            if (smoothedSpeed > 0.5f)
+                return true; // First he comes to a stop.
+            t = 0f;
+            turnStart = Time.time;
+            turnFrom = transform.eulerAngles.y;
+            turnBy = off > 0f ? 90f : -90f;
+            PlayTurn(off > 0f);
+            if (IsNetworkActive && isServer)
+                RpcPlayTurn(off > 0f);
+        }
+        if (t >= TurnSeconds)
+            return false;
+
+        float k = Mathf.Clamp01((t - 0.03f) / 0.61f);
+        transform.rotation = Quaternion.Euler(0f, turnFrom + turnBy * k * k * k * (k * (6f * k - 15f) + 10f), 0f);
+        return true;
+    }
+
+    private void PlayTurn(bool right)
+    {
+        int clip = right ? TurnRightHash : TurnLeftHash;
+        if (animator != null && animator.runtimeAnimatorController != null && animator.HasState(0, clip))
+            animator.CrossFadeInFixedTime(clip, 0.1f, 0);
+    }
+
+    [ClientRpc]
+    private void RpcPlayTurn(bool right)
+    {
+        if (!isServer)
+            PlayTurn(right);
+    }
+
     // A fire flares up right before him.
     internal void Startle(Vector3 from)
     {
@@ -1484,7 +1535,7 @@ public class WerewolfAI : NetworkBehaviour
 
         fenceCooldown = 9f;
         den.Spark(transform.position);
-        ApplyFlareBlindAuthoritative(2.6f, 2.6f);
+        ApplyFlareBlindAuthoritative(2.6f, 0.8f); // Time for one spear, not for three.
     }
 
     #endregion
@@ -1756,7 +1807,7 @@ public class WerewolfAI : NetworkBehaviour
     {
         if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason))
         {
-            EnterChase(detected, $"виявлено під час огляду ({detectReason})");
+            Notice(detected, detectReason);
             return;
         }
 
@@ -2021,12 +2072,11 @@ public class WerewolfAI : NetworkBehaviour
             });
     }
 
-    // While he circles, the body follows its path and the head stays on the nearest player.
-    private static readonly string[] NeckBones = { "Neck_01", "Neck_02", "Head" };
+    // While he circles or stares, his head stays on the nearest player, whatever the clip does with it.
+    private static readonly string[] NeckBones = { "Neck_01", "Neck_02", "Head", "Eye_L", "Eye_R" };
     private static readonly float[] NeckShare = { 0.3f, 0.3f, 0.4f };
-    private readonly Quaternion[] turned = new Quaternion[3];
     private Transform[] neck;
-    private float lookYaw;
+    private float gaze, held;
 
     private void LateUpdate()
     {
@@ -2040,29 +2090,33 @@ public class WerewolfAI : NetworkBehaviour
                 for (int i = 0; i < neck.Length; i++)
                     if (bone.name == NeckBones[i]) neck[i] = bone;
         }
-        if (neck[0] == null || neck[1] == null || neck[2] == null)
-            return; // Another model.
+        foreach (Transform bone in neck)
+            if (bone == null) return; // Another model.
 
-        float want = 0f;
         PlayerHealth prey = CurrentState == WerewolfState.Stalking ? FindNearestAlivePlayer(transform.position) : null;
+        bool fresh = held <= 0f;
+        held = Mathf.MoveTowards(held, prey != null ? 1f : 0f, Time.deltaTime * 2.5f);
+        if (held <= 0f)
+            return;
+
+        // Where the clip points the head, seen from above: at a right angle to the line from the left eye to the right one.
+        float body = transform.eulerAngles.y;
+        float own = Vector3.SignedAngle(transform.forward, Vector3.Cross(neck[4].position - neck[3].position, Vector3.up), Vector3.up);
+        float want = own;
         if (prey != null)
         {
             Vector3 to = prey.transform.position - transform.position;
             to.y = 0f;
             want = Mathf.Clamp(Vector3.SignedAngle(transform.forward, to, Vector3.up), -75f, 75f);
         }
-        lookYaw = Mathf.Lerp(lookYaw, want, 1f - Mathf.Exp(-5f * Time.deltaTime));
-        if (Mathf.Abs(lookYaw) < 0.5f)
-            return;
+        if (fresh)
+            gaze = body + own;
+        gaze = Mathf.LerpAngle(gaze, body + want, 1f - Mathf.Exp(-6f * Time.deltaTime));
 
-        for (int i = 0; i < neck.Length; i++)
-        {
-            // While nobody sees him the Animator writes no bones. Then the turn is still in there and must not be added again.
-            if (neck[i].localRotation == turned[i])
-                continue;
-            neck[i].rotation = Quaternion.AngleAxis(lookYaw * NeckShare[i], Vector3.up) * neck[i].rotation;
-            turned[i] = neck[i].localRotation;
-        }
+        // Only the difference is added. So it does not matter if the Animator wrote no bones because nobody sees him.
+        float turn = Mathf.Clamp(Mathf.DeltaAngle(body + own, gaze), -80f, 80f) * held;
+        for (int i = 0; i < NeckShare.Length; i++)
+            neck[i].rotation = Quaternion.AngleAxis(turn * NeckShare[i], Vector3.up) * neck[i].rotation;
     }
 
     private void UpdateProceduralVisualMotion()

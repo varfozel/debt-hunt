@@ -46,15 +46,20 @@ namespace DebtHunt.World
                 else if(roll<34)
                 {
                     // The places as often as the cabin, although the cabin has more things.
-                    var home=State.devices.Values.Where(d=>d && d.site==State.Home).ToArray();
-                    var away=State.devices.Values.Where(d=>d && d.site!=State.Home).ToArray();
+                    var home=State.devices.Values.Where(d=>d && d.gameObject.activeInHierarchy && d.site==State.Home).ToArray();
+                    var away=State.devices.Values.Where(d=>d && d.gameObject.activeInHierarchy && d.site!=State.Home).ToArray();
                     var from=dice.Next(100)<45 ? home : away;
                     var thing=from.OrderBy(d=>d.id,StringComparer.Ordinal).ElementAt(dice.Next(from.Length));
                     int times=dice.Next(8)==0 ? 3 : 1;
                     act=$"press {thing.id}{(times>1 ? " three times" : "")} with {InHand()}";
                     play=Presses(thing,times);
                 }
-                else if(roll<48) { string ware=wares[dice.Next(wares.Length)]; act="find "+ware; play=Act(()=>Find(ware)); }
+                else if(roll<48)
+                {
+                    string ware=State.TestPrefabs.ContainsKey("Trap") && dice.Next(10)==0 ? "Trap" : wares[dice.Next(wares.Length)];
+                    act="find "+ware;
+                    play=Act(()=>Find(ware));
+                }
                 else if(roll<55)
                 {
                     var lying=State.TestItems.Where(i=>i.Value && !i.Value.IsInInventory).OrderBy(i=>i.Key,StringComparer.Ordinal).ToArray();
@@ -71,7 +76,12 @@ namespace DebtHunt.World
                     play=Act(()=> { Look(Eye.transform.position+way*5); if(Bag.SelectedItem) Click(); });
                 }
                 else if(roll<73) { bool all=dice.Next(2)==0; act=$"drop {(all ? "all" : "one")} of {InHand()}"; play=Act(()=>Bag.DropSelectedItem(all)); }
-                else if(roll<78) { int ware=dice.Next(CampaignRules.Shop.Length); act="buy "+CampaignRules.Shop[ware].prefab; play=Act(()=> { Near(State.Home.Socket("radio")); State.Buy(ware,Me.gameObject); }); }
+                else if(roll<78)
+                {
+                    int ware=dice.Next(CampaignRules.Shop.Length+CampaignRules.Fittings.Length),fitting=ware-CampaignRules.Shop.Length;
+                    act="buy "+(fitting<0 ? CampaignRules.Shop[ware].prefab : CampaignRules.Fittings[fitting].name);
+                    play=Act(()=> { Near(State.Home.Socket("radio")); State.Buy(fitting<0 ? ware : CampaignState.FirstFitting+fitting,Me.gameObject); });
+                }
                 else if(roll<82) { int sum=dice.Next(1,9)*50; act="earn "+sum; play=Act(()=>Bank.AddMoney(sum)); }
                 else if(roll<84) { act="unload the cart"; play=Act(()=> { Near(State.Key(Kind.Settlement,"cart")); State.Unload(Me.gameObject); }); }
                 else if(roll<86) { act="get hurt"; play=Act(()=> { if(!Body.IsInvulnerable) Body.TakeDamage(1); }); }

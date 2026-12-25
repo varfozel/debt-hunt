@@ -74,7 +74,7 @@ namespace DebtHunt.World
         {
             if(!state) return null;
             int digit=state.Pencilled(note,out int k);
-            return digit<0 ? null : $"In pencil, on the edge: the {order[k]} number is {digit}. S.";
+            return digit<0 ? null : $"The {order[k]} number is {digit}. S.";
         }
 
         // --- a sheet of paper from a distance ------------------------------------------------------

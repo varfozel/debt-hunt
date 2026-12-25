@@ -21,22 +21,28 @@ namespace DebtHunt.World
             OpenTrack();
             yield return Must("start",900,Enter(report.seed));
             yield return Must("the hunt is ready",10,HuntIsReady());
-            yield return Do("the next two visits are paid",30,PayAhead());
+            yield return Do("the next visit is paid",30,PayAhead());
             yield return Must("night 1",60,Evening());
             yield return Do("night 1: he keeps to his lair",400,FirstNight());
+            yield return Do("night 1: what he sees without a lamp",600,Eyes());
+            yield return Do("night 1: behind rocks and trunks",300,Hidden());
+            yield return Do("night 1: thrown junk calls him",600,Thrown());
             yield return Must("dawn 2",300,Daybreak());
             yield return Must("night 2",60,Evening());
             yield return Do("night 2: he sees the lamp from afar, bites, lets go",600,LightNight());
+            Hunt.Calm();                                                 // he would find whoever stays in the cabin for so long
             yield return Do("night 2: the bite growls",300,Growls());
             yield return Do("night 2: a light that is nobody's",300,WispNight());
             yield return Do("night 2: crows",120,CrowsRise());
             yield return Must("dawn 3",300,Daybreak());
             yield return Do("day 3: the bite is worse, the kettle heals it",60,Cured());
-            yield return Do("day 3: he sleeps in the lair",600,SleepingWolf());
+            yield return Do("day 3: he sleeps in the lair",1500,SleepingWolf());
             yield return Must("night 3",60,Evening());
             yield return Do("night 3: a walk with a lamp while two hunt",1500,NightWalk(240));
             yield return Do("night 3: the axe",200,AxeNight());
+            yield return Do("night 3: whoever stays in the cabin is found",900,FoundInside());
             yield return Must("dawn 4: he is close when it gets light",400,Daybreak(true));
+            yield return Do("day 4: the next visit is paid",30,PayAhead());
             yield return Must("night 4",60,Evening());
             yield return Do("night 4: blind and sharp of hearing",400,HearingNight());
             yield return Do("night 4: the artifact calls him",600,Lured());
@@ -44,7 +50,8 @@ namespace DebtHunt.World
             yield return Do("night 4: death, and dawn with its price",900,KilledByHim());
             yield return Must("night 5",60,Evening());
             yield return Do("night 5: he comes for the loner",900,LonerNight());
-            yield return Do("night 5: a propped door holds",600,DoorTest(true));
+            yield return Do("night 5: a knock at the door",400,KnockAtDoor());
+            yield return Do("night 5: a propped door takes one attack",600,DoorTest(true));
             yield return Do("night 5: flare and spear",900,FlareAndSpear());
             yield return Do("night 5: death with an empty box",300,PoorDeath());
             yield return Must("night 6",60,Evening(FenceOn));
@@ -198,9 +205,23 @@ namespace DebtHunt.World
             Warp(State.Home.transform.TransformPoint(0,.12f,-.6f));
         }
 
+        // The growl of a bitten player calls him from twice the distance on some nights.
+        void Unbitten() => State.TestLevel(CampaignState.BiteId(Me),0);
+
+        // The spear needs a moment between two shots.
+        IEnumerator Loaded()
+        {
+            var spear=Bag.SelectedItem as HuntingWeaponItem;
+            for(float t=0;spear && !spear.Ready && t<4;t+=Time.deltaTime) yield return null;
+        }
+
+        static readonly System.Reflection.FieldInfo listens=typeof(WerewolfAI).GetField("listening",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+        static bool Listens(WerewolfAI wolf) => listens!=null && (float)listens.GetValue(wolf)>0;
+
         IEnumerator Peace(WerewolfAI wolf)
         {
             guarded=true;
+            Unbitten();
             Inside();
             yield return Until("he calms down",70,()=>wolf.CurrentState is WerewolfState.Patrol or WerewolfState.Investigate or WerewolfState.Asleep,()=>How(wolf));
         }
@@ -264,10 +285,13 @@ namespace DebtHunt.World
 
         IEnumerator PayAhead()
         {
-            string pay=State.Home.Socket("pay");
-            Money(CampaignRules.Due(Bank.TargetDebt,5,State.World));
-            for(int i=0;i<3 && Bank.CurrentMoney>0;i++) { Use(pay); yield return Frames(2); }
-            Same("paid up to the fifth day",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,5,State.World));
+            int due=State.DueNow,paid=State.PaidIn;
+            Need("something is due",due>0,due);
+            Money(due+300);
+            Use(State.Home.Socket("pay"));
+            yield return Frames(2);
+            Same("paid up to the next visit",State.PaidIn,paid+due);
+            Same("and not a dollar more",Bank.CurrentMoney,300);
         }
 
         // The clock then stands, so a night is as long as its test.
@@ -440,7 +464,8 @@ namespace DebtHunt.World
         {
             guarded=true;
             var flocks=State.Scenery.Flocks;
-            if(!Check("flocks sleep in the forest",flocks.Count>0,flocks.Count)) yield break;
+            // The last one belongs to the backpack somebody finds on some days. Until then it is nowhere.
+            if(!Check("flocks sleep in the forest",flocks.Count>1 && State.Scenery.PackFlock>0,flocks.Count)) yield break;
             int before=Noise("Crows");
             yield return Pass(flocks[0],2.2f);
             Same("walking underneath is safe",Noise("Crows"),before);
@@ -497,14 +522,89 @@ namespace DebtHunt.World
             NoiseSystem.EmitNoise(wolf.transform.position,420,"Sawmill");
             yield return Frames(3);
             Check("the sawmill does not wake him",wolf.IsAsleep,How(wolf));
+            // He stirs, growls and listens for a moment. Whoever stands still is safe.
+            int since=said.Count;
+            yield return Until("he stirs in his sleep",30,()=>Listens(wolf),()=>How(wolf));
+            Spoke("whoever is beside him is warned",since);
+            yield return Until("he settles again",4,()=>!Listens(wolf),()=>How(wolf));
+            Check("whoever stood still did not wake him",wolf.IsAsleep,How(wolf));
             NoiseSystem.EmitNoise(Feet,14,"Step");
             yield return Frames(3);
             Check("steps do",!wolf.IsAsleep,How(wolf));
             yield return Until("he is angry",4,()=>Notices(wolf),()=>How(wolf));
+            yield return BackToBed(wolf);
+            Warp(spot);
+            Look(wolf.transform.position+Vector3.up);
+            yield return Until("he stirs once more",40,()=>Listens(wolf) || !wolf.IsAsleep,()=>How(wolf));
+            Check("coming back without a sound does not wake him",wolf.IsAsleep,How(wolf));
+            var aside=Vector3.Cross(Vector3.up,Vector3.ProjectOnPlane(Feet-wolf.transform.position,Vector3.up)).normalized;
+            for(float t=0;t<1 && wolf.IsAsleep;t+=Time.deltaTime) { Hull.Move((aside*1.2f+Vector3.down*2)*Time.deltaTime); yield return null; }
+            Check("whoever moves while he listens wakes him",!wolf.IsAsleep,How(wolf));
+            yield return BackToBed(wolf);
+            Day.SetPaused(false);
+        }
+
+        // Nobody may see him appear in his bed, so he walks.
+        IEnumerator BackToBed(WerewolfAI wolf)
+        {
             Inside();
             yield return Until("he goes back to sleep",400,()=>wolf.IsAsleep,()=>How(wolf));
             Check("in his lair",Flat(wolf.transform.position,Hunt.Lair)<20,$"{Flat(wolf.transform.position,Hunt.Lair):0} m from it");
-            Day.SetPaused(false);
+        }
+
+        // A shut door is a respite, not a hiding place.
+        IEnumerator FoundInside()
+        {
+            foreach(var wolf in Hunt.Out.ToArray()) yield return Peace(wolf);
+            var door=Device(State.Home.Socket("door"));
+            Need("the door is shut",!door.opened);
+            FreeHand();
+            float t=0;
+            int most=0;
+            bool prey=false;
+            while(t<600 && !State.On(door.id+"/broken"))
+            {
+                int now=Hunt.Out.Count(w=>w.CurrentState==WerewolfState.Breaking);
+                most=Mathf.Max(most,now);
+                if(now>0 && !prey) { prey=true; Measure("they come to the door after",t,"s"); }
+                t+=Time.deltaTime;
+                yield return null;
+            }
+            Check("they come to the door of whoever stays inside",prey,$"after {t:0} s: "+string.Join(", ",Hunt.Out.Select(How)));
+            Check("not at once, there is time to breathe",t>60,$"{t:0} s");
+            Same("one of them at the door, not both",most,1);
+            Check("the door gives way in the end",State.On(door.id+"/broken") && door.opened,$"after {t:0} s");
+        }
+
+        // It has heard voices. Whoever opens has called the wolf to the doorstep.
+        IEnumerator KnockAtDoor()
+        {
+            var wolf=Wolf;
+            yield return Peace(wolf);
+            var door=Device(State.Home.Socket("door"));
+            Need("the door is shut",!door.opened);
+            var home=State.Home.transform.position;
+            int since=said.Count;
+            float t=0;
+            bool put=false;
+            while(t<260 && !State.TestKnocked)
+            {
+                // Out of sight, but near enough to come.
+                if(Flat(wolf.transform.position,home) is <60 or >300 || wolf.CurrentState is WerewolfState.Breaking or WerewolfState.Investigate)
+                    for(int a=0;a<12;a++) if(Bring(wolf,home+Quaternion.Euler(0,a*30,0)*Vector3.forward*140)) { put=true; break; }
+                t+=Time.deltaTime;
+                yield return null;
+            }
+            if(!Check("somebody knocks",State.TestKnocked,$"not within {t:0} s, {How(wolf)}{(put ? ", he was kept away" : "")}")) yield break;
+            Spoke("the player hears who it is",since);
+            Warp(door.ClosedAt+door.Inward*1.3f);
+            FreeHand();
+            State.Use(door.id,Me.gameObject);
+            yield return Frames(3);
+            Need("he opens",door.opened);
+            Same("and the wolf comes to the doorstep",wolf.CurrentState,WerewolfState.Lured);
+            Inside();
+            yield return Until("he has enough of it",120,()=>wolf.CurrentState!=WerewolfState.Lured,()=>How(wolf));
         }
 
         // From place to place with a lamp, as somebody does who still needs a hundred dollars.
@@ -591,7 +691,10 @@ namespace DebtHunt.World
             yield return Peace(wolf);
             yield return Clearing(40);
             EmptyPockets();
+            int before=said.Count;
             Hold("Loot_SwampArtifact");
+            for(float t=0;t<9 && said.Count==before;t+=Time.deltaTime) yield return null;
+            Spoke("the relic tells on its carrier",before);
             Bring(wolf,there);
             yield return Until("he walks on",8,()=>wolf.CurrentState==WerewolfState.Patrol,()=>How(wolf));
             var bait=Bag.SelectedItem;
@@ -605,7 +708,7 @@ namespace DebtHunt.World
             var lies=bait ? bait.transform.position : Vector3.zero;
             Inside();                                                    // whoever stays is found
             yield return Until("he goes there",60,()=>wolf.CurrentState!=WerewolfState.Lured || Flat(wolf.transform.position,lies)<3.5f,()=>How(wolf));
-            yield return Until("he has enough of it",20,()=>wolf.CurrentState!=WerewolfState.Lured,()=>How(wolf));
+            yield return Until("he has enough of it",CampaignHunt.Feast+6,()=>wolf.CurrentState!=WerewolfState.Lured,()=>How(wolf));
             yield return Frames(3);
             Check("he took it with him",!bait,bait ? $"it still lies at {bait.transform.position:0.0}, he was at {wolf.transform.position:0.0}" : "");
         }
@@ -616,9 +719,9 @@ namespace DebtHunt.World
             yield return Peace(wolf);
             var door=Device(State.Home.Socket("door"));
             EmptyPockets();
-            if(propped) Hold("Loot_ScrapMetal");
             if(!door.opened) { Warp(door.ClosedAt+door.Inward*1.3f); State.Use(door.id,Me.gameObject); yield return Frames(3); }
             Need("the door stands open",door.opened);
+            if(propped) Hold("Loot_ScrapMetal");
             Warp(door.ClosedAt-door.Inward*2.6f);
             yield return Frames(3);
             Need("he stands in the yard",Bring(wolf,door.ClosedAt-door.Inward*5.4f));
@@ -634,7 +737,8 @@ namespace DebtHunt.World
             if(propped)
             {
                 yield return Until("he gives up",26,()=>wolf.CurrentState!=WerewolfState.Breaking,()=>How(wolf));
-                Check("the door is still shut and propped",!door.opened && State.Propped(door) && !State.On(door.id+"/broken"));
+                Check("the door is still shut",!door.opened && !State.On(door.id+"/broken"));
+                Check("the scrap is bent, it held only once",!State.Propped(door));
                 Same("nobody was bitten",State.TestData.hits,hits);
             }
             else
@@ -692,8 +796,10 @@ namespace DebtHunt.World
             Check("he can walk",Me.IsMovementEnabled && Hull.enabled);
             Check("he sees with his own eyes",Eye && Eye.isActiveAndEnabled && Vector3.Distance(Eye.transform.position,Me.transform.position)<2);
             Check("he stands at the cabin",Standing(out var why) && Flat(Feet,State.Home.transform.position)<24,why);
-            Same("it costs what the rules say",Bank.CurrentMoney,500-CampaignRules.ReviveCost);
-            Same("and nothing more",Bank.TargetDebt,debt);
+            // On the morning of a visit the box is needed for him. Then the price goes on the debt.
+            bool visit=day+1 is 3 or 5;
+            Same("the box pays only when he does not come today",Bank.CurrentMoney,visit ? 500 : 500-CampaignRules.ReviveCost);
+            Same("it costs what the rules say, and nothing more",Bank.TargetDebt,visit ? debt+CampaignRules.ReviveCost : debt);
             Spoke("the price is named",since,CampaignRules.ReviveCost.ToString());
             if(pack)
             {
@@ -744,12 +850,13 @@ namespace DebtHunt.World
             int shots=0,since=said.Count;
             while(!wolf.Beaten && shots<8)
             {
+                yield return Loaded();
                 health=wolf.CurrentHealth;
                 Aim(wolf);
                 Click();
                 shots++;
                 if(shots==1) Around("a hard hit",health-wolf.CurrentHealth,((HuntingWeaponItem)Bag.SelectedItem).CriticalDamage,.1);
-                yield return Wait(.95f);
+                yield return Frames(2);
             }
             Check("three hard hits are enough",wolf.Beaten && shots<=3,$"{shots} shots, {wolf.CurrentHealth:0} health");
             Spoke("everyone is told",since);
@@ -858,8 +965,10 @@ namespace DebtHunt.World
             }
             Check("without current they walk in",inside,$"after {t:0} s");
             Check("through a gate, not through the wire",inside && worst<1.6f,"metres beside the gate:"+way);
+            var caught=Hunt.Out.Where(w=>Flat(w.transform.position,home)<ring-1).ToArray();
             FenceOn();
             yield return Frames(3);
+            Check("he flees and is no target for a free shot",caught.Length>0 && caught.All(w=>w.CurrentState==WerewolfState.RetreatAfterHit && !w.IsExposed),string.Join(", ",caught.Select(How)));
             Check("the current throws out whoever is inside",Hunt.Out.All(w=>Flat(w.transform.position,home)>ring-.6f),
                 string.Join(", ",Hunt.Out.Select(w=>FormattableString.Invariant($"{Flat(w.transform.position,home)-ring:0.0}"))));
         }
@@ -881,7 +990,7 @@ namespace DebtHunt.World
             {
                 var item=State.TestItems.Values.FirstOrDefault(i=>Named(i,prefab) && !i.IsInInventory && Flat(i.transform.position,State.Scenery.CratePosition)<4);
                 if(!Check(prefab+" lies at the crate",item)) continue;
-                Check(prefab+" can be picked up",Press(item),item.transform.position);
+                Grab(prefab+" can be picked up",item);
                 yield return Frames(2);
             }
             Need("armed",Count("HuntingWeapon")==1 && Count("Flare")==2,$"{Count("HuntingWeapon")} spears, {Count("Flare")} flares");
@@ -895,7 +1004,7 @@ namespace DebtHunt.World
             yield return Until("the howl is over",12,()=>wolf.CurrentState!=WerewolfState.Howling);
             yield return Clearing(11);
             yield return Until("he comes by himself",600,()=>Flat(wolf.transform.position,Feet)<50,()=>How(wolf));
-            int shots=0;
+            int shots=0,thrown=0;
             for(int flare=0;flare<4 && !wolf.IsDead;flare++)
             {
                 if(Count("Flare")==0) { Note("two flares were not enough"); Hold("Flare"); }
@@ -908,10 +1017,19 @@ namespace DebtHunt.World
                 Click();
                 yield return Frames(2);
                 Pick("HuntingWeapon");
-                while(wolf.IsExposed && !wolf.IsDead && shots<20) { Aim(wolf); Click(); shots++; yield return Wait(.95f); }
+                while(wolf.IsExposed && !wolf.IsDead && shots<30)
+                {
+                    yield return Loaded();
+                    if(!wolf.IsExposed) break;
+                    Aim(wolf);
+                    Click();
+                    shots++;
+                    yield return Frames(2);
+                }
+                thrown++;
             }
             Check("dead",wolf.IsDead,$"{shots} shots, {wolf.CurrentHealth:0} health left");
-            Check("two flares are enough",shots<=6,$"{shots} shots");
+            Check("the two flares by the crate are enough for one who does not miss",thrown<=2,$"{thrown} flares, {shots} shots");
         }
     }
 }

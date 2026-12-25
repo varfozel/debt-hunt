@@ -21,7 +21,8 @@ namespace DebtHunt.World
             foreach(var s in Week("gold for the collector",Gold(),End.Extracted)) yield return s;
             foreach(var s in Week("the truck",ByTruck(),End.Escaped)) yield return s;
             foreach(var s in Week("stay and win",StayAndWin(),End.CompleteVictory)) yield return s;
-            foreach(var s in Week("stay early and die",StayAndDie(2),End.Defeated)) yield return s;
+            foreach(var s in Week("goods for the collector",Goods(),End.Extracted)) yield return s;
+            foreach(var s in Week("stay after the fifth day and die",StayAndDie(5),End.Defeated)) yield return s;
             foreach(var s in Week("stay on the last morning and die",StayAndDie(7),End.Defeated)) yield return s;
             foreach(var s in Week("everyone dead on the last morning",DeadOnTheLast(),End.Defeated)) yield return s;
             foreach(var s in Week("the clock runs by itself, nobody pays",ByItself(false),End.Defeated)) yield return s;
@@ -86,7 +87,8 @@ namespace DebtHunt.World
 
         IEnumerator Collector()
         {
-            Same("the collector is on his way",State.Collector,Call.Arriving);
+            // After a step that took its time he may stand there already.
+            Check("the collector is on his way or here",State.Collector is Call.Arriving or Call.Waiting,State.Collector);
             yield return Until("he stops at the gate",16,()=>State.Collector==Call.Waiting,()=>State.Collector);
             yield return Frames(3);
             var truck=State.Scenery.Truck;
@@ -95,7 +97,7 @@ namespace DebtHunt.World
 
         IEnumerator HeLeaves()
         {
-            yield return Until("he counts and leaves",CampaignRules.CollectorWait+4,()=>State.Collector!=Call.Waiting,()=>State.Collector);
+            yield return Until("he counts and leaves",CampaignRules.Wait(Day.CurrentDay)+4,()=>State.Collector!=Call.Waiting,()=>State.Collector);
             if(!State.Live) yield break;
             yield return Until("he is gone",16,()=>State.Collector==Call.None,()=>State.Collector);
             yield return Frames(3);
@@ -220,7 +222,8 @@ namespace DebtHunt.World
             yield return ToDay(5);
             Money(0);
             yield return Collector();
-            yield return Until("the second time he takes everything",CampaignRules.CollectorWait+4,()=>Bank.CurrentRunState==End.Defeated,()=>Bank.CurrentRunState);
+            yield return Clean();
+            yield return Until("the second time he takes everything",CampaignRules.Wait(5)+4,()=>Bank.CurrentRunState==End.Defeated,()=>Bank.CurrentRunState);
         }
 
         IEnumerator PayUpTo(int day)
@@ -250,8 +253,12 @@ namespace DebtHunt.World
             double from=Real;
             while(Time.unscaledTime<since+.5f && Real<from+20) yield return null;
             Check("half a second goes by",Time.unscaledTime>=since+.5f,Real-from);
+            int heard=said.Count;
             State.Use(pay,Me.gameObject);
-            Same("a third press, a moment later, pays towards the rest",State.PaidIn,paid+due+700);
+            Same("a third press, a moment later, takes nothing: nothing more is due",State.PaidIn,paid+due);
+            Same("and the box is as full as before",Bank.CurrentMoney,700);
+            Spoke("the player learns why",heard);
+            Check("the text at the box says so, too",Ask(pay).Length>0 && !Ask(pay).StartsWith("[E]"),Ask(pay));
             State.Patience=0;
         }
 
@@ -261,12 +268,55 @@ namespace DebtHunt.World
             yield return PressedTwice();
             yield return Collector();
             yield return HeLeaves();
-            Same("nothing more is taken on the third day",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,3,State.World)+700);
+            Same("nothing more is taken on the third day",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,3,State.World));
             yield return PayUpTo(5);
             yield return ToDay(7);
             Money(State.DueNow-1);
             yield return Collector();
-            yield return Until("one dollar short is short",CampaignRules.CollectorWait+4,()=>Bank.CurrentRunState==End.Defeated,()=>Bank.CurrentRunState);
+            yield return Clean();
+            yield return Until("one dollar short is short",CampaignRules.Wait(7)+4,()=>Bank.CurrentRunState==End.Defeated,()=>Bank.CurrentRunState);
+        }
+
+        // Nothing at home that he could take instead of money.
+        IEnumerator Clean()
+        {
+            EmptyPockets();
+            foreach(var item in State.TestItems.Values.ToArray())
+                if(item && !item.IsInInventory && item.CanBeSold && Flat(item.transform.position,State.Home.transform.position)<17) item.OnSold();
+            yield return Frames(2);
+        }
+
+        // Nobody loses for a few dollars while goods lie in the yard or in a pocket.
+        IEnumerator Goods()
+        {
+            yield return ToDay(3);
+            Money(0);
+            yield return Collector();
+            Hold("Loot_ScrapMetal");
+            yield return HeLeaves();
+            Same("the first time he takes the generator, not the scrap",State.Strikes,1);
+            Same("the scrap is still in the pocket",Count("Loot_ScrapMetal"),1);
+            yield return ToDay(5);
+            yield return Clean();
+            int worth=Hold("Loot_ScrapMetal").TotalValue,since=said.Count;
+            Money(State.DueNow-Mathf.Min(worth/3,20));
+            yield return Collector();
+            Warp(Doorstep());
+            yield return HeLeaves();
+            Same("scrap in the pocket saves the visit",Bank.CurrentRunState,End.Playing);
+            Same("the scrap is gone",Count("Loot_ScrapMetal"),0);
+            Same("day 5 is paid",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,5,State.World));
+            Spoke("everyone is told",since);
+            yield return ToDay(7);
+            yield return Clean();
+            Money(State.DueNow-1);
+            Hold("Loot_GoldBar");
+            Warp(Doorstep());
+            Need("the bar lies in the yard",Bag.DropSelectedItem());
+            yield return Frames(3);
+            yield return Collector();
+            yield return Until("gold in the yard pays the last dollar",CampaignRules.Wait(7)+4,()=>Bank.CurrentRunState==End.DebtPaidDecision,()=>Bank.CurrentRunState);
+            State.Decide(false);
         }
 
         IEnumerator Gold()
@@ -294,6 +344,7 @@ namespace DebtHunt.World
         IEnumerator ByTruck()
         {
             string truck=State.Key(Kind.Truck,"truck");
+            guarded=true;                                                // the engine calls the whole forest
             foreach(var prefab in new[]{"Loot_CopperCoil","Loot_OldTools","Canister"})
             {
                 Hold(prefab);
@@ -302,28 +353,61 @@ namespace DebtHunt.World
             }
             Same("nothing is missing",State.Missing(truck),"");
             EmptyPockets();
+            yield return Refused(truck,"on the first day");
+            Day.ForceStartNight();
+            yield return Frames(3);
+            yield return Refused(truck,"in the first night");
+            yield return PayUpTo(3);
+            yield return Refused(truck,"on the third day before dark");
+            Day.ForceStartNight();
+            yield return Frames(3);
             Use(truck);
             yield return Frames(2);
             Check("the engine warms up",State.On(truck+"/run"));
             Warp(Doorstep());
-            yield return Until("without you it does not leave",22,()=>!State.On(truck+"/run"));
+            yield return Until("without you it does not leave",66,()=>!State.On(truck+"/run"));
             Same("nobody left",Bank.CurrentRunState,End.Playing);
             Use(truck);
             yield return Frames(2);
             Check("the engine starts again",State.On(truck+"/run"));
-            yield return Until("off into the dark",24,()=>Bank.CurrentRunState==End.Escaped,()=>Bank.CurrentRunState);
+            float minute=0;
+            while(Bank.CurrentRunState==End.Playing && minute<70) { minute+=Time.deltaTime; yield return null; }
+            Same("off into the dark",Bank.CurrentRunState,End.Escaped);
+            Around("it needed a minute",minute,60,3);
+            guarded=false;
+        }
+
+        IEnumerator Refused(string truck,string when)
+        {
+            int since=said.Count;
+            Use(truck);
+            yield return Frames(2);
+            Check("no way out "+when,!State.On(truck+"/run"));
+            Spoke("the player learns why "+when,since);
+            Check("the text says so "+when,Ask(truck).Length>0 && !Ask(truck).StartsWith("[E]"),Ask(truck));
         }
 
         IEnumerator Stay(int day)
         {
-            if(day>2) { yield return PayUpTo(3); yield return PayUpTo(5); }
+            if(day>3) { yield return PayUpTo(3); yield return PayUpTo(5); }
             yield return ToDay(day);
             Need("there is a wolf to stay for",Hunt.Ready);
-            if(day==7) yield return Collector();
-            Money(Bank.TargetDebt+200);
-            Use(State.Home.Socket("pay"));
-            // The table asks for the next payment first, then for the rest.
-            for(int i=0;i<4 && Bank.CurrentRunState==End.Playing;i++) { yield return Frames(2); Use(State.Home.Socket("pay")); }
+            if(day!=5) yield return Collector();
+            if(day==3)
+                // Only gold is quick enough for that.
+                for(int i=0;i<6 && Bank.CurrentRunState==End.Playing;i++)
+                {
+                    Hold("Loot_GoldBar");
+                    Use(State.Home.Socket("collector"));
+                    yield return Frames(2);
+                }
+            else
+            {
+                // After the visit of the fifth day the whole rest is due.
+                Money(State.StillOwed+200);
+                Use(State.Home.Socket("pay"));
+                yield return Frames(2);
+            }
             Same("free",Bank.CurrentRunState,End.DebtPaidDecision);
             int items=State.TestItems.Values.Count(i=>i);
             State.Decide(true);
@@ -336,7 +420,7 @@ namespace DebtHunt.World
 
         IEnumerator StayAndWin()
         {
-            yield return Stay(2);
+            yield return Stay(3);
             var before=Snapshot();
             yield return Leave();
             yield return Enter(report.seed,false);

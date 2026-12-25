@@ -22,8 +22,18 @@ namespace DebtHunt.World
         // A wolf at the wire makes the generator work harder, and every touch costs a gulp at once.
         public const float FuelPerWolf=.4f, FuelPerTouch=1.5f;
 
-        static readonly int[] debts={2300,3100,3900,4400};
-        public static int Debt(int players) => debts[Math.Clamp(players,1,4)-1];
+        // The first debt is a small one. Whoever has won once is good for more: every win makes the next debt a quarter bigger, up to twice as big.
+        static readonly int[] first={1500,2100,2700,3200},debts={2200,3400,4700,5800};
+        public const int TopTier=5;
+        // How often the owner of the campaign had won before. Belongs to the campaign and is set when it starts.
+        public static int Tier=1;
+        public static int Debt(int players) => Debt(players,Tier);
+        public static int Debt(int players,int tier)
+        {
+            int i=Math.Clamp(players,1,4)-1;
+            return tier<=0 ? first[i] : (int)Math.Round(debts[i]*(3+Math.Min(tier,TopTier))/200.0,MidpointRounding.AwayFromZero)*50;
+        }
+        public static int Raise(int tier) => 25*Math.Clamp(tier-1,0,TopTier-1); // in percent
 
         // Whoever joins later shares only the days that are left, and brings only that part of the bigger debt.
         public static int Joined(int before,int now,int day,bool night)
@@ -40,7 +50,7 @@ namespace DebtHunt.World
         public static int Due(int debt,int day,WorldCondition world=WorldCondition.Calm)
         {
             if(day>5) return debt;
-            int percent=day<=3 ? 10 : 40;
+            int percent=day<=3 ? 15 : 50;
             if(world==WorldCondition.Greedy) percent+=day<=3 ? 10 : 20;
             return (int)Math.Round(debt*percent/1000.0,MidpointRounding.AwayFromZero)*10;
         }
@@ -130,7 +140,7 @@ namespace DebtHunt.World
             new() {prefab="Flare",name="Flare",note="Blinds the wolf for a few seconds",price=70},
             new() {prefab="HuntingWeapon",name="Shock spear",note="Barely scratches the wolf. Once it is blind, every hit counts",price=150},
             new() {prefab="Defibrillator",name="Defibrillator",note="Brings a friend back at their backpack",price=100,team=true},
-            new() {prefab="Trap",name="Bear trap",note="Lies on the ground and holds the wolf for a few seconds",price=80}
+            new() {prefab="Trap",name="Bear trap",note="Lies on the ground and holds the wolf for a few seconds",price=60}
         };
 
         // Bought once, for the cabin. Whoever invests has less for the collector.
@@ -138,8 +148,8 @@ namespace DebtHunt.World
         public const string Braces="base/braces",Tins="base/tins",Flood="base/flood",Atlas="base/atlas";
         public static readonly Fitting[] Fittings=
         {
-            new() {id=Braces,name="Door braces",note="The cabin door holds out twice as long",price=160},
-            new() {id=Tins,name="Cans on a wire",note="They rattle when the wolf comes near the fence",price=90},
+            new() {id=Braces,name="Door braces",note="The cabin door holds out twice as long",price=100},
+            new() {id=Tins,name="Cans on a wire",note="They rattle when the wolf comes near the fence",price=50},
             new() {id=Flood,name="Yard light",note="The wolf keeps farther away. The generator burns a quarter more",price=140},
             new() {id=Atlas,name="Ranger's map",note="Every morning the map shows where things lie",price=120}
         };
@@ -168,6 +178,9 @@ namespace DebtHunt.World
             var rng=new Random(stream);
             var quiet=(WorldPoiKind[])Quiet.Clone();
             Shuffle(quiet,rng);
+            // The first errand goes to the camp and not to the tower, which may stand beside the den.
+            int camp=Array.IndexOf(quiet,WorldPoiKind.Camp);
+            (quiet[0],quiet[camp])=(quiet[camp],quiet[0]);
             if(day==1) return new Work {job=Job.Read,place=quiet[0],need=1,pay=110};
             var goods=new[]
             {
@@ -180,10 +193,10 @@ namespace DebtHunt.World
             {
                 goods[0], goods[1],
                 new Work {job=Job.Haul,place=WorldPoiKind.Settlement,need=4,pay=170},
-                new Work {job=Job.Trade,prefab="Loot_SwampArtifact",place=WorldPoiKind.Shelter,need=1,pay=190},
+                new Work {job=Job.Trade,prefab="Loot_SwampArtifact",place=WorldPoiKind.Shelter,need=1,pay=250},
                 new Work {job=Job.Cook,prefab="ForestMushroom",place=WorldPoiKind.Settlement,need=4,pay=130},
-                new Work {job=Job.Mast,prefab="Loot_CopperCoil",place=WorldPoiKind.Radio,need=1,pay=150},
-                new Work {job=Job.Read,place=quiet[1],need=1,pay=120}
+                new Work {job=Job.Mast,prefab="Loot_CopperCoil",place=WorldPoiKind.Radio,need=1,pay=240},
+                new Work {job=Job.Read,place=quiet[1],need=1,pay=150}
             };
             Shuffle(all,rng);
             return all[day-2];
@@ -198,11 +211,11 @@ namespace DebtHunt.World
             var hide=new[]{WorldPoiKind.Danger,WorldPoiKind.Storage,WorldPoiKind.Sawmill,WorldPoiKind.Settlement};
             var all=new List<Work>
             {
-                new Work {job=Job.Lamp,place=WorldPoiKind.Lookout,need=1,pay=200},
+                new Work {job=Job.Lamp,place=WorldPoiKind.Lookout,need=1,pay=260},
                 new Work {job=Job.Saw,place=WorldPoiKind.Sawmill,need=1,pay=150},
                 new Work {job=Job.Watch,need=20,pay=240},
                 new Work {job=Job.Case,prefab="Loot_MilitaryCase",place=hide[rng.Next(hide.Length)],need=1,pay=160},
-                new Work {job=Job.Listen,place=WorldPoiKind.Radio,need=1,pay=200}
+                new Work {job=Job.Listen,place=WorldPoiKind.Radio,need=1,pay=260}
             };
             if(world!=WorldCondition.Downpour) all.Add(new Work {job=Job.Fire,place=WorldPoiKind.Camp,need=1,pay=170});
             if(bell) all.Add(new Work {job=Job.Bell,place=WorldPoiKind.Settlement,need=1,pay=180});

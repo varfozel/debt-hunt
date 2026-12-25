@@ -148,6 +148,9 @@ namespace DebtHunt.World
                         if(heard) Listen(true);
                     }
                     Test(x,y,wide);
+                    // Below the test, which belongs to the microphone.
+                    y+=60;
+                    CampaignProfile.Repeats=Switch(ref y,x,wide,46,"The forest may repeat voices",CampaignProfile.Repeats);
                 }
                 else if(heard) Listen(false);
 

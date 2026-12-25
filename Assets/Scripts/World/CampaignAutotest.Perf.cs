@@ -409,8 +409,22 @@ namespace DebtHunt.World
         }
 
         // Several frames, so that streaming, exposure and smoothing over time have settled.
+        // Unity stops looping particles that no camera draws, and by hand no camera draws between two pictures.
+        void Breathe()
+        {
+            if(!byHand) return;
+            foreach(var p in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
+            {
+                var main=p.main;
+                main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
+            }
+        }
+
         IEnumerator Settle(float seconds)
         {
+            Breathe();
+            // By processor one picture takes longer than the whole wait. The game lives on its own first: fires grow, smoke rises.
+            if(byHand) for(float left=2.5f;left>0;left-=Time.deltaTime) yield return null;
             for(double end=Real+seconds;Real<end;) { Expose(); yield return null; }
             Expose();
         }
@@ -419,6 +433,8 @@ namespace DebtHunt.World
         IEnumerator Portrait(string name,Vector3 feet,Vector3 at,float seconds=1.2f)
         {
             Warp(feet);
+            Breathe();
+            if(byHand) for(float left=2.5f;left>0;left-=Time.deltaTime) { Face(at); yield return null; }
             for(double end=Real+seconds;Real<end;) { Face(at); Expose(); yield return null; }
             Expose();
             Develop(Path.Combine(Pictures,name+".jpg"));
@@ -506,9 +522,12 @@ namespace DebtHunt.World
             yield return OfPlace("07_settlement",Kind.Settlement,180);
             yield return OfPlace("08_storage",Kind.Storage,170);
             yield return OfPlace("09_danger",Kind.Danger,180);
-            var top=State.Scenery.LadderTop;
-            var from=State.Ground(top.position+Vector3.up,out var deck) ? deck+Vector3.up*1.7f : top.position+Vector3.up*1.7f;
-            yield return Shoot("10_from_the_tower",from,new Vector3(home.position.x,from.y-14,home.position.z),66);
+            // From where somebody looks through the binoculars.
+            if(Check("somebody can stand on the tower",Reach(Device(State.Key(Kind.Lookout,"glass")),out var deck)>0))
+            {
+                var ahead=Vector3.ProjectOnPlane(deck.aim-deck.foot,Vector3.up).normalized;
+                yield return Shoot("10_from_the_tower",deck.foot+Vector3.up*1.68f,deck.foot+Vector3.up*1.1f+ahead*12,66);
+            }
             yield return Hour(false,.93f);
             FenceOn();
             yield return Shoot("03_generator_dusk",Tripod(State.Scenery.GeneratorPosition,6.5f,home.eulerAngles.y+150,1.6f,1.2f),State.Scenery.GeneratorPosition+Vector3.up*.3f);

@@ -7,9 +7,8 @@ namespace DebtHunt.World
     public sealed partial class CampaignSound
     {
         AudioSource feet;
-        float[,,] weights;
-        string[] ground;
-        WorldChunk mapped;
+        sealed class Floor { public byte[] best; public int wide,deep; public Vector3 from,size; public string[] cue; }
+        readonly Dictionary<WorldChunk,Floor> floors=new();
 
         void Step(Vector3 position,float radius,string tag)
         {
@@ -85,27 +84,30 @@ namespace DebtHunt.World
         internal bool Mud(Vector3 foot) => Physics.Raycast(foot+Vector3.up*.35f,Vector3.down,out var hit,1.2f,~0,QueryTriggerInteraction.Ignore) &&
             hit.collider is TerrainCollider && Ground(foot)=="step_mud";
 
-        // Only the tile underfoot is read, and only when it changes.
+        // A tile is read when somebody first walks on it. Friends are on other tiles than I am, so all of them are remembered.
         string Ground(Vector3 foot)
         {
             var tile=state.Grid.At(foot);
             if(!tile) return "step_dirt";
-            var data=tile.surface.terrainData;
-            if(mapped!=tile)
+            if(!floors.TryGetValue(tile,out var f))
             {
-                mapped=tile;
-                weights=data.GetAlphamaps(0,0,data.alphamapWidth,data.alphamapHeight);
+                var data=tile.surface.terrainData;
+                var weights=data.GetAlphamaps(0,0,data.alphamapWidth,data.alphamapHeight);
                 var layers=data.terrainLayers;
-                ground=new string[layers.Length];
-                for(int i=0;i<layers.Length;i++) ground[i]=Named(layers[i] ? layers[i].name.ToLowerInvariant() : "");
+                f=floors[tile]=new Floor {wide=weights.GetLength(1),deep=weights.GetLength(0),from=tile.surface.transform.position,size=data.size,cue=new string[layers.Length]};
+                for(int i=0;i<layers.Length;i++) f.cue[i]=Named(layers[i] ? layers[i].name.ToLowerInvariant() : "");
+                f.best=new byte[f.wide*f.deep];
+                for(int j=0;j<f.best.Length;j++)
+                {
+                    int best=0;
+                    for(int i=1;i<layers.Length;i++) if(weights[j/f.wide,j%f.wide,i]>weights[j/f.wide,j%f.wide,best]) best=i;
+                    f.best[j]=(byte)best;
+                }
             }
-            if(ground.Length==0) return "step_dirt";
-            var local=foot-tile.surface.transform.position;
-            int x=Mathf.Clamp((int)(local.x/data.size.x*weights.GetLength(1)),0,weights.GetLength(1)-1);
-            int z=Mathf.Clamp((int)(local.z/data.size.z*weights.GetLength(0)),0,weights.GetLength(0)-1);
-            int best=0;
-            for(int i=1;i<ground.Length;i++) if(weights[z,x,i]>weights[z,x,best]) best=i;
-            return ground[best];
+            if(f.cue.Length==0) return "step_dirt";
+            var local=foot-f.from;
+            int x=Mathf.Clamp((int)(local.x/f.size.x*f.wide),0,f.wide-1),z=Mathf.Clamp((int)(local.z/f.size.z*f.deep),0,f.deep-1);
+            return f.cue[f.best[z*f.wide+x]];
         }
 
         static string Named(string layer) =>

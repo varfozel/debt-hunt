@@ -55,9 +55,9 @@ namespace DebtHunt.World
 
         void Heard()
         {
-            marking=30;
+            marking=90;
             markBeat=0;
-            Say(hunt.Out.Any() ? "The breathing has a direction now. The wolf is marked for half a minute." : "Only the wind. It isn't out there tonight.",7);
+            Say(hunt.Out.Any() ? "The breathing has a direction now. The wolf is marked for a minute and a half." : "Only the wind. It isn't out there tonight.",7);
             Worked(Job.Listen);
         }
 
@@ -118,7 +118,7 @@ namespace DebtHunt.World
 
         // --- the bell of the village ---------------------------------------------------------------------------
 
-        const float BellRest=90;
+        const float BellRest=240;
         void Ring(WorldDevice bell,GameObject actor)
         {
             if(On(bell.id)) { Tell(actor,"It is still swinging. Give it a rest.",3); return; }
@@ -160,7 +160,7 @@ namespace DebtHunt.World
         // --- the trader's swap -------------------------------------------------------------------------------------------
 
         internal CampaignRules.Swap SwapToday => CampaignRules.SwapOf(Grid.recipe.Stream(WorldRecipe.Domain.Prices,7),clock.CurrentDay);
-        const string Swapped="swap/day",Seen="swap/seen";
+        internal const string Swapped="swap/day",Seen="swap/seen";
         bool SwapOpen => (int)Level(Swapped)!=clock.CurrentDay;
         internal bool SwapKnown => (int)Level(Seen)==clock.CurrentDay;
         // "2 flares", "a gold bar"

@@ -120,17 +120,31 @@ namespace DebtHunt.World
         void Effects()
         {
             var warm=new Color(1,.66f,.34f);
+            var wick=new Color(1,.78f,.52f);
             var home=state.Home;
             foreach(var t in home.GetComponentsInChildren<Transform>())
                 if(t.name=="Workbench light" || t.name=="Supper light")
                 {
                     // No shadows: twelve more slices in the atlas would leave the flashlight a quarter of its shadow. The glow sits on the wick.
-                    var lamp=Lamp(t,Glow.Night,warm,4.6f,2.6f,0,.34f);
+                    // The lamp on the table lights the table, the one that hangs above it lights the room.
+                    bool table=t.name=="Supper light";
+                    var lamp=Lamp(t,Glow.Night,wick,table ? 2.8f : 5,table ? .6f : 1.6f,0,.34f);
                     lamp.flare.transform.position=CampaignState.FindAll(home,"StormLamp").OrderBy(s=>(s.position-t.position).sqrMagnitude).First().position+Vector3.up*.18f;
                 }
                 // A fainter glow has no white core. The bulb of a lamp would hang before the shut door of the stove.
-                else if(t.name=="Firebox") Lamp(t,Glow.Always,new Color(1,.42f,.13f),4.2f,2.2f,0,.4f).flare.sharedMaterial=CampaignKit.Tint(CampaignKit.Active.glow,new Color(1,.42f,.13f,.35f));
+                else if(t.name=="Firebox")
+                {
+                    var fire=Lamp(t,Glow.Always,new Color(1,.56f,.26f),3.8f,1.5f,0,.4f);
+                    fire.flare.sharedMaterial=CampaignKit.Tint(CampaignKit.Active.glow,new Color(1,.56f,.26f,.35f));
+                    // It looks out of the little door. As a ball of light it shone through the wall onto the grass outside.
+                    fire.light.type=LightType.Spot;
+                    fire.light.spotAngle=150;
+                    fire.light.innerSpotAngle=60;
+                    fire.at.rotation=Quaternion.LookRotation(home.transform.TransformDirection(new Vector3(.75f,-.25f,-.6f)));
+                }
                 else if(t.name=="StormLamp" && t.position.y>home.transform.position.y+1.2f) Lamp(t,Glow.Night,warm,8,2.4f);
+            var hanging=Interior ? Interior.Find("Hanging lamp") : null;
+            if(hanging) Lamp(hanging,Glow.Night,wick,6.5f,1.9f,.16f,.34f);
             var ring=CampaignState.Find(home,"FireRing");
             if(ring) fires["home"]=new Blaze(this,ring,.85f);
             // A street lamp from the old road, fed by the generator, over the front gate.
@@ -291,17 +305,11 @@ namespace DebtHunt.World
                 var go=new GameObject("Fire").transform;
                 go.SetParent(owner.root,false);
                 go.position=at;
-                flames=Make(go,CampaignKit.Tint(CampaignKit.Active.glow,new Color(1,.52f,.17f,.55f)),34,new Vector2(.45f,.95f),
-                    new Vector2(.7f,1.7f)*size,new Vector2(.22f,.62f)*size,.32f*size,90);
-                var g=new Gradient();
-                g.SetKeys(new[]{new GradientColorKey(new Color(1,.85f,.45f),0),new GradientColorKey(new Color(1,.42f,.1f),.45f),new GradientColorKey(new Color(.55f,.08f,.02f),1)},
-                    new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(.95f,.16f),new GradientAlphaKey(.5f,.6f),new GradientAlphaKey(0,1)});
-                var over=flames.colorOverLifetime;
-                over.enabled=true;
-                over.color=g;
-                var shrink=flames.sizeOverLifetime;
-                shrink.enabled=true;
-                shrink.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.EaseInOut(0,1,1,.25f));
+                // Upright tongues that stand in the embers. Flame.shader draws and turns them, a particle only says where, how high and how old.
+                flames=Make(go,CampaignLook.Active.flame,15,new Vector2(.55f,1.05f),new Vector2(.2f,.5f)*size,new Vector2(.7f,1.3f)*size,.2f*size,40);
+                flames.GetComponent<ParticleSystemRenderer>().SetActiveVertexStreams(new List<ParticleSystemVertexStream>
+                    {ParticleSystemVertexStream.Position,ParticleSystemVertexStream.Color,ParticleSystemVertexStream.UV,ParticleSystemVertexStream.AgePercent,
+                    ParticleSystemVertexStream.StableRandomX,ParticleSystemVertexStream.Center,ParticleSystemVertexStream.SizeX});
                 sparks=Make(go,CampaignKit.Tint(CampaignKit.Active.glow,new Color(1,.62f,.25f,1)),9,new Vector2(1.1f,2.6f),
                     new Vector2(1,2.6f)*size,new Vector2(.02f,.05f),.3f*size,60);
                 var noise=sparks.noise;
@@ -318,7 +326,9 @@ namespace DebtHunt.World
                 light.shadows=LightShadows.Soft;
                 light.shadowStrength=.85f;
                 light.enabled=false;
-                flare=owner.Flare(light.transform,new Color(1,.45f,.16f,.4f),2.6f*size,.35f);
+                // A wide weak haze round the flames. It belongs to them and not to the lamp, which hangs higher so that the logs throw no shadows.
+                flare=owner.Flare(go,new Color(1,.42f,.15f,.16f),3.6f*size,.35f);
+                flare.transform.localPosition=Vector3.up*(.5f*size);
                 flare.enabled=false;
                 foreach(var r in ring.GetComponentsInChildren<MeshRenderer>(true))
                 {
@@ -381,7 +391,7 @@ namespace DebtHunt.World
                 if(heat>0 || was>0)
                     foreach(var m in embers) m.SetColor(Heat,Color.white*(heat*Mathf.Lerp(.8f,flick,level)));
                 flare.enabled=level>.01f;
-                flare.transform.localScale=Vector3.one*(2.6f*scale*(.9f+.14f*flick)*level);
+                flare.transform.localScale=Vector3.one*(3.6f*scale*(.9f+.14f*flick)*level);
                 owner.Ears.Loop(loop??="fire "+id,"fire",at,.8f*level,30,on);
             }
         }

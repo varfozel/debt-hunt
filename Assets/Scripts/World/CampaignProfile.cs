@@ -18,9 +18,9 @@ namespace DebtHunt.World
 
         static string name,microphone;
         static Perk chosen;
-        static int perks,notes,quality;
+        static int perks,notes,quality,wins;
         static float volume,music,voiceVolume,sensitivity,fov;
-        static bool headBob,voice,vsync;
+        static bool headBob,voice,repeats,vsync;
 
         static CampaignProfile()
         {
@@ -29,6 +29,7 @@ namespace DebtHunt.World
             chosen=(Perk)PlayerPrefs.GetInt(Prefix+"Perk",0);
             perks=PlayerPrefs.GetInt(Prefix+"Perks",0);
             notes=PlayerPrefs.GetInt(Prefix+"Notes",0);
+            wins=Mathf.Max(0,PlayerPrefs.GetInt(Prefix+"Wins",0));
             quality=Mathf.Clamp((int)Load("Quality",2,0,2),0,2);
             volume=Load("Volume",1,0,1);
             music=Load("Music",.8f,0,1);
@@ -37,6 +38,7 @@ namespace DebtHunt.World
             fov=Load("Fov",72,FovMin,FovMax);
             headBob=Load("HeadBob",1,0,1)>.5f;
             voice=Load("Voice",1,0,1)>.5f;
+            repeats=Load("Repeats",1,0,1)>.5f;
             vsync=Load("Vsync",1,0,1)>.5f;
         }
 
@@ -128,6 +130,20 @@ namespace DebtHunt.World
             Changed?.Invoke();
         }
 
+        // Every campaign that did not end with the collector. The next debt grows with them.
+        internal static int Wins
+        {
+            get => wins;
+            set
+            {
+                if(wins==value) return;
+                wins=Mathf.Max(0,value);
+                PlayerPrefs.SetInt(Prefix+"Wins",wins);
+                PlayerPrefs.Save();
+                Changed?.Invoke();
+            }
+        }
+
         internal static bool Read(int note) => (notes&(1<<note))!=0;
 
         internal static void NoteRead(int note)
@@ -162,6 +178,8 @@ namespace DebtHunt.World
         internal static float Fov { get => fov; set => Set(ref fov,"Fov",value,FovMin,FovMax); }
         internal static bool HeadBob { get => headBob; set => Set(ref headBob,"HeadBob",value); }
         internal static bool Voice { get => voice; set => Set(ref voice,"Voice",value); }
+        // The forest may use his voice, and he may hear it use the voices of others.
+        internal static bool Repeats { get => repeats; set => Set(ref repeats,"Repeats",value); }
         internal static bool Vsync { get => vsync; set => Set(ref vsync,"Vsync",value); }
 
         internal static int Quality

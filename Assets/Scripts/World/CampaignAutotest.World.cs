@@ -23,6 +23,7 @@ namespace DebtHunt.World
                 yield return Must($"{seed}: grows",900,Enter(seed));
                 yield return Do($"{seed}: the player stands",30,Arrived(seed));
                 yield return Do($"{seed}: every thing is there",60,EverythingIsThere());
+                yield return Do($"{seed}: safe, bell and binoculars stand free",120,StandFree());
                 yield return Do($"{seed}: fence",120,Fence());
                 yield return Do($"{seed}: roads and ways",400,Ways());
                 yield return Do($"{seed}: signposts",30,Signposts());

@@ -22,6 +22,7 @@ namespace DebtHunt.World
         internal readonly List<Transform> Books=new();
         internal Transform Generator { get; private set; }
         internal Transform Radio { get; private set; }
+        internal Transform Interior { get; private set; }
         internal Transform Truck { get; private set; }
         internal Transform LadderFoot { get; private set; }
         internal Transform LadderTop { get; private set; }
@@ -84,7 +85,10 @@ namespace DebtHunt.World
             // The old one in the woodshed is only a prop. Two of them would puzzle everybody.
             var prop=CampaignState.Find(home,"FieldGenerator");
             if(prop) prop.gameObject.SetActive(false);
-            Radio=CampaignKit.Place("DH_RADIO_RECEIVER_V01",root,at.TransformPoint(.72f,1.722f,2.1f),at.rotation*Quaternion.Euler(0,8,0));
+            Radio=CampaignKit.Place("DH_RADIO_RECEIVER_V01",root,at.TransformPoint(.72f,1.7235f,2.1f),at.rotation*Quaternion.Euler(0,8,0));
+            // Everything that Stepan Huk left behind. Same origin as the cabin and a part of it, so its lamp counts for the light of the room.
+            Interior=CampaignKit.Place("DH_CABIN_INTERIOR_V01",at,at.position,at.rotation);
+            CabinDaylight.Attach(Interior);
             Road(home);
             Tower();
             Notes();
@@ -103,6 +107,7 @@ namespace DebtHunt.World
         void OnDestroy()
         {
             foreach(var set in glass) foreach(var pane in set) Destroy(pane);
+            if(Interior) Destroy(Interior.gameObject);
             foreach(var fire in fires.Values) fire.Forget();
             if(root) Destroy(root.gameObject);
         }

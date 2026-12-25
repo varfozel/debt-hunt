@@ -26,6 +26,7 @@ namespace DebtHunt.World
         float waiting;
         CampaignLobby lobby;
         CampaignTraversal traversal;
+        CampaignBounds bounds;
         WorldNetworkManager manager;
 
         void Awake()
@@ -181,6 +182,7 @@ namespace DebtHunt.World
             playing=true;
             lobby=null;
             traversal=new CampaignTraversal(Grid);
+            bounds=new CampaignBounds(Grid);
             player=local;
             // Everybody's own machine counts his steps.
             player.NoiseScale=CampaignProfile.Chosen==Perk.QuietBoots ? .67f : 1;
@@ -265,7 +267,11 @@ namespace DebtHunt.World
                 Play(NetworkClient.localPlayer.GetComponent<PlayerController>());
             if(playing && player && !CampaignMenu.Open && Cursor.lockState!=CursorLockMode.Locked && Input.GetMouseButtonDown(0))
                 player.SetCursorLocked(true);
-            if(playing && player) traversal.Update(player.transform.position);
+            if(playing && player)
+            {
+                traversal.Update(player.transform.position);
+                bounds.Update(player);
+            }
             if(playing && open!=0 && State) Door();
             // KCP alone would knock on a wrong address for two minutes without a word.
             if(waiting>0 && Time.unscaledTime>waiting)

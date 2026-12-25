@@ -610,24 +610,35 @@ namespace DebtHunt.World
             y+=26;
             Para(area.x,y,Mathf.Min(area.width,860),"By day, search the forest, sell what you find at the workbench and put the money on the table in the cabin. "+
                 "By night, keep the generator running and the doors shut. Later the days are too short, and you will have to walk home in the dark. "+
-                "The collector comes at dawn on days 3, 5 and 7.",Face.Text,21,Muted);
+                visits,Face.Text,21,Muted);
         }
 
         // --- while the forest grows ------------------------------------------------------------------------------
 
+        // Days, sums and amounts come from the rules, so that a change there does not make a liar of the menu.
+        static readonly string visits=Visits();
+        static string Visits()
+        {
+            string days="";
+            for(int d=1;d<=CampaignRules.LastMorning;d++)
+                if(CampaignRules.IsVisit(d)) days+=(days.Length==0 ? "" : d==CampaignRules.LastMorning ? " and " : ", ")+d;
+            return $"The collector comes at dawn on days {days}.";
+        }
+
         static readonly string[] hints=
         {
-            "The collector comes at dawn on days 3, 5 and 7. Each time he takes only what is due, and the rest waits for his next visit.",
+            visits+" Each time he takes only what is due, and the rest waits for his next visit.",
             "Miss one payment and the collector takes the generator until the next dawn. Miss another and he takes everything.",
             "While the generator runs, the wolf won't cross the fence. It can hear the generator from far away, though.",
-            "A bitten player growls, a little more often every day, and the wolf hears it. A brew of three forest mushrooms cures the bite.",
+            $"A bitten player growls, a little more often every day, and the wolf hears it. A brew of {CampaignRules.MushroomsPerBrew} forest mushrooms cures the bite.",
             "A copper coil can be sold, or it goes into the generator, the radio mast or the truck. The mast tells you what sells for double tomorrow.",
-            $"The sawmill pays {Money(CampaignRules.SawPay)} once a day, {Money(CampaignRules.SawPart)} every 20 seconds. The saw jams once, so somebody has to stay, and the whole forest hears it.",
+            $"The sawmill pays {Money(CampaignRules.SawPay)} once a day, {Money(CampaignRules.SawPart)} at a time. The saw jams once, so somebody has to stay, and the whole forest hears it.",
             "Every morning the radio offers a job, and from day 2 on one for the dark, too. Nobody has to do them. Both end at the next dawn.",
             "The safe in the cabin was Stepan's. Its four digits are pencilled on the notes at the Lookout, the Camp, the Shelter and the Woodshed.",
             "A bear trap holds the wolf for a few seconds, and you as well. Rusty ones lie in the grass near the Den and the Village.",
             "Ring the bell in the Village after dark, and the wolf comes to it from anywhere. Don't wait for it there.",
-            "After dark, listen in at the radio mast for 20 seconds. Then all of you see where the wolf is.",
+            "Look through the binoculars at the Lookout. After that the map in the cabin shows where things lie today.",
+            "After dark you can listen in at the radio mast. Then all of you see where the wolf is.",
             "What you buy for the cabin stays there. The collector still wants all of his money.",
             "The swamp relic whispers, and the wolf comes for whoever carries it. Throw it far away from you, and it goes there instead.",
             "Blind the wolf with a flare, then use the shock spear. Without the flare it barely feels it.",

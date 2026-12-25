@@ -164,6 +164,16 @@ namespace DebtHunt.World
         float Noise(Vector2 p,float period) =>
             PerlinNoise(offset.x+p.x/period,offset.y+p.y/period)-.5f;
 
+        // The map ends in a bank too steep to climb, so nobody needs an invisible wall. Its foot wanders between 10 and 18 m
+        // from the edge, roads and places end before it. Both noises run along the edge only: a ledge would be a way up.
+        public float Bank(Vector2 p)
+        {
+            float half=grid.size*.5f,x=Abs(p.x),y=Abs(p.y),edge=half-Max(x,y);
+            if(edge>19) return 0;
+            var q=x>y ? new Vector2(Sign(p.x)*half,p.y) : new Vector2(p.x,Sign(p.y)*half);
+            return Clamp01((14+6*Noise(q,41)+2*Noise(q,9)-edge)/6)*(17+6*Noise(q,67));
+        }
+
         static float Fade(float low,float high,float x) =>
             SmoothStep(0,1,InverseLerp(low,high,x));
 
@@ -268,7 +278,7 @@ namespace DebtHunt.World
 
         internal Biome Habitat(Vector2 p,out float forest,out float stone,out float cover)
         {
-            float height=Sample(p,out var road,out var wet,out var shoulder);
+            float bank=Bank(p),height=Sample(p,out var road,out var wet,out var shoulder)-bank;
             var q=p/scale;
             float clear=1,industrial=0,danger=0;
             for(int i=0;i<locations.Length;i++)
@@ -288,14 +298,14 @@ namespace DebtHunt.World
             float margin=clear*Fade(.8f,2.4f,shoulder);
             forest=margin*(.52f+.44f*dense)*(1-.97f*meadow)*(1-.78f*rock)*(1-.9f*industrial)*(1-.94f*wet);
             stone=margin*(.024f+.4f*rock)*(1-.74f*wet);
-            cover=clear*(1-road)*Fade(.05f,.9f,shoulder)*(1-.72f*industrial)*(1-.54f*rock)*
+            cover=clear*(1-Clamp01(bank))*(1-road)*Fade(.05f,.9f,shoulder)*(1-.72f*industrial)*(1-.54f*rock)*
                 (1.65f+meadow+.35f*wet)*Fade(-.4f,.08f,Noise(q,6));
             return industrial>.48f ? Biome.IndustrialArea : wet>.34f ? Biome.Wetlands :
                 rock>.48f ? Biome.RockyHills : meadow>.5f ? Biome.Meadow :
                 dense>.44f ? Biome.DenseForest : Biome.PineForest;
         }
 
-        internal float Sample(Vector2 point,out float dirt,out float mud) => Sample(point,out dirt,out mud,out _);
+        public float Sample(Vector2 point,out float dirt,out float mud) => Sample(point,out dirt,out mud,out _);
 
         float Sample(Vector2 point,out float dirt,out float mud,out float shoulder)
         {
@@ -335,7 +345,7 @@ namespace DebtHunt.World
                     if(delta.sqrMagnitude<100) h=Lerp(stop.y,h,Fade(6,10,delta.magnitude));
                 }
             mud=Clamp01(wet*(.81f+Noise(point,9)*.6f))*(1-dirt);
-            return weight>0 ? Lerp(h,bed/weight,influence) : h;
+            return (weight>0 ? Lerp(h,bed/weight,influence) : h)+Bank(point);
         }
     }
 }

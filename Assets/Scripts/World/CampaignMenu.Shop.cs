@@ -42,7 +42,7 @@ namespace DebtHunt.World
         void Shop()
         {
             Dim(.58f);
-            const float wide=1560,tall=932,pad=54,row=92,left=748,gap=36;
+            const float wide=1560,tall=932,pad=54,row=92,left=772,gap=30;
             var r=new Rect((W-wide)*.5f,(H-tall)*.5f,wide,tall);
             Glass(r,20,.93f);
             float x=r.x+pad,y=r.y+38,inner=wide-2*pad;
@@ -59,8 +59,8 @@ namespace DebtHunt.World
             Rule(x,y-12,inner,.09f);
             float x2=x-16+left+gap,wide2=inner+32-left-gap;
             Write(new Rect(x,y,400,34),"Supplies",Face.Strong,21,Pale,TextAnchor.MiddleLeft);
-            Write(new Rect(x2,y,300,34),"For the cabin",Face.Strong,21,Pale,TextAnchor.MiddleLeft);
-            Write(new Rect(x2+200,y,wide2-200,34),"Bought once, fitted at once",Face.Text,18,Muted,TextAnchor.MiddleRight);
+            Write(new Rect(x2+22,y,300,34),"For the cabin",Face.Strong,21,Pale,TextAnchor.MiddleLeft);
+            Write(new Rect(x2+200,y,wide2-222,34),"Bought once, fitted at once",Face.Text,18,Muted,TextAnchor.MiddleRight);
             y+=42;
             int wares=CampaignRules.Shop.Length;
             // The longest of the notes decides for all of them, so that no line is set smaller than its neighbours.
@@ -205,7 +205,7 @@ namespace DebtHunt.World
                 Price(i,right,r.y+16,thing.price,can,1);
             }
             Write(new Rect(r.x+22,r.y+152,r.width-44,32),thing.name,Face.Strong,23,Pale);
-            Para(r.x+22,r.y+184,r.width-44,poor ? "Not enough money." : thing.note,Face.Text,18,poor ? Error : Muted);
+            Para(r.x+22,r.y+184,r.width-44,poor ? "Not enough money." : thing.note,Face.Text,18,poor ? Error : Muted,true);
         }
     }
 }

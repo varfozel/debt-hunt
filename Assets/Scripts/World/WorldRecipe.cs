@@ -98,6 +98,7 @@ namespace DebtHunt.World
         public int format=1, balance, debt, day=1;
         // Everything below may be missing in older saves. Field defaults then stand for a fresh campaign.
         public int paidIn, strikes, crew=1, extra, made, earned, deaths, hits, cured, kills;
+        public int tier; // How often its owner had won before, plus one.
         public bool called;
         public string news="";
         public List<CampaignState.Deeds> deeds=new();

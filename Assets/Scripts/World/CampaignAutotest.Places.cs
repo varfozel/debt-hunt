@@ -18,6 +18,9 @@ namespace DebtHunt.World
             yield return Must("start",900,Enter(report.seed));
             yield return Do("the clock waits",5,Still());
             yield return Do("every thing answers",400,AllInReach());
+            yield return Do("nothing lies in a wall",60,AllLie());
+            yield return Do("what falls out of the hand",300,Drops());
+            yield return Do("what is thrown",600,Throws());
             yield return Do("every find can be picked up",600,AllFinds());
             yield return Do("crates",200,Crates());
             yield return Do("notes",120,ReadNotes());
@@ -77,7 +80,7 @@ namespace DebtHunt.World
                 yield return Frames(2);
                 bool got=reached && (!item || item.IsInInventory);
                 if(got) good++;
-                else Check(name+" can be picked up",false,$"{(item ? item.transform.position : default):0.0}, {(reached ? "E did nothing" : "no place to reach it from")}");
+                else Check(name+" can be picked up",false,reached ? $"{(item ? item.transform.position : default):0.0}, E did nothing" : Why(item));
                 EmptyPockets();
             }
             Measure("finds",all);
@@ -114,7 +117,7 @@ namespace DebtHunt.World
                 yield return Frames(2);
             }
             paused=false;
-            Same("the diary knows them all",CampaignProfile.NotesRead,CampaignNotes.All.Length);
+            Same("the diary knows them all but the one in the safe",CampaignProfile.NotesRead,CampaignNotes.All.Length-1);
             Use(State.Home.Socket("map"));
             yield return Frames(3);
             Check("the map opens",CampaignMenu.Open);
@@ -149,6 +152,7 @@ namespace DebtHunt.World
                 yield return Frames(2);
                 Same("bench: "+prefab,Bank.CurrentMoney-money,State.DoubleToday==prefab ? value*2 : value);
             }
+            State.TestLevel("swap/day",Day.CurrentDay);                  // his swap has a check of its own in "work"
             foreach(var prefab in new[]{"Loot_MilitaryCase","Loot_ScrapMetal"})
             {
                 int money=Bank.CurrentMoney;
@@ -292,14 +296,39 @@ namespace DebtHunt.World
             Hold("Canister");
             Use(saw);
             yield return Frames(2);
-            Same("the shift is paid",Bank.CurrentMoney,money+CampaignRules.SawPay);
+            Same("nothing is paid in advance",Bank.CurrentMoney,money);
             Same("the canister is used",Count("Canister"),0);
             Check("the saw runs",State.On(saw));
             Hold("Canister");
             Use(saw);
             yield return Frames(2);
-            Same("no second shift while it runs",Bank.CurrentMoney,money+CampaignRules.SawPay);
-            yield return Until("the shift takes a minute",70,()=>!State.On(saw));
+            Same("no second canister while it runs",Count("Canister"),1);
+            // It pays every twenty seconds. Once a log jams, and its clock stands until somebody frees it.
+            float ran=0,stood=0;
+            int parts=0,jams=0;
+            for(float t=0;t<120 && State.On(saw);t+=Time.deltaTime)
+            {
+                if(State.On(State.Jam))
+                {
+                    stood+=Time.deltaTime;
+                    if(stood>6 && jams==0)
+                    {
+                        jams++;
+                        int before=Bank.CurrentMoney;
+                        Use(saw);
+                        yield return Frames(2);
+                        Check("the log is free",!State.On(State.Jam) && State.On(saw) && Bank.CurrentMoney==before);
+                        Same("that costs no fuel",Count("Canister"),1);
+                    }
+                }
+                else ran+=Time.deltaTime;
+                int paid=(Bank.CurrentMoney-money)/CampaignRules.SawPart;
+                if(paid>parts) { parts=paid; if(parts<=CampaignRules.SawParts) Around($"part {parts} is paid in time",ran,parts*20,1.5); }
+                yield return null;
+            }
+            Same("it jams once",jams,1);
+            Around("the shift takes a minute of sawing",ran,60,1.5);
+            Same("the whole shift is paid",Bank.CurrentMoney,money+CampaignRules.SawPay);
             Use(saw);
             yield return Frames(2);
             Same("one shift a day",Bank.CurrentMoney,money+CampaignRules.SawPay);
@@ -389,7 +418,7 @@ namespace DebtHunt.World
                 foreach(var item in inside)
                 {
                     string name=item.name;
-                    Check($"{d.id}: {name} can be picked up",Press(item));
+                    Grab($"{d.id}: {name} can be picked up",item);
                     yield return Frames(2);
                 }
                 EmptyPockets();
@@ -544,12 +573,18 @@ namespace DebtHunt.World
                     Use(id);
                     yield return Frames(2);
                     Check(id+" is propped",State.Propped(d) && Count("Loot_ScrapMetal")==0 && !d.opened);
-                    Check(id+" holds the wolf",!Hunt.Break(d) && !d.opened);
                     Use(id);
                     yield return Frames(2);
                     Check(id+" opens and the prop falls",d.opened && !State.Propped(d));
                     Use(id);
                     yield return Frames(2);
+                    Hold("Loot_ScrapMetal");
+                    Use(id);
+                    yield return Frames(2);
+                    Need(id+" is propped again",State.Propped(d));
+                    Check(id+" holds the wolf once",!Hunt.Break(d) && !d.opened);
+                    yield return Frames(2);
+                    Check(id+" has lost its prop",!State.Propped(d) && !d.opened);
                     Check(id+" gives way without a prop",Hunt.Break(d));
                     yield return Frames(2);
                     Check(id+" is broken",State.On(id+"/broken") && d.opened);
@@ -597,7 +632,7 @@ namespace DebtHunt.World
             Check("new mushrooms",grown.Length>=2,grown.Length);
             foreach(var pair in fresh.Concat(grown))
             {
-                Check(pair.Key+" can be picked up",Press(pair.Value),$"{pair.Value.name} at {pair.Value.transform.position:0.0}");
+                Grab(pair.Key+" can be picked up",pair.Value);
                 yield return Frames(2);
                 EmptyPockets();
             }

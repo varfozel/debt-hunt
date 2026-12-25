@@ -9,7 +9,7 @@ namespace DebtHunt.Art
 {
     public static class BorealCheck
     {
-        const string ScenePath = "Assets/Scenes/Archive/SceneForCodex.unity";
+        const string ScenePath = "Assets/Scenes/SceneForCodex.unity";
         static readonly Vector3[] Eyes = {
             new(-5,2.6f,-38), new(3,3.8f,-6), new(-3,3.3f,-30), new(-11,2.1f,-25),
             new(10,2.25f,5), new(-5,1.45f,-34), new(-5,3,-33), new(-4,1.85f,-32)

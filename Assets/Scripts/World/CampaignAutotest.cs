@@ -72,6 +72,8 @@ namespace DebtHunt.World
         bool ended;
         double Real => real.Elapsed.TotalSeconds;
         static bool Blind => SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null;
+        // tools/soft.py draws without the card, one picture takes forty seconds then.
+        bool byProcessor;
 
         void Write(string text)
         {
@@ -129,6 +131,7 @@ namespace DebtHunt.World
         readonly Queue<(LogType type,string text,string stack)> heard=new();
         readonly Dictionary<string,Trouble> known=new();
         string bake="";                                                 // what the hunt says about its navigation
+        bool swapped;                                                   // the code is newer than the build around it
 
         // Lines that say nothing about the game: a PC without a sound card or without a picture.
         static readonly string[] harmless=
@@ -154,7 +157,9 @@ namespace DebtHunt.World
                     if(m.text.StartsWith("Hunt bake") || m.text.StartsWith("World seed")) Write("log   "+m.text);
                     continue;
                 }
-                bool wrong=m.type!=LogType.Warning || grave.Any(m.text.Contains);
+                // Swapped code in an older build asks for sounds and models the build does not have yet.
+                bool early=swapped && m.text.Contains("CampaignKit has no");
+                bool wrong=!early && (m.type!=LogType.Warning || grave.Any(m.text.Contains));
                 bool quiet=harmless.Any(m.text.Contains);
                 string key=m.type+Regex.Replace(m.text,@"[\d.,-]+","#");
                 if(key.Length>160) key=key.Substring(0,160);
@@ -257,6 +262,12 @@ namespace DebtHunt.World
             "join" => Join(),
             "perf" => Perf(),
             "shots" => Shots(),
+            "move" => Move(),
+            "walk" => Walk(),
+            "edge" => Edge(),
+            "work" => Extras(),
+            "things" => Things(),
+            "life" => Life(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)
         };
 
@@ -268,12 +279,14 @@ namespace DebtHunt.World
             report.scenario=scenario;
             report.game=Application.version+(Debug.isDebugBuild ? " development" : " release");
             report.unity=Application.unityVersion;
+            swapped=Environment.GetCommandLineArgs().Contains("-dhswapped");
             report.graphics=SystemInfo.graphicsDeviceType.ToString();
+            byProcessor=SystemInfo.graphicsDeviceName.IndexOf("Basic Render",StringComparison.OrdinalIgnoreCase)>=0;
             report.device=$"{SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsMemorySize} MB, {SystemInfo.processorType}, {SystemInfo.systemMemorySize} MB";
             report.started=DateTime.Now.ToString("s");
             report.batch=Application.isBatchMode;
             report.seed=Argument("-dhseed",Home);
-            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" ? 3600 : 2400);
+            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" ? 3600 : scenario=="walk" ? 7200 : 2400);
             Application.runInBackground=true;
             Application.logMessageReceivedThreaded+=Heard;
             Write($"{scenario}: game {report.game}, Unity {report.unity}, {report.graphics}, {report.device}");
@@ -292,6 +305,7 @@ namespace DebtHunt.World
         }
 
         double saved;
+        bool loud;
         void Update()
         {
             Interlocked.Increment(ref beat);
@@ -302,6 +316,13 @@ namespace DebtHunt.World
             if(session) English("the menu while it works",session.Message);
             Clock();
             Watching();
+            if(living) Diarist();
+            // Somebody may be sitting in front of the loudspeakers.
+            if(AudioListener.volume>0 && !loud)
+            {
+                loud=true;
+                Check("the test makes no sound",false,FormattableString.Invariant($"volume {AudioListener.volume:0.##} in the step '{step?.name}'"),false);
+            }
             if(Real-saved>5) { saved=Real; Save(); }
             if(Real>limit) { Check("time limit of the scenario",false,$"{limit} s"); Over(); return; }
             // Short steps follow one another in the same frame.
@@ -319,8 +340,8 @@ namespace DebtHunt.World
                     continue;
                 }
                 if(!running) { Close(); continue; }
-                if(Real-stepSince<=step.limit) return;
-                Check("deadline",false,$"step took more than {step.limit} s");
+                if(Real-stepSince<=step.limit*(byProcessor ? 8 : 1)) return;
+                Check("deadline",false,$"step took more than {step.limit*(byProcessor ? 8 : 1)} s");
                 Drop();
             }
         }

@@ -180,6 +180,7 @@ namespace DebtHunt.World
             Physics.SyncTransforms();
         }
 
+        static readonly FieldInfo pitchField=typeof(PlayerCamera).GetField("verticalRotation",BindingFlags.NonPublic|BindingFlags.Instance);
         void Look(Vector3 at)
         {
             var eye=Eye.transform;
@@ -189,6 +190,8 @@ namespace DebtHunt.World
                 if(flat.sqrMagnitude>.0004f) Me.transform.rotation=Quaternion.LookRotation(flat);
                 eye.rotation=Quaternion.LookRotation(at-eye.position);
             }
+            // The camera remembers how far the mouse went up or down. Without that the view is level again in the next frame.
+            if(eye.TryGetComponent<PlayerCamera>(out var neck)) pitchField?.SetValue(neck,Mathf.DeltaAngle(0,eye.localEulerAngles.x));
         }
 
         static readonly FieldInfo rangeField=typeof(PlayerInteraction).GetField("interactionRange",BindingFlags.NonPublic|BindingFlags.Instance);
@@ -197,6 +200,17 @@ namespace DebtHunt.World
         // The same ray as PlayerInteraction, triggers and all.
         static IInteractable Seen(Vector3 eye,Vector3 way,float arm) =>
             Physics.Raycast(new Ray(eye,way),out var hit,arm) ? hit.collider.GetComponentInParent<IInteractable>() : null;
+
+        // What the game itself has under the crosshair now.
+        static readonly MethodInfo glance=typeof(PlayerInteraction).GetMethod("CheckForInteractable",BindingFlags.NonPublic|BindingFlags.Instance);
+        static readonly FieldInfo focus=typeof(PlayerInteraction).GetField("currentInteractable",BindingFlags.NonPublic|BindingFlags.Instance);
+        IInteractable Focus()
+        {
+            if(glance==null || focus==null) return Seen(Eye.transform.position,Eye.transform.forward,Arm);
+            var own=Me.GetComponent<PlayerInteraction>();
+            glance.Invoke(own,null);
+            return focus.GetValue(own) as IInteractable;
+        }
 
         struct Spot { public Vector3 foot,aim; }
 
@@ -278,25 +292,94 @@ namespace DebtHunt.World
             return found;
         }
 
+        // For the report: where the thing lies and what the ray meets instead of it.
+        string Why(Component target)
+        {
+            if(!target) return missed+", it is gone";
+            var thing=target.GetComponentInParent<IInteractable>();
+            var box=Shape(thing);
+            var hull=Hull;
+            float arm=Arm,height=EyeHeight;
+            int stands=0,far=0;
+            var met=new Dictionary<string,int>();
+            var inside=new HashSet<string>();
+            string first="";
+            bool on=hull.enabled;
+            hull.enabled=false;
+            Physics.SyncTransforms();
+            try
+            {
+                foreach(float ring in rings)
+                    for(int a=0;a<24;a++)
+                    {
+                        var way=Quaternion.Euler(0,a*15,0)*Vector3.forward;
+                        float edge=1/Mathf.Max(Mathf.Abs(way.x)/Mathf.Max(box.extents.x,.01f),Mathf.Abs(way.z)/Mathf.Max(box.extents.z,.01f));
+                        if(!Stand(box.center+way*(edge+ring),box,out var foot)) continue;
+                        stands++;
+                        var eye=foot+Vector3.up*height;
+                        string name="nothing";
+                        if(Physics.Raycast(new Ray(eye,(box.center-eye).normalized),out var hit,arm)) name=Whole(hit.collider);
+                        else if(Vector3.Distance(eye,box.center)>arm) { far++; continue; }
+                        met.TryGetValue(name,out int n);
+                        met[name]=n+1;
+                        if(n==0 && hit.collider)
+                        {
+                            // In the frame of the thing it belongs to: easier to find in the prefab.
+                            var frame=target.GetComponentInParent<WorldPoi>() is WorldPoi site && site ? site.transform : hit.collider.transform.root;
+                            first+=FormattableString.Invariant($", from {frame.InverseTransformPoint(foot):0.00} it is met at {frame.InverseTransformPoint(hit.point):0.00}, the thing at {frame.InverseTransformPoint(box.center):0.00}");
+                        }
+                    }
+                int m=Physics.OverlapBoxNonAlloc(box.center,box.extents,around,Quaternion.identity,~0,QueryTriggerInteraction.Collide);
+                for(int i=0;i<m;i++) if(around[i].GetComponentInParent<IInteractable>()!=thing) inside.Add(Whole(around[i]));
+            }
+            finally { hull.enabled=on; }
+            string ground=State.Ground(box.center,out var floor) ? FormattableString.Invariant($"{box.min.y-floor.y:0.00} to {box.max.y-floor.y:0.00} over the ground") : "no ground";
+            return missed+", "+FormattableString.Invariant($"at {box.center.x:0.0} {box.center.y:0.0} {box.center.z:0.0}, {box.size.x:0.00} x {box.size.y:0.00} x {box.size.z:0.00} m, {ground}, arm {arm:0.0}, eyes {height:0.00}, ")+
+                $"{stands} of {rings.Length*24} places to stand, {far} too far, the ray meets {string.Join(", ",met.OrderByDescending(p=>p.Value).Take(4).Select(p=>p.Key+" x"+p.Value))}; it touches {(inside.Count==0 ? "nothing" : string.Join(", ",inside.Take(5)))}{first}";
+        }
+
+        static string Whole(Collider c)
+        {
+            string name=c.name;
+            var t=c.transform.parent;
+            for(int i=0;i<3 && t;i++,t=t.parent) name=t.name+"/"+name;
+            return name+(c.isTrigger ? " (trigger)" : "");
+        }
+
+        bool Grab(string what,Component target)
+        {
+            bool done=Press(target);
+            return Check(what,done,done ? target ? target.transform.position.ToString("0.0") : "taken" : Why(target));
+        }
+
+        string missed="";
         // Walks up, looks at it, presses E. Everything a player does, in one moment.
         bool Press(Component target)
         {
+            missed="no place to reach it from";
             if(!target || Reach(target,out var spot)==0) return false;
             var thing=target.GetComponentInParent<IInteractable>();
             Warp(spot.foot);
             Look(spot.aim);
             var eye=Eye.transform;
-            if(Seen(eye.position,eye.forward,Arm)!=thing)
+            if(Focus()!=thing)
             {
                 // The head bobs by a centimetre or two.
                 bool hit=false;
                 for(int i=0;i<8 && !hit;i++)
                 {
                     Look(spot.aim+Quaternion.Euler(0,0,i*45)*Vector3.right*.05f);
-                    hit=Seen(eye.position,eye.forward,Arm)==thing;
+                    hit=Focus()==thing;
                 }
-                if(!hit) return false;
+                if(!hit)
+                {
+                    Look(spot.aim);
+                    missed=Physics.Raycast(new Ray(eye.position,eye.forward),out var other,Arm) ?
+                        FormattableString.Invariant($"standing there he looks at {Whole(other.collider)}, {other.distance:0.00} m away") : "standing there he looks at nothing";
+                    return false;
+                }
             }
+            missed="E did nothing";
             thing.Interact(Me.gameObject);
             return true;
         }
@@ -307,7 +390,8 @@ namespace DebtHunt.World
         {
             var d=Device(id);
             Need("there is a "+id,d);
-            Need("E reaches "+id,Press(d),d.transform.position);
+            bool done=Press(d);
+            Need("E reaches "+id,done,done ? d.transform.position.ToString("0.0") : Why(d));
         }
 
         // The text under the crosshair. It is cached for a moment, so ask somebody else first.

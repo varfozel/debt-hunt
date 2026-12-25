@@ -78,6 +78,7 @@ namespace DebtHunt.World
                 case UseType.Trap: return DescribeTrap(id);
                 case UseType.Bell: return On(id) ? "The bell is still swinging" : clock.IsNight ? "[E] Ring the bell. The wolf will come to it" : "[E] Ring the bell";
                 case UseType.Glass: return "[E] Look through the binoculars";
+                case UseType.Bunk: return DescribeBunk();
 
                 case UseType.Generator:
                     if(On(Choke)) return "[E] Clear the fuel line";
@@ -205,6 +206,7 @@ namespace DebtHunt.World
         internal void Zapped(Vector3 at)
         {
             Sound("zap",at+Vector3.up,1,90);
+            startled=6;
             fuel=Mathf.Max(0,fuel-CampaignRules.FuelPerTouch);
             if(isServer) RpcZap(at);
             else scenery.Zap(at);

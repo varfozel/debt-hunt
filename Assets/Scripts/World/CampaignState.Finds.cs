@@ -140,7 +140,7 @@ namespace DebtHunt.World
         void TroubleAtDusk(int day)
         {
             float night=clock.CurrentPhaseDuration;
-            choke=day>=3 && CampaignRules.Rule(day)!=NightRule.Siege && Random.value<.7f ? Random.Range(.3f,.75f)*night : float.PositiveInfinity;
+            choke=day>=3 && CampaignRules.Rule(day)!=NightRule.Siege ? Random.Range(.3f,.75f)*night : float.PositiveInfinity;
             talk=day>=2 ? Random.Range(.25f,.8f)*night : float.PositiveInfinity;
         }
 

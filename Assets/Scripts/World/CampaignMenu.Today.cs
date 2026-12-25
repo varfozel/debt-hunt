@@ -47,7 +47,7 @@ namespace DebtHunt.World
         {
             switch(w.job)
             {
-                case Job.Sell: return "At the workbench. What the trader buys doesn't count.";
+                case Job.Sell: return "At the workbench. The trader doesn't count.";
                 case Job.Power: return "If it stops once, the job is lost.";
                 case Job.Watch: return "Wherever it walks tonight.";
             }
@@ -72,20 +72,20 @@ namespace DebtHunt.World
             else if(!open) Sign(Icon.Cross,icon,Error);
             else if(e.work.job is Job.Sell or Job.Trade or Job.Case) CampaignSkin.Goods(e.work.prefab,new Rect(r.x+35,y-23,46,46),Amber);
             else Sign(Of(e.work.job),icon,Amber);
-            Sign(night ? Icon.Moon : Icon.Sun,new Rect(x-2,r.y+17,22,22),Fade(Muted,loud));
-            Write(new Rect(x+27,r.y+15,240,26),night ? "After dark" : "Today",Face.Text,18,Fade(Muted,loud));
+            Sign(night ? Icon.Moon : Icon.Sun,new Rect(x-2,r.y+22,22,22),Fade(Muted,loud));
+            Write(new Rect(x+27,r.y+20,240,26),night ? "After dark" : "Today",Face.Text,18,Fade(Muted,loud));
             float size=24,room=right-150-x;
             while(size>17 && Wide(e.text,Face.Strong,size)>room) size--;
-            Write(new Rect(x,r.y+43,room,38),e.text,Face.Strong,size,Fade(Pale,loud),TextAnchor.MiddleLeft);
-            Write(new Rect(x,r.y+84,room,28),done ? "Done." : open ? e.where : "Failed.",Face.Text,19,done ? Amber : open ? Muted : Error);
-            Write(new Rect(right-150,r.y+20,150,46),e.pay,Face.Strong,32,open ? Amber : Fade(Muted,done ? .8f : .4f),TextAnchor.MiddleRight);
-            if(done) Write(new Rect(right-150,r.y+70,150,26),"paid",Face.Text,18,Muted,TextAnchor.UpperRight);
+            Write(new Rect(x,r.y+49,room,38),e.text,Face.Strong,size,Fade(Pale,loud),TextAnchor.MiddleLeft);
+            Write(new Rect(x,r.y+91,room,28),done ? "Done." : open ? e.where : "Failed.",Face.Text,19,done ? Amber : open ? Muted : Error);
+            Write(new Rect(right-150,r.y+25,150,46),e.pay,Face.Strong,32,open ? Amber : Fade(Muted,done ? .8f : .4f),TextAnchor.MiddleRight);
+            if(done) Write(new Rect(right-150,r.y+75,150,26),"paid",Face.Text,18,Muted,TextAnchor.UpperRight);
             if(!open || e.count.Length==0) return;
-            Write(new Rect(right-200,r.y+68,200,26),e.count,Face.Text,17,Muted,TextAnchor.UpperRight);
-            if(e.work.need>8) { Bar(new Rect(right-130,r.y+102,130,8),e.have/(float)e.work.need,Amber); return; }
+            Write(new Rect(right-200,r.y+74,200,26),e.count,Face.Text,17,Muted,TextAnchor.UpperRight);
+            if(e.work.need>8) { Bar(new Rect(right-130,r.y+108,130,8),e.have/(float)e.work.need,Amber); return; }
             for(int i=0;i<e.work.need;i++)
             {
-                var pip=new Rect(right-14-(e.work.need-1-i)*22,r.y+99,14,14);
+                var pip=new Rect(right-14-(e.work.need-1-i)*22,r.y+105,14,14);
                 if(i<e.have) Round(pip,7,Amber);
                 else Outline(pip,7,Fade(Pale,.35f),2);
             }
@@ -119,7 +119,7 @@ namespace DebtHunt.World
             Write(new Rect(x+44,y,300,34),"Stepan's safe",Face.Strong,22,Pale,TextAnchor.MiddleLeft);
             Write(new Rect(x+wide-200,y,200,34),safeCount,Face.Text,19,open ? Amber : Muted,TextAnchor.MiddleRight);
             y+=50;
-            const float gap=14,tall=100;
+            const float gap=14,tall=106;
             float w=(wide-3*gap)/4;
             for(int k=0;k<4;k++)
             {
@@ -131,7 +131,7 @@ namespace DebtHunt.World
                 Write(box,known ? number[k] : "?",Face.Strong,known ? 54 : 40,known ? Amber : Fade(Muted,.35f),TextAnchor.MiddleCenter);
                 Write(new Rect(box.x,box.yMax+8,w,28),keeper[k],known ? Face.Text : Face.Strong,18,known ? Fade(Muted,.75f) : Pale,TextAnchor.MiddleCenter);
             }
-            Para(x,y+tall+48,wide,safeLine,Face.Text,19,Muted);
+            Para(x,y+tall+46,wide,safeLine,Face.Text,19,Muted,true);
         }
 
         // --- what the trader wants today ----------------------------------------------------------------
@@ -141,7 +141,7 @@ namespace DebtHunt.World
 
         void LearnSwap()
         {
-            swapped=(int)state.Level("swap/day")==state.Clock.CurrentDay;
+            swapped=(int)state.Level(CampaignState.Swapped)==state.Clock.CurrentDay;
             if(!state.SwapKnown) { swapLine="Not asked yet"; swapNote="The trader swaps one thing a day. Go to the Shelter and see what he wants."; return; }
             string s=state.SwapText;
             swapLine=char.ToUpperInvariant(s[0])+s.Substring(1);
@@ -171,8 +171,34 @@ namespace DebtHunt.World
                 Write(new Rect(x+124+54,y+52,30,30),digits[deal.count-1],Face.Strong,18,Ink,TextAnchor.MiddleCenter);
             }
             float at=x+124+76+24;
-            y+=Para(at,y+1,x+wide-at,swapLine,Face.Strong,20,known && !swapped ? Pale : Muted)+4;
+            y+=Para(at,y+1,x+wide-at,swapLine,Face.Strong,20,known && !swapped ? Pale : Muted,true)+4;
             Para(at,y,x+wide-at,swapNote,Face.Text,18,Muted);
+        }
+
+        // --- what the cabin has been given ----------------------------------------------------------------
+
+        // Whoever was in the forest when it was bought sees it here.
+        string cabinCount="";
+        void Cabin(float x,float y,float wide)
+        {
+            Sign(Icon.House,new Rect(x-2,y,34,34),Muted);
+            Write(new Rect(x+44,y,300,34),"For the cabin",Face.Strong,22,Pale,TextAnchor.MiddleLeft);
+            Write(new Rect(x+wide-200,y,200,34),cabinCount,Face.Text,19,Muted,TextAnchor.MiddleRight);
+            y+=50;
+            var all=CampaignRules.Fittings;
+            const float gap=14,tall=80;
+            float w=(wide-gap*(all.Length-1))/all.Length,size=17;
+            foreach(var one in all) size=Fits(one.name,size,w+gap-4);
+            for(int i=0;i<all.Length;i++)
+            {
+                var box=new Rect(x+i*(w+gap),y,w,tall);
+                bool done=state.On(all[i].id);
+                Round(box,12,done ? Fade(Amber,.075f) : Fade(Pale,.022f));
+                Outline(box,12,done ? Fade(Amber,.45f) : Fade(Pale,.08f));
+                if(done) Glow(box.center.x,box.center.y,50,40,Fade(Amber,.2f));
+                Sign(Of(all[i]),new Rect(box.center.x-23,box.center.y-23,46,46),done ? Amber : Fade(Muted,.4f));
+                Write(new Rect(box.x-gap,box.yMax+6,w+2*gap,28),all[i].name,Face.Text,size,done ? Pale : Fade(Muted,.7f),TextAnchor.MiddleCenter);
+            }
         }
 
         // --- the page ---------------------------------------------------------------------------------
@@ -181,11 +207,14 @@ namespace DebtHunt.World
         {
             LearnSafe();
             LearnSwap();
+            int have=0;
+            foreach(var one in CampaignRules.Fittings) if(state.On(one.id)) have++;
+            cabinCount=have==0 ? "nothing fitted yet" : $"{have} of {CampaignRules.Fittings.Length} fitted";
         }
 
         void Today(Rect a)
         {
-            const float gap=72,tall=130;
+            const float gap=72,tall=142;
             float left=Mathf.Round(a.width*.575f),y=a.y-4;
             bool day=errands[0].stand!=Stand.None,dark=errands[1].stand!=Stand.None;
             Write(new Rect(a.x,y,left,34),"Work on the radio",Face.Strong,22,Pale,TextAnchor.MiddleLeft);
@@ -195,7 +224,7 @@ namespace DebtHunt.World
             {
                 if(errands[i].stand==Stand.None) continue;
                 Offer(errands[i],i==1,new Rect(a.x,y,left,tall));
-                y+=tall+14;
+                y+=tall+16;
             }
             if(!dark)
             {
@@ -203,7 +232,7 @@ namespace DebtHunt.World
                 Write(new Rect(a.x+26,y,left-52,58),day ? "From day 2 on there is a job for the dark, too." : "The radio has no more work for you.",Face.Text,19,Muted,TextAnchor.MiddleLeft);
                 y+=72;
             }
-            y+=26;
+            y+=24;
             y+=Notice(a.x,y,left,Icon.Coin,payLine,null);
             y+=Notice(a.x,y,left,Icon.Mast,marketLine,radioLine);
             Tonight(a.x,y+4,left);
@@ -211,13 +240,14 @@ namespace DebtHunt.World
             float x=a.x+left+gap,wide=a.width-left-gap;
             Fill(new Rect(x-gap*.5f,a.y,1,a.height-30),Fade(Pale,.08f));
             Safe(x,a.y-4,wide);
-            Swap(x,a.y+318,wide);
+            Swap(x,a.y+274,wide);
+            Cabin(x,a.y+466,wide);
         }
 
         static float Notice(float x,float y,float wide,Icon icon,string text,string more)
         {
             Sign(icon,new Rect(x+6,y-1,32,32),Muted);
-            float tall=Para(x+68,y+2,wide-68,text,Face.Text,20,Pale);
+            float tall=Para(x+68,y+2,wide-68,text,Face.Text,20,Pale,true);
             if(!string.IsNullOrEmpty(more)) tall+=Para(x+68,y+4+tall,wide-68,more,Face.Text,20,Amber);
             return Mathf.Max(30,tall)+24;
         }

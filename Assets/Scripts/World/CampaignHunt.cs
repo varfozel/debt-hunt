@@ -129,9 +129,13 @@ namespace DebtHunt.World
             var rule=final ? NightRule.Loner : CampaignRules.Rule(day);
             int count=final ? 1 : CampaignRules.Wolves(day,state.World);
             // With a full stomach he does not go far.
-            if(fed) rule=NightRule.First;
+            if(fed)
+            {
+                if(rule==NightRule.Siege) count=1; // One eats, the other one comes.
+                else rule=NightRule.First;
+            }
             var senses=CampaignRules.Wolf(rule,state.World);
-            if(fed) senses.roam=70;
+            if(fed && rule!=NightRule.Siege) senses.roam=70;
             if(final) { senses.sight=1.3f; senses.hearing=1.3f; senses.speed*=1.04f; }
             for(int i=0;i<wolves.Count;i++)
             {
@@ -206,7 +210,7 @@ namespace DebtHunt.World
             float angle=Mathf.Atan2(side.x,side.z)*Mathf.Rad2Deg+Random.Range(-45f,45f);
             for(int i=0;i<10;i++)
             {
-                var p=home+Quaternion.Euler(0,angle+i*(i%2==0 ? 36 : -36),0)*Vector3.forward*(ring+Random.Range(2.5f,5));
+                var p=home+Quaternion.Euler(0,angle+i*(i%2==0 ? 36 : -36),0)*Vector3.forward*(ring+(state.Flooded ? CampaignRules.FloodReach+.5f : 2.5f)+Random.Range(0,2.5f));
                 if(NavMesh.SamplePosition(p,out var hit,4,NavMesh.AllAreas) && Flat(hit.position)>ring+.8f) return hit.position;
             }
             return lair;

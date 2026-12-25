@@ -47,6 +47,7 @@ namespace DebtHunt.World
             Put(Find(home,"IronStove"),home,"stove",UseType.Stove);
             Also(Find(home,"Kettle"),home.Socket("stove"));
             Put(Find(home,"DH_MAP_BOARD"),home,"map",UseType.Map);
+            Put(Find(home,"Bunk"),home,"bunk",UseType.Bunk);
             Put(scenery.Truck,home,"collector",UseType.Collector);
             var mill=SiteOf(Kind.Sawmill);
             if(mill) Put(Find(mill,"KitMillSaw"),mill,"saw",UseType.Saw);
@@ -220,6 +221,7 @@ namespace DebtHunt.World
             {
                 case UseType.Generator: UseGenerator(actor); break;
                 case UseType.Stove: UseStove(actor); break;
+                case UseType.Bunk: LieDown(actor); break;
                 case UseType.Collector: PayCollector(actor); break;
                 case UseType.Buyer: if(!SwapWith(actor)) Sell(actor,true); break;
                 case UseType.Safe: UseSafe(device,actor); break;
@@ -255,7 +257,6 @@ namespace DebtHunt.World
                     Run(device.id,SawTime);
                     SetLevel(Key(Kind.Sawmill,"done"),1);
                     Say($"The saw is running. It pays ${CampaignRules.SawPart} every twenty seconds and likes to jam. The whole forest hears it, and so does the wolf.",10);
-                    Worked(CampaignRules.Job.Saw);
                     break;
 
                 case UseType.Mast:
@@ -567,7 +568,9 @@ namespace DebtHunt.World
             SetLevel(SawPaid,Level(SawPaid)+1);
             game.AddMoney(CampaignRules.SawPart);
             data.earned+=CampaignRules.SawPart;
-            if(Level(SawPaid)>=CampaignRules.SawParts) Say($"Everything is sawn. That makes ${CampaignRules.SawPay}.",6);
+            if(Level(SawPaid)<CampaignRules.SawParts) return;
+            Say($"Everything is sawn. That makes ${CampaignRules.SawPay}.",6);
+            Worked(CampaignRules.Job.Saw);
         }
 
         bool Moving(PlayerController p) { Hurrying(p); return strides.TryGetValue(p,out var s) && s.speed>.5f; }

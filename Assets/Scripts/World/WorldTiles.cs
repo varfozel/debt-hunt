@@ -38,7 +38,7 @@ namespace DebtHunt.World
                 p=origin+new Vector2(x*metres/(float)(n-1),z*metres/(float)(n-1));
                 float h=Sample(p,out float road,out float wet);
                 float dry=Max(0,1-road-wet);
-                float rock=dry*SmoothStep(.05f,.95f,InverseLerp(25,46,h/(grid.relief*Min(1,grid.size/1000f))));
+                float rock=dry*Max(Clamp01(Bank(p)*.5f),SmoothStep(.05f,.95f,InverseLerp(25,46,h/(grid.relief*Min(1,grid.size/1000f)))));
                 weights[z,x,0]=dry-rock;
                 weights[z,x,1]=road;
                 weights[z,x,2]=wet;
@@ -105,7 +105,8 @@ namespace DebtHunt.World
                     float u=local.x/size,v=local.y/size;
                     int variant=rng.Next(15);
                     bool rock=roll<stone;
-                    if(!rock && (roll>=stone+forest*grid.recipe.trees || terrain.GetSteepness(u,v)>39)) continue;
+                    // No boulder hangs in the bank at the edge of the map either.
+                    if(rock ? terrain.GetSteepness(u,v)>50 : roll>=stone+forest*grid.recipe.trees || terrain.GetSteepness(u,v)>39) continue;
                     bool fir=species<(habitat==Biome.DenseForest ? .8f : .38f);
                     int model=rock ? Trees+variant%3 : (fir?0:5)+variant%5;
                     float height=terrain.GetInterpolatedHeight(u,v);

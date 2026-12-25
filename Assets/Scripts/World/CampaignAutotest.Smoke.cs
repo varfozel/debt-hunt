@@ -17,10 +17,10 @@ namespace DebtHunt.World
         // What every world has to offer, whatever variant of a place was drawn.
         static readonly (Kind kind,string keys)[] offers=
         {
-            (Kind.Base,"sale pay door generator radio stove map collector note/0 note/1 note/2 note/3 note/4 note/5 note/6 note/7 note/8 note/9 note/10 note/11"),
-            (Kind.Sawmill,"saw crate/0 crate/1"), (Kind.Radio,"mast"), (Kind.Settlement,"kitchen cart crate/0 crate/1 crate/2 door/0 door/1 door/2 door/3 door/4 door/5"),
+            (Kind.Base,"sale pay door generator radio stove map collector note/0 note/1 note/2 note/3 note/4 note/5 note/6 note/7 note/8 note/9 note/10 note/11 safe"),
+            (Kind.Sawmill,"saw crate/0 crate/1"), (Kind.Radio,"mast"), (Kind.Settlement,"kitchen cart crate/0 crate/1 crate/2 door/0 door/1 door/2 door/3 door/4 door/5 bell"),
             (Kind.Storage,"freight/0 freight/1 freight/2 crate/0 crate/1 crate/2 crate/3 crate/4 crate/5"), (Kind.Danger,"crate/0"),
-            (Kind.Lookout,"ladder hatch lamp"), (Kind.Camp,"fire"), (Kind.Shelter,"buyer"), (Kind.Truck,"truck"), (Kind.Shed,"axe")
+            (Kind.Lookout,"ladder hatch lamp glass"), (Kind.Camp,"fire"), (Kind.Shelter,"buyer"), (Kind.Truck,"truck"), (Kind.Shed,"axe")
         };
         // Everything the rules put into the world by name.
         static readonly string[] wares={"Loot_ScrapMetal","Loot_OldTools","Loot_CopperCoil","Loot_SwampArtifact","Loot_MilitaryCase","Loot_GoldBar",
@@ -102,6 +102,7 @@ namespace DebtHunt.World
                 foreach(var key in keys.Split(' '))
                     if(!State.devices.TryGetValue(site.Socket(key),out var d) || !d) Check($"{CampaignState.PlaceName(kind)} offers {key}",false,site.Socket(key));
             }
+            foreach(string id in CampaignState.TrapIds.Append(CampaignState.Crate).Append(CampaignState.Pack)) if(!Device(id)) Check("there is a "+id,false);
             Measure("things to use",State.devices.Count);
             Measure("things to carry",State.TestItems.Count);
             Check("nobody lost a leg of the list",State.devices.Count>=52,State.devices.Count);
@@ -142,7 +143,7 @@ namespace DebtHunt.World
             foreach(var ware in CampaignRules.Shop) { English("shop",ware.name); English("shop",ware.note); }
             foreach(var note in CampaignNotes.All) { English("note",note.title); English("note",note.text); }
             foreach(Kind kind in Enum.GetValues(typeof(Kind))) English("place",CampaignState.PlaceName(kind));
-            Same("notes",CampaignNotes.All.Length,12);
+            Same("notes, the last one lies in the safe",CampaignNotes.All.Length,CampaignState.SafeNote+1);
             EmptyPockets();
             var things=State.devices.Values.Where(d=>d.action!=WorldDevice.Action.Collector).ToArray();
             int prompts=0;
@@ -217,7 +218,7 @@ namespace DebtHunt.World
             yield return null;
             Same("an empty bench pays nothing",Bank.CurrentMoney,0);
             Need("tools lie on the porch",State.TestItems.TryGetValue(State.Home.Socket("tools"),out var tools) && tools);
-            Need("they can be picked up",Press(tools));
+            Need("they can be picked up",Grab("the tools can be picked up",tools));
             yield return null;
             Need("tools are in the hand",Pick("Loot_OldTools"));
             int worth=State.Worth(Bag.SelectedItem);
@@ -247,7 +248,7 @@ namespace DebtHunt.World
             var parcel=State.TestItems.Values.FirstOrDefault(i=>Named(i,"Medkit"));
             Need("the parcel lies outside",parcel);
             Check("beside the crate",Vector3.Distance(parcel.transform.position,State.Scenery.CratePosition)<2.6f,parcel.transform.position);
-            Check("the parcel can be picked up",Press(parcel));
+            Grab("the parcel can be picked up",parcel);
             yield return null;
             Same("the kit is in the pocket",Count("Medkit"),1);
         }
@@ -318,6 +319,11 @@ namespace DebtHunt.World
                 $"{ears} noise listeners, {wolves} wolves, {players} players, {settings} settings listeners, {memory>>20} MB native, {managed>>20} MB managed";
         }
 
+// The screen and the sound listen to noises, too, so ask who it is.
+        static int Ears(Type owner) =>
+            ((Delegate)typeof(NoiseSystem).GetField("OnNoiseEmitted",BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Static)?.GetValue(null))?
+                .GetInvocationList().Count(d=>owner.IsInstanceOfType(d.Target)) ?? 0;
+
         static int Listeners(Type type,string field) =>
             (type.GetField(field,BindingFlags.NonPublic|BindingFlags.Static)?.GetValue(null) as Delegate)?.GetInvocationList().Length ?? 0;
 
@@ -350,7 +356,7 @@ namespace DebtHunt.World
                 yield return Wait(2);
                 Same($"round {i}: two wolves",WerewolfAI.All.Count,2);
                 Same($"round {i}: one player",PlayerHealth.AllPlayers.Count,1);
-                Same($"round {i}: one listener per wolf",Listeners(typeof(NoiseSystem),"OnNoiseEmitted"),2);
+                Same($"round {i}: one ear per wolf",Ears(typeof(WerewolfAI)),2);
                 Check($"round {i}: stands",Standing(out var why),why);
                 Measure($"round {i} navigation triangles",NavMesh.CalculateTriangulation().indices.Length/3);
                 yield return Leave();

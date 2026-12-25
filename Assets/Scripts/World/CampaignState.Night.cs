@@ -29,7 +29,8 @@ namespace DebtHunt.World
             bool fed=Feed(day);
             hunt.Night(day,false,fed);
             Say(CampaignRules.Dusk(day),10);
-            if(fed) Soon(11,"It found what you left in its den. Tonight it stays close to home.",8);
+            if(fed) Soon(11,CampaignRules.Rule(day)==NightRule.Siege ? "One of them found what you left in the den and stays there. The other one is coming." :
+                "It found what you left in its den. Tonight it stays close to home.",8);
             wispRest=25;
             Evening();
             TroubleAtDusk(day);
@@ -61,9 +62,9 @@ namespace DebtHunt.World
             if(!clock.IsNight) return;
             Wisp(dt);
             Relic(dt);
-            Knock(dt);
+            Knock(dt*clock.Haste);
             TickWork(dt);
-            TickTrouble(dt);
+            TickTrouble(dt*clock.Haste);
             Tins(dt);
             // The generator keeps them out and tells them where the cabin is.
             if(!On(Power) || (hum-=dt)>0) return;
@@ -122,7 +123,10 @@ namespace DebtHunt.World
             }
             // He counts what is in the box before the day is skipped. After the last morning there is no dawn.
             if(CollectorHere) Settle();
-            if(game.CurrentRunState==GameManager.RunState.Playing && clock.CurrentDay<CampaignRules.LastMorning) clock.SkipToDawn();
+            if(game.CurrentRunState!=GameManager.RunState.Playing || clock.CurrentDay>=CampaignRules.LastMorning) return;
+            // Nobody kept the generator running through a night that nobody saw the end of.
+            if(Level(NightWork+Over)==0) SetLevel(NightWork+Over,2);
+            clock.SkipToDawn();
         }
 
         internal void WolfBeaten(WerewolfAI wolf)

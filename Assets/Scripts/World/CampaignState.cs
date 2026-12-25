@@ -106,6 +106,9 @@ namespace DebtHunt.World
         public void Initialize()
         {
             data=Grid.Campaign;
+            // A game from before this was counted keeps the ordinary debt.
+            if(data.tier==0) data.tier=data.debt==0 ? 1+CampaignProfile.Wins : 2;
+            CampaignRules.Tier=data.tier-1;
             foreach(var mark in data.marks) levels[mark.id]=mark.value;
             if(isServer) foreach(var level in levels) shared[level.Key]=level.Value;
             Bind();
@@ -136,7 +139,12 @@ namespace DebtHunt.World
             RestorePlaces();
             RestoreNight();
             RestoreTraps();
-            if(clock.CurrentDay==1 && !clock.IsNight && clock.PhaseProgress<.1f) OfferWork(48);
+            if(clock.CurrentDay==1 && !clock.IsNight && clock.PhaseProgress<.1f)
+            {
+                OfferWork(48);
+                if(CampaignRules.Raise(CampaignRules.Tier) is >0 and var more)
+                    Soon(30,$"You have paid before, so the lender trusts you with more. This debt is {more}% bigger.",8);
+            }
             scenery.Refresh();
             // Last of all. A world that was restored only by half must never be saved over the good one.
             ownsCampaign=true;
@@ -212,7 +220,8 @@ namespace DebtHunt.World
             TickDebt();
             Follow(dt);
             if(!Live) return;
-            TickBase(dt);
+            TickBunk(dt);
+            TickBase(dt*clock.Haste);
             TickPlaces(dt);
             TickNight(dt);
         }
@@ -555,7 +564,7 @@ namespace DebtHunt.World
             SaveCargo();
             data.marks.Clear();
             foreach(var level in levels)
-                if(level.Value!=0 && !timers.ContainsKey(level.Key) && !level.Key.StartsWith("bite/"))
+                if(level.Value!=0 && !timers.ContainsKey(level.Key) && !level.Key.StartsWith("bite/") && !level.Key.StartsWith(LieKey))
                     data.marks.Add(new Mark {id=level.Key,value=level.Value});
             // A saw that was paid for keeps howling and a fire keeps burning. An engine has to be started again.
             data.running.Clear();

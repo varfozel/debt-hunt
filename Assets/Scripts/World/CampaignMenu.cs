@@ -231,6 +231,7 @@ namespace DebtHunt.World
                 Run.Defeated when !Hunted => Perk.FirstAid, _ => Perk.None
             };
             if(perk!=Perk.None) CampaignProfile.Unlock(perk);
+            if(run!=Run.Defeated) CampaignProfile.Wins++;
         }
 
         // --- what this player knows ---------------------------------------------------------------

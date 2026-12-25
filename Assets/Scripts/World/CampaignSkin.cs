@@ -14,7 +14,7 @@ namespace DebtHunt.World
             Pale=new(.9f,.93f,.88f), Muted=new(.62f,.75f,.73f), Amber=new(1,.69f,.34f), Error=new(1,.58f,.45f);
         // Paper belongs to the story: notes, the map, debts of old campaigns. Glass belongs to the game.
         internal static readonly Color Paper=new(.76f,.69f,.55f), Pencil=new(.15f,.115f,.085f), Stamp=new(.56f,.15f,.1f),
-            Lead=new(.27f,.34f,.46f), Ochre=new(.68f,.36f,.04f);
+            Lead=new(.2f,.265f,.39f), Ochre=new(.68f,.36f,.04f);
 
         // --- window -----------------------------------------------------------------------------
 
@@ -85,6 +85,8 @@ namespace DebtHunt.World
             shapes.Clear();
             icons.Clear();
             styles.Clear();
+            cut.Clear();
+            even.Clear();
         }
 
         // Whole pixels only: a line of one pixel stays a line of one pixel.
@@ -214,9 +216,23 @@ namespace DebtHunt.World
             return cut[key]=s;
         }
 
-        // A paragraph that says how much room it took.
-        internal static float Para(float x,float y,float wide,string text,Face face,float size,Color c)
+        // The narrowest column that needs no more lines than the full one, so that no word is left alone on the last.
+        static readonly Dictionary<(string,int,int),float> even=new();
+        static float Even(string text,Face face,float size,float wide)
         {
+            var key=(text,(int)face*1000+Mathf.RoundToInt(size),Mathf.RoundToInt(wide));
+            if(even.TryGetValue(key,out float best)) return best;
+            float tall=Tall(text,face,size,wide);
+            best=wide;
+            if(tall>size*1.9f) for(float w=wide-8;w>wide*.62f && Tall(text,face,size,w)<tall+1;w-=8) best=w;
+            if(even.Count>200) even.Clear();
+            return even[key]=best;
+        }
+
+        // A paragraph that says how much room it took.
+        internal static float Para(float x,float y,float wide,string text,Face face,float size,Color c,bool balanced=false)
+        {
+            if(balanced) wide=Even(text,face,size,wide);
             float tall=Tall(text,face,size,wide);
             Write(new Rect(x,y,wide,tall),text,face,size,c,TextAnchor.UpperLeft,true);
             return tall;
@@ -230,12 +246,23 @@ namespace DebtHunt.World
         {
             const float climb=.055f;
             if(text!=remark) { remark=text; words=text.Split(' '); }
-            float row=size*1.42f,gap=size*.34f,at=0,tall=row+wide*climb;
+            float row=size*1.42f,gap=size*.34f,at=0,all=-gap;
+            foreach(string w in words) all+=Wide(w,Face.Scrawl,size)+gap;
+            // Two lines of nearly the same length instead of a full one and a rest.
+            if(all>wide) wide=Mathf.Min(wide,all/Mathf.Ceil(all/wide)+size*2.2f);
+            float tall=row+wide*climb;
             for(int i=0;i<words.Length;i++)
             {
                 float w=Wide(words[i],Face.Scrawl,size);
                 if(at>0 && at+w>wide) { at=0; y+=row; tall+=row; }
-                if(draw) Write(new Rect(x+at,y+(wide-at)*climb+(Hash(i,words.Length,5)-.5f)*size*.12f,w+4,row),words[i],Face.Scrawl,size,c);
+                if(draw)
+                {
+                    // Written twice, because the script has only one weight and that one is thin.
+                    var r=new Rect(x+at,y+(wide-at)*climb+(Hash(i,words.Length,5)-.5f)*size*.12f,w+4,row);
+                    Write(r,words[i],Face.Scrawl,size,c);
+                    r.x+=1;
+                    Write(r,words[i],Face.Scrawl,size,Fade(c,.6f));
+                }
                 at+=w+gap;
             }
             return tall;

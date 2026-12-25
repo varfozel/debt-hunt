@@ -173,7 +173,7 @@ namespace DebtHunt.World
         }
 
         // The wolf's script asks here first. It gets another take every time, with walls and distance, and the sound runs with him.
-        // The numbers are its own: growl, step, roar, stun, breath, snarl.
+        // The numbers are its own: growl, step, roar, stun, breath, snarl, stalk.
         internal static bool Say(WerewolfAI wolf,int kind,float volume)
         {
             if(!Active || !wolf) return false;
@@ -181,7 +181,7 @@ namespace DebtHunt.World
             if(kind==4 || wolf.IsDead) return true;
             var (cue,loud,range)=kind switch
             {
-                0 => ("growl_wolf",1.15f,70f), 1 => ("step_wolf",1.5f,60f), 2 => ("roar",1,180), 3 => ("stun",1,160), 5 => ("snarl",1,90), _ => default
+                0 => ("growl_wolf",1.15f,70f), 1 => ("step_wolf",1.5f,60f), 2 => ("roar",1,180), 3 => ("stun",1,160), 5 => ("snarl",1,90), 6 => ("stalk",1,48), _ => default
             };
             if(cue==null) return false;
             Active.Speak(wolf,cue,Mathf.Min(1,volume*loud),range);
@@ -192,7 +192,7 @@ namespace DebtHunt.World
         {
             var b=Known(wolf);
             // One throat makes one sound. A growl waits for the end of a roar, a roar does not wait for a growl.
-            if((cue is "growl_wolf" or "wolf_sniff") && Speaks(b)) return;
+            if((cue is "growl_wolf" or "wolf_sniff" or "stalk") && Speaks(b)) return;
             var clip=Take(cue);
             var v=clip ? Play(cue,clip,wolf.transform.position+Vector3.up*1.3f,volume,range) : null;
             if(v==null) return;

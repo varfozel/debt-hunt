@@ -118,10 +118,11 @@ namespace DebtHunt.World
         {
             ["howl"]=4,["roar"]=4,["snarl"]=4,["wolf_death"]=4,["stun"]=4,["growl"]=3,["horn"]=3,["door_hit"]=3,["door_break"]=3,["zap"]=3,
             ["defib"]=3,["engine_start"]=3,["wolf_sniff"]=2,["thunder"]=2,["radio"]=2,["whisper"]=2,["container"]=2,["generator_start"]=2,
-            ["generator_stop"]=2,["bird"]=0,["branch"]=0,["distant"]=0,["crackle_short"]=0,["crackle"]=0
+            ["generator_stop"]=2,["trap_snap"]=4,["bell"]=4,["stalk"]=3,["whistle"]=3,["tins"]=3,["scratch"]=3,["choke"]=3,["radio_voice"]=3,["listen"]=3,
+            ["trap_rattle"]=2,["safe_open"]=2,["saw_jam"]=2,["saw_free"]=2,["ravens_up"]=2,["bird"]=0,["branch"]=0,["distant"]=0,["crackle_short"]=0,["crackle"]=0
         };
         // The recordings of these carry the echo of the forest already.
-        static readonly HashSet<string> echoes=new() {"howl","horn","thunder","distant","bird","caw","crows","wolf_death"};
+        static readonly HashSet<string> echoes=new() {"howl","horn","thunder","distant","bird","caw","crows","wolf_death","bell","whistle","tins","ravens_up"};
 
         sealed class Voice
         {
@@ -248,7 +249,7 @@ namespace DebtHunt.World
         {
             internal AudioSource source;
             internal AudioLowPassFilter filter;
-            internal bool on,playing,warm,apart;
+            internal bool on,playing,warm,apart,jam;
             internal float level,since,look,wait,rise,fall;
         }
         readonly Dictionary<string,Machine> loops=new();
@@ -280,6 +281,13 @@ namespace DebtHunt.World
                 m.since=0;
                 // What already ran when he came is simply running.
                 m.warm=on && Time.unscaledTime-born<5;
+                // The jam is heard in a clip that begins as the running saw, and the log that comes free in one that ends as it.
+                if(cue=="saw")
+                {
+                    m.wait=on && m.jam ? 2.6f : 0;
+                    m.jam=!on && state.On(state.Jam);
+                    m.fall=m.jam ? .12f : 1.6f;
+                }
             }
             m.since+=dt;
             bool up=on && (m.warm || m.since>=m.wait);

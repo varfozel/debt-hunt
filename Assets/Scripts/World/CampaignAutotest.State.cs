@@ -15,6 +15,7 @@ namespace DebtHunt.World
         internal CampaignHunt TestHunt => hunt;
         internal IReadOnlyList<string> TestCargo => cargo;
         internal float TestFuel => fuel;
+        internal bool TestKnocked => atDoor>0;                           // somebody has just knocked and waits
 
         // The same check the owner of the campaign makes before anything happens.
         internal bool TestNear(GameObject actor,string id) => devices.TryGetValue(id,out var device) &&

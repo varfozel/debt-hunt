@@ -106,6 +106,7 @@ public class DayNightCycle : NetworkBehaviour
     private float phaseElapsed = 0f;
     private float currentPhaseDuration = 210f;
     private bool isPaused = false;
+    internal float Haste = 1f; // Hours that nobody is awake for run faster.
     private bool isCycleFinished = false;
     private bool isEndlessMode = false;
     private bool isPermanentNight = false;
@@ -263,7 +264,7 @@ public class DayNightCycle : NetworkBehaviour
             return;
         }
 
-        phaseElapsed += Time.deltaTime * timeScaleMultiplier;
+        phaseElapsed += Time.deltaTime * timeScaleMultiplier * Haste;
         float progress = currentPhaseDuration > 0.001f ? Mathf.Clamp01(phaseElapsed / currentPhaseDuration) : 1f;
         UpdateLighting(progress);
 

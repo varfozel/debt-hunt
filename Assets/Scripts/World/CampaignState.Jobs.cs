@@ -167,7 +167,8 @@ namespace DebtHunt.World
             foreach(var wolf in hunt.Out)
                 foreach(var p in players.Values)
                 {
-                    if(!p || p.GetComponent<PlayerHealth>().IsDead || Vector3.Distance(p.transform.position,wolf.transform.position)>25) continue;
+                    if(!p || p.GetComponent<PlayerHealth>().IsDead || Vector3.Distance(p.transform.position,wolf.transform.position)>25 ||
+                        hunt.Barred(p.transform.position)) continue; // Watching through the wire is no work.
                     if((watched+=dt)<1) return;
                     watched-=1;
                     Worked(Job.Watch);
