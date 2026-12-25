@@ -135,7 +135,11 @@ public class PlayerCamera : MonoBehaviour
             glass = Glass.Value;
         if (zoom == 0f && !Glass.HasValue)
             return;
+        bool lifting = Glass.HasValue && zoom < 1f;
         zoom = Mathf.MoveTowards(zoom, Glass.HasValue ? 1f : 0f, Time.deltaTime * 3.2f);
+        // He looked down at the tripod when he pressed E. Through the glass he looks out over the forest.
+        if (lifting)
+            verticalRotation = Mathf.Lerp(verticalRotation, 2f, Mathf.SmoothStep(0f, 1f, zoom));
         PlayerController.LookSlow = Mathf.Lerp(1f, 0.24f, zoom);
         staleView = true;
     }

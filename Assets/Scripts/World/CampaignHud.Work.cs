@@ -68,6 +68,8 @@ namespace DebtHunt.World
         void Read(Errand e)
         {
             var clock=state.Clock;
+            // Nothing more to come today.
+            if(e.stage==Stage.None && clock.CurrentDay==e.day) { e.told=0; return; }
             int over=e.told!=0 ? e.told : state.WorkDone(e.night) ? 1 : state.WorkFailed(e.night) ? 2 : 0;
             e.told=0;
             if(e.stage==Stage.Open && over!=0) { Finish(e,over==1); return; }
