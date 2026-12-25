@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace DebtHunt.EditorTools
+{
+    // Looks at the nine props of the mechanics (trap, safe, bell ...) after the import and before a build: -dhsteps PropsCheck.Make
+    // Throws with the whole list when a prop would be seen broken. What is only odd goes into the log.
+    // The table is written by work/kit2/source/check_cs.py: the numbers with which the shapes were built.
+    public static class PropsCheck
+    {
+        const string Home="Assets/Campaign/Props/",Item="Assets/Prefabs/Loot/Trap.prefab",Model="Assets/Prefabs/Loot/Axe.prefab";
+        const string Catalogue="Assets/Art/VisualPrototype/Resources/BorealCoop.asset";
+
+        // The prop, its child (nothing: the body), the pivot of the child and the space that its first tier fills, both seen from the root, triangles.
+        static readonly (string prop,string part,Vector3 pivot,Vector3 min,Vector3 max,int tris)[] built=
+        {
+            ("DH_BEAR_TRAP_V01","Open",new(0,0,0),new(-.4129f,-.0007f,-.2625f),new(.3478f,.0767f,.2516f),3641),
+            ("DH_BEAR_TRAP_V01","Shut",new(0,0,0),new(-.4129f,-.0007f,-.2626f),new(.3478f,.2444f,.4054f),3673),
+            ("DH_SAFE_V01","",new(0,0,0),new(-.278f,0,-.254f),new(.278f,.7f,.253f),618),
+            ("DH_SAFE_V01","Door",new(-.212f,0,-.262f),new(-.2231f,.1f,-.2812f),new(.208f,.635f,-.1892f),1094),
+            ("DH_SAFE_V01","Handle",new(0,.305f,-.264f),new(-.0785f,.2758f,-.303f),new(.0785f,.3342f,-.2575f),490),
+            ("DH_SAFE_V01","Wheel1",new(-.0435f,.438f,-.2615f),new(-.0533f,.414f,-.2843f),new(-.0337f,.462f,-.2387f),100),
+            ("DH_SAFE_V01","Wheel2",new(-.0145f,.438f,-.2615f),new(-.0243f,.414f,-.2843f),new(-.0047f,.462f,-.2387f),100),
+            ("DH_SAFE_V01","Wheel3",new(.0145f,.438f,-.2615f),new(.0047f,.414f,-.2843f),new(.0243f,.462f,-.2387f),100),
+            ("DH_SAFE_V01","Wheel4",new(.0435f,.438f,-.2615f),new(.0337f,.414f,-.2843f),new(.0533f,.462f,-.2387f),100),
+            ("DH_BELL_V01","",new(0,0,0),new(-.339f,-.3212f,-.3778f),new(.7827f,2.7452f,.3786f),2047),
+            ("DH_BELL_V01","Bell",new(.42f,2.236f,0),new(.2838f,1.935f,-.1919f),new(.5562f,2.2523f,.1362f),1166),
+            ("DH_BELL_V01","Clapper",new(.42f,2.14f,0),new(.3918f,1.891f,-.0295f),new(.45f,2.142f,.0295f),180),
+            ("DH_BELL_V01","Rope",new(.42f,2.224f,-.176f),new(.3726f,1.1047f,-.237f),new(.4924f,2.2247f,-.151f),454),
+            ("DH_BELL_V01","Sign",new(.004f,1.545f,-.08f),new(-.2083f,1.4334f,-.1028f),new(.2182f,1.6554f,-.081f),110),
+            ("DH_BINOCULARS_V01","",new(0,0,0),new(-.225f,-.0004f,-.225f),new(.225f,.899f,.225f),748),
+            ("DH_BINOCULARS_V01","Head",new(0,.9f,0),new(-.1395f,.8975f,-.0322f),new(.1395f,1.0921f,.0322f),540),
+            ("DH_BINOCULARS_V01","Tubes",new(0,1.068f,0),new(-.111f,1.0232f,-.122f),new(.111f,1.1128f,.1725f),2556),
+            ("DH_CRATE_LOST_V01","",new(0,0,0),new(-.5328f,-.0851f,-.5821f),new(.6764f,.5968f,.314f),3078),
+            ("DH_CRATE_LOST_V01","Lid",new(.0227f,.5731f,.2316f),new(-.4356f,.4888f,-.3767f),new(.4768f,.6472f,.242f),516),
+            ("DH_BRACES_V01","",new(0,0,0),new(-.7288f,.1952f,-.0289f),new(.718f,2.0817f,.053f),1285),
+            ("DH_TINS_V01","",new(0,0,0),new(-1.5002f,-.3537f,-.073f),new(1.5002f,.0034f,.0537f),3408),
+            ("DH_YARD_LIGHT_V01","",new(0,0,0),new(-.2068f,-.176f,-.1977f),new(.2068f,.1815f,.164f),1970),
+            ("DH_YARD_LIGHT_V01","Glass",new(0,0,.1f),new(-.1605f,-.1605f,.098f),new(.1605f,.1605f,.1145f),120),
+        };
+
+        static readonly (string slot,string word,bool color)[] slots=
+        {
+            ("_BaseMap",null,true),("_BumpMap","_NORMALMAP",false),("_MetallicGlossMap","_METALLICSPECGLOSSMAP",false),("_OcclusionMap","_OCCLUSIONMAP",false)
+        };
+
+        static List<string> bad,odd;
+
+        public static void Make()
+        {
+            bad=new List<string>();
+            odd=new List<string>();
+            int seen=0;
+            foreach(var parts in built.GroupBy(b=>b.prop))
+            {
+                string path=Home+parts.Key+".prefab";
+                if(!File.Exists(path)) { odd.Add(parts.Key+" is not there yet"); continue; }
+                var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if(!prefab) { bad.Add(parts.Key+" does not load"); continue; }
+                seen++;
+                Scripts(prefab);
+                Looks(prefab);
+                Tiers(prefab);
+                foreach(var b in parts) Stands(prefab,b);
+                if(prefab.GetComponentsInChildren<Collider>(true).Length>0) odd.Add(parts.Key+" has colliders of its own, the scenery adds others");
+            }
+            if(File.Exists(Item)) Loot(); else odd.Add(Item+" is not there yet");
+            if(odd.Count>0) Debug.LogWarning("[props] odd:\n"+string.Join("\n",odd));
+            if(bad.Count>0) throw new Exception($"{bad.Count} faults in the props:\n"+string.Join("\n",bad));
+            Debug.Log($"[props] {seen} props and the bear trap for the pocket are whole");
+        }
+
+        static void Scripts(GameObject prefab)
+        {
+            foreach(var t in prefab.GetComponentsInChildren<Transform>(true))
+                if(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject)>0) bad.Add($"{prefab.name}/{t.name}: a script is missing");
+        }
+
+        // Every renderer has a mesh, a material with a working shader, and pictures that were imported as what they are.
+        static void Looks(GameObject prefab)
+        {
+            foreach(var r in prefab.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                string name=prefab.name+"/"+Way(r.transform,prefab.transform);
+                var mesh=r.TryGetComponent<MeshFilter>(out var f) ? f.sharedMesh : null;
+                if(!mesh || mesh.vertexCount==0) { bad.Add(name+": no mesh"); continue; }
+                if(r.sharedMaterials.Length!=mesh.subMeshCount) odd.Add($"{name}: {r.sharedMaterials.Length} materials for {mesh.subMeshCount} parts of the mesh");
+                foreach(var m in r.sharedMaterials)
+                {
+                    if(!m) { bad.Add(name+": no material"); continue; }
+                    if(!m.shader || m.shader.name.Contains("InternalError")) { bad.Add($"{name}: the shader of {m.name} does not work"); continue; }
+                    foreach(var (slot,word,color) in slots)
+                    {
+                        if(!m.HasProperty(slot)) { odd.Add($"{m.name}: no {slot} in {m.shader.name}"); continue; }
+                        var t=m.GetTexture(slot);
+                        if(!t) { bad.Add($"{m.name}: {slot} is empty"); continue; }
+                        if(word!=null && !m.IsKeywordEnabled(word)) bad.Add($"{m.name}: {word} is off, {t.name} is not seen");
+                        if(AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t)) is not TextureImporter i) { odd.Add($"{m.name}: {t.name} is not a picture file"); continue; }
+                        if(slot=="_BumpMap" ? i.textureType!=TextureImporterType.NormalMap : i.sRGBTexture!=color)
+                            bad.Add($"{t.name}: wrong import ({i.textureType}, sRGB {i.sRGBTexture})");
+                        if(!i.mipmapEnabled) odd.Add(t.name+": no mip levels, it will flicker far away");
+                    }
+                    if(m.name.EndsWith("_GLASS") && !m.IsKeywordEnabled("_EMISSION")) bad.Add(m.name+": cannot glow");
+                }
+            }
+        }
+
+        static void Tiers(GameObject prefab)
+        {
+            var groups=prefab.GetComponentsInChildren<LODGroup>(true);
+            if(groups.Length==0) { bad.Add(prefab.name+": no LODGroup"); return; }
+            var held=new HashSet<Renderer>();
+            foreach(var g in groups)
+            {
+                var lods=g.GetLODs();
+                float last=2;
+                for(int i=0;i<lods.Length;i++)
+                {
+                    if(lods[i].renderers.Length==0 || lods[i].renderers.Any(r=>!r)) bad.Add($"{prefab.name}/{g.name}: tier {i} holds nothing or a lost renderer");
+                    if(lods[i].screenRelativeTransitionHeight>=last) bad.Add($"{prefab.name}/{g.name}: tier {i} does not begin after the one before");
+                    last=lods[i].screenRelativeTransitionHeight;
+                    foreach(var r in lods[i].renderers) if(r) held.Add(r);
+                }
+                if(lods.Length<2) odd.Add($"{prefab.name}/{g.name}: only {lods.Length} tier");
+            }
+            // One that belongs to no tier is drawn at every distance, over the others.
+            foreach(var r in prefab.GetComponentsInChildren<MeshRenderer>(true))
+                if(!held.Contains(r)) bad.Add($"{prefab.name}/{Way(r.transform,prefab.transform)}: belongs to no tier");
+        }
+
+        // The child has its name, its hinge is where it was built, and the shape neither lies on its side nor has another size.
+        static void Stands(GameObject prefab,(string prop,string part,Vector3 pivot,Vector3 min,Vector3 max,int tris) b)
+        {
+            var root=prefab.transform;
+            var part=b.part=="" ? root : prefab.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t!=root && t.name==b.part);
+            string name=b.prop+(b.part=="" ? "" : "/"+b.part);
+            if(!part) { bad.Add(name+" is missing"); return; }
+            var at=root.InverseTransformPoint(part.position);
+            if((at-b.pivot).magnitude>.004f) bad.Add($"{name}: hinge at {at:F3} instead of {b.pivot:F3}");
+            var first=part.Find("Tier0");
+            var mesh=first && first.TryGetComponent<MeshFilter>(out var f) ? f.sharedMesh : null;
+            if(!mesh) { bad.Add(name+": no first tier"); return; }
+            var box=Space(mesh.bounds,first,root);
+            if((box.min-b.min).magnitude>.006f || (box.max-b.max).magnitude>.006f) bad.Add($"{name}: fills {box.min:F3} to {box.max:F3} instead of {b.min:F3} to {b.max:F3}");
+            int tris=(int)(mesh.GetIndexCount(0)/3);
+            if(tris!=b.tris) odd.Add($"{name}: {tris} triangles instead of {b.tris}");
+        }
+
+        static void Loot()
+        {
+            var item=AssetDatabase.LoadAssetAtPath<GameObject>(Item);
+            var axe=AssetDatabase.LoadAssetAtPath<GameObject>(Model);
+            if(!item) { bad.Add("Trap.prefab does not load"); return; }
+            Scripts(item);
+            Looks(item);
+            var loot=item.GetComponent<TrapItem>();
+            if(!loot) bad.Add("Trap.prefab: no TrapItem");
+            else
+            {
+                var s=new SerializedObject(loot);
+                string called=s.FindProperty("itemName")?.stringValue;
+                if(called!="Bear trap") bad.Add($"Trap.prefab: itemName is \"{called}\"");
+                if(loot.CanBeSold) bad.Add("Trap.prefab: can be sold");
+            }
+            if(axe)
+            {
+                // Built like the axe, only with its own script.
+                var a=axe.GetComponents<Component>().Where(c=>c && c is not LootItem).Select(c=>c.GetType().Name).OrderBy(n=>n);
+                var b=item.GetComponents<Component>().Where(c=>c && c is not LootItem).Select(c=>c.GetType().Name).OrderBy(n=>n);
+                if(!a.SequenceEqual(b)) bad.Add($"Trap.prefab: {string.Join(" ",b)} on the root, the axe has {string.Join(" ",a)}");
+                if(item.layer!=axe.layer || !item.CompareTag(axe.tag)) bad.Add("Trap.prefab: other layer or tag than the axe");
+            }
+            var hull=item.GetComponent<BoxCollider>();
+            var filters=item.GetComponentsInChildren<MeshFilter>(true).Where(f=>f.sharedMesh).ToArray();
+            if(!hull || hull.isTrigger) bad.Add("Trap.prefab: no solid box collider");
+            else if(filters.Length>0)
+            {
+                var look=Space(filters[0].sharedMesh.bounds,filters[0].transform,item.transform);
+                foreach(var f in filters) look.Encapsulate(Space(f.sharedMesh.bounds,f.transform,item.transform));
+                var box=new Bounds(hull.center,hull.size);
+                if((box.center-look.center).magnitude>.03f || (box.size-look.size).magnitude>.05f) bad.Add($"Trap.prefab: collider {box.size:F3} at {box.center:F3}, shape {look.size:F3} at {look.center:F3}");
+            }
+            if(!AssetDatabase.GetDependencies(Catalogue,false).Contains(Item)) bad.Add("BorealCoop.asset does not list Trap.prefab, players who join would not see it");
+        }
+
+        static Bounds Space(Bounds b,Transform from,Transform to)
+        {
+            var m=to.worldToLocalMatrix*from.localToWorldMatrix;
+            var box=new Bounds(m.MultiplyPoint3x4(b.center),Vector3.zero);
+            for(int i=0;i<8;i++)
+                box.Encapsulate(m.MultiplyPoint3x4(b.center+Vector3.Scale(b.extents,new Vector3((i&1)*2-1,(i&2)-1,(i&4)/2-1))));
+            return box;
+        }
+
+        static string Way(Transform t,Transform root)
+        {
+            string way=t.name;
+            while((t=t.parent) && t!=root) way=t.name+"/"+way;
+            return way;
+        }
+    }
+}

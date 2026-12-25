@@ -10,6 +10,10 @@
 | --- | --- | --- | --- | --- |
 | Дерева, кущі, трава, каміння | `Assets/ZNS3D` | FREE 3D VEGETATION PACK, Unity Asset Store | Asset Store EULA | Так, у складі гри. **Викладати самі файли не можна**, тому репозиторій має бути приватним |
 | Набори текстур `PH_*`: дошки `weathered_brown_planks`, іржа `rust_coarse_01`, бетон `concrete_wall_008`, багно `brown_mud_02`, кора `bark_brown_02`, мох `rock_moss_set_01`, підстилка `forest_leaves_02`, стежка `gravelly_sand` | `Assets/Art/Textures` | [Poly Haven](https://polyhaven.com), назви зі старого README | CC0 | Так |
+| Поверхні хатини: дошки, камінь, тканини, іржа | `Assets/Art/Production/Interior`, `Assets/Art/Production/Textures` | Poly Haven: [bitumen](https://polyhaven.com/a/bitumen), [brown_leather](https://polyhaven.com/a/brown_leather), [brown_planks_03](https://polyhaven.com/a/brown_planks_03), [distressed_painted_planks](https://polyhaven.com/a/distressed_painted_planks), [fabric_pattern_05](https://polyhaven.com/a/fabric_pattern_05), [hessian_230](https://polyhaven.com/a/hessian_230), [hinoki_planks](https://polyhaven.com/a/hinoki_planks), [lichen_rock](https://polyhaven.com/a/lichen_rock), [old_planks_02](https://polyhaven.com/a/old_planks_02), [rock_pitted_mossy](https://polyhaven.com/a/rock_pitted_mossy), [rough_linen](https://polyhaven.com/a/rough_linen), [rusty_metal_02](https://polyhaven.com/a/rusty_metal_02), [weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks), [weathered_peeling_timber](https://polyhaven.com/a/weathered_peeling_timber), [weathered_planks](https://polyhaven.com/a/weathered_planks), [wood_peeling_paint_weathered](https://polyhaven.com/a/wood_peeling_paint_weathered), [wood_planks_grey](https://polyhaven.com/a/wood_planks_grey). ambientCG: [Fabric034](https://ambientcg.com/view?id=Fabric034), [Fabric066](https://ambientcg.com/view?id=Fabric066), [Moss002](https://ambientcg.com/view?id=Moss002), [Paper003](https://ambientcg.com/view?id=Paper003) | CC0 | Так |
+| Дрібні речі в хатині: відро, чоботи, валіза, будильник та інші | `Assets/Art/Production/Interior` | Моделі Poly Haven: [alarm_clock_01](https://polyhaven.com/a/alarm_clock_01), [bark_debris_01](https://polyhaven.com/a/bark_debris_01), [dustpan](https://polyhaven.com/a/dustpan), [fishermans_hat](https://polyhaven.com/a/fishermans_hat), [hanging_picture_frame_03](https://polyhaven.com/a/hanging_picture_frame_03), [metal_jug](https://polyhaven.com/a/metal_jug), [round_spectacles](https://polyhaven.com/a/round_spectacles), [rubber_boots](https://polyhaven.com/a/rubber_boots), [vintage_suitcase](https://polyhaven.com/a/vintage_suitcase), [wicker_basket_01](https://polyhaven.com/a/wicker_basket_01), [wooden_bowl_01](https://polyhaven.com/a/wooden_bowl_01), [wooden_bucket_01](https://polyhaven.com/a/wooden_bucket_01), [wooden_cutting_board](https://polyhaven.com/a/wooden_cutting_board), [wooden_spoon](https://polyhaven.com/a/wooden_spoon), [wooden_stool_02](https://polyhaven.com/a/wooden_stool_02), [yellow_onion](https://polyhaven.com/a/yellow_onion) | CC0 | Так |
+| Форма тіл, облич і рук людей | `Assets/Art/Production/People` | Базова фігура [MakeHuman](http://www.makehumancommunity.org) з доповнення [MPFB 2](https://github.com/makehumancommunity/mpfb2), сильно змінена. Самої програми в грі немає | CC0 (дані) | Так |
+| Тканини одягу людей | `Assets/Art/Production/People` | Poly Haven: [book_pattern](https://polyhaven.com/a/book_pattern), [brown_leather](https://polyhaven.com/a/brown_leather), [caban](https://polyhaven.com/a/caban), [denim_fabric_04](https://polyhaven.com/a/denim_fabric_04), [knitted_fleece](https://polyhaven.com/a/knitted_fleece), [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone), [ribbed_corduroy](https://polyhaven.com/a/ribbed_corduroy), [rough_linen](https://polyhaven.com/a/rough_linen), [stretch_poplin](https://polyhaven.com/a/stretch_poplin). ambientCG: [Fabric068](https://ambientcg.com/view?id=Fabric068) | CC0 | Так |
 | Кроки по траві, каменю, землі, дереву | `Assets/Audio/Field` | Fantozzi, qubodup | CC0 | Так, посилання в [EnvironmentalAudio.md](../Art/EnvironmentalAudio.md) |
 | Кроки по гравію | `Assets/Audio/Field` | Ali_6868 | CC0 | Так, там само |
 | Птахи | `Assets/Audio/Field` | pauliuw | CC0 | Так, там само |
@@ -25,6 +29,11 @@
 | Що | Де лежить | Як зроблено |
 | --- | --- | --- |
 | Хата, генератор, паркан, вантажівка, меблі, здобич | `Assets/Art/Production`, `ArtProduction` | Blender, сценарії в `Tools/Blender` |
+| Боржники, колектор, руки від першої особи, їхній одяг і рухи | `Assets/Art/Production/People` | Власні сценарії Blender і Python. Одяг пошитий і драпірований обчисленням, рухи обчислені, без захоплення руху. Обличчя не списані з реальних людей |
+| Вовкулака: тіло, шерсть, рухи | `Assets/Art/Werewolf` | Власна модель з нуля, сценарії Blender і Python. Чужі моделі були лише прикладом рівня якості |
+| Крук | `Assets/Art/Wildlife/Raven`, `Assets/Art/Production/People/Raven.prefab` | Власна модель, текстури й рухи |
+| Обстановка хатини, її стіни зовні, сейф, капкан, дзвін та інші нові речі | `Assets/Art/Production/Interior`, `Assets/Campaign/Props` | Власна геометрія, сценарії Blender. Готові дрібниці й поверхні названі в таблиці вище |
+| Небо, туман, трава, полум'я, промені ліхтарів | `Assets/Campaign/Look`, `Assets/Campaign/Shaders`, `Assets/Art/VisualPrototype/Canopy` | Власні шейдери, картинки для них обчислені |
 | Дрібний реквізит | `Assets/Art/ProceduralProps` | Sculta, сценарії в `Tools/ArtPipeline/Sculta` |
 | Старі прості моделі | `Assets/Art/Models` | Зроблені для проєкту |
 | Музика й решта звуків кампанії | `Assets/Audio/Campaign` | Синтезовані для гри власними сценаріями на Python: голоси звірів і людей, струни, метал, дерево, мотори, вітер. Без готових семплів. Записи є лише в кроках, птахах, кронах і вогні, вони названі в таблиці вище |
@@ -34,6 +43,10 @@
 | Клуб диму, шум і папір: `Puff`, `Grain`, `PaperBump` | `Assets/Campaign/Textures` | Обчислені сценарієм `Tools/ArtPipeline/campaign_effects.py`, без чужих зображень |
 | Шейдери вогню, диму й дощу, матеріали кампанії | `Assets/Campaign/Shaders`, `Assets/Campaign/Materials` | Написані для гри. Папір, метал і чорнило використовують стандартний шейдер Unity |
 | Каністра та сокира в руках і на землі | `Assets/Prefabs/Loot` | Зібрані з власних моделей `DH_FUEL_CANISTER_V01` і `DH_AXE_V01` |
+
+## Чи робив це штучний інтелект
+
+Так. Код кампанії, сценарії для моделей, текстур, рухів і звуків, а також тексти гри від 25 грудня 2026 написав Claude, модель ШІ. Крамниці про це питають: Steam просить заповнити окремий розділ у картці гри. Відповідати треба чесно.
 
 ## Треба з’ясувати
 
