@@ -16,7 +16,7 @@ The following imported recordings are [CC0 1.0](https://creativecommons.org/publ
 
 | Files in Assets/Audio/Field | Origin and edits |
 | --- | --- |
-| Grass0–5, Stone0–5, Dirt0–5, Wood0–5 | Fantozzi, edited by qubodup, [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), FLAC Sand and Stone variants from Fantozzi-footsteps.7z. Dirt and Wood mix these with the project's SFX_Step_Ground and SFX_Step_Wood. |
+| Grass0–5, Stone0–5, Dirt0–5, Wood0–5 | Fantozzi, edited by qubodup, [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), FLAC Sand and Stone variants from Fantozzi-footsteps.7z. Dirt0–5 are Sand and low-passed Stone steps, slowed down, with a synthesised thud and litter. Wood0–5 are synthesised knocks on a board with a quiet Stone step under them. |
 | Gravel0–5 | Ali_6868, [Gravel Footsteps](https://freesound.org/people/Ali_6868/packs/21608/), from [footsteps_0.zip](https://opengameart.org/content/footsteps-on-different-surfaces). Only footsteps/gravel/0.ogg through 5.ogg, individually covered by footsteps/gravel/license.txt under CC0, layered with Fantozzi Stone. Other folders in that compilation have different licenses and are excluded. |
 | Bird1, 2, 4, 6–10 | pauliuw, [Forest bird sounds](https://opengameart.org/content/forest-bird-sounds), numbered WAVs in forest_birds.7z, filtered and denoised. |
 | Canopy, Distant | TinyWorlds, [Forest Ambience](https://opengameart.org/content/forest-ambience), Forest_Ambience.mp3, full loop and excerpt. |
@@ -24,4 +24,4 @@ The following imported recordings are [CC0 1.0](https://creativecommons.org/publ
 | Hearth | pagdev, [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop), fire.wav. |
 | Embers | AntumDeluge, [Fire Crackling](https://opengameart.org/content/fire-crackling), fire-1_0.ogg. |
 
-Existing project audio also supplies Music_DayWind_Loop for Breeze and SFX_Generator_Hum for the motor. The CC0 declaration above applies only to the external recordings.
+Everything else is made for this project by synthesis, without recordings: Breeze (28 s, seven noise bands with gusts of their own), SFX_Generator_Hum for the motor, and the other files in Assets/Audio/SFX and Assets/Audio/Music. Only SFX_Step_Ground, SFX_Step_Wood and SFX_Werewolf_Step contain steps from the table above. The CC0 declaration above applies only to the external recordings.

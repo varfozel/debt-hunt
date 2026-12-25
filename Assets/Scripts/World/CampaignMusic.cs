@@ -14,8 +14,8 @@ namespace DebtHunt.World
 
         sealed class Track
         {
-            internal AudioSource source;
-            internal float now,gain,rise,fall;
+            internal AudioSource source,over;
+            internal float now,gain,rise,fall,grip,again;
             internal bool fromStart;
         }
         Track menu,dread,chase,siege,last;
@@ -79,6 +79,7 @@ namespace DebtHunt.World
             menu=Line("menu",.85f,3.5f,6,true);
             dread=Line("dread",.8f,5,9,false);
             chase=Line("chase",.75f,.2f,.5f,true);
+            chase.over=Line("chase_near",0,0,0,true).source;
             siege=Line("siege",.75f,3,8,true);
             last=Line("last_hunt",.8f,2,8,true);
             piece=Source();
@@ -195,7 +196,7 @@ namespace DebtHunt.World
             if((asked-=dt)<0) { asked=.1f; music=CampaignProfile.Music; }
             age+=dt;
             bool game=state && state.Clock && state.Game,over=false;
-            float d=0,c=0,s=0,l=0;
+            float d=0,c=0,s=0,l=0,g=0;
             if(game)
             {
                 Watch();
@@ -212,6 +213,7 @@ namespace DebtHunt.World
                     else
                     {
                         c=hunted;
+                        g=Mathf.InverseLerp(28,9,near);
                         if(siegeNight) s=pressed>0 ? (.5f+.5f*close)*(1-hunted) : 0;
                         else d=tense>0 ? (.3f+.7f*close)*(1-hunted) : 0;
                     }
@@ -229,6 +231,7 @@ namespace DebtHunt.World
             Run(menu,!state && lobby && age>.6f ? 1 : 0,dt,bus);
             Run(dread,d,dt,bus);
             Run(chase,c,dt,bus);
+            Grip(chase,g,dt,bus);
             Run(siege,s,dt,bus);
             Run(last,l,dt,bus);
             if(sting.isPlaying) sting.volume=.85f*music;
@@ -262,13 +265,39 @@ namespace DebtHunt.World
                 if(t.source.isPlaying) t.source.Pause();
                 return;
             }
-            if(!t.source.isPlaying && t.source.clip.loadState!=AudioDataLoadState.Loading)
+            if(!t.source.isPlaying && t.over && t.over.clip) Together(t);
+            else if(!t.source.isPlaying && t.source.clip.loadState!=AudioDataLoadState.Loading)
             {
                 if(t.fromStart && t.source.time>0) t.source.time=0;
                 t.source.Play();
             }
             // Equal power, so two of them that cross do not leave a hole.
             t.source.volume=Mathf.Sin(t.now*Mathf.PI*.5f)*t.gain*bus;
+        }
+
+        // The chase has a second layer on the same bars. Both begin on one sample, which only the clock of the sound card can promise.
+        static void Together(Track t)
+        {
+            if(Time.unscaledTime<t.again || t.source.clip.loadState==AudioDataLoadState.Loading || t.over.clip.loadState==AudioDataLoadState.Loading) return;
+            t.again=Time.unscaledTime+.5f;
+            double at=AudioSettings.dspTime+.05;
+            t.source.Stop();
+            t.over.Stop();
+            t.source.PlayScheduled(at);
+            t.over.PlayScheduled(at);
+        }
+
+        // It is heard as he closes in: strings, voices and more drums from 28 m, all of it at 9.
+        static void Grip(Track t,float want,float dt,float bus)
+        {
+            t.grip=Mathf.MoveTowards(t.grip,want,dt/(want>t.grip ? .8f : 2.5f));
+            if(t.now<=.001f)
+            {
+                t.grip=0;
+                if(t.over.isPlaying) t.over.Stop();
+                return;
+            }
+            t.over.volume=Mathf.Sin(t.now*Mathf.PI*.5f)*Mathf.Sin(t.grip*Mathf.PI*.5f)*.6f*bus;
         }
     }
 }

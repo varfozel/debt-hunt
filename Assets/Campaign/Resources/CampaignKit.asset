@@ -99,6 +99,9 @@ MonoBehaviour:
   - name: chase
     clips:
     - {fileID: 8300000, guid: 2a4878316f6f4f7ba58131ebaab923a5, type: 3}
+  - name: chase_near
+    clips:
+    - {fileID: 8300000, guid: c840b5fc92a54656a2a6e5c8a6585ad6, type: 3}
   - name: choke
     clips:
     - {fileID: 8300000, guid: 99868bb5dbff444b9cf0f5bc89dd2330, type: 3}
