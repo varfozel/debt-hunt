@@ -18,7 +18,8 @@ public enum WerewolfState
     Asleep,
     GoingHome,
     Breaking,
-    Lured
+    Lured,
+    Howling
 }
 
 [RequireComponent(typeof(NavMeshAgent))]
@@ -456,6 +457,9 @@ public class WerewolfAI : NetworkBehaviour
             case WerewolfState.Lured:
                 UpdateLured();
                 break;
+            case WerewolfState.Howling:
+                UpdateHowling();
+                break;
         }
 
         if (den != null)
@@ -690,8 +694,10 @@ public class WerewolfAI : NetworkBehaviour
         if (visualRoot != null)
         {
             visualRoot.SetActive(true);
-            visualRoot.transform.localPosition = new Vector3(0f, 0.35f, 0f);
-            visualRoot.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            // A body with a death of its own lies down by itself.
+            bool acts = animator != null && animator.runtimeAnimatorController != null;
+            visualRoot.transform.localPosition = acts ? Vector3.zero : new Vector3(0f, 0.35f, 0f);
+            visualRoot.transform.localRotation = acts ? Quaternion.identity : Quaternion.Euler(0f, 0f, 90f);
         }
     }
 
@@ -713,6 +719,7 @@ public class WerewolfAI : NetworkBehaviour
             currentState == WerewolfState.Inactive ||
             currentState == WerewolfState.Stunned ||
             currentState == WerewolfState.Breaking ||
+            currentState == WerewolfState.Howling ||
             currentState == WerewolfState.RetreatAfterHit)
             return;
 
@@ -880,12 +887,13 @@ public class WerewolfAI : NetworkBehaviour
         }
 
         growlTimer = Random.Range(2f, 5f);
-        if (den != null)
-            den.Howl(spawnPos);
-        else
-            BroadcastSound(SoundRoar, 0.7f);
-
         Debug.LogWarning($"[WerewolfAI] Ніч настала — Вовкулака вийшов на полювання з лігва ({spawnPos})!", this);
+        if (den != null)
+        {
+            EnterHowl();
+            return;
+        }
+        BroadcastSound(SoundRoar, 0.7f);
         EnterPatrol();
     }
 
@@ -989,6 +997,47 @@ public class WerewolfAI : NetworkBehaviour
         }
         else
             EnterInvestigate(noise, "розбудили");
+    }
+
+    // Before he leaves the lair, and over someone who will not get up tonight.
+    private void EnterHowl()
+    {
+        currentState = WerewolfState.Howling;
+        arrivedAtDestination = false;
+        stateTimer = 5.2f;
+        howled = false;
+        SyncNetworkVariables();
+        if (agent != null && agent.enabled)
+        {
+            agent.ResetPath();
+            agent.isStopped = true;
+            agent.velocity = Vector3.zero;
+        }
+    }
+
+    private bool howled;
+
+    private void UpdateHowling()
+    {
+        stateTimer -= Time.deltaTime;
+        if (!howled && stateTimer < 4.4f)
+        {
+            howled = true;
+            den.Howl(transform.position);
+        }
+
+        if (stateTimer < 2.4f && TryDetectAnyPlayer(out PlayerHealth detected, out string reason))
+        {
+            agent.isStopped = false;
+            EnterAlert(detected, detected.transform.position, reason);
+            return;
+        }
+
+        if (stateTimer > 0f)
+            return;
+
+        agent.isStopped = false;
+        EnterPatrol();
     }
 
     // The door holds for a while. Scrap iron under the handle holds until dawn.
@@ -1523,12 +1572,10 @@ public class WerewolfAI : NetworkBehaviour
 
         if (!targetPlayerHealth.IsDead)
             EnterRetreatAfterHit(targetPlayerHealth.transform.position);
+        else if (den != null)
+            EnterHowl();
         else
-        {
-            if (den != null)
-                den.Howl(transform.position);
             EnterPatrol();
-        }
     }
 
     private void TriggerAttackAnimation()
@@ -1615,6 +1662,7 @@ public class WerewolfAI : NetworkBehaviour
                 WerewolfState.Breaking => 4,
                 WerewolfState.Lured => 5,
                 WerewolfState.RetreatAfterHit => 6,
+                WerewolfState.Howling => 7,
                 _ => 0
             });
     }
