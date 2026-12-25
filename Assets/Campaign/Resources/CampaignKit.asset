@@ -13,8 +13,14 @@ MonoBehaviour:
   m_Name: CampaignKit
   m_EditorClassIdentifier: 
   props:
+  - name: Arms_1
+    prefab: {fileID: 5952295051608048437, guid: 918580d1de95dfd4086b94761469b6e7, type: 3}
   - name: DH_BASE_GENERATOR_V01
     prefab: {fileID: 3052816069517104888, guid: cfe179bce086eb842adea7192189c9be, type: 3}
+  - name: DH_BEAR_TRAP_V01
+    prefab: {fileID: 657465433762046938, guid: 6aaa7f8547b1818300a47039d7ac6cbe, type: 3}
+  - name: DH_CABIN_INTERIOR_V01
+    prefab: {fileID: 6688942661982560349, guid: 801d46cb61fa60a5e110e924189a78ce, type: 3}
   - name: DH_HANDCART_V01
     prefab: {fileID: 6934996809500941857, guid: 452b9218a8d2533419b13515ccfbc14c, type: 3}
   - name: DH_KIT_FENCE_V01
@@ -25,6 +31,8 @@ MonoBehaviour:
     prefab: {fileID: 7900526107016348921, guid: 1719b492cd6ba6342826f3d2960fc84c, type: 3}
   - name: DH_RADIO_RECEIVER_V01
     prefab: {fileID: 720877784596864999, guid: 6f50b46d2b5cef54bb442d1adcba549b, type: 3}
+  - name: DH_SAFE_V01
+    prefab: {fileID: 705495649676737514, guid: a35cdf06780cee88ff1e4b36a970ef41, type: 3}
   - name: DH_STORM_LAMP_V01
     prefab: {fileID: 5178688253997338524, guid: b5efba3b3d42a77418fb2513c5834507, type: 3}
   - name: DH_STREET_LAMP_POST_V01
@@ -42,6 +50,11 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 3e7047df89684903afba7a1a26e188b4, type: 3}
     - {fileID: 8300000, guid: 12ece88b11474d37ae1c65bf08a15221, type: 3}
     - {fileID: 8300000, guid: bf1803abdcfd412d9e4165c3000450ac, type: 3}
+  - name: bell
+    clips:
+    - {fileID: 8300000, guid: c4e29cb6f62947e484ed6c6275ffe330, type: 3}
+    - {fileID: 8300000, guid: f217aeff87a846aa9eb17c283cd41843, type: 3}
+    - {fileID: 8300000, guid: 950e083cb1764179ab1df20d8855f873, type: 3}
   - name: bird
     clips:
     - {fileID: 8300000, guid: b21d42fca2d944248da8dcbd54a3854d, type: 3}
@@ -84,6 +97,10 @@ MonoBehaviour:
   - name: chase
     clips:
     - {fileID: 8300000, guid: 2a4878316f6f4f7ba58131ebaab923a5, type: 3}
+  - name: choke
+    clips:
+    - {fileID: 8300000, guid: 99868bb5dbff444b9cf0f5bc89dd2330, type: 3}
+    - {fileID: 8300000, guid: 7bd1df54d60449eeb208eea759be8962, type: 3}
   - name: click
     clips:
     - {fileID: 8300000, guid: bbced3993e7c4ccfa078765b1ab895d8, type: 3}
@@ -231,6 +248,13 @@ MonoBehaviour:
   - name: last_hunt
     clips:
     - {fileID: 8300000, guid: 32b5cb744d564a48a5e14984bf94ad03, type: 3}
+  - name: listen
+    clips:
+    - {fileID: 8300000, guid: 9a46f7718ecb480897d5d6aaf329ca53, type: 3}
+    - {fileID: 8300000, guid: 7e6ff984acbb49db9c61f6d480663387, type: 3}
+  - name: listen_loop
+    clips:
+    - {fileID: 8300000, guid: 13eba105aec44dfb91d6f6719737a697, type: 3}
   - name: menu
     clips:
     - {fileID: 8300000, guid: 5bad381af934455f9c761a15e56bced7, type: 3}
@@ -265,12 +289,22 @@ MonoBehaviour:
   - name: radio
     clips:
     - {fileID: 8300000, guid: 8dfbfbbe2b364ab6ada81a86cb2317c8, type: 3}
+  - name: radio_voice
+    clips:
+    - {fileID: 8300000, guid: 84f68563b2a445c4a01164b7bd352daf, type: 3}
+    - {fileID: 8300000, guid: 2f505aa45caa47cd9c2c1a075f9f4812, type: 3}
+    - {fileID: 8300000, guid: abf715ec60314a1689266dd097abc868, type: 3}
   - name: rain
     clips:
     - {fileID: 8300000, guid: 6c0c13ef3ef84d668f08a8ff2d3756cd, type: 3}
   - name: rain_roof
     clips:
     - {fileID: 8300000, guid: 34384c1801ed4313b17d0d52886f4582, type: 3}
+  - name: ravens_up
+    clips:
+    - {fileID: 8300000, guid: 62051440c93f465f9c00338d67eb0082, type: 3}
+    - {fileID: 8300000, guid: b307dafc34234a92aa185276ffa160df, type: 3}
+    - {fileID: 8300000, guid: c95ef3c1946d4e959b8ee1d3fb1106ac, type: 3}
   - name: repair
     clips:
     - {fileID: 8300000, guid: ed776a89d4344267b2d17a1538f8cbed, type: 3}
@@ -279,9 +313,35 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 1b28d3983d4b4f6d9783e994b80e3dda, type: 3}
     - {fileID: 8300000, guid: 5e6060c926fe4dd6a062e09684517a6d, type: 3}
     - {fileID: 8300000, guid: df1a8175ef2e489891f215522e626fef, type: 3}
+  - name: safe_dial
+    clips:
+    - {fileID: 8300000, guid: 5c27bb4af9c84d0f80c23a53b8513593, type: 3}
+    - {fileID: 8300000, guid: dbab8d4d4f004f3a9a00293ec02c0bed, type: 3}
+    - {fileID: 8300000, guid: 7a577955c4be4b2083c5e73e4c07b6f4, type: 3}
+  - name: safe_locked
+    clips:
+    - {fileID: 8300000, guid: f2c9a5c305de46c2b345f12993e9202b, type: 3}
+    - {fileID: 8300000, guid: 396d6e1956ee4a3d8be4bd11cebaf91f, type: 3}
+    - {fileID: 8300000, guid: c20d2c1753894f9fbede3c57e67f9cf1, type: 3}
+  - name: safe_open
+    clips:
+    - {fileID: 8300000, guid: 9f7883e788c94a54a73eebda5ed9b7bc, type: 3}
   - name: saw
     clips:
     - {fileID: 8300000, guid: 7f9e2a6b8d154396a6df3d16a8f873b1, type: 3}
+  - name: saw_free
+    clips:
+    - {fileID: 8300000, guid: 1b43812914534e14ad928725ad41e4b9, type: 3}
+    - {fileID: 8300000, guid: 3d2fc52440124c1385c5edcdce5f73d9, type: 3}
+  - name: saw_jam
+    clips:
+    - {fileID: 8300000, guid: 42292a245d8e42b7a6a12da8cfcbfe52, type: 3}
+    - {fileID: 8300000, guid: bb5690685e21463b9c9283e86b85ed6f, type: 3}
+  - name: scratch
+    clips:
+    - {fileID: 8300000, guid: ee18e67ad42b4f02addf99b89b2543bf, type: 3}
+    - {fileID: 8300000, guid: cdd7526acdb54f36a6d68b4d8f99c545, type: 3}
+    - {fileID: 8300000, guid: c0276c74c5e8475f861d826305a20a78, type: 3}
   - name: siege
     clips:
     - {fileID: 8300000, guid: 8624a29fd2204cc0b98eb2b5f09a5c2e, type: 3}
@@ -295,6 +355,11 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 375e13ceedf84efd9e4dc51b5cb6b144, type: 3}
     - {fileID: 8300000, guid: 676459dcb12548688abbc939faab3ac8, type: 3}
     - {fileID: 8300000, guid: e73f2eab0c0e4111b766a627ec4150c8, type: 3}
+  - name: stalk
+    clips:
+    - {fileID: 8300000, guid: f536df9f18bd4ed3aa7e8eccb8dbe002, type: 3}
+    - {fileID: 8300000, guid: 4e10ef1cc3e94dee9d0dc4ed71f81317, type: 3}
+    - {fileID: 8300000, guid: b71b9fdbf472400bbce094ec78b186c0, type: 3}
   - name: step_dirt
     clips:
     - {fileID: 8300000, guid: 001177c1cf004c8dad5737bbe6ce05b5, type: 3}
@@ -361,6 +426,11 @@ MonoBehaviour:
   - name: stinger_visit
     clips:
     - {fileID: 8300000, guid: 2be206ab234445dcbc9eeddc0399ce2c, type: 3}
+  - name: strap
+    clips:
+    - {fileID: 8300000, guid: 0c01d223c47142a19dd0f76a51ce166d, type: 3}
+    - {fileID: 8300000, guid: 6436c9aec1434a69853517efd10278d7, type: 3}
+    - {fileID: 8300000, guid: 717ec5aec8c44804abdfd8b877746987, type: 3}
   - name: stun
     clips:
     - {fileID: 8300000, guid: bfb2b337704d4c2c92052b9b356e1049, type: 3}
@@ -377,6 +447,24 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 1d3ab3c0f3bc4a7f994ac03952eb1651, type: 3}
     - {fileID: 8300000, guid: f537bedd350f47d28e942fb870bf6dbb, type: 3}
     - {fileID: 8300000, guid: 8788b15b60b0430a84f8c255b853ce1c, type: 3}
+  - name: tins
+    clips:
+    - {fileID: 8300000, guid: c89b51cdc4864be9a01ed6774602ec98, type: 3}
+    - {fileID: 8300000, guid: 03ab3201f7934d96bb55b2f8b8a7eabe, type: 3}
+    - {fileID: 8300000, guid: b9f3e83e3de34ee3979994d406b75834, type: 3}
+  - name: trap_rattle
+    clips:
+    - {fileID: 8300000, guid: 191824829aaf4c9db2afb57dbbb6bd6a, type: 3}
+    - {fileID: 8300000, guid: c5abca735b854176b5dc47ec7be9656d, type: 3}
+  - name: trap_set
+    clips:
+    - {fileID: 8300000, guid: 373ca1b67c1b4bdcaf464206c92777f4, type: 3}
+    - {fileID: 8300000, guid: 1eaba2e647e5427fbda6d31dcef472ce, type: 3}
+  - name: trap_snap
+    clips:
+    - {fileID: 8300000, guid: 98ac6caf08bc4253ab29f920aa399791, type: 3}
+    - {fileID: 8300000, guid: f4536137f65944dca75bd19d679a3826, type: 3}
+    - {fileID: 8300000, guid: c804a0f925994e2eaaeb7a93bd1eb98f, type: 3}
   - name: ui_buy
     clips:
     - {fileID: 8300000, guid: 5672578c88c7443a9a45a1c8dbf60f65, type: 3}
@@ -403,6 +491,11 @@ MonoBehaviour:
     - {fileID: 8300000, guid: c14ecb1419c9483a9358fbd952e4382d, type: 3}
     - {fileID: 8300000, guid: 9cbb84f657b64fc3808f690d40a50d4a, type: 3}
     - {fileID: 8300000, guid: 84525b1c09394a7f891bcc8164c9482e, type: 3}
+  - name: whistle
+    clips:
+    - {fileID: 8300000, guid: b7f3825c399741e4a36ab011bcb31a4e, type: 3}
+    - {fileID: 8300000, guid: 44465c21d6154a2a94bc1a01516a7faf, type: 3}
+    - {fileID: 8300000, guid: 6388dcee94d0471b893e72a4ffdbdf3d, type: 3}
   - name: wolf_breath
     clips:
     - {fileID: 8300000, guid: e7beaff8bba24c2b93e602345b290dff, type: 3}
@@ -417,6 +510,18 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 0656ca937f0b45a3b54543d24e9acff0, type: 3}
     - {fileID: 8300000, guid: 01d8b689289a49069150b05cfc26d7aa, type: 3}
     - {fileID: 8300000, guid: 020dd4a778924fdcbf34d35de7ee6742, type: 3}
+  - name: work_done
+    clips:
+    - {fileID: 8300000, guid: 6bc9a817a7bd48688f4fb8e65fe65acd, type: 3}
+    - {fileID: 8300000, guid: 86e6e6917e9d458b8cf7d1c4a598e543, type: 3}
+  - name: work_failed
+    clips:
+    - {fileID: 8300000, guid: 6653d1a41da6480ebd749901325e4673, type: 3}
+    - {fileID: 8300000, guid: 79a96140c7d24fcab723c9134a5b44b6, type: 3}
+  - name: work_new
+    clips:
+    - {fileID: 8300000, guid: 937e24c57702411da200493030feaf0f, type: 3}
+    - {fileID: 8300000, guid: 320a0831f3704fce84b1e5f44f9b0855, type: 3}
   - name: zap
     clips:
     - {fileID: 8300000, guid: 2276164407e34830843bd4463e71fe7d, type: 3}

@@ -47,3 +47,5 @@ MonoBehaviour:
     guid: 124bc44b8ef448a6b3983c1cba3e4911
   - prefab: {fileID: 8695787354373745044, guid: 117ec5e4784049e3a2883acd44eb82bd, type: 3}
     guid: 117ec5e4784049e3a2883acd44eb82bd
+  - prefab: {fileID: 294112652768906919, guid: 344682add6380f80ad77f6b5775688e0, type: 3}
+    guid: 344682add6380f80ad77f6b5775688e0
