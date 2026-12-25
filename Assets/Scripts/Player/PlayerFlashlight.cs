@@ -132,7 +132,7 @@ public class PlayerFlashlight : NetworkBehaviour
         if (!HasLocalControl || !controlEnabled)
             return;
 
-        if (Input.GetKeyDown(toggleKey))
+        if (Input.GetKeyDown(toggleKey) && !DebtHunt.World.CampaignMenu.Open)
             Toggle();
     }
 

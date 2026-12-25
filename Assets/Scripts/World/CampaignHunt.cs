@@ -162,7 +162,17 @@ namespace DebtHunt.World
             }
         }
 
-        internal int AtFence => powered ? Out.Count(w=>Flat(w.transform.position)<ring+7) : 0;
+        internal int AtFence
+        {
+            get
+            {
+                int n=0;
+                if(powered)
+                    foreach(var w in wolves)
+                        if(w && w.IsActiveInWorld && !w.IsAsleep && Flat(w.transform.position)<ring+7) n++;
+                return n;
+            }
+        }
 
         float Flat(Vector3 p)
         {
@@ -194,6 +204,31 @@ namespace DebtHunt.World
         }
 
         // --- where to next ------------------------------------------------------------
+
+        // On foot from the lair he needs up to two minutes, longer than the first nights. He sets out from a place
+        // nearer to the people, never where somebody could see him appear. The first night belongs to the lair.
+        internal Vector3 SetOut(NightRule rule,Transform[] marks,WerewolfAI who)
+        {
+            var best=lair;
+            if(rule==NightRule.First) return best;
+            float least=Nearest(lair);
+            foreach(var mark in marks)
+            {
+                float near=Nearest(mark.position);
+                if(near<110 || near>=least || Out.Any(w=>w!=who && Vector3.Distance(w.transform.position,mark.position)<60)) continue;
+                least=near;
+                best=mark.position;
+            }
+            return best;
+        }
+
+        static float Nearest(Vector3 p)
+        {
+            float near=float.PositiveInfinity;
+            foreach(var player in PlayerHealth.AllPlayers)
+                if(player && !player.IsDead) near=Mathf.Min(near,Vector3.Distance(player.transform.position,p));
+            return near;
+        }
 
         internal Vector3 NextTarget(Vector3 from,NightRule rule,float roam,bool final,Transform[] marks,ref int last)
         {
@@ -295,12 +330,19 @@ namespace DebtHunt.World
         internal void Beaten(WerewolfAI wolf) => state.WolfBeaten(wolf);
         internal void Woken(WerewolfAI wolf) => state.WolfWoken(wolf);
         internal void Fed(Vector3 at) => state.TakeBait(at);
+        internal bool Baited(Vector3 near,out Vector3 at) => state.Baited(near,out at);
         internal Perk PerkOf(Component player) => state.PerkOf(player);
 
         internal void Lure(Vector3 at,float radius)
         {
             foreach(var wolf in wolves)
                 if(wolf && Vector3.Distance(wolf.transform.position,at)<radius) wolf.Lure(at);
+        }
+
+        internal void Scare(Vector3 at,float radius)
+        {
+            foreach(var wolf in wolves)
+                if(wolf && Vector3.Distance(wolf.transform.position,at)<radius) wolf.Startle(at);
         }
 
         void OnDestroy()

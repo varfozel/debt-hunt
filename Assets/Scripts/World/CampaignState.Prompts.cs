@@ -181,7 +181,7 @@ namespace DebtHunt.World
         internal void Zapped(Vector3 at)
         {
             Sound("zap",at+Vector3.up,1,90);
-            fuel=Mathf.Max(0,fuel-2.5f);
+            fuel=Mathf.Max(0,fuel-CampaignRules.FuelPerTouch);
             if(isServer) RpcZap(at);
             else scenery.Zap(at);
         }

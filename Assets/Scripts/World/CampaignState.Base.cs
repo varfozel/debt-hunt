@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using DebtHunt.Art;
 using Mirror;
@@ -52,7 +53,7 @@ namespace DebtHunt.World
             float use=CampaignRules.FuelPerSecond;
             if(On(Coil)) use*=.5f;
             // Every wolf that leans on the wire costs fuel.
-            use*=1+.9f*hunt.AtFence;
+            use*=1+CampaignRules.FuelPerWolf*hunt.AtFence;
             fuel=Mathf.Max(0,fuel-use*dt);
             SetLevel(Fuel,Mathf.Ceil(fuel));
             if(fuel>0) return;
@@ -151,7 +152,12 @@ namespace DebtHunt.World
 
         // --- stove ----------------------------------------------------------------
 
-        internal static string BiteId(Component player) => "bite/"+player.GetComponent<NetworkIdentity>().netId;
+        static readonly Dictionary<uint,string> bites=new();
+        internal static string BiteId(Component player)
+        {
+            uint id=player.GetComponent<NetworkIdentity>().netId;
+            return bites.TryGetValue(id,out var name) ? name : bites[id]="bite/"+id;
+        }
         internal int Bite(Component player) => (int)Level(BiteId(player));
 
         internal int BrewNeeds(PlayerController player) =>

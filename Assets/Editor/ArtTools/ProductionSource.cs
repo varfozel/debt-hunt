@@ -14,9 +14,12 @@ namespace DebtHunt.Art
     sealed class ProductionSource : AssetPostprocessor
     {
         internal const string Basis="DH.ModelSpace.1";
+        // People, wolf and raven carry bones, clips and larger textures. Their own importers look after them.
+        static bool Mine(string path) => path.StartsWith(Production.Root) && !path.StartsWith(Production.Root + "People/") &&
+            !path.StartsWith(Production.Root + "Wolf/") && !path.StartsWith(Production.Root + "Raven/");
         void OnPreprocessModel()
         {
-            if (!assetPath.StartsWith(Production.Root)) return;
+            if (!Mine(assetPath)) return;
             var m = (ModelImporter)assetImporter;
             m.userData=Basis;
             m.globalScale = 1;
@@ -34,7 +37,7 @@ namespace DebtHunt.Art
 
         void OnPostprocessModel(GameObject root)
         {
-            if (!assetPath.StartsWith(Production.Root)) return;
+            if (!Mine(assetPath)) return;
             foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
             {
                 var mesh = filter.sharedMesh;
@@ -67,7 +70,7 @@ namespace DebtHunt.Art
 
         void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(Production.Root)) return;
+            if (!Mine(assetPath)) return;
             var t = (TextureImporter)assetImporter;
             bool cut = assetPath.EndsWith("_Cutout.png");
             t.textureType = assetPath.EndsWith("_Normal.png") ? TextureImporterType.NormalMap : TextureImporterType.Default;

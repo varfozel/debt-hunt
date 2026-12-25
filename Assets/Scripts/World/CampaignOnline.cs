@@ -344,6 +344,7 @@ namespace DebtHunt.World
                     if(turn!=mine) return;
                     why=problem??"";
                     door=problem==null ? Door.Open : Door.Refused;
+                    if(turn!=mine) { door=Door.Shut; return; } // He left in this very moment. The next session has to ask again.
                     // Routers forget. Ask again before they do.
                     for(int minutes=0;problem==null && turn==mine;minutes++)
                     {

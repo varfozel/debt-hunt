@@ -27,6 +27,7 @@ namespace DebtHunt.World
                 quad=new Mesh {name="Fx quad"};
                 quad.vertices=new[]{new Vector3(-.5f,-.5f),new Vector3(.5f,-.5f),new Vector3(-.5f,.5f),new Vector3(.5f,.5f)};
                 quad.uv=new[]{Vector2.zero,Vector2.right,Vector2.up,Vector2.one};
+                quad.colors=new[]{Color.white,Color.white,Color.white,Color.white};
                 quad.triangles=new[]{0,2,1,2,3,1};
                 quad.RecalculateBounds();
             }
@@ -108,7 +109,9 @@ namespace DebtHunt.World
                 tip=new GameObject("Flame").transform;
                 tip.SetParent(transform,false);
                 tip.localPosition=at;
-                lamp=tip.gameObject.AddComponent<Light>();
+                lamp=new GameObject("Light").AddComponent<Light>();
+                lamp.transform.SetParent(transform,false);
+                lamp.transform.localPosition=at;
                 lamp.type=LightType.Point;
                 lamp.color=new Color(1,.2f,.2f);
                 lamp.range=26;
@@ -133,12 +136,13 @@ namespace DebtHunt.World
                 // The smoke stays in the air when the flare is gone.
                 var trail=new GameObject("Flare smoke").transform;
                 trail.position=tip.position;
-                smoke=Particles(trail,"Smoke",Color.white,true,90,new Vector2(2.4f,4.6f),new Vector2(.5f,1.3f),new Vector2(.16f,.34f));
+                smoke=Particles(trail,"Smoke",Color.white,true,180,new Vector2(2.4f,4.6f),new Vector2(.5f,1.3f),new Vector2(.26f,.5f));
                 main=smoke.main;
-                main.startColor=new Color(.74f,.66f,.66f,.42f);
+                // Many thin puffs make a column. Dark ones, or the flare itself paints them one flat red.
+                main.startColor=new Color(.5f,.45f,.45f,.09f);
                 main.startRotation=new ParticleSystem.MinMaxCurve(0,6.28f);
                 emission=smoke.emission;
-                emission.rateOverTime=11;
+                emission.rateOverTime=30;
                 emission.rateOverDistance=2.5f;
                 shape=smoke.shape;
                 shape.shapeType=ParticleSystemShapeType.Cone;
@@ -146,7 +150,7 @@ namespace DebtHunt.World
                 shape.radius=.03f;
                 var grow=smoke.sizeOverLifetime;
                 grow.enabled=true;
-                grow.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.EaseInOut(0,.6f,1,4.6f));
+                grow.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.EaseInOut(0,.5f,1,5));
                 var wind=smoke.velocityOverLifetime;
                 wind.enabled=true;
                 wind.space=ParticleSystemSimulationSpace.World;
@@ -166,6 +170,8 @@ namespace DebtHunt.World
                 float burn=Mathf.Clamp01(age/.2f)*Mathf.Clamp01(left/1.6f);
                 float flick=.8f+.3f*Mathf.PerlinNoise(Time.time*17,seed)+.08f*Mathf.Sin(Time.time*67+seed);
                 lamp.intensity=27*burn*flick;
+                // The light hangs a little above the flame, or the ground under a lying flare burns out to white.
+                lamp.transform.position=tip.position+Vector3.up*.3f;
                 var look=Eye;
                 var size=transform.lossyScale;
                 void Turn(Transform spot,float metres)
@@ -246,8 +252,8 @@ namespace DebtHunt.World
                     next=.035f;
                     v.Clear(); uv.Clear(); c.Clear(); t.Clear();
                     var view=Eye ? Eye.position : a;
-                    Strand(a,b,.1f,.05f,power,view,3);
-                    Strand(a,b,.13f,.036f,power*.7f,view,1);
+                    Strand(a,b,.16f,.05f,power,view,3);
+                    Strand(a,b,.2f,.036f,power*.7f,view,1);
                     mesh.Clear();
                     mesh.SetVertices(v);
                     mesh.SetUVs(0,uv);
@@ -276,14 +282,16 @@ namespace DebtHunt.World
                 for(int i=0;i<=n;i++)
                 {
                     var along=p[Mathf.Min(i+1,n)]-p[Mathf.Max(i-1,0)];
-                    var side=Vector3.Cross(along,p[i]-view).normalized*(width*.5f);
+                    // Never thinner than two pixels, or a far bolt falls apart into dashes.
+                    float wide=Mathf.Max(width,Vector3.Distance(p[i],view)*.0052f);
+                    var side=Vector3.Cross(along,p[i]-view).normalized*(wide*.5f);
                     // The glow shader fades a stretched spark towards its ends. The middle third of the sprite keeps the bolt whole.
                     float u=.36f+.28f*i/n;
                     v.Add(p[i]-side);
                     v.Add(p[i]+side);
                     uv.Add(new Vector2(u,0));
                     uv.Add(new Vector2(u,1));
-                    var tint=new Color(1,1,1,bright);
+                    var tint=new Color(1,1,1,forks==0 ? bright*(1-(float)i/n) : bright); // a branch dies away
                     c.Add(tint);
                     c.Add(tint);
                     if(i==n) break;

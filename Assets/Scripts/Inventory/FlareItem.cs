@@ -82,7 +82,7 @@ public class FlareItem : LootItem
         blindPulseTimer = 0f;
         throwVelocity = direction * throwSpeed;
 
-        transform.SetParent(null);
+        DetachFromLocalHolder(); // Also ends the move into the hand, or that would pull it to the middle of the world.
         transform.position = origin;
         gameObject.SetActive(true);
 
@@ -91,7 +91,7 @@ public class FlareItem : LootItem
         for (int i = 0; i < cols.Length; i++)
             cols[i].enabled = false;
 
-        DebtHunt.World.CampaignFx.Burn(transform, Vector3.up * 0.14f, burnTimer);
+        DebtHunt.World.CampaignFx.Burn(transform, Vector3.up * 0.25f, burnTimer);
 
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.spatialBlend = 1f;

@@ -13,19 +13,25 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
     [SyncVar]
     private int syncedStoredUnitCount;
 
+    // He has stood up again since this bag fell. From then on it is only a bag.
+    [SyncVar]
+    private bool spent;
+
     private readonly List<LootItem> storedItems = new List<LootItem>();
     private PlayerHealth ownerHealth;
 
     public bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
-    public string OwnerName => DebtHunt.World.CampaignState.Active != null && OwnerHealth != null
-        ? DebtHunt.World.CampaignState.Active.NameOf(OwnerHealth.gameObject) : ownerName;
+    public string OwnerName => DebtHunt.World.CampaignState.Active != null
+        ? DebtHunt.World.CampaignState.Active.NameOf(syncedOwnerNetId) : ownerName;
     public PlayerHealth OwnerHealth => ResolveOwnerHealth();
-    public bool CanFieldRevive => OwnerHealth != null && OwnerHealth.IsDead;
+    public bool CanFieldRevive => !spent && OwnerHealth != null && OwnerHealth.IsDead;
     public int StoredItemCount => IsNetworkActive ? syncedStoredUnitCount : CalculateLocalUnitCount();
 
     public void Initialize(PlayerHealth owner, List<LootItem> items)
     {
         ownerHealth = owner;
+        if (owner != null)
+            owner.OnPlayerRespawned += OwnerStands;
         if (IsNetworkActive && isServer && owner != null)
             syncedOwnerNetId = owner.netId;
 
@@ -55,6 +61,22 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
         }
 
         SyncStoredCount();
+    }
+
+    // Dawn or a friend has raised him. After his next death only the new bag may raise him.
+    private void OwnerStands()
+    {
+        spent = true;
+        ownerHealth.OnPlayerRespawned -= OwnerStands;
+        CleanupNulls();
+        if (storedItems.Count == 0)
+            DespawnBackpack();
+    }
+
+    private void OnDestroy()
+    {
+        if (ownerHealth != null)
+            ownerHealth.OnPlayerRespawned -= OwnerStands;
     }
 
     public string GetInteractionPrompt()
@@ -118,7 +140,8 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
 
         if (storedItems.Count == 0)
         {
-            DespawnBackpack();
+            // The empty bag of a fallen friend is still the place to raise him.
+            if (!CanFieldRevive) DespawnBackpack();
             return;
         }
 
@@ -129,7 +152,8 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
     private void CmdTransferItemsToPlayer(NetworkIdentity playerIdentity, NetworkConnectionToClient sender = null)
     {
         if (playerIdentity == null || sender?.identity != playerIdentity ||
-            Vector3.Distance(playerIdentity.transform.position,transform.position)>4)
+            Vector3.Distance(playerIdentity.transform.position,transform.position)>4 ||
+            playerIdentity.GetComponent<PlayerHealth>().IsDead)
             return;
 
         PlayerInventory inv = playerIdentity.GetComponent<PlayerInventory>();

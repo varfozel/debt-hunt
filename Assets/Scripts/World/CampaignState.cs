@@ -59,7 +59,14 @@ namespace DebtHunt.World
             levels[id]=value;
             if(isServer) shared[id]=value;
             dirty=true;
-            LevelChanged?.Invoke(id,value);
+            Announce(id,value);
+        }
+
+        // On a guest's machine an exception in here would swallow the rest of the message, and those changes never come again.
+        void Announce(string id,float value)
+        {
+            try { LevelChanged?.Invoke(id,value); }
+            catch(Exception e) { Debug.LogException(e); }
         }
 
         // On for a while. The clock of it stays with the owner of the campaign.
@@ -73,10 +80,11 @@ namespace DebtHunt.World
         {
             if(id==null) return;
             levels[id]=value;
-            LevelChanged?.Invoke(id,value);
+            Announce(id,value);
         }
 
         public override void OnStartServer() => Initialize();
+        public override void OnStopServer() => ownsCampaign=false; // One more frame follows, and nothing can be written any more.
         public override void OnStartClient()
         {
             if(isServer) return;
@@ -123,13 +131,14 @@ namespace DebtHunt.World
             }
             foreach(var item in data.dropped) Spawn(item);
             game.OnEconomyChanged+=Economy;
-            ownsCampaign=true;
-            dirty=true;
             RestoreDebt();
             RestoreBase();
             RestorePlaces();
             RestoreNight();
             scenery.Refresh();
+            // Last of all. A world that was restored only by half must never be saved over the good one.
+            ownsCampaign=true;
+            dirty=true;
         }
 
         // Every machine has the same list of sockets, so a new thing needs only a name and a day.
@@ -142,6 +151,8 @@ namespace DebtHunt.World
             // Fires, lamps and saws stop at dawn. An engine that is warming up does not care.
             foreach(var id in timers.Keys.ToArray()) if(!id.EndsWith("/run")) Expire(id);
             BaseAtDawn();
+            // Yesterday's news from the radio mast.
+            if(Level(Key(Kind.Radio,"mast"))<day) SetWord("radio","");
             PlacesAtDawn(day);
             NightIsOver(day);
             DebtAtDawn(day);
@@ -293,14 +304,18 @@ namespace DebtHunt.World
         public void Use(string id,GameObject actor)
         {
             if(id!=null && devices.TryGetValue(id,out var device) && UseLocally(device,actor)) return;
-            if(NetworkClient.active) CmdUse(id);
-            else Execute(id,actor);
+            if(!NetworkClient.active) { Execute(id,actor); return; }
+            var hand=actor.GetComponent<PlayerInventory>().SelectedItem;
+            CmdUse(id,hand ? hand.netId : 0);
         }
 
+        // The hand may have changed while the key press travelled. What he saw is what he meant.
         [Command(requiresAuthority=false)]
-        void CmdUse(string id,NetworkConnectionToClient sender=null)
+        void CmdUse(string id,uint hand,NetworkConnectionToClient sender=null)
         {
-            if(sender?.identity) Execute(id,sender.identity.gameObject);
+            if(!sender?.identity || !sender.identity.TryGetComponent<PlayerInventory>(out var inv)) return;
+            var held=inv.SelectedItem;
+            if((held ? held.netId : 0)==hand) Execute(id,sender.identity.gameObject);
         }
 
         // Large things are used from their edge, not from the middle.
@@ -311,13 +326,17 @@ namespace DebtHunt.World
             return device.TryGetComponent<Collider>(out var c) && c.enabled && c.bounds.SqrDistance(from)<reach*reach;
         }
 
+        internal float Patience=.45f; // Between two uses of one thing. The self-test sets it to 0.
+
         void Execute(string id,GameObject actor)
         {
             if(!ownsCampaign || id==null || !devices.TryGetValue(id,out var device) || !device || !actor || !Live ||
                 actor.GetComponent<PlayerHealth>().IsDead) return;
             // Some things have several handles with one id. The one in reach counts.
             if(!Near(actor,device)) device=handles.Find(d=>d && d.id==id && Near(actor,d));
-            if(!device) return;
+            if(!device || Time.unscaledTime<device.ready) return;
+            // A hasty second press, or a friend's at the same moment, would act on a hand or a box that has just changed.
+            device.ready=Time.unscaledTime+Patience;
             switch(device.action)
             {
                 case UseType.Payment: PayIn(actor); break;
@@ -361,9 +380,19 @@ namespace DebtHunt.World
                 Debug.LogError("No network item "+prefab);
                 return null;
             }
-            var box=model.GetComponent<BoxCollider>();
-            float bottom=box ? (box.size.y*.5f-box.center.y)*box.transform.localScale.y : .18f;
-            return Spawn(new Item {id=id,prefab=prefab,count=count,position=floor+Vector3.up*(bottom+.015f)});
+            // The marks hang a hand's breadth over ground and furniture.
+            if(Physics.Raycast(floor+Vector3.up*.12f,Vector3.down,out var under,.6f,~0,QueryTriggerInteraction.Ignore) &&
+                !under.collider.GetComponentInParent<LootItem>()) floor=under.point;
+            return Spawn(new Item {id=id,prefab=prefab,count=count,position=floor+Vector3.up*Rest(model)});
+        }
+
+        // From the ground to the pivot of a thing. A mushroom stands on its pivot, the others have it in the middle.
+        // Their scale is 1, only on the way into a hand it is smaller for a moment.
+        internal static float Rest(LootItem thing)
+        {
+            if(thing.GetComponent<SphereCollider>()) return 0;
+            var box=thing.GetComponent<BoxCollider>();
+            return box ? box.size.y*.5f-box.center.y+.015f : .195f;
         }
 
         // Things that appear during play carry a running number instead of a socket.
@@ -371,9 +400,7 @@ namespace DebtHunt.World
         {
             string id="made/"+(++data.made);
             data.Take(id);
-            var box=prefabs[prefab].GetComponent<BoxCollider>();
-            float bottom=box ? (box.size.y*.5f-box.center.y)*box.transform.localScale.y : .18f;
-            return Spawn(new Item {id=id,prefab=prefab,count=count,position=floor+Vector3.up*(bottom+.015f)});
+            return Spawn(new Item {id=id,prefab=prefab,count=count,position=floor+Vector3.up*Rest(prefabs[prefab])});
         }
 
         LootItem Spawn(Item item)
@@ -426,6 +453,8 @@ namespace DebtHunt.World
                 if(isServer) TargetSlot(player.connectionToClient,saved.selected);
             }
             inv.OnInventoryChanged+=InventoryChanged;
+            // Whoever comes in the dark has not heard what was said at dusk.
+            if(clock.IsNight && game.CurrentRunState==GameManager.RunState.Playing) Tell(player.gameObject,CampaignRules.Dusk(clock.CurrentDay),10);
             dirty=true;
         }
 
@@ -448,7 +477,8 @@ namespace DebtHunt.World
 
         public void Depart(string key)
         {
-            if(!players.TryGetValue(key,out var actor) || !actor) return;
+            if(!players.TryGetValue(key,out var actor)) return;
+            if(!actor) { players.Remove(key); return; } // Otherwise nobody could come back under this name.
             SaveNow();
             players.Remove(key);
             perks.Remove(actor);
@@ -513,6 +543,9 @@ namespace DebtHunt.World
                     profile.items.Add(Record(id,item,i));
                 }
             }
+            // An id may stand in the file only once, otherwise the campaign cannot be opened again.
+            foreach(var absent in data.survivors)
+                foreach(var item in absent.items) carried.Add(item.id);
             data.dropped.Clear();
             foreach(var pair in spawned)
             {

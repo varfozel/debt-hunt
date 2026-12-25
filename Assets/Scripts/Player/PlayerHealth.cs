@@ -470,7 +470,7 @@ public class PlayerHealth : NetworkBehaviour
 
     private static Vector3 CalculateGroundPosition(Vector3 origin)
     {
-        if (Physics.Raycast(origin + Vector3.up * 0.8f, Vector3.down, out RaycastHit hit, 5f))
+        if (Physics.Raycast(origin + Vector3.up * 0.8f, Vector3.down, out RaycastHit hit, 5f, ~0, QueryTriggerInteraction.Ignore))
             return hit.point + Vector3.up * 0.24f;
 
         return origin + Vector3.up * 0.24f;

@@ -240,7 +240,17 @@ namespace DebtHunt.World
         [Command(requiresAuthority=false)]
         void CmdPoint(Vector3 at,NetworkConnectionToClient sender=null)
         {
-            if(sender?.identity && Vector3.Distance(sender.identity.transform.position,at)<320) RpcPoint(at,NameOf(sender.identity.gameObject));
+            if(sender?.identity && Vector3.Distance(sender.identity.transform.position,at)<320 && !Hasty(sender))
+                RpcPoint(at,NameOf(sender.identity.gameObject));
+        }
+
+        // Nobody can drown the others in marks and cries.
+        readonly Dictionary<int,float> quiet=new();
+        bool Hasty(NetworkConnectionToClient who)
+        {
+            if(quiet.TryGetValue(who.connectionId,out float until) && Time.unscaledTime<until) return true;
+            quiet[who.connectionId]=Time.unscaledTime+.5f;
+            return false;
         }
         [ClientRpc] void RpcPoint(Vector3 at,string who) => scenery.Mark(at,who);
 
@@ -252,7 +262,8 @@ namespace DebtHunt.World
         [Command(requiresAuthority=false)]
         void CmdCaw(Vector3 at,NetworkConnectionToClient sender=null)
         {
-            if(!sender?.identity || !sender.identity.TryGetComponent<PlayerHealth>(out var health) || !health.IsDead) return;
+            if(!sender?.identity || !sender.identity.TryGetComponent<PlayerHealth>(out var health) || !health.IsDead ||
+                !(at.sqrMagnitude<4e6f) || Hasty(sender)) return;
             Sound("caw",at,1,120);
             RpcPoint(at,NameOf(sender.identity.gameObject));
         }

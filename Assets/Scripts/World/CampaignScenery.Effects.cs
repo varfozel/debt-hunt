@@ -22,9 +22,11 @@ namespace DebtHunt.World
         }
         readonly List<LampLight> lamps=new();
         static readonly int Heat=Shader.PropertyToID("_EmissionColor");
-        // Lamp glass and window panes are painted as if they always burned. These copies burn with the lamps.
-        readonly List<Material> glass=new();
-        float lit=-1;
+        // Lamp glass and window panes are painted as if they always burned. These copies burn with the lamps:
+        // 0 with the night, 1 with the generator, 2 with the lamp on the tower.
+        readonly List<Material>[] glass={new(),new(),new()};
+        readonly float[] lit={-1,-1,-1};
+        Material amber;
         readonly Dictionary<string,GameObject> braces=new();
         readonly Dictionary<string,Blaze> fires=new();
         Mesh quad;
@@ -89,20 +91,23 @@ namespace DebtHunt.World
 
         void Glass()
         {
-            var own=new Dictionary<Material,Material>();
+            var own=new Dictionary<(Material,int),Material>();
             foreach(var place in state.Grid.locations.Select(l=>l.transform).Append(root))
             foreach(var r in place.GetComponentsInChildren<MeshRenderer>(true))
             {
+                int set=place!=root ? 0 : TowerLamp && r.transform.IsChildOf(TowerLamp) ? 2 : 1;
                 var list=r.sharedMaterials;
                 bool any=false;
                 for(int i=0;i<list.Length;i++)
                 {
                     var m=list[i];
-                    if(!m || !(m.name.StartsWith("GlazingAmber") || m.name.StartsWith("DH_STORM_LAMP"))) continue;
-                    if(!own.TryGetValue(m,out var copy))
+                    if(!m || !(m.name.StartsWith("GlazingAmber") || m.name.StartsWith("DH_STORM_LAMP") ||
+                        m.name.StartsWith("DH_STREET_LAMP") || m.name.StartsWith("DH_BASE_GENERATOR"))) continue;
+                    if(!own.TryGetValue((m,set),out var copy))
                     {
-                        own[m]=copy=new Material(m);
-                        glass.Add(copy);
+                        own[(m,set)]=copy=new Material(m);
+                        if(m.name.StartsWith("GlazingAmber")) amber=copy;
+                        glass[set].Add(copy);
                     }
                     list[i]=copy;
                     any=true;
@@ -113,12 +118,17 @@ namespace DebtHunt.World
 
         void Effects()
         {
-            Glass();
             var warm=new Color(1,.66f,.34f);
             var home=state.Home;
             foreach(var t in home.GetComponentsInChildren<Transform>())
-                if(t.name=="Workbench light" || t.name=="Supper light") Lamp(t,Glow.Night,warm,7,2.6f,0,.34f).light.shadows=LightShadows.Soft;
-                else if(t.name=="Firebox") Lamp(t,Glow.Always,new Color(1,.42f,.13f),4.2f,2.2f,0,.4f);
+                if(t.name=="Workbench light" || t.name=="Supper light")
+                {
+                    // No shadows: twelve more slices in the atlas would leave the flashlight a quarter of its shadow. The glow sits on the wick.
+                    var lamp=Lamp(t,Glow.Night,warm,4.6f,2.6f,0,.34f);
+                    lamp.flare.transform.position=CampaignState.FindAll(home,"StormLamp").OrderBy(s=>(s.position-t.position).sqrMagnitude).First().position+Vector3.up*.18f;
+                }
+                // A fainter glow has no white core. The bulb of a lamp would hang before the shut door of the stove.
+                else if(t.name=="Firebox") Lamp(t,Glow.Always,new Color(1,.42f,.13f),4.2f,2.2f,0,.4f).flare.sharedMaterial=CampaignKit.Tint(CampaignKit.Active.glow,new Color(1,.42f,.13f,.35f));
                 else if(t.name=="StormLamp" && t.position.y>home.transform.position.y+1.2f) Lamp(t,Glow.Night,warm,8,2.4f);
             var ring=CampaignState.Find(home,"FireRing");
             if(ring) fires["home"]=new Blaze(this,ring,.85f);
@@ -129,8 +139,9 @@ namespace DebtHunt.World
                 Quaternion.LookRotation(gate.rotation*Vector3.back));
             var head=new GameObject("Head").transform;
             head.SetParent(post,false);
-            head.localPosition=new Vector3(0,3.72f,-.91f);
+            head.localPosition=new Vector3(0,3.72f,-.47f);
             Lamp(head,Glow.Gate,new Color(1,.8f,.52f),15,7,0,.9f);
+            Glass();
 
             foreach(var site in state.Grid.locations)
             {
@@ -145,7 +156,10 @@ namespace DebtHunt.World
                         var pane=new GameObject("Lit window").transform;
                         pane.SetParent(t,false);
                         pane.localPosition=new Vector3(0,1.75f,.55f);
-                        Lamp(pane,Glow.Night,new Color(1,.6f,.28f),6.5f,2.4f,0,1.1f);
+                        // The glass of the villages is solid and dark: the pane itself has to burn, the light only falls on the ground outside.
+                        Lamp(pane,Glow.Night,new Color(1,.6f,.28f),6.5f,2.4f,0,0);
+                        if(amber) foreach(var r in t.GetComponentsInChildren<MeshRenderer>(true))
+                            r.sharedMaterials=r.sharedMaterials.Select(m=>m && m.name.StartsWith("Glazing") ? amber : m).ToArray();
                     }
             }
 
@@ -386,9 +400,20 @@ namespace DebtHunt.World
             else if(id.EndsWith("/taken") && state.devices.TryGetValue(id.Substring(0,id.Length-5)+"axe",out var axe)) axe.gameObject.SetActive(!on);
             else if(id==state.Key(Kind.Camp,"fire") && fireRing)
             {
-                fireRing.enabled=on;
-                state.PathsChanged();
+                if(on) StartCoroutine(Circle());
+                else { fireRing.enabled=false; state.PathsChanged(); }
             }
+        }
+
+        // A wolf whose ground is cut out under him has no way any more. He leaves the light first.
+        System.Collections.IEnumerator Circle()
+        {
+            var middle=fireRing.transform.position;
+            for(float t=0;t<12 && WerewolfAI.All.Any(w=>w && w.IsActiveInWorld && Vector3.Distance(w.transform.position,middle)<8.3f);t+=.2f)
+                yield return new WaitForSeconds(.2f);
+            if(!state.On(state.Key(Kind.Camp,"fire"))) yield break;
+            fireRing.enabled=true;
+            state.PathsChanged();
         }
 
         // An iron bar wedged under the handle.
@@ -420,11 +445,13 @@ namespace DebtHunt.World
             var view=eye ? eye.transform.position : Vector3.zero;
             bool dark=state.Clock.IsNight || state.Clock.PhaseProgress>.86f || (state.Clock.CurrentDay>1 && state.Clock.PhaseProgress<.05f);
             bool power=state.On(CampaignState.Power);
-            float burn=lit<0 ? dark ? 1 : 0 : Mathf.MoveTowards(lit,dark ? 1 : 0,Time.deltaTime*.8f);
-            if(burn!=lit)
+            for(int i=0;i<glass.Length;i++)
             {
-                lit=burn;
-                foreach(var pane in glass) pane.SetColor(Heat,Color.white*burn);
+                float goal=(i==0 ? dark : i==1 ? power : state.On(state.Key(Kind.Lookout,"lamp"))) ? 1 : 0;
+                float burn=lit[i]<0 ? goal : Mathf.MoveTowards(lit[i],goal,Time.deltaTime*(i==0 ? .8f : 2.2f));
+                if(burn==lit[i]) continue;
+                lit[i]=burn;
+                foreach(var pane in glass[i]) pane.SetColor(Heat,Color.white*burn);
             }
             foreach(var lamp in lamps)
             {
@@ -435,7 +462,7 @@ namespace DebtHunt.World
                     Glow.Gate => power,
                     Glow.Tower => state.On(state.Key(Kind.Lookout,"lamp")),
                     Glow.Beacon => Mathf.Repeat(Time.time,3.2f)<1.1f,
-                    Glow.Wreck => state.On(state.Key(Kind.Truck,"truck")+"/run"),
+                    Glow.Wreck => state.On(state.Key(Kind.Truck,"truck/run")),
                     _ => true
                 };
                 lamp.level=Mathf.MoveTowards(lamp.level,want ? 1 : 0,Time.deltaTime*(lamp.kind==Glow.Beacon ? 4 : 2.2f));
@@ -467,7 +494,7 @@ namespace DebtHunt.World
             }
             if(wreck)
             {
-                bool running=state.On(state.Key(Kind.Truck,"truck")+"/run");
+                bool running=state.On(state.Key(Kind.Truck,"truck/run"));
                 Ears.Loop("wreck","engine",wreck.position+Vector3.up,1,190,running);
                 Run(wreckSmoke,running);
             }
@@ -567,6 +594,16 @@ namespace DebtHunt.World
             {
                 collector=CampaignKit.Place("Collector",root,Vector3.zero,Quaternion.identity);
                 foreach(var c in collector.GetComponentsInChildren<Collider>()) Destroy(c);
+                // Everybody walks up to the man, not to his truck. Both take the money.
+                var box=collector.gameObject.AddComponent<BoxCollider>();
+                box.isTrigger=true;
+                box.center=Vector3.up*.95f;
+                box.size=new Vector3(.7f,1.9f,.6f);
+                var hand=collector.gameObject.AddComponent<WorldDevice>();
+                hand.id=state.Home.Socket("collector");
+                hand.action=WorldDevice.Action.Collector;
+                hand.site=state.Home;
+                hand.state=state;
             }
             if(!collector) return;
             if(collector.gameObject.activeSelf!=here) collector.gameObject.SetActive(here);
@@ -636,8 +673,8 @@ namespace DebtHunt.World
             var forward=-way.normalized;
             var left=Floor(axle+Vector3.Cross(Vector3.up,forward)*.65f+Vector3.up*2);
             var right=Floor(axle-Vector3.Cross(Vector3.up,forward)*.65f+Vector3.up*2);
-            float roll=Mathf.Atan2(right.y-left.y,1.3f)*Mathf.Rad2Deg;
-            float lift=Mathf.Asin(Mathf.Clamp((who.position.y+.86f-(axle.y+.5f)+.18f)/Shaft,-.5f,.6f))*Mathf.Rad2Deg;
+            float roll=Mathf.Atan2(left.y-right.y,1.3f)*Mathf.Rad2Deg;
+            float lift=Mathf.Asin(Mathf.Clamp((who.position.y+.86f-(axle.y+.5f)+.12f)/Shaft,-.5f,.6f))*Mathf.Rad2Deg;
             var rotation=Quaternion.LookRotation(forward)*Quaternion.Euler(lift,0,roll);
             cart.SetPositionAndRotation((left+right)*.5f+Vector3.up*.5f-rotation*new Vector3(0,.5f,AxleZ),rotation);
             float speed=Vector3.Distance(before,axle)/Mathf.Max(.001f,Time.deltaTime);
@@ -684,7 +721,7 @@ namespace DebtHunt.World
                 float fit=biggest>.46f ? .46f/biggest : 1;
                 thing.transform.localScale*=fit;
                 thing.transform.localRotation=Quaternion.Euler(0,(i*67)%360,0);
-                thing.transform.localPosition=new Vector3((i%2==0 ? -.27f : .27f),.79f-b.min.y*fit,.08f+(i/2)*.42f);
+                thing.transform.localPosition=new Vector3((i%2==0 ? -.27f : .27f),.715f-b.min.y*fit,.08f+(i/2)*.42f);
                 cargo.Add(thing);
                 i++;
             }
@@ -747,7 +784,7 @@ namespace DebtHunt.World
                 return part;
             }
             Part("Body",new[]{new Vector3(0,.1f,.2f),new Vector3(-.05f,.13f,0),new Vector3(.05f,.13f,0),new Vector3(0,.2f,.02f),new Vector3(0,.1f,-.24f),new Vector3(0,.06f,0)},
-                new[]{0,1,3,0,3,2,4,3,1,4,2,3,0,5,1,0,2,5,4,1,5,4,5,2});
+                new[]{0,3,1,0,2,3,4,1,3,4,3,2,0,1,5,0,5,2,4,5,1,4,2,5});
             b.left=Part("Left",new[]{new Vector3(-.03f,.15f,.09f),new Vector3(-.03f,.15f,-.09f),new Vector3(-.42f,.15f,-.02f)},new[]{0,1,2,0,2,1});
             b.right=Part("Right",new[]{new Vector3(.03f,.15f,.09f),new Vector3(.03f,.15f,-.09f),new Vector3(.42f,.15f,-.02f)},new[]{0,1,2,0,2,1});
             return b;

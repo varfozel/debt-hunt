@@ -360,6 +360,8 @@ public class PlayerController : NetworkBehaviour
     [Command]
     private void CmdReportNoise(Vector3 pos, float radius, string sourceTag)
     {
+        // Only his own steps, and only as loud as steps can be.
+        if (!(radius > 0f && radius < 20f) || !(Vector3.Distance(pos, transform.position) < 8f)) return;
         NoiseSystem.EmitNoise(pos, radius, sourceTag);
     }
 
@@ -421,6 +423,9 @@ public class PlayerController : NetworkBehaviour
         if (!enabled)
         {
             velocity = Vector3.zero;
+            // Otherwise the others and the wolf see him crouching until he ducks again.
+            if (isCrouching && IsNetworkActive && isLocalPlayer)
+                CmdSetCrouching(false);
             isCrouching = false;
             isSprinting = false;
         }

@@ -149,7 +149,8 @@ namespace DebtHunt.World
             if(i<0) return;
             var item=baits[i].item;
             baits.RemoveAt(i);
-            if(item && !item.IsInInventory) item.OnSold();
+            // Only where it was thrown. Somebody may have carried it off and put it down elsewhere.
+            if(item && !item.IsInInventory && (item.transform.position-at).sqrMagnitude<9) item.OnSold();
         }
 
         void Open(PlayerInventory inv,int slot)

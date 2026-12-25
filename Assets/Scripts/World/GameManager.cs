@@ -695,6 +695,7 @@ public class GameManager : NetworkBehaviour
 
     private void OnSyncedDebtPaidChanged(bool oldVal, bool newVal)
     {
+        if (isServer) return; // The server tells its own listeners itself.
         localIsDebtPaid = newVal;
         if (newVal)
             OnDebtPaid?.Invoke();
@@ -703,6 +704,7 @@ public class GameManager : NetworkBehaviour
 
     private void OnSyncedRunStateChanged(int oldVal, int newVal)
     {
+        if (isServer) return; // The server tells its own listeners itself.
         localRunState = (RunState)newVal;
         OnRunStateChanged?.Invoke(localRunState);
     }

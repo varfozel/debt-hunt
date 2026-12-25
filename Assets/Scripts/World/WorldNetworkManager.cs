@@ -27,6 +27,7 @@ namespace DebtHunt.World
         public struct Admission : NetworkMessage { public bool accepted, stranger; }
         readonly Dictionary<int,string> admitted=new();
         readonly Dictionary<int,(string name,Perk perk)> guests=new();
+        readonly HashSet<int> asked=new();
         WorldExplorer session;
         GameObject wolf;
         protected override GameObject Predator => wolf;
@@ -39,10 +40,16 @@ namespace DebtHunt.World
             wolf=assets.identities.First(e=>e.prefab.GetComponent<WerewolfAI>()).prefab;
             playerPrefab=assets.playerPrefab;
             maxConnections=4;
+            // A friend whose game crashed says no goodbye. He would stand in the forest and keep his place for two minutes.
+            disconnectInactiveConnections=true;
+            disconnectInactiveTimeout=45;
             autoStartServerBuild=false;
             autoCreatePlayer=false;
             dontDestroyOnLoad=false;
             runInBackground=true;
+            // One mistake in a message must cost a line in the log, not the whole evening. The host registers the
+            // messages of his own player before Mirror copies this setting, so it is set there, too.
+            exceptionsDisconnect=NetworkClient.exceptionsDisconnect=false;
             spawnPrefabs.Clear();
             foreach(var entry in assets.identities) Register(entry);
             content=ContentId(explorer.Grid,assets);
@@ -217,10 +224,17 @@ namespace DebtHunt.World
 
         void Check(NetworkConnectionToClient conn,Proof proof)
         {
-            if(admitted.ContainsKey(conn.connectionId)) { conn.Disconnect(); return; }
+            // One answer for one connection, or somebody could try every invitation until one fits.
+            if(!asked.Add(conn.connectionId)) { conn.Disconnect(); return; }
             bool here=conn==NetworkServer.localConnection;
             string key=here ? "owner" : proof.token;
             bool stranger=!here && !CampaignOnline.Admits(conn.address,proof.invite);
+            // Whoever comes back after a crash finds his dead connection still in the list. A silent one makes room.
+            if(!here && !stranger && key!="owner" && admitted.ContainsValue(key))
+            {
+                int old=admitted.First(a=>a.Value==key).Key;
+                if(NetworkServer.connections.TryGetValue(old,out var ghost) && Time.time-ghost.lastMessageTime>3) ghost.Disconnect();
+            }
             bool ok=!stranger && proof.digest==SessionProof && (here || Guid.TryParseExact(key,"N",out _)) && !admitted.ContainsValue(key);
             if(ok)
             {
@@ -250,15 +264,17 @@ namespace DebtHunt.World
         public override void OnServerDisconnect(NetworkConnectionToClient conn)
         {
             guests.Remove(conn.connectionId);
+            asked.Remove(conn.connectionId);
             if(admitted.Remove(conn.connectionId,out var key) && session && session.State)
-                session.State.Depart(key);
+                try { session.State.Depart(key); }
+                catch(Exception e) { Debug.LogException(e); } // His body has to go in any case.
             base.OnServerDisconnect(conn);
         }
 
         public override void OnClientDisconnect()
         {
             base.OnClientDisconnect();
-            if(session) session.Fail("The connection was closed. Check the code or the address, and that both sides run the same version.");
+            if(session) session.Fail("The connection was closed. The game may be full. Otherwise check the code or the address, and that both sides run the same version.");
         }
 
         public override void OnApplicationQuit()

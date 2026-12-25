@@ -61,7 +61,8 @@ namespace DebtHunt.World
             {
                 Put(Find(village,"IronStove"),village,"kitchen",UseType.Kitchen);
                 foreach(var stove in FindAll(village,"IronStove").Skip(1)) Also(stove,village.Socket("kitchen"));
-                Put(Find(village,"DH_HANDCART"),village,"cart",UseType.Cart);
+                cart=Whole(Find(village,"DH_HANDCART"));
+                Put(cart,village,"cart",UseType.Cart);
             }
             var depot=SiteOf(Kind.Storage);
             if(depot)
@@ -86,11 +87,32 @@ namespace DebtHunt.World
             }
             int note=0;
             foreach(var book in scenery.Books) Offer(book.gameObject,home,"note/"+note++,UseType.Note);
-            cart=SiteOf(Kind.Settlement) ? Find(SiteOf(Kind.Settlement),"DH_HANDCART") : null;
             if(cart) cartHome=new Vector4(cart.position.x,cart.position.y,cart.position.z,cart.eulerAngles.y);
         }
 
-        internal string Key(Kind kind,string key) => SiteOf(kind) ? SiteOf(kind).Socket(key) : key;
+        // One of the two villages has a broken cart, and a village stops drawing its things when it is far away.
+        // This one is whole, belongs to nobody and stays visible all the way home.
+        Transform Whole(Transform old)
+        {
+            if(!old || !CampaignKit.Has("DH_HANDCART_V01")) return old;
+            var whole=CampaignKit.Place("DH_HANDCART_V01",session.transform,old.position,old.rotation);
+            old.gameObject.SetActive(false);
+            // Only the boards answer. A box around the raised shafts would stand on the eyes of the one who pulls.
+            var box=whole.gameObject.AddComponent<BoxCollider>();
+            box.isTrigger=true;
+            box.center=new Vector3(0,.62f,.5f);
+            box.size=new Vector3(1.4f,1.2f,1.6f);
+            return whole;
+        }
+
+        // Asked several times in every frame, put together once.
+        readonly Dictionary<(Kind,string),string> keys=new();
+        internal string Key(Kind kind,string key)
+        {
+            if(keys.TryGetValue((kind,key),out var full)) return full;
+            var site=SiteOf(kind);
+            return keys[(kind,key)]=site ? site.Socket(key) : key;
+        }
 
         void RestorePlaces()
         {
@@ -159,7 +181,10 @@ namespace DebtHunt.World
                 case UseType.Shop: CampaignMenu.Show(CampaignMenu.Page.Shop); return true;
                 case UseType.Map: CampaignMenu.Show(CampaignMenu.Page.Board); return true;
                 case UseType.Note: CampaignMenu.Read(Number(device.id)); return false;
-                case UseType.LadderUp: scenery.Climb(actor,true); return true;
+                case UseType.LadderUp:
+                    if(CartPuller==actor.transform) CampaignHud.Say("Let go of the cart first.",3);
+                    else scenery.Climb(actor,true);
+                    return true;
                 case UseType.LadderDown: scenery.Climb(actor,false); return true;
                 default: return false;
             }
@@ -214,6 +239,7 @@ namespace DebtHunt.World
                     Run(device.id,FireTime);
                     SetLevel(Key(Kind.Camp,"burnt"),1);
                     NoiseSystem.EmitNoise(at,90,"Fire");
+                    hunt.Scare(at,8.5f);
                     Say("The fire is lit. The wolf won't step into its light, but it sees it from far away.",7);
                     break;
 
@@ -333,7 +359,8 @@ namespace DebtHunt.World
         PlayerController porter;
         readonly List<string> cargo=new();
         float squeak;
-        void CartMoved(Vector4 old,Vector4 next) { if(!isServer) scenery.CartAt(next); }
+        // The first value arrives before the scenery stands. OnStartClient puts the cart there.
+        void CartMoved(Vector4 old,Vector4 next) { if(!isServer && scenery) scenery.CartAt(next); }
         internal Vector4 CartPose => cartPose;
         // Where the cart really stands, also while somebody pulls it.
         Vector4 CartNow => scenery.Cart is Transform t && t ? new Vector4(t.position.x,t.position.y,t.position.z,t.eulerAngles.y) : cartPose;

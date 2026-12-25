@@ -23,6 +23,7 @@ namespace DebtHunt.World
         ushort invite,open;
         CampaignOnline.Door told;
         int shown=-1;
+        float waiting;
         CampaignLobby lobby;
         CampaignTraversal traversal;
         WorldNetworkManager manager;
@@ -110,19 +111,37 @@ namespace DebtHunt.World
                 if(mode=="host")
                 {
                     manager.StartHost();
+                    // Mirror only logs what goes wrong while the world is restored.
+                    if(!State || !State.Owner)
+                    {
+                        Fail("The world did not start. The reason is in the game log.");
+                        manager.StopHost();
+                        yield break;
+                    }
                     open=udp;
                     if(CampaignOnline.Welcome) CampaignOnline.Open(udp);
                 }
-                else manager.StartClient();
+                else
+                {
+                    waiting=Time.unscaledTime+15;
+                    manager.StartClient();
+                }
             }
-            catch(Exception e) { Fail(e.Message); Debug.LogException(e); }
+            catch(Exception e)
+            {
+                Fail(e is System.Net.Sockets.SocketException ?
+                    $"Port {udp} can't be opened. Another program may be using it. Close that program or choose another port." : e.Message);
+                Debug.LogException(e);
+                // Mirror remembers a server that never got its port, and the next one would let nobody in.
+                if(mode!="solo") { NetworkServer.Shutdown(); NetworkClient.Shutdown(); }
+            }
         }
 
         internal System.Collections.IEnumerator Generate(WorldCampaign campaign)
         {
             var sw=System.Diagnostics.Stopwatch.StartNew();
             using var steps=Grid.Generate(campaign).GetEnumerator();
-            while(!leaving)
+            while(!leaving && !failed)
             {
                 long start=sw.ElapsedMilliseconds;
                 try
@@ -171,11 +190,17 @@ namespace DebtHunt.World
             view.fieldOfView=CampaignProfile.Fov;
             view.GetUniversalAdditionalCameraData().renderPostProcessing=true;
             view.gameObject.AddComponent<PrototypeHands>().Setup(player,sleeve,leather,trim,glove);
-            CampaignHud.Build(transform,player,State);
-            CampaignMenu.Build(this,State,player);
-            CampaignBodies.Attach(State,player);
-            CampaignGhost.Attach(State,player);
-            CampaignVoice.Attach(State,player);
+            // One that fails must not take the others with it: no menu, no cursor, no voice.
+            void Dress(Action part)
+            {
+                try { part(); }
+                catch(Exception e) { Debug.LogException(e); }
+            }
+            Dress(()=>CampaignHud.Build(transform,player,State));
+            Dress(()=>CampaignMenu.Build(this,State,player));
+            Dress(()=>CampaignBodies.Attach(State,player));
+            Dress(()=>CampaignGhost.Attach(State,player));
+            Dress(()=>CampaignVoice.Attach(State,player));
             CampaignProfile.Changed+=Settings;
             Settings();
             player.SetCursorLocked(true);
@@ -241,6 +266,16 @@ namespace DebtHunt.World
                 player.SetCursorLocked(true);
             if(playing && player) traversal.Update(player.transform.position);
             if(playing && open!=0 && State) Door();
+            // KCP alone would knock on a wrong address for two minutes without a word.
+            if(waiting>0 && Time.unscaledTime>waiting)
+            {
+                waiting=0;
+                if(!playing && !failed && !NetworkClient.isConnected)
+                    message="The host does not answer. Check the code or the address, and that the host is in the game. F10: menu";
+            }
+            // A host that crashed says no goodbye either. Nobody should walk through a frozen forest for two minutes.
+            if(playing && manager && !NetworkServer.active && NetworkClient.isConnected &&
+                Time.time-NetworkClient.connection.lastMessageTime>20) manager.StopClient();
             if(Input.GetKeyDown(KeyCode.F10) || (manager && manager.disconnected && playing))
                 ReturnToMenu();
         }

@@ -50,6 +50,9 @@ namespace DebtHunt.World
             d.deaths+=deaths;
         }
 
+        // The word stays when he leaves the game, so his bag keeps its name.
+        internal string NameOf(uint netId) => Word("name/"+netId);
+
         internal string NameOf(GameObject actor)
         {
             if(!actor || !actor.TryGetComponent<NetworkIdentity>(out var id)) return "Debtor";

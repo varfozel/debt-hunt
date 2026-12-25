@@ -84,7 +84,7 @@ namespace DebtHunt.World
             // The old one in the woodshed is only a prop. Two of them would puzzle everybody.
             var prop=CampaignState.Find(home,"FieldGenerator");
             if(prop) prop.gameObject.SetActive(false);
-            Radio=CampaignKit.Place("DH_RADIO_RECEIVER_V01",root,at.TransformPoint(.72f,1.872f,2.1f),at.rotation*Quaternion.Euler(0,8,0));
+            Radio=CampaignKit.Place("DH_RADIO_RECEIVER_V01",root,at.TransformPoint(.72f,1.722f,2.1f),at.rotation*Quaternion.Euler(0,8,0));
             Road(home);
             Tower();
             Notes();
@@ -101,7 +101,7 @@ namespace DebtHunt.World
 
         void OnDestroy()
         {
-            foreach(var pane in glass) Destroy(pane);
+            foreach(var set in glass) foreach(var pane in set) Destroy(pane);
             foreach(var fire in fires.Values) fire.Forget();
             if(root) Destroy(root.gameObject);
         }
@@ -157,6 +157,9 @@ namespace DebtHunt.World
                 Leaf(fence,a,Quaternion.AngleAxis(-76,Vector3.up)*across,false);
                 Leaf(fence,end,Quaternion.AngleAxis(76,Vector3.up)*-across,true);
             }
+            // The gap of the first road begins before post 0 and is found last. Truck, collector and street lamp mean it by gate 0.
+            Gates.Insert(0,Gates[^1]);
+            Gates.RemoveAt(Gates.Count-1);
         }
 
         void Stretch(Transform parent,Vector3 a,Vector3 b)
@@ -395,9 +398,11 @@ namespace DebtHunt.World
             {
                 var site=sites[i];
                 var spot=Desk(site,i==sites.Count-1 && village==site && i>10);
+                // Bunk and benches have a plain box for a collider: the blanket lies 23 cm under its top, the boards of a bench 8.
+                float sunk=site.kind switch { Kind.Base => .23f, Kind.Radio or Kind.Sawmill => .078f, _ => 0 };
                 var book=new GameObject("Note "+i).transform;
                 book.SetParent(root,false);
-                book.SetPositionAndRotation(spot.position,spot.rotation);
+                book.SetPositionAndRotation(spot.position+Vector3.down*sunk,spot.rotation);
                 CampaignKit.Place("DH_LOGBOOK_V01",book,book.TransformPoint(.13f,.002f,.03f),book.rotation*Quaternion.Euler(0,17,0));
                 var sheet=new GameObject("Sheet").transform;
                 sheet.SetParent(book,false);
@@ -407,8 +412,9 @@ namespace DebtHunt.World
                 sheet.gameObject.AddComponent<MeshRenderer>().sharedMaterial=CampaignNotes.Sheet(i);
                 var box=book.gameObject.AddComponent<BoxCollider>();
                 box.isTrigger=true;
-                box.center=new Vector3(0,.09f,0);
-                box.size=new Vector3(.62f,.26f,.5f);
+                // Out of the box below, and away from the loot beside it.
+                box.center=new Vector3(.03f,.05f+sunk*.5f,0);
+                box.size=new Vector3(.5f,.12f+sunk,.34f);
                 Books.Add(book);
             }
         }
@@ -433,8 +439,7 @@ namespace DebtHunt.World
             for(int i=0;i<(exact ? 1 : 9);i++)
             {
                 var from=t.TransformPoint(anchor)+(i==0 ? Vector3.zero : Quaternion.Euler(0,i*45,0)*Vector3.forward*.36f);
-                if(!Physics.Raycast(from,Vector3.down,out var hit,3,~0,QueryTriggerInteraction.Ignore) || hit.normal.y<.86f) continue;
-                if(hit.collider.GetComponentInParent<LootItem>()) continue;
+                if(!Under(from,out var hit) || hit.normal.y<.86f) continue;
                 if(i==0)
                 {
                     wanted=hit.point.y;
@@ -445,6 +450,18 @@ namespace DebtHunt.World
                 return new Pose(hit.point,Quaternion.FromToRotation(Vector3.up,hit.normal)*facing);
             }
             return best;
+        }
+
+        // The owner builds before the loot lies there, a guest after it. Both have to find the same board.
+        static bool Under(Vector3 from,out RaycastHit hit)
+        {
+            for(int i=0;i<6 && Physics.Raycast(from,Vector3.down,out hit,3,~0,QueryTriggerInteraction.Ignore);i++)
+            {
+                if(!hit.collider.GetComponentInParent<LootItem>()) return true;
+                from=hit.point+Vector3.down*.002f;
+            }
+            hit=default;
+            return false;
         }
 
         static Mesh PaperMesh()
@@ -523,14 +540,17 @@ namespace DebtHunt.World
                     while(j<points.Length-1 && (s-=Vector3.Distance(points[j],points[j-1]))>0) j++;
                     var way=Vector3.ProjectOnPlane(points[Mathf.Min(j+1,points.Length-1)]-points[j-1],Vector3.up).normalized;
                     var p=points[j]-Vector3.Cross(Vector3.up,way)*(routes[i].width*.5f+1.1f);
+                    // The upper arrow is the +X end of the model: it points along the road, the face looks at whoever comes.
                     var post=CampaignKit.Place("DH_WAYPOST_V01",root,Floor(p+Vector3.up*3)+Vector3.down*.06f,
-                        Quaternion.LookRotation(way)*Quaternion.Euler(0,-14,0));
+                        Quaternion.LookRotation(Vector3.Cross(way,Vector3.up))*Quaternion.Euler(0,35,0));
                     var pole=post.gameObject.AddComponent<CapsuleCollider>();
                     pole.center=Vector3.up*1.05f;
                     pole.height=2.1f;
                     pole.radius=.09f;
+                    // The boards lie beside the pole, not across it. Two lines on the upper one, the lower one points back.
+                    if(start==0) Letter(post,new Vector3(-.23f,1.55f,-.109f),Title(0));
                     for(int k=0;k<names.Length;k++)
-                        Letter(post,new Vector3(0,k==0 ? 1.86f : 1.54f,-.094f),
+                        Letter(post,new Vector3(.23f,k==0 ? 1.892f : 1.808f,-.109f),
                             $"{Title(names[k].Key)}  {Mathf.RoundToInt(names[k].Value/10)*10} m");
                 }
         }
@@ -544,7 +564,7 @@ namespace DebtHunt.World
             t.transform.localPosition=at;
             var font=Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF Dynamic");
             if(font) t.font=font;
-            t.rectTransform.sizeDelta=new Vector2(.8f,.17f);
+            t.rectTransform.sizeDelta=new Vector2(.36f,.085f);
             t.enableAutoSizing=true;
             t.fontSizeMin=.3f;
             t.fontSizeMax=1.05f;

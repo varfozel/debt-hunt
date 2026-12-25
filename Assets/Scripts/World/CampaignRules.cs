@@ -14,9 +14,18 @@ namespace DebtHunt.World
         public const int MushroomsPerBrew=3;
         public const float CollectorWait=75, DoorHold=20;
         public const float TankSize=100, StartFuel=35, CanisterFuel=50, FuelPerSecond=.25f;
+        // A wolf at the wire makes the generator work harder, and every touch costs a gulp at once.
+        public const float FuelPerWolf=.4f, FuelPerTouch=1.5f;
 
         static readonly int[] debts={2300,3100,3900,4400};
         public static int Debt(int players) => debts[Math.Clamp(players,1,4)-1];
+
+        // Whoever joins later shares only the days that are left, and brings only that part of the bigger debt.
+        public static int Joined(int before,int now,int day,bool night)
+        {
+            int left=Math.Clamp(Nights-day+(night ? 0 : 1),0,Nights);
+            return (int)Math.Round((Debt(now)-Debt(before))*left/(Nights*10.0),MidpointRounding.AwayFromZero)*10;
+        }
 
         // The collector comes at the dawn after nights 2, 4 and 6.
         public static bool IsVisit(int day) => day==3 || day==5 || day==LastMorning;

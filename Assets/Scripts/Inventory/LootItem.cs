@@ -420,6 +420,8 @@ public class LootItem : NetworkBehaviour, IInteractable
 
     private void SetRemoteHidden(bool hidden)
     {
+        // A burning flare has put its colliders away for good. A message that comes later must not bring them back.
+        if (this is FlareItem { Burning: true }) return;
         SetPhysicsEnabled(!hidden);
         SetRenderersEnabled(!hidden);
     }

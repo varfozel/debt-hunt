@@ -47,10 +47,19 @@ namespace DebtHunt.World
         // More people owe more. A friend who joins or leaves in the middle of a day changes nothing before dawn.
         public void Crew(int count)
         {
-            if(count>data.crew) data.crew=Mathf.Min(4,count);
+            count=Mathf.Clamp(count,1,4);
+            hunt.Players(count);
+            bool fresh=clock.CurrentDay==1 && !clock.IsNight;
+            if(count>data.crew)
+            {
+                int more=CampaignRules.Joined(data.crew,count,clock.CurrentDay,clock.IsNight);
+                data.extra+=more-(CampaignRules.Debt(count)-CampaignRules.Debt(data.crew));
+                data.crew=count;
+                if(!fresh && more>0 && game.CurrentRunState==GameManager.RunState.Playing)
+                    Say($"One more debtor, and the debt grows. From dawn it is ${CampaignRules.Debt(data.crew)+data.extra}.",9);
+            }
             crew=data.crew; // For the shop. The debt itself waits for dawn.
-            hunt.Players(Mathf.Clamp(count,1,4));
-            if(clock.CurrentDay==1 && !clock.IsNight) FixDebt();
+            if(fresh) FixDebt();
         }
 
         void FixDebt()
@@ -163,6 +172,7 @@ namespace DebtHunt.World
             {
                 inv.ServerConsume(inv.SelectedSlotIndex);
                 Track(actor,gold:CampaignRules.GoldCredit);
+                data.earned+=CampaignRules.GoldCredit;
                 Say($"The collector weighed the bar in his hand and nodded: ${CampaignRules.GoldCredit}.");
                 Credit(CampaignRules.GoldCredit);
                 return;
@@ -186,7 +196,8 @@ namespace DebtHunt.World
         internal void Decide(bool stay)
         {
             if(!ownsCampaign || game.CurrentRunState!=GameManager.RunState.DebtPaidDecision) return;
-            if(!stay)
+            // Without a way through the forest there is no wolf to hunt.
+            if(!stay || !hunt.Ready)
             {
                 Finish(GameManager.RunState.Extracted);
                 SaveNow();

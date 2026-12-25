@@ -28,6 +28,7 @@ public class PlayerInventory : NetworkBehaviour
     private FuelCarrier fuelCarrier;
     private bool inputEnabled = true;
     private bool hasPendingUnresolvedSlot;
+    private float nextUse;
 
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
     private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
@@ -456,7 +457,7 @@ public class PlayerInventory : NetworkBehaviour
         if (item == null)
             return false;
 
-        Vector3 dropPos = CalculateDropPosition();
+        Vector3 dropPos = CalculateDropPosition(item);
         Quaternion dropRot = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
 
         if (IsNetworkActive && !isServer)
@@ -701,7 +702,9 @@ public class PlayerInventory : NetworkBehaviour
 
     private void OnSyncedSlotsChanged(SyncList<uint>.Operation op, int itemIndex, uint oldItem, uint newItem)
     {
-        RefreshSlotsFromNetwork();
+        // A client gets the changes of one moment one by one. He looks at his hand in Update, once all of them are in.
+        if (isServer) RefreshSlotsFromNetwork();
+        else hasPendingUnresolvedSlot = true;
     }
 
     private void EnsureSyncListInitializedServer()
@@ -834,9 +837,11 @@ public class PlayerInventory : NetworkBehaviour
         if (Cursor.lockState != CursorLockMode.Locked)
             return;
 
-        if (!Input.GetMouseButtonDown(0))
+        if (!Input.GetMouseButtonDown(0) || Time.unscaledTime < nextUse)
             return;
 
+        // The second half of a double click must not use what has just fallen out of a case.
+        nextUse = Time.unscaledTime + 0.25f;
         LootItem activeItem = slots[selectedSlotIndex];
         if (activeItem == null)
             return;
@@ -965,7 +970,7 @@ public class PlayerInventory : NetworkBehaviour
         return itemHoldPoint;
     }
 
-    private Vector3 CalculateDropPosition()
+    private Vector3 CalculateDropPosition(LootItem item)
     {
         Camera playerCamera = GetComponentInChildren<Camera>(true);
         Vector3 forward = playerCamera != null ? playerCamera.transform.forward : transform.forward;
@@ -974,10 +979,15 @@ public class PlayerInventory : NetworkBehaviour
             forward = transform.forward;
         forward.Normalize();
 
-        Vector3 origin = transform.position + Vector3.up * 1.0f + forward * dropForwardDistance;
-        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 4f))
-            return hit.point + Vector3.up * 0.22f;
+        // Things have no body, they stay where they are put: on the ground and on this side of a wall.
+        float rest = DebtHunt.World.CampaignState.Rest(item);
+        Vector3 chest = transform.position + Vector3.up;
+        float reach = dropForwardDistance;
+        if (Physics.Raycast(chest, forward, out RaycastHit wall, reach + 0.25f, ~0, QueryTriggerInteraction.Ignore))
+            reach = Mathf.Max(0f, wall.distance - 0.25f);
+        if (Physics.Raycast(chest + forward * reach, Vector3.down, out RaycastHit hit, 4f, ~0, QueryTriggerInteraction.Ignore))
+            return hit.point + Vector3.up * rest;
 
-        return transform.position + forward * dropForwardDistance + Vector3.up * 0.22f;
+        return transform.position + forward * reach + Vector3.up * rest;
     }
 }
