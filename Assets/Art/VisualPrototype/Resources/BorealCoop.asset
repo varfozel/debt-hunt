@@ -39,3 +39,11 @@ MonoBehaviour:
     guid: 18aae2f826f8e4040a1d6c2b6a30b8ed
   - prefab: {fileID: 6828997724324436777, guid: e4afe70ddad8f0144a3e64410e2b643b, type: 3}
     guid: e4afe70ddad8f0144a3e64410e2b643b
+  - prefab: {fileID: 4156018841281589806, guid: c47c3c54a995efe4faaf13df3a34418e, type: 3}
+    guid: c47c3c54a995efe4faaf13df3a34418e
+  - prefab: {fileID: 8377749616663300415, guid: 34eba1e6bbfcb604c91e513ca5a991e9, type: 3}
+    guid: 34eba1e6bbfcb604c91e513ca5a991e9
+  - prefab: {fileID: 2061210509834166488, guid: 124bc44b8ef448a6b3983c1cba3e4911, type: 3}
+    guid: 124bc44b8ef448a6b3983c1cba3e4911
+  - prefab: {fileID: 8695787354373745044, guid: 117ec5e4784049e3a2883acd44eb82bd, type: 3}
+    guid: 117ec5e4784049e3a2883acd44eb82bd
