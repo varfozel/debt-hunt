@@ -582,16 +582,18 @@ namespace DebtHunt.EditorTools
             var more=m.State("IdleMore",clip["CollectorIdle"]);
             var look=clip.TryGetValue("CollectorWait",out var about) ? m.State("Wait",about) : more;
             m.Machine.defaultState=wait;
+            var walk=clip.TryGetValue("CollectorWalk",out var stride) ? m.State("Walk",stride) : wait;
             var still=new[]{wait,more,look}.Distinct().ToArray();
             var acts=once.ToDictionary(n=>n,n=>m.State(n,clip[Boss+n]));
             foreach(var (name,s) in acts)
             {
                 foreach(var from in still) Go(from,s,.25f,name);
-                After(s,name=="Ledger" ? look : name=="Count" ? wait : more,.92f,.25f);
+                // "Leave" ends in the first frame of the walk; whoever plays it sets Speed to 1.3 meanwhile.
+                if(name=="Leave" && walk!=wait) After(s,walk,1,.1f);
+                else After(s,name=="Ledger" ? look : name=="Count" ? wait : more,.92f,.25f);
             }
-            if(clip.TryGetValue("CollectorWalk",out var stride))
+            if(walk!=wait)
             {
-                var walk=m.State("Walk",stride);
                 foreach(var from in still) Go(from,walk,.3f,"Speed>0.2");
                 Go(walk,wait,.3f,"Speed<0.1");
             }

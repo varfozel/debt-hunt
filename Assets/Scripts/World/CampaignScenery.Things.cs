@@ -101,7 +101,7 @@ namespace DebtHunt.World
             if(t && t.gameObject.activeSelf!=on) t.gameObject.SetActive(on);
         }
 
-        // The first free and level patch around the middle of a place. Every machine finds the same one: loot and people do not count.
+        // The first free and level patch around the middle of a place. Every machine finds the same one, also a guest who joins late: nothing that moves counts.
         static readonly Collider[] near=new Collider[24];
         Vector3? Vacant(WorldPoi site,float from,float to,float room)
         {
@@ -117,7 +117,7 @@ namespace DebtHunt.World
                     int n=Physics.OverlapSphereNonAlloc(floor+Vector3.up*(room+.12f),room,near,~0,QueryTriggerInteraction.Ignore);
                     if(n==near.Length) continue;
                     for(int k=0;k<n;k++)
-                        good&=near[k] is TerrainCollider || near[k].GetComponentInParent<LootItem>() || near[k].GetComponentInParent<PlayerController>();
+                        good&=near[k] is TerrainCollider || near[k].GetComponentInParent<Mirror.NetworkIdentity>();
                     if(good) return floor;
                 }
             return null;

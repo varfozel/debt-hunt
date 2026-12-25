@@ -1360,6 +1360,18 @@ public class WerewolfAI : NetworkBehaviour
             return;
         }
 
+        // Somebody else has come closer than the one he follows. From now on he watches him.
+        PlayerHealth closer = FindNearestAlivePlayer(transform.position);
+        float reach = closer != null ? Vector3.Distance(closer.transform.position, transform.position) : float.MaxValue;
+        if (closer != null && closer != prey && (reach < 4.5f || reach + 3f < Vector3.Distance(prey.transform.position, transform.position)) &&
+            !den.Barred(closer.transform.position) && HasLineOfSightToPlayer(closer.transform))
+        {
+            targetPlayerHealth = prey = closer;
+            targetFlashlight = closer.GetComponent<PlayerFlashlight>();
+            targetPlayerController = closer.GetComponent<PlayerController>();
+            unseen = loseTargetTimer = 0f;
+        }
+
         Vector3 at = prey.transform.position;
         Vector3 to = transform.position - at;
         to.y = 0f;

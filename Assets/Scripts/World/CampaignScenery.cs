@@ -469,7 +469,7 @@ namespace DebtHunt.World
         {
             for(int i=0;i<6 && Physics.Raycast(from,Vector3.down,out hit,3,~0,QueryTriggerInteraction.Ignore);i++)
             {
-                if(!hit.collider.GetComponentInParent<LootItem>()) return true;
+                if(!hit.collider.GetComponentInParent<Mirror.NetworkIdentity>()) return true;
                 from=hit.point+Vector3.down*.002f;
             }
             hit=default;

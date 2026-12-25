@@ -210,7 +210,7 @@ namespace DebtHunt.Art
             stack = item.StackCount;
             thing = HeldPose.Copy(item, space, originals, out pose);
             foreach (var source in originals) source.forceRenderingOff = true;
-            throws = item is FlareItem || CampaignState.Is(item, "Loot_SwampArtifact");
+            throws = item is FlareItem || CampaignState.Is(item, "Loot_") && !CampaignState.Is(item, "Loot_MilitaryCase");
             charged = item is HuntingWeaponItem spear && spear.Ready;
             Grasp();
             right.at = pose.fist;

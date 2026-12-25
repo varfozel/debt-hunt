@@ -353,7 +353,8 @@ namespace DebtHunt.World
                 actor.GetComponent<PlayerHealth>().IsDead) return;
             // Some things have several handles with one id. The one in reach counts.
             if(!Near(actor,device)) device=handles.Find(d=>d && d.id==id && Near(actor,d));
-            if(!device || Time.unscaledTime<device.ready) return;
+            // Several people lie down on one bunk. The pause is only for the one who already lies there.
+            if(!device || Time.unscaledTime<device.ready && !(device.action==UseType.Bunk && !Lies(actor.transform))) return;
             // A hasty second press, or a friend's at the same moment, would act on a hand or a box that has just changed.
             device.ready=Time.unscaledTime+Patience;
             switch(device.action)

@@ -145,7 +145,8 @@ public class LootItem : NetworkBehaviour, IInteractable
 
         float at = wayTime / wayStep;
         int i = (int)at;
-        if (i >= way.Length - 1 || heldLocally || IsInInventory)
+        // On a guest the flight is told before the news that nobody holds the thing any more. His own copy knows it already.
+        if (i >= way.Length - 1 || heldLocally || localInInventory)
         {
             Land();
             return;
@@ -523,7 +524,9 @@ public class LootItem : NetworkBehaviour, IInteractable
 
     private void OnSyncedInventoryChanged(bool oldVal, bool newVal)
     {
-        if (!newVal)
+        if (newVal)
+            Land(); // Picked up before it had come to rest.
+        else
             heldLocally = false;
 
         if (!heldLocally)
