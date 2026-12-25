@@ -69,11 +69,37 @@ namespace DebtHunt.World
 
         // --- binoculars on the tower -----------------------------------------------------------------------
 
-        float looked=-99;
+        // The eyes of one player go to the glass. A step, a blow or a second press puts it down.
+        internal bool Peering { get; private set; }
+        float peered=-9;
+
+        bool Peer(WorldDevice device,GameObject actor)
+        {
+            if(Peering || Time.unscaledTime<peered+.35f) return true;
+            var eyes=actor.GetComponentInChildren<PlayerCamera>();
+            if(eyes && eyes.isActiveAndEnabled) StartCoroutine(Peers(device.transform,actor.transform,eyes));
+            return false;
+        }
+
+        System.Collections.IEnumerator Peers(Transform glass,Transform body,PlayerCamera eyes)
+        {
+            var health=body.GetComponent<PlayerHealth>();
+            var stood=body.position;
+            int hearts=health.CurrentHearts;
+            float Off() => Vector3.Angle(Vector3.ProjectOnPlane(body.forward,Vector3.up),glass.forward);
+            Peering=true;
+            if(Off()>50) body.rotation=glass.rotation;
+            eyes.Glass=glass.position+Vector3.up*1.1f+glass.forward*.8f;
+            yield return null;
+            while(body && eyes && !health.IsDead && health.CurrentHearts>=hearts && !CampaignMenu.Open && (body.position-stood).sqrMagnitude<.09f && Off()<85 &&
+                !Input.GetKeyDown(KeyCode.E) && !Input.GetKeyDown(KeyCode.Space) && Input.GetAxisRaw("Horizontal")==0 && Input.GetAxisRaw("Vertical")==0) yield return null;
+            if(eyes) eyes.Glass=null;
+            Peering=false;
+            peered=Time.unscaledTime;
+        }
+
         void LookAround(GameObject actor)
         {
-            if(Time.time<looked+8) { Tell(actor,"Nothing has changed since then.",3); return; }
-            looked=Time.time;
             Stock();
             var full=Grid.locations.Where(l=>l && l.kind!=Kind.Base).Select(l=>(l.kind,n:Lying(l))).Where(l=>l.n>0).OrderByDescending(l=>l.n).Take(4)
                 .Select(l=>PlaceName(l.kind)).ToArray();

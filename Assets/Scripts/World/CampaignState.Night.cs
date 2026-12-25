@@ -28,7 +28,8 @@ namespace DebtHunt.World
             if(game.CurrentRunState!=GameManager.RunState.Playing) return;
             bool fed=Feed(day);
             hunt.Night(day,false,fed);
-            Say(fed ? $"Night {day}. It found what you left in its den. Tonight it stays close to home." : CampaignRules.Dusk(day),10);
+            Say(CampaignRules.Dusk(day),10);
+            if(fed) Soon(11,"It found what you left in its den. Tonight it stays close to home.",8);
             wispRest=25;
             Evening();
             TroubleAtDusk(day);

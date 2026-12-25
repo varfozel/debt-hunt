@@ -90,6 +90,7 @@ public class PlayerController : NetworkBehaviour
 
     // Settings and the campaign: mouse, a heavy load, quiet boots.
     internal static float LookScale = 1f;
+    internal static float LookSlow = 1f; // Through binoculars the hand has to be calm.
     internal bool Burdened;
     internal bool Pulling; // The shafts of the cart in both hands.
     internal bool Held; // A trap has his boot. He falls, looks around and goes nowhere.
@@ -187,7 +188,7 @@ public class PlayerController : NetworkBehaviour
         if (Cursor.lockState != CursorLockMode.Locked)
             return;
 
-        float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity * LookScale;
+        float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity * LookScale * LookSlow;
         transform.Rotate(Vector3.up * mouseX);
     }
 

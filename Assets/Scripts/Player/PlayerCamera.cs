@@ -41,6 +41,10 @@ public class PlayerCamera : MonoBehaviour
     private Camera view;
 
     internal float Tilt; // The body rolls over a rail.
+    internal Vector3? Glass; // The binoculars he looks through. The eyes go there, and the view becomes narrow.
+    private const float GlassView = 12f;
+    private Vector3 glass;
+    private float zoom;
     private float weight, stepRoll, lean, dip, dipSpeed, breath, kick;
     private bool staleView = true;
 
@@ -87,7 +91,7 @@ public class PlayerCamera : MonoBehaviour
             mouseX = Input.GetAxis("Mouse X");
             mouseY = Input.GetAxis("Mouse Y");
 
-            verticalRotation -= mouseY * mouseSensitivity * PlayerController.LookScale;
+            verticalRotation -= mouseY * mouseSensitivity * PlayerController.LookScale * PlayerController.LookSlow;
             verticalRotation = Mathf.Clamp(verticalRotation, minVerticalAngle, maxVerticalAngle);
         }
 
@@ -108,6 +112,7 @@ public class PlayerCamera : MonoBehaviour
         UpdateHeadBobOffset(mouseX);
         UpdateGroundLag();
         UpdateLanding();
+        UpdateGlass();
         UpdateRunningView();
 
         float crouchY = playerController != null ? playerController.CurrentCrouchOffsetY : 0f;
@@ -117,8 +122,30 @@ public class PlayerCamera : MonoBehaviour
         transform.localPosition = baseLocalPos + new Vector3(0f, crouchY + groundLag + dip + chest, 0f) + currentBobOffset + shakeOffset;
         transform.localRotation = Quaternion.Euler(verticalRotation - dip * 34f + chest * 30f, 0f, shakeRoll + stepRoll + lean + (enableHeadBob ? Tilt : 0f));
 
+        if (zoom > 0f)
+            transform.position = Vector3.Lerp(transform.position, glass, Mathf.SmoothStep(0f, 1f, zoom));
+
         if (enableEquipmentInertia)
             UpdateEquipmentInertia(mouseX, mouseY);
+    }
+
+    private void UpdateGlass()
+    {
+        if (Glass.HasValue)
+            glass = Glass.Value;
+        if (zoom == 0f && !Glass.HasValue)
+            return;
+        zoom = Mathf.MoveTowards(zoom, Glass.HasValue ? 1f : 0f, Time.deltaTime * 3.2f);
+        PlayerController.LookSlow = Mathf.Lerp(1f, 0.24f, zoom);
+        staleView = true;
+    }
+
+    private void OnDisable()
+    {
+        Glass = null;
+        zoom = 0f;
+        staleView = true;
+        PlayerController.LookSlow = 1f;
     }
 
     // Steps, roots and door sills: the eyes follow the feet a moment later instead of jumping.
@@ -217,7 +244,7 @@ public class PlayerCamera : MonoBehaviour
         if (kick == before && !staleView)
             return;
         staleView = false;
-        view.fieldOfView = DebtHunt.World.CampaignProfile.Fov + kick;
+        view.fieldOfView = Mathf.Lerp(DebtHunt.World.CampaignProfile.Fov + kick, GlassView, Mathf.SmoothStep(0f, 1f, zoom));
     }
 
     private void UpdateEquipmentInertia(float mouseX, float mouseY)

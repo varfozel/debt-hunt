@@ -77,7 +77,7 @@ namespace DebtHunt.World
                 case UseType.Find: return DescribeFind(id);
                 case UseType.Trap: return DescribeTrap(id);
                 case UseType.Bell: return On(id) ? "The bell is still swinging" : clock.IsNight ? "[E] Ring the bell. The wolf will come to it" : "[E] Ring the bell";
-                case UseType.Glass: return "[E] Look around";
+                case UseType.Glass: return "[E] Look through the binoculars";
 
                 case UseType.Generator:
                     if(On(Choke)) return "[E] Clear the fuel line";

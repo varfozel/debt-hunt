@@ -202,6 +202,7 @@ namespace DebtHunt.World
                     return true;
                 case UseType.LadderDown: scenery.Climb(actor,false); return true;
                 case UseType.Safe when SafeOpen: CampaignMenu.Read(SafeNote); return true;
+                case UseType.Glass: return Peer(device,actor);
                 default: return false;
             }
         }

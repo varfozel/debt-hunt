@@ -64,8 +64,20 @@ namespace DebtHunt.World
             Say("The safe is open. Stepan left something for whoever comes after him.",9);
         }
 
-        // The floor of a house, not the soil below it.
-        static Vector3 Boards(Vector3 at) =>
-            Physics.Raycast(at+Vector3.up*.6f,Vector3.down,out var hit,2.5f,~0,QueryTriggerInteraction.Ignore) ? hit.point : at;
+        // The floor of a house, not the soil below it, and there the nearest place where nothing stands.
+        static Vector3 Boards(Vector3 at)
+        {
+            var floor=at;
+            bool any=false;
+            for(int i=0;i<30;i++)
+            {
+                var p=at+Quaternion.Euler(0,i*137.5f,0)*Vector3.forward*(.17f*Mathf.Sqrt(i));
+                if(!Physics.Raycast(p+Vector3.up*.6f,Vector3.down,out var hit,2.5f,~0,QueryTriggerInteraction.Ignore) || hit.normal.y<.9f) continue;
+                if(!any) { floor=hit.point; any=true; }
+                if(hit.point.y>floor.y+.12f || Physics.CheckSphere(hit.point+Vector3.up*.23f,.2f,~0,QueryTriggerInteraction.Ignore)) continue;
+                return hit.point;
+            }
+            return floor;
+        }
     }
 }

@@ -47,8 +47,8 @@ namespace DebtHunt.World
             var tower=state.SiteOf(Kind.Lookout);
             if(tower)
             {
-                var spot=Rail(tower.transform);
-                Binoculars=Piece("DH_BINOCULARS_V01",spot.position,spot.rotation,
+                // At the front window of the hut on the tower, next to the lamp.
+                Binoculars=Piece("DH_BINOCULARS_V01",tower.transform.TransformPoint(.3f,6.33f,.16f),tower.transform.rotation*Quaternion.Euler(0,180,0),
                     ("Post",new Vector3(0,.5f,0),new Vector3(.08f,1,.08f)),("Glass",new Vector3(0,1.08f,.05f),new Vector3(.22f,.12f,.3f)));
                 Solid(Binoculars);
             }
@@ -71,22 +71,6 @@ namespace DebtHunt.World
             }
             Birds();
             Fittings(home);
-        }
-
-        // On the tower, a step before the rail, where nothing stands before the eyes. Not above the ladder.
-        static Pose Rail(Transform tower)
-        {
-            foreach(float turn in new[]{180f,90f,-90f,135f,-135f,60f,-60f})
-            {
-                var facing=tower.rotation*Quaternion.Euler(0,turn,0);
-                var way=facing*Vector3.forward;
-                var from=tower.TransformPoint(0,6.95f,0);
-                if(!Physics.Raycast(from,way,out var rail,3.5f,~0,QueryTriggerInteraction.Ignore) || rail.distance<.9f ||
-                    Physics.Raycast(from+Vector3.up*.66f,way,16,~0,QueryTriggerInteraction.Ignore)) continue;
-                var at=rail.point-way*.4f;
-                if(Physics.Raycast(at,Vector3.down,out var boards,1.6f,~0,QueryTriggerInteraction.Ignore)) return new Pose(boards.point,facing);
-            }
-            return new Pose(tower.TransformPoint(.62f,6.33f,-.55f),tower.rotation*Quaternion.Euler(0,180,0));
         }
 
         // A model of the kit, or boxes with the names that the model would have.
