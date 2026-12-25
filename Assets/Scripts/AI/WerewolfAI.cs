@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 using UnityEngine.AI;
@@ -183,6 +184,7 @@ public class WerewolfAI : NetworkBehaviour
     private bool resting;
     private bool mortal;
     private bool beaten;
+    private int crowd = 1;
 
     private float PatrolSpeed => (den != null ? 5f : patrolSpeed) * senses.speed;
     private float InvestigateSpeed => investigateSpeed * senses.speed;
@@ -194,6 +196,7 @@ public class WerewolfAI : NetworkBehaviour
     internal void Join(DebtHunt.World.CampaignHunt hunt, int players)
     {
         den = hunt;
+        crowd = players;
         ApplyBalanceConfig();
         maxHealth = CalculateScaledHealth(players);
         currentHealth = maxHealth;
@@ -209,6 +212,7 @@ public class WerewolfAI : NetworkBehaviour
         resting = false;
         mortal = final;
         beaten = dawn = false;
+        maxHealth = CalculateScaledHealth(crowd);
         currentHealth = maxHealth;
         if (currentState == WerewolfState.Inactive || (currentState == WerewolfState.Asleep && !SomebodyWithin(60f)))
             ActivateForNight();
@@ -227,7 +231,13 @@ public class WerewolfAI : NetworkBehaviour
         return near != null && Vector3.Distance(near.transform.position, transform.position) < metres;
     }
 
-    /// <summary>Daylight. From the third day on he can be seen asleep in his lair.</summary>
+    private bool SomebodyAtLair()
+    {
+        PlayerHealth near = FindNearestAlivePlayer(lairPosition);
+        return near != null && Vector3.Distance(near.transform.position, lairPosition) < 60f;
+    }
+
+    /// <summary>Daylight. He can be seen asleep in his lair.</summary>
     internal void BeginRest(bool inLair)
     {
         resting = true;
@@ -235,8 +245,8 @@ public class WerewolfAI : NetworkBehaviour
         beaten = false;
         senses = new DebtHunt.World.CampaignRules.Senses { sight = 1f, hearing = 1f, speed = 1f };
         bedtime = inLair;
-        // Nobody may see him dissolve in the first light: he runs until no one is near.
-        dawn = currentState != WerewolfState.Inactive && currentState != WerewolfState.Asleep && SomebodyWithin(90f);
+        // Nobody may see him dissolve in the first light or appear in his bed: he runs until no one is near.
+        dawn = currentState != WerewolfState.Inactive && currentState != WerewolfState.Asleep && (SomebodyWithin(90f) || SomebodyAtLair());
         if (dawn)
         {
             beaten = true;
@@ -361,6 +371,7 @@ public class WerewolfAI : NetworkBehaviour
 
         ApplyBalanceConfig();
         int players = Mathf.Max(1, NetworkServer.connections.Count);
+        crowd = players;
         maxHealth = CalculateScaledHealth(players);
         currentHealth = maxHealth;
         isDead = false;
@@ -507,6 +518,10 @@ public class WerewolfAI : NetworkBehaviour
 
     public float CalculateScaledHealth(int playerCount)
     {
+        // The last hunt is a fight, not three lucky shots.
+        if (mortal)
+            return DebtHunt.World.CampaignRules.LastHealth * Mathf.Clamp(playerCount, 1, 4);
+
         if (GameBalanceConfig.Active != null)
             return GameBalanceConfig.Active.CalculateWerewolfHealthForPlayerCount(playerCount);
 
@@ -516,6 +531,7 @@ public class WerewolfAI : NetworkBehaviour
 
     public void UpdateHealthForPlayerCount(int playerCount)
     {
+        crowd = playerCount;
         if (!IsAuthoritative || isDead)
             return;
 
@@ -551,6 +567,16 @@ public class WerewolfAI : NetworkBehaviour
         else
         {
             transform.position = safeOutside;
+        }
+
+        // The switch of the generator drives him off. It is no free shot at a wolf that lies there.
+        if (den != null)
+        {
+            if (agent != null && agent.enabled)
+                agent.isStopped = false;
+            BroadcastSound(SoundStun, 0.9f);
+            EnterRetreatAfterHit(den.Home);
+            return;
         }
 
         currentState = WerewolfState.Stunned;
@@ -749,6 +775,10 @@ public class WerewolfAI : NetworkBehaviour
             currentState == WerewolfState.RetreatAfterHit)
             return;
 
+        // His own spark at the fence tells him nothing. Otherwise he returns to the same spot of the wire for minutes.
+        if (sourceTag == "ElectricFenceRepel")
+            return;
+
         radius *= senses.hearing;
         float distToNoise = Vector3.Distance(transform.position, noisePos);
         if (distToNoise > radius)
@@ -936,7 +966,7 @@ public class WerewolfAI : NetworkBehaviour
         // An artifact that was thrown while he was busy with somebody still whispers.
         if (den != null && den.Baited(transform.position, out Vector3 bait))
         {
-            Lure(bait);
+            Lure(bait, DebtHunt.World.CampaignHunt.Feast);
             return;
         }
         arrivedAtDestination = false;
@@ -989,7 +1019,7 @@ public class WerewolfAI : NetworkBehaviour
         }
 
         bool there = Vector3.Distance(transform.position, lairPosition) < 4f;
-        if (dawn && (there || !SomebodyWithin(90f)))
+        if (dawn && (there || (!SomebodyWithin(90f) && !SomebodyAtLair())))
             Rest();
         else if (there)
             FallAsleep();
@@ -1004,9 +1034,59 @@ public class WerewolfAI : NetworkBehaviour
             BroadcastSound(SoundBreath, 0.55f);
         }
 
+        if (beaten)
+            return;
+
         // Touching distance wakes him even without a sound.
-        if (!beaten && TouchedBySomeone())
+        if (TouchedBySomeone())
             WakeUp(transform.position);
+        else
+            Stir();
+    }
+
+    private float stir = 9f, listening;
+    private bool growled;
+    private readonly Dictionary<PlayerHealth, Vector3> frozen = new();
+
+    // Now and then he growls in his sleep. A moment later he listens, and whoever moves close by has woken him.
+    private void Stir()
+    {
+        stir -= Time.deltaTime;
+        if (listening > 0f)
+        {
+            listening -= Time.deltaTime;
+            foreach (var pair in frozen)
+            {
+                if (pair.Key == null || pair.Key.IsDead || (pair.Key.transform.position - pair.Value).sqrMagnitude < 0.35f * 0.35f)
+                    continue;
+                listening = 0f;
+                WakeUp(pair.Key.transform.position);
+                return;
+            }
+            return;
+        }
+
+        if (stir > 0f)
+            return;
+        if (!growled)
+        {
+            growled = true;
+            BroadcastSound(SoundGrowl, 0.6f);
+            den.Stirs(this);
+        }
+        if (stir > -1.2f)
+            return;
+
+        growled = false;
+        stir = Random.Range(14f, 26f);
+        listening = 2f;
+        frozen.Clear();
+        for (int i = 0; i < PlayerHealth.AllPlayers.Count; i++)
+        {
+            PlayerHealth p = PlayerHealth.AllPlayers[i];
+            if (p != null && !p.IsDead && Vector3.Distance(p.transform.position, transform.position) < 11f)
+                frozen[p] = p.transform.position;
+        }
     }
 
     private bool TouchedBySomeone()
@@ -1077,7 +1157,9 @@ public class WerewolfAI : NetworkBehaviour
         EnterPatrol();
     }
 
-    // The door holds for a while. Scrap iron under the handle holds until dawn.
+    internal bool Breaks(DebtHunt.World.WorldDevice d) => currentState == WerewolfState.Breaking && door == d;
+
+    // The door holds for a while. Scrap iron under the handle takes the first attack.
     private bool TryBreakIn()
     {
         if (den == null || resting || routes == null || !routes.Blocked)
@@ -1137,7 +1219,7 @@ public class WerewolfAI : NetworkBehaviour
             EnterPatrol(); // Propped. He gives up until something draws him back.
     }
 
-    internal void Lure(Vector3 at)
+    internal void Lure(Vector3 at, float stay = 14f)
     {
         if (!IsAuthoritative || isDead || beaten || currentState == WerewolfState.Inactive ||
             currentState == WerewolfState.Stunned || currentState == WerewolfState.Asleep ||
@@ -1147,7 +1229,7 @@ public class WerewolfAI : NetworkBehaviour
         investigateTarget = SampleNavMeshPoint(at, 8f, at);
         currentState = WerewolfState.Lured;
         arrivedAtDestination = false;
-        stateTimer = 14f;
+        stateTimer = stay;
         SyncNetworkVariables();
         if (agent != null && agent.enabled)
         {
@@ -1214,7 +1296,7 @@ public class WerewolfAI : NetworkBehaviour
 
         fenceCooldown = 9f;
         den.Spark(transform.position);
-        ApplyFlareBlindAuthoritative(2.6f, 5f);
+        ApplyFlareBlindAuthoritative(2.6f, 2.6f);
     }
 
     #endregion
@@ -1223,6 +1305,7 @@ public class WerewolfAI : NetworkBehaviour
     {
         Vector3 target = SampleNavMeshPoint(worldPos, 8f, worldPos);
         investigateTarget = target;
+        lastKnownPlayerPos = target; // For the door in between.
         currentState = WerewolfState.Investigate;
         arrivedAtDestination = false;
         stateTimer = investigateWaitDuration;
@@ -1406,6 +1489,11 @@ public class WerewolfAI : NetworkBehaviour
 
         if (!arrivedAtDestination && ReachedGoal(patrolArriveDistance))
         {
+            if (den != null && den.Cornered(rule, out Vector3 prey))
+            {
+                EnterInvestigate(prey, "запах");
+                return;
+            }
             arrivedAtDestination = true;
             stateTimer = patrolPauseDuration;
         }
@@ -1443,7 +1531,8 @@ public class WerewolfAI : NetworkBehaviour
             transform.Rotate(Vector3.up, 42f * Time.deltaTime);
             stateTimer -= Time.deltaTime;
 
-            if (stateTimer <= 0f)
+            // Steps behind a shut door bring him to the door.
+            if (stateTimer <= 0f && !TryBreakIn())
                 EnterPatrol();
         }
     }

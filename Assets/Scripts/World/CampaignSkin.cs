@@ -52,6 +52,7 @@ namespace DebtHunt.World
                 if(typing!=null) GUIUtility.keyboardControl=0;
                 typing=null;
             }
+            if(e.type==EventType.MouseDown) keys=false;
             if(e.type==EventType.Repaint)
             {
                 step=Mathf.Min(.05f,Time.unscaledDeltaTime);
@@ -66,6 +67,8 @@ namespace DebtHunt.World
             var e=Event.current;
             if(e.type==EventType.Repaint) { spots.Clear(); spots.AddRange(met); }
             else if(e.type==EventType.KeyDown) Walk(e);
+            // Windows sends the letter of the Tab key once more by itself, and the engine would jump into the next text box with it.
+            if(e.type==EventType.KeyDown && e.character is '\t' or (char)25) e.Use();
             GUI.color=Color.white;
         }
 

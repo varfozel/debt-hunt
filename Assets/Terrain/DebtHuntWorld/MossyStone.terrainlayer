@@ -7,17 +7,17 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: MossyStone
-  m_DiffuseTexture: {fileID: 2800000, guid: d4f96f9cc6d869243bb9dc4c38890bcf, type: 3}
-  m_NormalMapTexture: {fileID: 2800000, guid: 332a7a9992cabb441a8439b23441ad63, type: 3}
-  m_MaskMapTexture: {fileID: 0}
-  m_TileSize: {x: 3.2051282, y: 3.2051282}
+  m_DiffuseTexture: {fileID: 2800000, guid: fdab065e9f414302a37817eaafd54491, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: 4c24a0fa2ae54e47b045f30ca0165984, type: 3}
+  m_MaskMapTexture: {fileID: 2800000, guid: 29c93f5928d84db69bfa197c3a8c762f, type: 3}
+  m_TileSize: {x: 4.385965, y: 4.385965}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
-  m_Smoothness: 0.1
-  m_NormalScale: 0.71
+  m_Smoothness: 1
+  m_NormalScale: 1
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_DiffuseRemapMax: {x: 0.49, y: 0.55, z: 0.4, w: 1}
+  m_DiffuseRemapMax: {x: 1, y: 1, z: 1, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
   m_MaskMapRemapMax: {x: 1, y: 1, z: 1, w: 1}
-  m_SmoothnessSource: 1
+  m_SmoothnessSource: 0

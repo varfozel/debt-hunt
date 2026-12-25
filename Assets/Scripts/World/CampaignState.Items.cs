@@ -44,6 +44,37 @@ namespace DebtHunt.World
             return sum;
         }
 
+        // What the people at home carry, what lies inside the fence and what stands on the cart.
+        int GoodsAtHome()
+        {
+            bool AtHome(Vector3 p)
+            {
+                p-=Home.transform.position;
+                p.y=0;
+                return p.sqrMagnitude<15*15;
+            }
+            int sum=SellCart(Home.transform.position);
+            foreach(var p in players.Values)
+            {
+                if(!p || p.GetComponent<PlayerHealth>().IsDead || !AtHome(p.transform.position)) continue;
+                var inv=p.GetComponent<PlayerInventory>();
+                for(int i=0;i<PlayerInventory.SlotCount;i++)
+                {
+                    int one=Worth(inv.GetSlot(i));
+                    if(one<=0) continue;
+                    sum+=one;
+                    inv.ServerConsume(i);
+                }
+            }
+            foreach(var loot in new List<LootItem>(spawned.Values))
+                if(loot && !loot.IsInInventory && Worth(loot)>0 && AtHome(loot.transform.position))
+                {
+                    sum+=Worth(loot);
+                    loot.OnSold();
+                }
+            return sum;
+        }
+
         void Sell(GameObject actor,bool half=false)
         {
             var inv=actor.GetComponent<PlayerInventory>();
@@ -129,17 +160,17 @@ namespace DebtHunt.World
             }
             if(Physics.Raycast(p+Vector3.up*.3f,Vector3.down,out var ground,30,~0,QueryTriggerInteraction.Ignore)) floor=ground.point;
             item.DropToWorldAuthoritative(floor+Vector3.up*.2f,Quaternion.Euler(0,inv.transform.eulerAngles.y,0));
-            baits.Add(new Bait {at=floor,until=Time.time+45,item=item});
+            baits.Add(new Bait {at=floor,until=Time.time+60,item=item});
             Sound("whisper",floor,.8f,30);
             Tell(inv.gameObject,"The relic whispers. The wolf hears it better than you do.");
-            hunt.Lure(floor,120);
+            hunt.Lure(floor,200,CampaignHunt.Feast);
         }
 
         internal bool Baited(Vector3 near,out Vector3 at)
         {
             at=near;
             foreach(var b in baits)
-                if(b.item && !b.item.IsInInventory && Time.time<b.until && Vector3.Distance(near,b.at)<120) { at=b.at; return true; }
+                if(b.item && !b.item.IsInInventory && Time.time<b.until && Vector3.Distance(near,b.at)<200) { at=b.at; return true; }
             return false;
         }
 
@@ -253,17 +284,20 @@ namespace DebtHunt.World
         // Forest mushrooms grow near the roads again every dawn. They are for the kettle, not for the bench.
         void Forage(int day)
         {
-            int count=2+Mathf.Clamp(Mathf.Max(players.Count,data.crew),1,4); // Nobody has joined yet when a game is loaded.
+            // Enough for one cure a day. The first ones grow near the cabin. Nobody has joined yet when a game is loaded.
+            int count=6+2*Mathf.Clamp(Mathf.Max(players.Count,data.crew),1,4);
             for(int i=0;i<count;i++)
             {
                 var rng=new System.Random(data.recipe.Stream(WorldRecipe.Domain.Forage,day,i));
-                for(int attempt=0;attempt<24;attempt++)
+                for(int attempt=0;attempt<60;attempt++)
                 {
                     var road=Grid.routes[rng.Next(Grid.routes.Length)];
                     int j=rng.Next(1,road.points.Length-1);
                     var side=Vector3.Cross(Vector3.up,road.points[j+1]-road.points[j-1]).normalized;
                     var p=road.points[j]+side*((rng.Next(2)*2-1)*(6+(float)rng.NextDouble()*9));
-                    if(!Ground(p,out var floor) || Vector3.Distance(floor,Home.transform.position)<24 ||
+                    float away=Vector3.Distance(p,Home.transform.position);
+                    if(i<3 && away>150) continue;
+                    if(!Ground(p,out var floor) || away<24 ||
                         Physics.CheckSphere(floor+Vector3.up*.55f,.4f,~0,QueryTriggerInteraction.Ignore)) continue;
                     Place($"forage/{day}/{i}","ForestMushroom",floor,1+rng.Next(2));
                     break;

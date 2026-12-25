@@ -424,4 +424,4 @@ MonoBehaviour:
   paper: {fileID: 2100000, guid: 1bbf552f63dd4c72a9a1026f282f3ecb, type: 2}
   metal: {fileID: 2100000, guid: 5dc0c1859f2b4c9b8003e86c1a39b7ce, type: 2}
   ink: {fileID: 2100000, guid: 6962b26ee9194b34941b2fd155e82857, type: 2}
-  beam: {fileID: 0}
+  beam: {fileID: 2100000, guid: ea7670f15021496da0ea5bea91619a57, type: 2}

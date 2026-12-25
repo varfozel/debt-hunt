@@ -216,6 +216,7 @@ namespace DebtHunt.World
                 light.color=new Color(1,.9f,.7f);
                 light.shadows=z<0 ? LightShadows.Soft : LightShadows.None;
                 Flare(light.transform,new Color(1,.88f,.62f,.75f),.42f);
+                CampaignBeam.Attach(light,false);
             }
             // On the truck itself and while it is still awake: the reach of a hand is measured from this box.
             truckBody=Solid(Truck);

@@ -177,13 +177,16 @@ namespace DebtHunt.World
                 back++;
             }
             if(back==0) return;
-            int cost=back*CampaignRules.ReviveCost,taken=Mathf.Min(cost,game.CurrentMoney);
+            // On the mornings of the first two visits the box is counted a moment later. There it goes on the debt.
+            bool counted=clock.CurrentDay is 3 or 5;
+            int cost=back*CampaignRules.ReviveCost,taken=counted ? 0 : Mathf.Min(cost,game.CurrentMoney);
             if(taken>0) game.SpendMoney(taken);
             string who=players.Count>1 ? "The rangers carried the dead back to the cabin." : "The rangers carried you back to the cabin.";
             // A debt that is paid does not grow again.
             if(game.IsDebtPaid) { Say(taken>0 ? $"{who} That cost ${taken} from the cash box." : who); return; }
             data.extra+=cost-taken;
-            Say(taken==cost ? $"{who} That cost ${cost} from the cash box." : $"{who} The cash box was ${cost-taken} short, and that is now part of the debt.");
+            Say(counted ? $"{who} That cost ${cost}, and it is now part of the debt." :
+                taken==cost ? $"{who} That cost ${cost} from the cash box." : $"{who} The cash box was ${cost-taken} short, and that is now part of the debt.");
         }
 
         void Update()

@@ -91,6 +91,9 @@ namespace DebtHunt.World
         volatile int cardRate;
         volatile bool rewire,failed;
         int sent,received;
+        // What really left for the loudspeaker. Written by the audio thread, read by a test.
+        volatile float output;
+        volatile int blocks,cardChannels;
 
         // --- for the rest of the game ----------------------------------------------------------------------------------------
 
@@ -146,7 +149,7 @@ namespace DebtHunt.World
 
         internal static void Listen() => NetworkClient.ReplaceHandler<Heard>(OnHeard);
 
-        // For a test without people: a made up voice talks for some seconds, the microphone stays closed meanwhile.
+        // For a test without people: a made up voice talks for some seconds.
         internal static void Rehearse(float seconds,bool radio)
         {
             if(!active) return;
@@ -154,6 +157,10 @@ namespace DebtHunt.World
             active.rehearseRadio=radio;
             active.microphone.Pretend(true);
         }
+
+        // How loud all voices together have just been: 0 is silence, 1 the most there is.
+        internal static float Output => active ? active.output : 0;
+        internal static int Received => active ? active.received : 0;
 
         internal static string Report()
         {
@@ -168,7 +175,8 @@ namespace DebtHunt.World
                 skipped+=stream.Skipped;
             }
             string sound=active.failed ? "failed" : "fine";
-            return $"sent {active.sent}, received {active.received}, lost {lost}, late {late}, skipped {skipped}, sound {sound}";
+            return $"sent {active.sent}, received {active.received}, lost {lost}, late {late}, skipped {skipped}, sound {sound}, "+
+                $"{active.blocks} blocks of {active.cardChannels} channels at {active.cardRate} Hz, now {active.output:0.000}";
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -226,7 +234,8 @@ namespace DebtHunt.World
         void Profile()
         {
             allowed=CampaignProfile.Voice;
-            volume=CampaignProfile.VoiceVolume;
+            // Off means off in both directions: the settings hide the volume along with everything else.
+            volume=allowed ? CampaignProfile.VoiceVolume : 0;
             chosen=CampaignProfile.Microphone ?? "";
         }
 
@@ -254,10 +263,16 @@ namespace DebtHunt.World
             {
                 Array.Clear(data,0,data.Length);
                 mixer.Render(data,channels,cardRate);
+                float top=output*.8f;
+                foreach(float x in data) top=Math.Max(top,Math.Abs(x));
+                output=top;
+                cardChannels=channels;
+                blocks++;
             }
             catch(Exception)
             {
                 failed=true;
+                output=0;
                 Array.Clear(data,0,data.Length);
             }
         }
@@ -277,8 +292,9 @@ namespace DebtHunt.World
                 if(!source.isPlaying) source.Play();
             }
             if(now>=nextCensus) Census();
-            // A friend who drops out usually comes back, so the microphone waits a little for him.
-            microphone.Keep(allowed && now<company,chosen,(float)now);
+            // A friend who drops out usually comes back, so the microphone waits a little for him. In an automatic test nobody is there
+            // who could agree to a microphone. It uses the made up voice.
+            microphone.Keep(allowed && now<company && !CampaignAutotest.Wanted,chosen,(float)now);
             Talk(Wish());
         }
 

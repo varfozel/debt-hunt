@@ -609,23 +609,26 @@ namespace DebtHunt.World
             Rule(area.x,y,area.width,.1f);
             y+=26;
             Para(area.x,y,Mathf.Min(area.width,860),"By day, search the forest, sell what you find at the workbench and put the money on the table in the cabin. "+
-                "By night, keep the generator running and the doors shut. The collector comes at dawn on days 3, 5 and 7.",Face.Text,21,Muted);
+                "By night, keep the generator running and the doors shut. Later the days are too short, and you will have to walk home in the dark. "+
+                "The collector comes at dawn on days 3, 5 and 7.",Face.Text,21,Muted);
         }
 
         // --- while the forest grows ------------------------------------------------------------------------------
 
         static readonly string[] hints=
         {
-            "The collector comes at dawn on days 3, 5 and 7. You can put money on the table long before that.",
+            "The collector comes at dawn on days 3, 5 and 7. Each time he takes only what is due, and the rest waits for his next visit.",
             "Miss one payment and he takes the generator until the next dawn. Miss another and he takes everything.",
             "While the generator runs, the wolf won't cross the fence. It can hear the generator from far away, though.",
             "A bitten player growls, a little more often every day, and the wolf hears it. A brew of three forest mushrooms cures the bite.",
             "A copper coil can be sold, built into the generator or carried to the radio mast. The mast tells you what sells for double tomorrow.",
             $"The sawmill pays {Money(CampaignRules.SawPay)} once a day. The whole forest hears it, so look for a way out first.",
-            "The swamp relic whispers. Throw it far away from you, and that is where the wolf will go.",
-            "Blind the wolf with a flare, then use the shock spear. It hurts a blinded wolf four times as much.",
+            "The swamp relic whispers, and the wolf comes for whoever carries it. Throw it far away from you, and it goes there instead.",
+            "Blind the wolf with a flare, then use the shock spear. Without the flare it barely feels it.",
             "Walk past the crows, never run. When they take off, the wolf knows where you are.",
-            "A light in the night that never sways is not your friend's flashlight."
+            "A light in the night that never sways is not your friend's flashlight.",
+            "Scrap metal wedges a shut door against one attack. Keep another piece at hand.",
+            "By day the wolf sleeps in its den, right beside the relics and the gold. Crouch there, and don't run."
         };
         int hint;
         float bar,hintAge;
@@ -640,7 +643,9 @@ namespace DebtHunt.World
                 y=H-430;
                 Write(new Rect(x,y,wide,70),"NO WAY IN",Face.Title,48,Pale);
                 Write(new Rect(x,y+86,wide,130),message,Face.Text,24,Error,TextAnchor.UpperLeft,true);
-                if(Button(1,new Rect(x,H-190,330,64),"Back to menu",Look.Main,Icon.Back)) session.ReturnToMenu();
+                var e=Event.current;
+                if(Button(1,new Rect(x,H-190,330,64),"Back to menu",Look.Main,Icon.Back) || (e.type==EventType.KeyDown && e.keyCode==KeyCode.Escape))
+                    session.ReturnToMenu();
                 return;
             }
             if(Event.current.type!=EventType.Repaint) return;

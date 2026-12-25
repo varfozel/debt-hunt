@@ -173,7 +173,7 @@ namespace DebtHunt.World
                 mastTop.position=new Vector3(lattice.center.x,lattice.max.y+.4f,lattice.center.z);
                 Lamp(mastTop,Glow.Beacon,new Color(1,.13f,.07f),24,9,0,3.4f,.12f);
             }
-            if(TowerLamp) Lamp(TowerLamp,Glow.Tower,new Color(1,.86f,.6f),30,14,.42f,4.2f,.1f);
+            if(TowerLamp) CampaignBeam.Attach(Lamp(TowerLamp,Glow.Tower,new Color(1,.86f,.6f),30,14,.42f,4.2f,.1f).light,false);
             var camp=CampaignState.Find(state.SiteOf(Kind.Camp),"FireRing");
             if(camp)
             {
@@ -308,7 +308,7 @@ namespace DebtHunt.World
                 noise.enabled=true;
                 noise.strength=.8f;
                 noise.frequency=.7f;
-                smoke=owner.Smoke(go,at+Vector3.up*.7f*size,new Color(.22f,.22f,.23f,.2f),.95f*size,12,4.2f);
+                smoke=owner.Smoke(go,at+Vector3.up*.9f*size,new Color(.22f,.22f,.23f,.085f),.55f*size,10,4.2f);
                 light=new GameObject("Firelight").AddComponent<Light>();
                 light.transform.SetParent(go,false);
                 light.transform.localPosition=Vector3.up*.75f;
@@ -471,7 +471,7 @@ namespace DebtHunt.World
                 float d=Vector3.Distance(view,lamp.at.position);
                 float flick=lamp.kind is Glow.Beacon or Glow.Wreck ? 1 : lamp.kind==Glow.Gate ?
                     (Mathf.PerlinNoise(Time.time*3+lamp.phase,1)>.17f ? 1 : .55f) : .86f+.2f*Mathf.PerlinNoise(Time.time*4.3f,lamp.phase);
-                float reach=Mathf.Clamp01((62-d)/12);
+                float reach=Mathf.Clamp01(lamp.kind==Glow.Tower ? (140-d)/25 : (62-d)/12);
                 lamp.light.enabled=lamp.level*reach>.01f;
                 lamp.light.intensity=lamp.power*lamp.level*flick*reach;
                 lamp.flare.enabled=lamp.level>.01f && d<900;
@@ -647,7 +647,10 @@ namespace DebtHunt.World
             bool mine=who && me && who==me.transform;
             if(me)
             {
-                bool gold=CampaignState.Is(PlayerInventory.LocalInventory ? PlayerInventory.LocalInventory.SelectedItem : null,"Loot_GoldBar");
+                // The weight does not care which pocket it is in.
+                bool gold=false;
+                for(int i=0;i<PlayerInventory.SlotCount && !gold;i++)
+                    gold=PlayerInventory.LocalInventory && CampaignState.Is(PlayerInventory.LocalInventory.GetSlot(i),"Loot_GoldBar");
                 me.Burdened=mine || gold;
                 me.SetSpeedMultiplier(mine ? OnRoad(me.transform.position) ? .82f : .58f : gold ? .9f : 1);
             }

@@ -276,7 +276,7 @@ namespace DebtHunt.World
                     countdown.SetText("{0}",whole);
                     cash.arc.color=countdown.color=Of(whole<=20 && due>0 ? HudLook.Alarm : HudLook.Amber);
                 }
-                cash.Fill(left/CampaignRules.CollectorWait);
+                cash.Fill(left/state.CollectorWaits);
             }
             else cash.Fill(paid ? 1 : state.PaidIn/Mathf.Max(1f,game.TargetDebt));
             if(!paid && state.CollectorHere) cash.block.Wake(.5f);

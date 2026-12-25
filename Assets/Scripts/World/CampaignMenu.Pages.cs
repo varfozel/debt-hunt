@@ -36,7 +36,8 @@ namespace DebtHunt.World
             payLine=game.IsDebtPaid ? "The debt is paid." :
                 state.CollectorHere && state.DueNow>0 ? $"The collector is at the cabin. He wants {Money(state.DueNow)}." :
                 state.DueNow==0 ? $"The payment for day {state.VisitDay} is covered." :
-                $"You need {Money(state.DueNow)} more by dawn of day {state.VisitDay}.";
+                state.VisitDay>=CampaignRules.LastMorning ? $"{Money(state.DueNow)} due by the last morning." :
+                $"{Money(state.DueNow)} due by dawn of day {state.VisitDay}, {Money(game.TargetDebt-state.PaidIn)} in all.";
             marketLine=prices.Contains(day) ? $"Double price today: {CampaignState.Name(state.DoubleToday)}." :
                 "Something sells for double today. Hold your loot up at the workbench to find out what.";
             radioLine=prices.Contains(day+1) && !last ? $"Double price tomorrow: {CampaignState.Name(state.DoubleTomorrow)}." : "";
@@ -209,8 +210,8 @@ namespace DebtHunt.World
             for(int i=0;i<shop.Length;i++,y+=100) Ware(i,shop[i],new Rect(x-16,y,inner+32,92));
             y+=16;
             Sign(HudIcon.Coin,new Rect(x-2,y-3,36,36),Fade(Muted,.9f));
-            Write(new Rect(x+44,y-2,inner-330,34),radioLine.Length>0 ? radioLine : marketLine,Face.Text,19,Muted,TextAnchor.MiddleLeft);
             float at=r.xMax-pad-Wide("Close",Face.Text,19)-62;
+            Write(new Rect(x+44,y-2,at-x-68,34),radioLine.Length>0 ? radioLine : marketLine,Face.Text,19,Muted,TextAnchor.MiddleLeft);
             Hint(at,y+15,"Esc","Close");
         }
 
@@ -306,6 +307,10 @@ namespace DebtHunt.World
         // --- the debt is paid -----------------------------------------------------------------------
 
         int picked;
+        const string night="One last night, without a dawn. Weapons and flares will lie outside, by the crate. "+
+            "Blind the wolf with a flare first. Otherwise the spear barely scratches it. ",
+            alone=night+"If you die, there is no morning.",
+            together=night+"Whoever dies is back at the cabin after about a minute, as long as somebody lives. If you are all dead, there is no morning.";
 
         void Crossroads()
         {
@@ -316,12 +321,13 @@ namespace DebtHunt.World
             bool mine=state.Owner;
             Write(new Rect(x,y,all,34),"The collector handed over the receipt and opened the gate. What comes next is up to you.",Face.Text,23,Muted);
             y+=70;
-            if(Choose(1,new Rect(x,y,wide,390),mine,Icon.Road,"Go home",
+            // Both cards are as tall as the longer text needs.
+            string stay=Networked ? together : alone;
+            float tall=Mathf.Max(390,174+Tall(stay,Face.Text,21,wide-80)+(CampaignProfile.Has(Perk.WolfFur) ? 44 : 96));
+            if(Choose(1,new Rect(x,y,wide,tall),mine,Icon.Road,"Go home",
                 "You win and the game ends. The wolf stays in the forest, and the cabin waits for the next debtor.",Perk.QuietBoots)) picked=1;
-            if(Choose(2,new Rect(x+wide+gap,y,wide,390),mine,Icon.Wolf,"Stay and kill the wolf",
-                "One last night, without a dawn. Weapons and flares will lie outside, by the crate. Blind the wolf with a flare first: then it takes four times the damage. "+
-                "If everyone dies, there is no morning.",Perk.WolfFur)) picked=2;
-            y+=390+42;
+            if(Choose(2,new Rect(x+wide+gap,y,wide,tall),mine,Icon.Wolf,"Stay and kill the wolf",stay,Perk.WolfFur)) picked=2;
+            y+=tall+42;
             if(!mine)
             {
                 string who=OwnerName();

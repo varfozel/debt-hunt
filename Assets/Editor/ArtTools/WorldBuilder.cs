@@ -249,9 +249,10 @@ namespace DebtHunt.Art
             Build();
         }
 
-        static TerrainLayer[] Layers(int metres)
+        // Copies of the palette with a tile size that fits the chunk. All that makes their look is taken over every time,
+        // so a better palette also reaches a world that was built before.
+        internal static TerrainLayer[] Layers(int metres)
         {
-            // Integer repeat counts prevent a texture phase jump at each terrain origin.
             return new[]{"ForestFloor","TrailDirt","SwampMud","MossyStone"}.Select(name=>
             {
                 var source=Need<TerrainLayer>(Palette+name+".terrainlayer");
@@ -263,6 +264,8 @@ namespace DebtHunt.Art
                     layer.name=name;
                     AssetDatabase.CreateAsset(layer,path);
                 }
+                else EditorUtility.CopySerialized(source,layer);
+                // Integer repeat counts prevent a texture phase jump at each terrain origin.
                 layer.tileSize=Vector2.one*(metres/(float)RoundToInt(metres/source.tileSize.x));
                 EditorUtility.SetDirty(layer);
                 return layer;
@@ -285,7 +288,8 @@ namespace DebtHunt.Art
             surface.drawInstanced=true;
             surface.allowAutoConnect=false;
             surface.heightmapPixelError=4;
-            surface.basemapDistance=300;
+            // The far picture of a terrain knows neither moss nor wet ground. Fog ends the view long before.
+            surface.basemapDistance=2000;
             surface.enabled=true;
             var collider=tile.GetComponent<TerrainCollider>();
             collider.terrainData=data;

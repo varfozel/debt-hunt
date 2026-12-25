@@ -20,7 +20,8 @@ namespace DebtHunt.World
         internal int Strikes => strikes;
         internal Call Collector => (Call)call;
         internal float CallTime => (float)(Now-callSince);
-        internal float CollectorLeft => Mathf.Max(0,CampaignRules.CollectorWait-CallTime);
+        internal float CollectorWaits => CampaignRules.Wait(clock.CurrentDay);
+        internal float CollectorLeft => Mathf.Max(0,CollectorWaits-CallTime);
         internal bool CollectorHere => Collector is Call.Arriving or Call.Waiting;
         internal int VisitDay => CollectorHere ? clock.CurrentDay : CampaignRules.NextVisit(clock.CurrentDay);
         internal int DueNow => Mathf.Max(0,CampaignRules.Due(game.TargetDebt,VisitDay,World)-paidIn);
@@ -100,7 +101,7 @@ namespace DebtHunt.World
                 // The last morning ends with him, not with the clock.
                 if(clock.CurrentDay>=CampaignRules.LastMorning) clock.SetPaused(true);
             }
-            else if(Collector==Call.Waiting && time>=CampaignRules.CollectorWait) Settle();
+            else if(Collector==Call.Waiting && time>=CollectorWaits) Settle();
             else if(Collector==Call.Leaving && time>=scenery.DriveTime) SetCall(Call.None);
         }
 
@@ -112,6 +113,16 @@ namespace DebtHunt.World
             if(game.CurrentRunState!=GameManager.RunState.Playing) return;
             int day=clock.CurrentDay;
             var v=CampaignRules.Collect(game.TargetDebt,paidIn,game.CurrentMoney,day,strikes,World);
+            // Nobody loses for a few dollars while the goods lie in the yard.
+            int goods=v.lost ? GoodsAtHome() : 0;
+            if(goods>0)
+            {
+                int short_=v.missing;
+                game.AddMoney(goods);
+                data.earned+=goods;
+                v=CampaignRules.Collect(game.TargetDebt,paidIn,game.CurrentMoney,day,strikes,World);
+                if(!v.lost) Say($"You were ${short_} short. The collector took the rest in goods.",9);
+            }
             if(v.taken>0)
             {
                 game.SpendMoney(v.taken);
@@ -134,19 +145,14 @@ namespace DebtHunt.World
                 $"The collector counted the money and left. At dawn of day {CampaignRules.NextVisit(day)} he wants another ${DueNow}.",10);
         }
 
-        internal int PayAmount
-        {
-            get
-            {
-                int need=DueNow>0 ? DueNow : StillOwed;
-                return Mathf.Min(need,game.CurrentMoney);
-            }
-        }
+        // Only what is due. Whoever could pay everything at once would never see the later nights.
+        internal int PayAmount => Mathf.Min(DueNow,game.CurrentMoney);
 
         void PayIn(GameObject actor)
         {
             if(game.IsDebtPaid) return;
             int sum=PayAmount;
+            if(DueNow==0) { Tell(actor,"Nothing more is due before the next visit."); return; }
             if(sum<=0)
             {
                 Tell(actor,"The cash box is empty. Sell what you find at the workbench.");

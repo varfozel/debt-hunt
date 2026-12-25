@@ -1,15 +1,22 @@
 Shader "DebtHunt/Forest litter"
 {
-    Properties { _LitterMap("Surface breakup", 2D) = "white" {} }
+    Properties
+    {
+        _LitterMap("Surface breakup", 2D) = "white" {}
+        [NoScaleOffset] _Breakup("Large soft noise, the same as in the ground", 2D) = "grey" {}
+        _Through("Light through the blade", Range(0,2)) = .8
+    }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
         Cull Off
         HLSLINCLUDE
-        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+        #include "Assets/Art/VisualPrototype/Canopy/Leaves.hlsl"
         TEXTURE2D(_LitterMap);
         SAMPLER(sampler_LitterMap);
+        TEXTURE2D(_Breakup);
         float _CoverDistance;
+        half _Through;
         struct Input
         {
             float4 position : POSITION;
@@ -19,72 +26,107 @@ Shader "DebtHunt/Forest litter"
         struct Output
         {
             float4 position : SV_POSITION;
-            half3 color : COLOR;
-            float3 world : TEXCOORD0;
-            float fog : TEXCOORD1;
+            half4 color : COLOR;       // a: share of the sky it sees
+            float4 world : TEXCOORD0;  // w: fog
+            UNITY_VERTEX_INPUT_INSTANCE_ID
         };
         Output Vert(Input v)
         {
             UNITY_SETUP_INSTANCE_ID(v);
             Output o;
-            // Use the instance origin in all passes, so clumps disappear before cell culling.
-            float range = max(_CoverDistance, 1.0);
-            float distance01 = distance(GetObjectToWorldMatrix()._m03_m13_m23, _WorldSpaceCameraPos) / range;
-            float fade = 1.0 - smoothstep(.82, 1.0, distance01);
-            float3 p = TransformObjectToWorld(v.position.xyz * fade);
-            float wind = fade * (1.0 - smoothstep(.28, .9, distance01));
-            float gust = .72 + .28 * sin(dot(p.xz,float2(.083,.056)) + _Time.y*.62);
-            p.xz += float2(.029,.012) * v.color.a * wind * gust * sin(dot(p.xz,float2(.76,1.12)) + _Time.y*1.8);
-            o.world = p;
-            o.position = TransformWorldToHClip(p);
-            half green = saturate((v.color.g - v.color.r) * 12.0);
-            o.color = lerp(v.color.rgb, Luminance(v.color.rgb).xxx, .16h * green);
-            o.fog = ComputeFogFactor(o.position.z);
+            UNITY_TRANSFER_INSTANCE_ID(v,o);
+            // Every clump leaves at a distance of its own, long before its cell is culled, so the cover thins out
+            // and never ends at a line. The origin is used in all passes.
+            float3 origin=GetObjectToWorldMatrix()._m03_m13_m23;
+            float chance=DhHash(origin.xz*13.7);
+            float range=max(_CoverDistance,1);
+            float distance01=distance(origin,_WorldSpaceCameraPos)/range;
+            float gone=lerp(.42,.86,sqrt(chance));
+            float fade=1-smoothstep(gone,gone+.14,distance01);
+            float3 p=TransformObjectToWorld(v.position.xyz*fade);
+            half height=saturate((p.y-origin.y)*2.2);
+            float t=DhClock();
+            float wind=fade*(1-smoothstep(.28,.9,distance01))*v.color.a;
+            float gust=.72+.28*sin(dot(p.xz,float2(.083,.056))+t*.62);
+            p.xz+=float2(.029,.012)*wind*((1+_DhWind.x*2.3)*gust*sin(dot(p.xz,float2(.76,1.12))+t*1.8)+_DhWind.x*2.2*gust);
+            o.world=float4(p,0);
+            o.position=TransformWorldToHClip(p);
+            o.world.w=ComputeFogFactor(o.position.z);
+
+            half3 c=v.color.rgb;
+            half green=saturate((c.g-c.r)*12);
+            #define NOISE(uv) SAMPLE_TEXTURE2D_LOD(_Breakup,sampler_LinearRepeat,uv,0).rgb
+            half2 patch=DhPatches(NOISE(DH_BROAD(origin.xz)),NOISE(DH_WIDE(origin.xz)),NOISE(DH_FINE(origin.xz)),0);
+            c=lerp(c,Luminance(c).xxx,.22*green);
+            c*=lerp(1,half3(1.62,1.18,.86),patch.x*green*.8)*lerp(1,half3(.86,.66,.68),patch.y*green);
+            c*=.78+.44*frac(chance*7.3);
+            o.color=half4(c*lerp(1,.66,saturate(_DhWet.x)),.62+.38*height);
             return o;
+        }
+        half3 Flat(float3 p)
+        {
+            half3 n=normalize(cross(ddy(p),ddx(p)));
+            return dot(n,_WorldSpaceCameraPos-p)<0 ? -n : n;
         }
         ENDHLSL
         Pass
         {
+            Name "Forward"
             Tags { "LightMode"="UniversalForwardOnly" }
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _FORWARD_PLUS
+            #pragma multi_compile _ _LIGHT_LAYERS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             half4 Frag(Output i) : SV_Target
             {
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
-                half3 n = normalize(cross(ddy(i.world), ddx(i.world)));
-                half3 diffuse = SampleSH(half3(0,1,0))*.85 + sun.color * sun.shadowAttenuation *
-                    (.24 + .62*abs(dot(n,sun.direction)));
-                float2 uv = (i.world.xz + i.world.y * float2(.65,-.54)) * .85;
-                half grain = SAMPLE_TEXTURE2D_BIAS(_LitterMap,sampler_LitterMap,uv,.35).g;
-                half relief = .75 + .73*saturate(grain*3.5);
-                return half4(MixFog(i.color*diffuse*relief,i.fog),1);
+                UNITY_SETUP_INSTANCE_ID(i);
+                float3 p=i.world.xyz;
+                float2 uv=(p.xz+p.y*float2(.65,-.54))*.85;
+                half grain=SAMPLE_TEXTURE2D_BIAS(_LitterMap,sampler_LitterMap,uv,.35).g;
+                Leaf s;
+                s.view=GetWorldSpaceNormalizeViewDir(p);
+                // Leaning towards the sky: a tuft is lit like the ground it grows from, not like a sheet of paper.
+                s.normal=normalize(Flat(p)+half3(0,.8,0));
+                s.albedo=i.color.rgb*(.75+.73*saturate(grain*3.5));
+                s.through=s.albedo*half3(1.35,1.45,.5)*_Through;
+                s.open=i.color.a;
+                return half4(MixFog(DhShade(s,p,i.position),i.world.w),1);
             }
             ENDHLSL
         }
         Pass
         {
+            Name "DepthOnly"
             Tags { "LightMode"="DepthOnly" }
-            ColorMask 0
+            ColorMask R
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Depth
             #pragma multi_compile_instancing
-            half4 Depth(Output i) : SV_Target { return 0; }
+            half Depth(Output i) : SV_Target { return i.position.z; }
             ENDHLSL
         }
         Pass
         {
+            Name "DepthNormalsOnly"
             Tags { "LightMode"="DepthNormalsOnly" }
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Normal
             #pragma multi_compile_instancing
-            half4 Normal(Output i) : SV_Target { return half4(normalize(cross(ddy(i.world),ddx(i.world))),0); }
+            half4 Normal(Output i) : SV_Target { return half4(NormalizeNormalPerPixel(Flat(i.world.xyz)),0); }
             ENDHLSL
         }
     }

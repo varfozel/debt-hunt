@@ -13,7 +13,7 @@ namespace DebtHunt.World
     public sealed partial class CampaignState
     {
         internal const int CartSize=6;
-        const float SawTime=60,FireTime=100,LampTime=90,EngineTime=18;
+        const float SawTime=60,FireTime=100,LampTime=90,EngineTime=60;
         internal WorldPoi SiteOf(Kind kind) => Array.Find(Grid.locations,l=>l && l.kind==kind);
         internal static Transform Find(WorldPoi site,string prefix,int index=0) => FindAll(site,prefix).Skip(index).FirstOrDefault();
         internal static IEnumerable<Transform> FindAll(WorldPoi site,string prefix) =>
@@ -333,11 +333,13 @@ namespace DebtHunt.World
             }
             var need=Missing(id);
             if(need.Length>0) { Tell(actor,"It won't start. It still needs: "+need+"."); return; }
+            if(clock.CurrentDay<3) { Tell(actor,"The collector's people still watch the road. The first chance is the night of day 3."); return; }
+            if(!clock.IsNight) { Tell(actor,"By day they would see you on the road. Leave after dark."); return; }
             if(Scattered(device.transform.position)) { Tell(actor,"Not everyone is here. Are you leaving your friends in the forest?"); return; }
             Run(id+"/run",EngineTime);
             Sound("engine_start",device.transform.position+Vector3.up,1,160);
-            NoiseSystem.EmitNoise(device.transform.position,260,"Engine");
-            Say("The engine is warming up. Stay by the truck.",10);
+            NoiseSystem.EmitNoise(device.transform.position,600,"Engine");
+            Say("The engine needs a minute, and the whole forest hears it. Stay by the truck.",10);
         }
 
         static string PartOf(LootItem item) =>

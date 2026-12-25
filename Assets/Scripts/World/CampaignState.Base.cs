@@ -223,6 +223,13 @@ namespace DebtHunt.World
 
         internal bool Propped(WorldDevice door) => On(door.id+"/prop");
 
+        internal void Bend(WorldDevice door)
+        {
+            SetLevel(door.id+"/prop",0);
+            Sound("door_break",door.transform.position+Vector3.up,.55f,40);
+            Say("The scrap metal is bent. The door won't take another attack.",7);
+        }
+
         internal void BreakDoor(WorldDevice door)
         {
             Set(door,false);

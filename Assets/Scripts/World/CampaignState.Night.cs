@@ -29,6 +29,7 @@ namespace DebtHunt.World
             hunt.Night(day);
             Say(CampaignRules.Dusk(day),10);
             wispRest=25;
+            Evening();
         }
 
         void NightIsOver(int day)
@@ -48,10 +49,14 @@ namespace DebtHunt.World
         void TickNight(float dt)
         {
             Growl(dt);
+            Later();
             Wiped(dt);
+            Return(dt);
             Crows(dt);
             if(!clock.IsNight) return;
             Wisp(dt);
+            Relic(dt);
+            Knock(dt);
             // The generator keeps them out and tells them where the cabin is.
             if(!On(Power) || (hum-=dt)>0) return;
             hum=17;
@@ -224,7 +229,7 @@ namespace DebtHunt.World
                 return;
             }
             // It keeps its distance, waits for the one behind and never quite runs away.
-            float pace=near<11 ? 4.6f : near<26 ? 2.4f : 0;
+            float pace=near<11 ? 6.4f : near<26 ? 2.4f : 0;
             var to=Vector3.ProjectOnPlane(goal-wisp,Vector3.up);
             if(to.magnitude<9) pace=near<9 ? .8f : 0;
             if(pace>0 && Ground(wisp+to.normalized*pace*dt,out var next)) SetWisp(next+Vector3.up*(1.35f+.12f*Mathf.Sin(Time.time*2.3f)));

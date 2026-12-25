@@ -9,7 +9,7 @@ namespace DebtHunt.World
         internal const string Exposed="It can't see a thing. Strike now";
         internal const string RavenNight="You are a raven. Left button: caw. Dawn in {0}:{1:00}.",
             RavenDay="You are a raven. Left button: caw. You'll be back at dawn.",
-            RavenLast="You are a raven. Left button: caw. There won't be another dawn.";
+            RavenLast="You are a raven. Left button: caw. Hold out for a minute, then you're back at the cabin.";
 
         internal static string Phase(int day,bool night,bool last) => last ? "THE LAST NIGHT" :
             night ? $"NIGHT {day} OF {CampaignRules.Nights}" :
@@ -33,7 +33,7 @@ namespace DebtHunt.World
             if(collector==1) return due>0 ? $"The collector is coming. Have ${due} ready" : "The collector is coming. The payment is ready";
             if(collector==2) return due>0 ? $"The collector is waiting for ${due}" : "The collector is counting the money";
             if(due<=0) return $"Payment made. ${owed} of the debt left";
-            return visit>=CampaignRules.LastMorning ? $"${due} still due by the last morning" : $"${due} still due by dawn of day {visit}";
+            return visit>=CampaignRules.LastMorning ? $"${due} due by the last morning" : $"${due} due by dawn of day {visit}, ${owed} in all";
         }
 
         // Low: the tank is empty before the night is over.
@@ -68,7 +68,7 @@ namespace DebtHunt.World
             {
                 "Medkit" => healthy ? "Gives back a heart. You're not hurt now" : "Get a heart back",
                 "Flare" => "Throw it. Blinds a wolf nearby",
-                "HuntingWeapon" => "Fire. Four times the damage to a blind wolf",
+                "HuntingWeapon" => "Fire. Only a blind wolf feels it",
                 "Defibrillator" => "Bring a friend back at their backpack",
                 "Axe" => "One blow stops the wolf, but costs you the axe",
                 "Loot_SwampArtifact" => "Throw it as bait. The wolf will go to it",
@@ -76,7 +76,7 @@ namespace DebtHunt.World
                 "Canister" => "For the generator, the sawmill or the truck",
                 "Loot_OldTools" => "Break the seal of a container or fix the truck",
                 "Loot_CopperCoil" => "For the generator, the radio mast or the truck",
-                "Loot_ScrapMetal" => "Wedges a shut door",
+                "Loot_ScrapMetal" => "Wedges a shut door against one attack",
                 "Loot_GoldBar" => $"Too heavy to run with. The collector credits ${CampaignRules.GoldCredit}",
                 _ => $"For the stove in the cabin. A brew takes {brew}"
             };

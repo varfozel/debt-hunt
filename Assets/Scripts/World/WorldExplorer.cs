@@ -201,6 +201,7 @@ namespace DebtHunt.World
             Dress(()=>CampaignBodies.Attach(State,player));
             Dress(()=>CampaignGhost.Attach(State,player));
             Dress(()=>CampaignVoice.Attach(State,player));
+            Dress(()=>CampaignGuide.Attach(State));
             CampaignProfile.Changed+=Settings;
             Settings();
             player.SetCursorLocked(true);

@@ -13,6 +13,10 @@ namespace DebtHunt.World
         public const int ReviveCost=150, GoldCredit=600, SawPay=180;
         public const int MushroomsPerBrew=3;
         public const float CollectorWait=75, DoorHold=20;
+        // The last morning leaves time to sell and to pay.
+        public static float Wait(int day) => day>=LastMorning ? 120 : CollectorWait;
+        // Hearts of the wolf in the last hunt, for every player.
+        public const float LastHealth=240;
         public const float TankSize=100, StartFuel=35, CanisterFuel=50, FuelPerSecond=.25f;
         // A wolf at the wire makes the generator work harder, and every touch costs a gulp at once.
         public const float FuelPerWolf=.4f, FuelPerTouch=1.5f;
@@ -59,8 +63,8 @@ namespace DebtHunt.World
         public static NightRule Rule(int day) => (NightRule)Math.Clamp(day-1,0,Nights-1);
         public static int Wolves(int day,WorldCondition world) =>
             world==WorldCondition.Pack || Rule(day) is NightRule.Pair or NightRule.Siege ? 2 : 1;
-        // From the third day on he sleeps in the lair where he can be seen and woken.
-        public static bool SleepsInLair(int day) => day>=3;
+        // By day he sleeps in the lair, where he can be seen and woken.
+        public static bool SleepsInLair(int day) => true;
 
         public struct Senses { public float sight,hearing,speed,roam; }
         public static Senses Wolf(NightRule rule,WorldCondition world)
@@ -83,7 +87,11 @@ namespace DebtHunt.World
         }
 
         // Things that appear in the forest at every dawn after the first.
-        public static int Refill(int players) => 1+Math.Clamp(players,1,4);
+        public static int Refill(int players)
+        {
+            int n=Math.Clamp(players,1,4);
+            return n<3 ? 1+n : 2*n;
+        }
 
         public static int RareChance(WorldPoiKind kind) => kind switch
         {
@@ -110,7 +118,8 @@ namespace DebtHunt.World
         }
 
         // What falls out of a case that was opened instead of sold.
-        public static string CaseContents(int roll) => roll<28 ? "Medkit" : roll<56 ? "Flare" : roll<72 ? "HuntingWeapon" : null;
+        public static string CaseContents(int roll) =>
+            roll<26 ? "Medkit" : roll<52 ? "Flare" : roll<74 ? "HuntingWeapon" : roll<90 ? "Loot_GoldBar" : null;
 
         public struct Ware { public string prefab,name,note; public int price; public bool team; }
         public static readonly Ware[] Shop=
@@ -118,8 +127,8 @@ namespace DebtHunt.World
             new() {prefab="Canister",name="Fuel can",note="Half a tank for the generator, or one run of the sawmill",price=80},
             new() {prefab="Medkit",name="Medkit",note="Gives back one heart",price=60},
             new() {prefab="Flare",name="Flare",note="Blinds the wolf for a few seconds",price=70},
-            new() {prefab="HuntingWeapon",name="Shock spear",note="Wounds the wolf. Four times the damage while it is blind",price=150},
-            new() {prefab="Defibrillator",name="Defibrillator",note="Brings a friend back at their backpack",price=200,team=true}
+            new() {prefab="HuntingWeapon",name="Shock spear",note="Barely scratches the wolf. Once it is blind, every hit counts",price=150},
+            new() {prefab="Defibrillator",name="Defibrillator",note="Brings a friend back at their backpack",price=100,team=true}
         };
 
         public static readonly string[] Valuables=

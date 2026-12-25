@@ -123,6 +123,8 @@ namespace DebtHunt.World
 
         internal void Night(int day,bool final=false)
         {
+            stays.Clear();
+            foreach(var p in PlayerHealth.AllPlayers) if(p) stays[p]=(p.transform.position,Time.time);
             var rule=final ? NightRule.Loner : CampaignRules.Rule(day);
             int count=final ? 1 : CampaignRules.Wolves(day,state.World);
             var senses=CampaignRules.Wolf(rule,state.World);
@@ -211,11 +213,24 @@ namespace DebtHunt.World
         {
             var best=lair;
             if(rule==NightRule.First) return best;
+            bool Free(Vector3 p) => !Out.Any(w=>w!=who && Vector3.Distance(w.transform.position,p)<60);
+            // Somebody is still out there: then he may well stand on the way home.
+            float outside=float.PositiveInfinity;
+            foreach(var player in PlayerHealth.AllPlayers)
+                if(player && !player.IsDead && Flat(player.transform.position)>60) outside=Mathf.Min(outside,Flat(player.transform.position));
+            if(outside<float.PositiveInfinity)
+            {
+                var between=marks.Where(m=>Flat(m.position)<outside && Nearest(m.position)>=110 && Free(m.position)).ToArray();
+                if(between.Length>0) return between[Random.Range(0,between.Length)].position;
+            }
+            // Everybody is at home: any mark at a fair distance, so that nobody learns where he comes from.
+            var around=marks.Where(m=>Nearest(m.position) is >=110 and <=300 && Free(m.position)).ToArray();
+            if(around.Length>0) return around[Random.Range(0,around.Length)].position;
             float least=Nearest(lair);
             foreach(var mark in marks)
             {
                 float near=Nearest(mark.position);
-                if(near<110 || near>=least || Out.Any(w=>w!=who && Vector3.Distance(w.transform.position,mark.position)<60)) continue;
+                if(near<110 || near>=least || !Free(mark.position)) continue;
                 least=near;
                 best=mark.position;
             }
@@ -232,7 +247,8 @@ namespace DebtHunt.World
 
         internal Vector3 NextTarget(Vector3 from,NightRule rule,float roam,bool final,Transform[] marks,ref int last)
         {
-            if(rule==NightRule.Siege)
+            // With nobody at home there is nothing to besiege.
+            if(rule==NightRule.Siege && Nearest(home)<60)
             {
                 // Straight to a gate, one after the other. Without current they walk in.
                 var gate=state.Scenery.Gates[perimeter++%state.Scenery.Gates.Count];
@@ -283,6 +299,7 @@ namespace DebtHunt.World
             {
                 if(!p || p.IsDead) continue;
                 float s=farthest ? Flat(p.transform.position) : Random.value;
+                if(state.Carries(p,"Loot_SwampArtifact")) s+=1000; // It whispers. He comes for it.
                 if(s>score) { score=s; best=p; }
             }
             return best;
@@ -291,12 +308,32 @@ namespace DebtHunt.World
         // --- doors ------------------------------------------------------------------
 
         internal float DoorHold => CampaignRules.DoorHold;
+        internal Vector3 Home => home;
+
+        // Whoever stays in one place behind a shut door is found in the end: in the siege at once, on other nights after 70 seconds.
+        readonly Dictionary<PlayerHealth,(Vector3 at,float since)> stays=new();
+        internal bool Cornered(NightRule rule,out Vector3 prey)
+        {
+            prey=default;
+            foreach(var p in PlayerHealth.AllPlayers)
+            {
+                if(!p || p.IsDead) continue;
+                var here=p.transform.position;
+                if(!stays.TryGetValue(p,out var stay) || Vector3.Distance(stay.at,here)>18) stays[p]=stay=(here,Time.time);
+                if((rule!=NightRule.Siege && Time.time-stay.since<70) || (powered && Flat(here)<ring) || !state.ShutDoorNear(here,14)) continue;
+                prey=here;
+                return true;
+            }
+            return false;
+        }
 
         internal WorldDevice DoorBetween(Vector3 wolf,Vector3 victim,out Vector3 step)
         {
             step=victim;
             var door=state.ShutDoorNear(victim,14);
             if(!door || Vector3.Distance(door.transform.position,wolf)>34) return null;
+            // One at a door. The other one keeps circling.
+            if(wolves.Exists(w=>w && w.Breaks(door))) return null;
             var middle=door.TryGetComponent<Collider>(out var c) ? c.bounds.center : door.transform.position;
             foreach(var forward in new[]{door.transform.forward,-door.transform.forward})
             {
@@ -313,12 +350,13 @@ namespace DebtHunt.World
         internal void Bang(WorldDevice door)
         {
             state.Sound("door_hit",door.transform.position+Vector3.up,1,70);
+            state.UnderAttack(door);
             NoiseSystem.EmitNoise(door.transform.position,24,"DoorBreak");
         }
 
         internal bool Break(WorldDevice door)
         {
-            if(state.Propped(door)) return false;
+            if(state.Propped(door)) { state.Bend(door); return false; }
             state.BreakDoor(door);
             return true;
         }
@@ -333,11 +371,13 @@ namespace DebtHunt.World
         internal bool Baited(Vector3 near,out Vector3 at) => state.Baited(near,out at);
         internal Perk PerkOf(Component player) => state.PerkOf(player);
 
-        internal void Lure(Vector3 at,float radius)
+        internal const float Feast=30; // How long a relic keeps him busy.
+        internal void Lure(Vector3 at,float radius,float stay=14)
         {
             foreach(var wolf in wolves)
-                if(wolf && Vector3.Distance(wolf.transform.position,at)<radius) wolf.Lure(at);
+                if(wolf && Vector3.Distance(wolf.transform.position,at)<radius) wolf.Lure(at,stay);
         }
+        internal void Stirs(WerewolfAI wolf) => state.Stirs(wolf.transform.position);
 
         internal void Scare(Vector3 at,float radius)
         {

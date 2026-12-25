@@ -56,16 +56,21 @@ namespace DebtHunt.World
             for(int i=said.Count-1;i>=0;i--) log.Add(said[i]);
 
             crew.Clear();
-            bool dawn=game.CurrentRunState==GameManager.RunState.Playing && state.Clock.CurrentDay<CampaignRules.LastMorning;
+            // The last hunt has no dawn, there the rangers come by themselves. On the last morning nobody comes any more.
+            bool hunt=game.CurrentRunState==GameManager.RunState.EndlessHunt,
+                dawn=game.CurrentRunState==GameManager.RunState.Playing && state.Clock.CurrentDay<CampaignRules.LastMorning;
             foreach(var p in PlayerHealth.AllPlayers)
             {
-                if(!p || !p.TryGetComponent<NetworkIdentity>(out var id)) continue;
+                if(!p) continue;
+                uint id=p.TryGetComponent<NetworkIdentity>(out var net) ? net.netId : 0;
                 int bite=state.Bite(p);
                 string whom=p==health ? "you" : "them",word=!p.IsDead ?
                     (p.CurrentHearts>=p.MaxHearts ? "Unhurt." : p.CurrentHearts+" of "+p.MaxHearts+" hearts.")+
                     (bite>0 ? " Bitten. A brew on the cabin stove will cure it." : "") :
-                    dawn ? $"Dead until dawn. The rangers will carry {whom} to the cabin." : $"Dead. Only a defibrillator can bring {whom} back.";
-                crew.Add((state.NameOf(p.gameObject),word,id.netId,p==health,p.IsDead));
+                    dawn ? $"Dead until dawn. The rangers will carry {whom} to the cabin." :
+                    hunt ? $"Dead. The rangers carry {whom} back to the cabin after about a minute, as long as somebody lives." :
+                    $"Dead. Only a defibrillator can bring {whom} back.";
+                crew.Add((state.NameOf(p.gameObject),word,id,p==health,p.IsDead));
             }
         }
         static readonly string[] noteIds=System.Array.ConvertAll(CampaignNotes.All,n=>"note/"+System.Array.IndexOf(CampaignNotes.All,n));

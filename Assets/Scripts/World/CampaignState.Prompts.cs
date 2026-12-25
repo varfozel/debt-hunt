@@ -43,10 +43,10 @@ namespace DebtHunt.World
             {
                 case UseType.Payment:
                     if(game.IsDebtPaid) return "The debt is paid";
+                    if(DueNow==0) return $"Nothing is due before the next visit. ${StillOwed} of the debt left";
                     if(PayAmount<=0) return "The cash box is empty. Sell what you find at the workbench";
-                    if(DueNow>0 && CollectorHere) return $"[E] Pay in ${PayAmount}. The collector is waiting for ${DueNow}";
-                    return DueNow>0 ? $"[E] Pay in ${PayAmount}. ${DueNow} still due by day {VisitDay}" :
-                        $"[E] Pay ${PayAmount} ahead. ${StillOwed} of the debt left";
+                    return CollectorHere ? $"[E] Pay in ${PayAmount}. The collector is waiting for ${DueNow}" :
+                        $"[E] Pay in ${PayAmount}. ${DueNow} still due by day {VisitDay}";
 
                 case UseType.Sale:
                 {
@@ -134,7 +134,9 @@ namespace DebtHunt.World
                     string part=PartOf(held);
                     if(part!=null && !On(id+"/"+part)) return $"[E] Use {Named(Clean(held))} on the truck";
                     string need=Missing(id);
-                    return need.Length>0 ? "Truck. It still needs: "+need : "[E] Start it and go. Everyone has to be close";
+                    if(need.Length>0) return "Truck. It still needs: "+need;
+                    return clock.CurrentDay<3 ? "The truck runs. The road is watched until the night of day 3" :
+                        !clock.IsNight ? "The truck runs. By day they would see you. Leave after dark" : "[E] Start it and go. Everyone has to be close";
                 }
 
                 case UseType.LadderUp: return "[E] Climb the tower";

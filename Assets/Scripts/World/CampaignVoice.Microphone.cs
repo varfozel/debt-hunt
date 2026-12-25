@@ -85,6 +85,7 @@ namespace DebtHunt.World
         {
             asked=chosen;
             tried=opened=now;
+            long before=System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 name=Pick(chosen);
@@ -109,6 +110,9 @@ namespace DebtHunt.World
                 // Some headsets need a second or two before the first sound arrives.
                 moved=now+2;
                 Opening=false;
+                // The game stood still for this long. Without the name of the device: people name them after themselves.
+                double took=(System.Diagnostics.Stopwatch.GetTimestamp()-before)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                Debug.Log($"Microphone open: {rate} Hz, {channels} channels, {took:0} ms");
                 // Another microphone may have been chosen in the middle of a word.
                 Begin(now);
             }

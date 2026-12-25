@@ -23,12 +23,17 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _Breakup:
+        m_Texture: {fileID: 2800000, guid: fb6605df64cc436595396153a3801347, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _LitterMap:
         m_Texture: {fileID: 2800000, guid: 5bfd1778e37f89c438d6e75b02653e02, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
-    m_Floats: []
+    m_Floats:
+    - _Through: 0.8
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

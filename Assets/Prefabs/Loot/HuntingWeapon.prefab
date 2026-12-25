@@ -79,8 +79,8 @@ MonoBehaviour:
   stackCount: 1
   range: 34
   hitSphereRadius: 0.25
-  fireCooldown: 0.85
-  normalDamage: 10
+  fireCooldown: 1.5
+  normalDamage: 3
   exposedCriticalDamage: 40
   shotNoiseRadius: 26
 --- !u!114 &515241805616455645

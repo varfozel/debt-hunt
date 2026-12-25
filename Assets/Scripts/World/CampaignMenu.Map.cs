@@ -395,16 +395,16 @@ namespace DebtHunt.World
         static readonly string saw=$"A fuel can earns {Money(CampaignRules.SawPay)} once a day. The whole forest hears it.";
         static string About(Kind kind) => kind switch
         {
-            Kind.Base => "Generator, workbench, cash box and stove. Be here at night.",
+            Kind.Base => "Generator, workbench, cash box and stove. The only place that holds at night.",
             Kind.Sawmill => saw,
-            Kind.Radio => "Fit a coil to hear where the wolf is and what pays double.",
+            Kind.Radio => "Fit a coil to hear where the wolf is and what pays double tomorrow.",
             Kind.Settlement => "Rations in the kitchen give back a heart. There is a cart, too.",
             Kind.Storage => "Tools or an axe open the containers.",
-            Kind.Danger => "Relics and gold. From day 3 on the wolf sleeps here.",
+            Kind.Danger => "Relics and gold. By day the wolf sleeps here.",
             Kind.Lookout => "The lamp up there is seen by everyone. The wolf can't climb.",
             Kind.Camp => "A fire keeps the wolf away for a minute and a half.",
             Kind.Shelter => "The trader takes anything for half the price.",
-            Kind.Truck => "A coil, tools and a fuel can, and you can get away.",
+            Kind.Truck => "Needs a coil, tools and a fuel can. Leaves only at night, from day 3 on.",
             _ => "Every morning a new axe hangs here."
         };
 
@@ -428,9 +428,9 @@ namespace DebtHunt.World
                     Kind.Radio => (int)state.Level(mast)==day+1 ? "working" : "",
                     Kind.Settlement => state.On(state.Key(Kind.Settlement,"cooked")) ? "no rations left today" : "",
                     Kind.Storage => Sealed() is var left && left>0 ? $"{left} sealed" : "all open",
-                    Kind.Danger => day>=3 && !state.Clock.IsNight ? "the wolf is asleep" : "",
+                    Kind.Danger => CampaignRules.SleepsInLair(day) && !state.Clock.IsNight ? "don't wake the wolf" : "",
                     Kind.Camp => state.World==WorldCondition.Downpour ? "the wood is soaked" : state.On(state.Key(Kind.Camp,"burnt")) ? "no brushwood left" : "",
-                    Kind.Truck => state.Missing(state.Key(Kind.Truck,"truck")) is {Length: >0} need ? "missing: "+need : "ready to go",
+                    Kind.Truck => WayOut(day),
                     Kind.Shed => state.On(state.Key(Kind.Shed,"taken")) ? "axe taken" : "",
                     _ => ""
                 };
@@ -443,6 +443,13 @@ namespace DebtHunt.World
                 if(p && p!=health && !p.IsDead && (p.transform.position-cabin).sqrMagnitude<900) { home++; friend=state.NameOf(p.gameObject); }
             hereLine=home switch { 1 => "you are here", 2 => $"you and {friend}", 3 => "three of you", _ => "all four of you" };
             hereBox=Beside(Wide(hereLine,Face.Hand,19)+16);
+        }
+
+        string WayOut(int day)
+        {
+            string id=state.Key(Kind.Truck,"truck"),need=state.Missing(id);
+            return state.On(id+"/run") ? "the engine is warming up" : need.Length>0 ? "missing: "+need : day<3 ? "ready for the night of day 3" :
+                state.Clock.IsNight ? "ready, the engine needs a minute" : "ready, leave after dark";
         }
 
         bool Wet(Vector2 p) => land.wet[Mathf.RoundToInt(Mathf.Clamp01((p.y-Edge)/Span)*(Cells-1))*Cells+

@@ -196,8 +196,10 @@ namespace DebtHunt.World
         // Cheap enough for every step of a slider: nothing is written that already has this value.
         internal static void Apply()
         {
-            CampaignSound.Volume=volume;
-            AudioListener.volume=volume;
+            // An automatic test plays on somebody's computer. He should not hear a game that he cannot see.
+            float loud=CampaignAutotest.Wanted ? 0 : volume;
+            CampaignSound.Volume=loud;
+            AudioListener.volume=loud;
             PlayerController.LookScale=sensitivity;
             QualitySettings.vSyncCount=vsync ? 1 : 0;
             Eyes();

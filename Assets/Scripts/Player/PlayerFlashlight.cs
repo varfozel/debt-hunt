@@ -65,8 +65,9 @@ public class PlayerFlashlight : NetworkBehaviour
     private void Awake()
     {
         ResolveSpotLight();
-        power = spotLight.intensity * 1.45f;
+        power = spotLight.intensity * 2.1f;
         Dress(spotLight);
+        DebtHunt.World.CampaignBeam.Attach(spotLight, true);
         motor = GetComponent<PlayerController>();
         health = GetComponent<PlayerHealth>();
         EnsureClickAudio();
