@@ -104,9 +104,9 @@ public class LootItem : NetworkBehaviour, IInteractable
 
         string rarityLabel = rarity == LootRarity.Rare ? "Рідкісний" : "Звичайний";
         if (StackCount > 1)
-            return $"[E] Підібрати {itemName} x{StackCount} (${TotalValue}, {rarityLabel})";
+            return $"[E] Підібрати {itemName} x{StackCount} ({TotalValue} $, {rarityLabel})";
 
-        return $"[E] Підібрати {itemName} (${value}, {rarityLabel})";
+        return $"[E] Підібрати {itemName} ({value} $, {rarityLabel})";
     }
 
     public virtual bool TryUse(GameObject user)

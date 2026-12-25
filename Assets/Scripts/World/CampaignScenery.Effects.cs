@@ -21,6 +21,10 @@ namespace DebtHunt.World
             public float power,level,phase,size;
         }
         readonly List<LampLight> lamps=new();
+        static readonly int Heat=Shader.PropertyToID("_EmissionColor");
+        // Lamp glass and window panes are painted as if they always burned. These copies burn with the lamps.
+        readonly List<Material> glass=new();
+        float lit=-1;
         readonly Dictionary<string,GameObject> braces=new();
         readonly Dictionary<string,Blaze> fires=new();
         Mesh quad;
@@ -83,8 +87,33 @@ namespace DebtHunt.World
             return lamp;
         }
 
+        void Glass()
+        {
+            var own=new Dictionary<Material,Material>();
+            foreach(var place in state.Grid.locations.Select(l=>l.transform).Append(root))
+            foreach(var r in place.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var list=r.sharedMaterials;
+                bool any=false;
+                for(int i=0;i<list.Length;i++)
+                {
+                    var m=list[i];
+                    if(!m || !(m.name.StartsWith("GlazingAmber") || m.name.StartsWith("DH_STORM_LAMP"))) continue;
+                    if(!own.TryGetValue(m,out var copy))
+                    {
+                        own[m]=copy=new Material(m);
+                        glass.Add(copy);
+                    }
+                    list[i]=copy;
+                    any=true;
+                }
+                if(any) r.sharedMaterials=list;
+            }
+        }
+
         void Effects()
         {
+            Glass();
             var warm=new Color(1,.66f,.34f);
             var home=state.Home;
             foreach(var t in home.GetComponentsInChildren<Transform>())
@@ -237,7 +266,8 @@ namespace DebtHunt.World
             readonly MeshRenderer flare;
             readonly float scale;
             internal readonly Vector3 at;
-            float level;
+            readonly List<Material> embers=new();
+            float level,heat=.02f;
 
             internal Blaze(CampaignScenery owner,Transform ring,float size)
             {
@@ -275,6 +305,18 @@ namespace DebtHunt.World
                 light.enabled=false;
                 flare=owner.Flare(light.transform,new Color(1,.45f,.16f,.4f),2.6f*size,.35f);
                 flare.enabled=false;
+                foreach(var r in ring.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var own=r.sharedMaterials;
+                    for(int i=0;i<own.Length;i++)
+                        if(own[i] && own[i].IsKeywordEnabled("_EMISSION")) embers.Add(own[i]=new Material(own[i]));
+                    r.sharedMaterials=own;
+                }
+            }
+
+            internal void Forget()
+            {
+                foreach(var m in embers) Destroy(m);
             }
 
             static ParticleSystem Make(Transform parent,Material material,float rate,Vector2 life,Vector2 speed,Vector2 size,float radius,int max)
@@ -311,9 +353,17 @@ namespace DebtHunt.World
                 Run(flames,on && near);
                 Run(sparks,on && near);
                 Run(smoke,on && near);
-                float flick=.78f+.34f*Mathf.PerlinNoise(Time.time*7.3f,scale*9)+.12f*Mathf.Sin(Time.time*23);
+                float t=Time.time;
+                float flick=.78f+.34f*Mathf.PerlinNoise(t*7.3f,scale*9)+.12f*Mathf.Sin(t*23);
                 light.enabled=level>.01f && distance<90;
                 light.intensity=9.5f*scale*level*flick;
+                // The flame leans, so the shadows around it are never still.
+                light.transform.localPosition=new Vector3(Mathf.PerlinNoise(t*2.3f,3)-.5f,1.5f+.5f*Mathf.PerlinNoise(t*3.1f,8),Mathf.PerlinNoise(5,t*2.6f)-.5f)*.5f*scale;
+                // Embers stay red for a minute after the flames.
+                float was=heat;
+                heat=level>heat ? level : Mathf.MoveTowards(heat,level,Time.deltaTime*.016f);
+                if(heat>0 || was>0)
+                    foreach(var m in embers) m.SetColor(Heat,Color.white*(heat*Mathf.Lerp(.8f,flick,level)));
                 flare.enabled=level>.01f;
                 flare.transform.localScale=Vector3.one*(2.6f*scale*(.9f+.14f*flick)*level);
                 owner.Ears.Loop("fire "+id,"fire",at,.8f*level,30,on);
@@ -370,6 +420,12 @@ namespace DebtHunt.World
             var view=eye ? eye.transform.position : Vector3.zero;
             bool dark=state.Clock.IsNight || state.Clock.PhaseProgress>.86f || (state.Clock.CurrentDay>1 && state.Clock.PhaseProgress<.05f);
             bool power=state.On(CampaignState.Power);
+            float burn=lit<0 ? dark ? 1 : 0 : Mathf.MoveTowards(lit,dark ? 1 : 0,Time.deltaTime*.8f);
+            if(burn!=lit)
+            {
+                lit=burn;
+                foreach(var pane in glass) pane.SetColor(Heat,Color.white*burn);
+            }
             foreach(var lamp in lamps)
             {
                 if(!lamp.at) continue;

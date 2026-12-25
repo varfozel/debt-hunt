@@ -81,7 +81,7 @@ namespace DebtHunt.World
 
                 case UseType.Stove:
                 {
-                    int need=BrewNeeds(inv.GetComponent<PlayerController>()),have=inv.CountUnits("forest_mushroom");
+                    int need=CampaignRules.MushroomsPerBrew-(CampaignProfile.Chosen==Perk.Herbalist ? 1 : 0),have=inv.CountUnits("forest_mushroom");
                     if(have<need) return $"Піч. На відвар треба грибів: {need}, у тебе {have}";
                     return Bite(inv)>0 ? "[E] Зварити відвар і загоїти укус" : "[E] Зварити відвар. Повертає серце";
                 }

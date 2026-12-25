@@ -1,14 +1,315 @@
+using System;
+using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace DebtHunt.World
 {
-    // Placeholder with the agreed members. The real screen replaces this file.
-    internal sealed class CampaignHud : MonoBehaviour
+    // The screen of a player in the campaign. Built in code; reads the shared state every frame and writes a text only when its value
+    // changed, because in a session the values arrive on their own time. An empty screen is the normal state: a part wakes up when it
+    // matters and goes out again. Runs after the camera has moved, otherwise the signs in the world would swim.
+    [DefaultExecutionOrder(400), DisallowMultipleComponent]
+    internal sealed partial class CampaignHud : MonoBehaviour
     {
-        internal static void Build(Transform owner,PlayerController player,CampaignState state) { }
-        internal static void Say(string text,float seconds=7) => Debug.Log("[Say] "+text);
-        internal static void Hurt() { }
-        internal static void Fade(float to,float seconds) { }
-        internal static void Mark(Vector3 at,string who) { }
+        const int LogSize=30;
+        static CampaignHud active;
+        static readonly List<string> log=new();
+        // Said before the screen was there. A saved game speaks while it is still being read.
+        static readonly List<(string text,float seconds,float at)> early=new();
+
+        // For the journal of the menu, newest last.
+        internal static IReadOnlyList<string> Log => log;
+
+        CampaignState state;
+        PlayerController player;
+        PlayerHealth health;
+        PlayerInventory inventory;
+        PlayerFlashlight lamp;
+        Camera own,eye;
+        float nextEye,shown,life=1,glare=1;
+        bool wasDead,wasCovered;
+        RectTransform root;
+        CanvasGroup everything,living;
+        Vector2 size;
+
+        internal static void Build(Transform owner,PlayerController player,CampaignState state)
+        {
+            if(!player || !state) return;
+            if(active) Destroy(active.gameObject);
+            log.Clear();
+            var go=new GameObject("Campaign HUD");
+            go.transform.SetParent(owner,false);
+            active=go.AddComponent<CampaignHud>();
+            try { active.Setup(player,state); }
+            catch(Exception e)
+            {
+                // The menu is built right after this. The walk may go on without a screen, never without a way out.
+                Debug.LogException(e);
+                Destroy(go);
+                active=null;
+            }
+        }
+
+        internal static void Say(string text,float seconds=7)
+        {
+            if(string.IsNullOrWhiteSpace(text)) return;
+            if(!active)
+            {
+                early.Add((text,seconds,Time.unscaledTime));
+                if(early.Count>4) early.RemoveAt(0);
+                return;
+            }
+            if(log.Count==0 || log[log.Count-1]!=text) log.Add(text);
+            if(log.Count>LogSize) log.RemoveAt(0);
+            active.Receive(text,seconds);
+        }
+
+        internal static void Hurt() { if(active) active.Wound(); }
+        internal static void Mark(Vector3 at,string who) { if(active) active.Pin(at,who); }
+
+        internal static void Fade(float to,float seconds)
+        {
+            if(!active) return;
+            active.curtainTo=Mathf.Clamp01(to);
+            active.curtainPace=1/Mathf.Max(.01f,seconds);
+            active.curtainHeld=0;
+        }
+
+        void Setup(PlayerController me,CampaignState campaign)
+        {
+            player=me;
+            state=campaign;
+            health=me.GetComponent<PlayerHealth>();
+            inventory=me.GetComponent<PlayerInventory>();
+            lamp=me.GetComponent<PlayerFlashlight>();
+            own=me.GetComponentInChildren<Camera>(true);
+            HudArt.Load();
+            root=Surface(transform,"Screen",100);
+            everything=root.gameObject.AddComponent<CanvasGroup>();
+            everything.interactable=everything.blocksRaycasts=false;
+            everything.alpha=0;
+            BuildRim();
+            living=Whole(root,"Living").gameObject.AddComponent<CanvasGroup>();
+            living.interactable=living.blocksRaycasts=false;
+            BuildSigns();
+            BuildCorners();
+            BuildHands();
+            BuildMiddle();
+            BuildWolf();
+            BuildSay();
+            BuildRaven();
+            BuildCurtain();
+            WakeAll(HudLook.WakeStart);
+            NoiseSystem.OnNoiseEmitted+=Heard;
+            foreach(var e in early) if(Time.unscaledTime-e.at<30) Say(e.text,e.seconds);
+            early.Clear();
+        }
+
+        void OnDestroy()
+        {
+            NoiseSystem.OnNoiseEmitted-=Heard;
+            if(active!=this) return;
+            active=null;
+            log.Clear();
+        }
+
+        // The player's own camera, or whatever looks at the forest while he is a raven.
+        Camera Eye()
+        {
+            if(own && own.isActiveAndEnabled) return own;
+            if(eye && eye.isActiveAndEnabled) return eye;
+            if(Time.unscaledTime<nextEye) return null;
+            nextEye=Time.unscaledTime+.5f;
+            return Camera.main ? Camera.main : FindFirstObjectByType<Camera>();
+        }
+
+        void LateUpdate()
+        {
+            float real=Time.unscaledDeltaTime,dt=Time.deltaTime;
+            Curtain(real,dt);
+            bool ready=state && player && health && inventory && state.Clock && state.Game;
+            // The menu and the card at the end want the whole screen.
+            bool covered=!ready || CampaignMenu.Open || state.Word("card").Length>0;
+            shown=Mathf.MoveTowards(shown,covered ? 0 : 1,real*(covered ? 7 : 2.5f));
+            if(everything.alpha!=shown) everything.alpha=shown;
+            bool dead=ready && health.IsDead;
+            life=Mathf.MoveTowards(life,dead ? 0 : 1,dt*1.4f);
+            // A bright number costs the eyes their night.
+            if(ready) glare=Mathf.MoveTowards(glare,state.Clock.IsNight ? HudLook.NightDim : 1,dt*.1f);
+            if(living.alpha!=life*glare) living.alpha=life*glare;
+            foreach(var b in blocks) b.Cover(shown<=0 || (b.living && life<=0));
+            if(!ready || shown<=0) return;
+
+            size=root.rect.size;
+            eye=Eye();
+            if(wasDead && !dead) WakeAll(HudLook.WakeStart);
+            // Whoever comes back from the menu has to find himself again.
+            else if(wasCovered && !covered) WakeAll(HudLook.WakeShort);
+            wasDead=dead;
+            wasCovered=covered;
+            Rim(dead,dt);
+            Messages(dt);
+            Raven(dead,dt);
+            if(life<=0) return;
+            Corners(dt);
+            Hands(dt);
+            Middle(dead,dt);
+            Wolf(dt);
+            Signs(dt);
+            if(!dead && !covered) Point();
+        }
+
+        // --- messages ---------------------------------------------------------------------
+
+        // Subtitles of the walk: the newest line lies at the bottom, older ones move up and pale.
+        sealed class Line
+        {
+            internal RectTransform rect;
+            internal CanvasGroup group;
+            internal TextMeshProUGUI text;
+            internal string said;
+            internal float left,alpha,y,tall;
+        }
+
+        Block say;
+        readonly List<Line> free=new(),lines=new();
+
+        void BuildSay()
+        {
+            say=Make("Say",root);
+            for(int i=0;i<HudLook.SayAge.Length+1;i++)
+            {
+                var l=new Line {rect=Box(say.rect,"Line",lowerMiddle,0,0,HudLook.SayWide,40)};
+                l.group=l.rect.gameObject.AddComponent<CanvasGroup>();
+                l.group.alpha=0;
+                Picture(Whole(l.rect,"Cloud"),HudArt.Soft,Of(HudLook.Shadow,HudLook.SayPlate),true,HudLook.CloudCorner);
+                l.text=Text(Whole(l.rect,"Words"),HudLook.SaySize,Of(HudLook.Light),TextAlignmentOptions.Center);
+                l.text.textWrappingMode=TextWrappingModes.Normal;
+                var inner=l.text.rectTransform;
+                inner.offsetMin=new Vector2(HudLook.SayPadX,HudLook.SayPadY);
+                inner.offsetMax=-inner.offsetMin;
+                free.Add(l);
+            }
+        }
+
+        void Receive(string text,float seconds)
+        {
+            // The corner under the clock already says what this night is like, and says it for just as long. A raven has no corners.
+            if(state.Clock && !health.IsDead && text.StartsWith("Ніч ",StringComparison.Ordinal) &&
+                text.EndsWith(CampaignRules.Warning(CampaignRules.Rule(state.Clock.CurrentDay)),StringComparison.Ordinal)) return;
+            // Nobody reads faster than about eighteen letters a second.
+            seconds=Mathf.Max(seconds,1.6f+text.Length/18f);
+            // The same answer again only stays longer.
+            foreach(var old in lines)
+                if(old.left>0 && old.said==text) { old.left=Mathf.Max(old.left,seconds); return; }
+            Line l;
+            if(free.Count>0) { l=free[free.Count-1]; free.RemoveAt(free.Count-1); }
+            else { l=lines[0]; lines.RemoveAt(0); }
+            l.said=l.text.text=text;
+            l.left=seconds;
+            l.alpha=0;
+            l.y=-HudLook.SaySlide;
+            float wide=Mathf.Min(HudLook.SayWide,Mathf.Ceil(l.text.preferredWidth)+1);
+            l.tall=l.text.GetPreferredValues(wide,0).y;
+            // Two lines of about the same length instead of one long line and a lonely word.
+            if(wide>=HudLook.SayWide)
+                for(float step=wide*.25f;step>4;step*=.5f)
+                    if(l.text.GetPreferredValues(wide-step,0).y<l.tall+1) wide-=step;
+            l.tall+=HudLook.SayPadY*2;
+            l.rect.sizeDelta=new Vector2(wide+HudLook.SayPadX*2,l.tall);
+            Move(l.rect,0,HudLook.SayRise+l.y);
+            lines.Add(l);
+        }
+
+        // Not called behind the menu: a line waits there until somebody can read it.
+        void Messages(float dt)
+        {
+            float y=0,room=Mathf.Max(70,size.y*.5f-HudLook.SayRise-HudLook.PromptDrop-HudLook.KeySize);
+            int age=0;
+            for(int i=lines.Count-1;i>=0;i--)
+            {
+                var l=lines[i];
+                l.left-=dt;
+                if(age>=HudLook.SayAge.Length || (age>0 && y+l.tall>room)) l.left=Mathf.Min(l.left,0);
+                float goal=l.left>0 ? HudLook.SayAge[Mathf.Min(age,HudLook.SayAge.Length-1)] : 0;
+                l.alpha=Mathf.MoveTowards(l.alpha,goal,dt/(goal>l.alpha ? .3f : .8f));
+                if(l.left<=0 && l.alpha<=0)
+                {
+                    l.group.alpha=0;
+                    lines.RemoveAt(i);
+                    free.Add(l);
+                    continue;
+                }
+                l.y=Mathf.Lerp(l.y,y,1-Mathf.Exp(-9*dt));
+                Move(l.rect,0,HudLook.SayRise+l.y);
+                l.group.alpha=Ease(l.alpha);
+                y+=l.tall+HudLook.SayGap;
+                age++;
+            }
+            say.Set(lines.Count>0 ? 1 : 0);
+        }
+
+        // --- raven ------------------------------------------------------------------------
+
+        Block raven;
+        TextMeshProUGUI ravenText;
+        int ravenKind=-1,ravenLeft=-1;
+        float allFallen;
+
+        void BuildRaven()
+        {
+            raven=Make("Raven",root);
+            Picture(Box(raven.rect,"Cloud",lowerMiddle,0,HudLook.RavenRise-24,760,70),HudArt.Soft,Of(HudLook.Shadow,HudLook.SayPlate),true,HudLook.CloudCorner);
+            ravenText=Text(Box(raven.rect,"Words",lowerMiddle,0,HudLook.RavenRise,900,24),HudLook.RavenSize,Of(HudLook.Light),TextAlignmentOptions.Capline);
+        }
+
+        void Raven(bool dead,float dt)
+        {
+            raven.Step(dead ? 1 : 0,dt,1.2f,.5f);
+            if(!dead) { allFallen=0; return; }
+            var clock=state.Clock;
+            bool all=true;
+            foreach(var p in PlayerHealth.AllPlayers) all&=!p || p.IsDead;
+            allFallen=all ? allFallen+dt : 0;
+            bool last=clock.IsPermanentNight || clock.CurrentDay>=CampaignRules.LastMorning;
+            // Nobody is left to walk: the campaign skips to the dawn a few seconds later.
+            float dawn=clock.IsNight ? clock.PhaseTimeRemaining : float.MaxValue;
+            if(all) dawn=Mathf.Min(dawn,HudLook.AllFallenTime-allFallen);
+            int kind=last ? 2 : dawn<float.MaxValue ? 1 : 0;
+            int left=kind==1 ? Mathf.Max(0,Mathf.CeilToInt(dawn)) : 0;
+            if(kind==ravenKind && left==ravenLeft) return;
+            ravenKind=kind;
+            ravenLeft=left;
+            if(kind==1) ravenText.SetText(HudWords.RavenNight,left/60,left%60);
+            else ravenText.text=kind==2 ? HudWords.RavenLast : HudWords.RavenDay;
+        }
+
+        // --- curtain ----------------------------------------------------------------------
+
+        Canvas curtain;
+        Image curtainImage;
+        float curtainNow,curtainTo,curtainPace=1,curtainHeld;
+
+        // Above everything, also when the HUD itself is hidden.
+        void BuildCurtain()
+        {
+            var top=Surface(transform,"Curtain",500);
+            curtain=top.GetComponent<Canvas>();
+            curtainImage=Picture(Whole(top,"Black"),null,Color.black);
+            curtain.enabled=false;
+        }
+
+        void Curtain(float real,float dt)
+        {
+            if(curtainNow<=0 && curtainTo<=0) return;
+            // Whoever drew it may be gone. Black for good is worse than a ladder without a curtain.
+            if(curtainTo>=1 && (curtainHeld+=dt)>8) { curtainTo=0; curtainPace=1.6f; }
+            curtainNow=Mathf.MoveTowards(curtainNow,curtainTo,real*curtainPace);
+            // A pause on the ladder stops the time, and with it whoever would open the curtain. The menu must stay visible.
+            curtain.enabled=curtainNow>0 && !CampaignMenu.Open;
+            // Blending is linear, the eye is not.
+            Dim(curtainImage,1-Mathf.Pow(1-curtainNow,2.2f));
+        }
     }
 }

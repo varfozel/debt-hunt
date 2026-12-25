@@ -81,6 +81,9 @@ namespace DebtHunt.World
             Fence(home);
             Generator=CampaignKit.Place("DH_BASE_GENERATOR_V01",root,Floor(at.TransformPoint(5.9f,0,-5.6f)),at.rotation*Quaternion.Euler(0,24,0));
             Solid(Generator);
+            // The old one in the woodshed is only a prop. Two of them would puzzle everybody.
+            var prop=CampaignState.Find(home,"FieldGenerator");
+            if(prop) prop.gameObject.SetActive(false);
             Radio=CampaignKit.Place("DH_RADIO_RECEIVER_V01",root,at.TransformPoint(.72f,1.872f,2.1f),at.rotation*Quaternion.Euler(0,8,0));
             Road(home);
             Tower();
@@ -98,6 +101,8 @@ namespace DebtHunt.World
 
         void OnDestroy()
         {
+            foreach(var pane in glass) Destroy(pane);
+            foreach(var fire in fires.Values) fire.Forget();
             if(root) Destroy(root.gameObject);
         }
 
