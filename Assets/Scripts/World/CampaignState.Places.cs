@@ -497,7 +497,7 @@ namespace DebtHunt.World
             int sum=0;
             for(int i=cargo.Count-1;i>=0;i--)
             {
-                if(!prefabs.TryGetValue(cargo[i],out var model) || !model.CanBeSold) continue;
+                if(!prefabs.TryGetValue(cargo[i],out var model) || !model.CanBeSold || sold!=null && cargo[i]==Gold) continue;
                 sum+=model.Value*(cargo[i]==DoubleToday ? 2 : 1);
                 sold?.Add((cargo[i],1));
                 cargo.RemoveAt(i);

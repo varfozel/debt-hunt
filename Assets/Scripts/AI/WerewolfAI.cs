@@ -168,7 +168,7 @@ public class WerewolfAI : NetworkBehaviour
     public float MaxHealth => IsNetworkActive ? syncedMaxHealth : maxHealth;
     public float CurrentHealth => IsNetworkActive ? syncedCurrentHealth : currentHealth;
     public float HealthNormalized => MaxHealth > 0f ? Mathf.Clamp01(CurrentHealth / MaxHealth) : 0f;
-    public bool IsExposed => IsNetworkActive ? syncedIsExposed : (!isDead && (exposedTimer > 0f || currentState == WerewolfState.Stunned));
+    public bool IsExposed => IsNetworkActive ? syncedIsExposed : !isDead && exposedTimer > 0f; // Dazed is not open: the live wire dazes him for longer.
 
     private DebtHunt.World.HuntRoutes routes;
 
@@ -851,7 +851,7 @@ public class WerewolfAI : NetworkBehaviour
         syncedState = (int)currentState;
         syncedMaxHealth = maxHealth;
         syncedCurrentHealth = currentHealth;
-        syncedIsExposed = !isDead && (exposedTimer > 0f || currentState == WerewolfState.Stunned);
+        syncedIsExposed = !isDead && exposedTimer > 0f;
         syncedIsDead = isDead;
         syncedIsVisible = isDead || currentState != WerewolfState.Inactive;
     }

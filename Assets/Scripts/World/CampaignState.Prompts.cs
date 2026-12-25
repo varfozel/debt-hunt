@@ -52,7 +52,8 @@ namespace DebtHunt.World
                 {
                     int sum=Offered(inv,false,out bool all)+(all ? CartWorth(inv.transform.position) : 0);
                     if(sum<=0) return "Workbench. Sell what you find here";
-                    if(all) return $"[E] Sell everything: ${sum}";
+                    if(all) return $"[E] Sell everything{(HasGold(inv) ? " but the gold" : "")}: ${sum}";
+                    if(Is(held,Gold)) return $"[E] Sell the gold bar: ${sum}. The collector gives ${CampaignRules.GoldCredit}";
                     return $"[E] Sell {Named(Clean(held))}: ${sum}{(Is(held,DoubleToday) ? ", double today" : "")}";
                 }
 
@@ -62,7 +63,7 @@ namespace DebtHunt.World
                     if(SwapOpen && Is(held,SwapToday.want) && !(Wanted(CampaignRules.Job.Trade) && SwapToday.want=="Loot_SwampArtifact"))
                         return $"[E] Swap {Named(Clean(held))} for {SwapGift}";
                     if(sum<=0 && SwapOpen) return $"Trader. Half price for everything. Today he swaps {SwapText}";
-                    return sum<=0 ? "Trader. Takes everything at half price" : all ? $"[E] Sell everything for ${sum}" : $"[E] Sell {Named(Clean(held))} for ${sum}";
+                    return sum<=0 ? "Trader. Takes everything at half price" : all ? $"[E] Sell everything{(HasGold(inv) ? " but the gold" : "")} for ${sum}" : $"[E] Sell {Named(Clean(held))} for ${sum}";
                 }
 
                 case UseType.Door:
@@ -173,13 +174,19 @@ namespace DebtHunt.World
         float fuelShown => ownsCampaign ? fuel : Level(Fuel);
         static string Clean(LootItem item) => item.name.Replace("(Clone)","");
 
+        static bool HasGold(PlayerInventory inv)
+        {
+            for(int i=0;i<PlayerInventory.SlotCount;i++) if(Is(inv.GetSlot(i),Gold)) return true;
+            return false;
+        }
+
         int CartWorth(Vector3 bench)
         {
             var t=scenery.Cart;
             if(!t || CargoCount==0 || Vector3.Distance(t.position,bench)>13) return 0;
             int sum=0;
             foreach(string name in Word("cart").Split(';'))
-                if(prefabs.TryGetValue(name,out var model) && model.CanBeSold) sum+=model.Value*(name==DoubleToday ? 2 : 1);
+                if(name!=Gold && prefabs.TryGetValue(name,out var model) && model.CanBeSold) sum+=model.Value*(name==DoubleToday ? 2 : 1);
             return sum;
         }
 

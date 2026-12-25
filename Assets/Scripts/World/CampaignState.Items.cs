@@ -41,9 +41,13 @@ namespace DebtHunt.World
             if(one>0) return one;
             all=true;
             int sum=0;
-            for(int i=0;i<PlayerInventory.SlotCount;i++) if(!Is(inv.GetSlot(i),"ForestMushroom")) sum+=Worth(inv.GetSlot(i),half);
+            for(int i=0;i<PlayerInventory.SlotCount;i++) if(!Kept(inv.GetSlot(i))) sum+=Worth(inv.GetSlot(i),half);
             return sum;
         }
+
+        // Mushrooms are food, and for gold the collector gives more than any bench. They are only sold out of the hand.
+        static bool Kept(LootItem item) => Is(item,"ForestMushroom") || Is(item,Gold);
+        const string Gold="Loot_GoldBar";
 
         // What the people at home carry, what lies inside the fence and what stands on the cart.
         int GoodsAtHome()
@@ -89,7 +93,7 @@ namespace DebtHunt.World
             if(all)
             {
                 for(int i=0;i<PlayerInventory.SlotCount;i++)
-                    if(Worth(inv.GetSlot(i))>0 && !Is(inv.GetSlot(i),"ForestMushroom")) Part(i);
+                    if(Worth(inv.GetSlot(i))>0 && !Kept(inv.GetSlot(i))) Part(i);
                 if(!half)
                 {
                     carted=sold.Count;
