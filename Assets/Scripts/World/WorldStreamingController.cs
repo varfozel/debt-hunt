@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using static UnityEngine.Mathf;
 
 namespace DebtHunt.World
@@ -25,6 +26,8 @@ namespace DebtHunt.World
         public Material litter;
         public float distance=350, lodScale=1, vegetation=1;
         public const int Trees=10, CellSize=16;
+        // Groups that only cast a shadow into the picture are kept apart from the ones that are seen.
+        const int Shade=1<<20;
 
         public struct Instance
         {
@@ -59,6 +62,8 @@ namespace DebtHunt.World
         readonly Matrix4x4[] batch=new Matrix4x4[500];
         readonly Dictionary<int,List<Matrix4x4>> visible=new();
         MaterialPropertyBlock properties;
+        Vector3 rays;
+        float shadows;
 
         void OnEnable()
         {
@@ -281,8 +286,10 @@ namespace DebtHunt.World
                         for(int i=0;i<c.objects.Length;i++) c.transforms[i]=c.objects[i].Matrix;
                     }
                     if(d<36*36 && vegetation>0) c.grass??=Cover(r,c);
-                    if(d>distance*distance || !GeometryUtility.TestPlanesAABB(planes,c.bounds)) continue;
-                    if(d<28*28 && c.grass!=null)
+                    if(d>distance*distance) continue;
+                    bool seen=GeometryUtility.TestPlanesAABB(planes,c.bounds);
+                    if(!seen && !Shades(c.bounds,eye)) continue;
+                    if(seen && d<28*28 && c.grass!=null)
                         for(int i=0;i<c.grass.Length;i++) if(c.grass[i]!=null) Group(~i).AddRange(c.grass[i]);
                     for(int i=0;i<c.objects.Length;i++)
                     {
@@ -292,10 +299,25 @@ namespace DebtHunt.World
                         if(metres>limit*(.82f+.18f*item.yaw/360)) continue;
                         float lod=metres/(lodScale*item.scale);
                         int tier=item.model>=Trees || lod<18 ? 0 : lod<57 ? 1 : 2;
-                        Group(item.model*3+tier).Add(c.transforms[i]);
+                        if(seen) Group(item.model*3+tier).Add(c.transforms[i]);
+                        else if(tier<2) Group(Shade+item.model*3+tier).Add(c.transforms[i]);
                     }
                 }
             }
+        }
+
+        // Low light throws the shadow of a tree behind the viewer far into the picture. Without this
+        // the shadows on the ground come and go as the head turns.
+        bool Shades(Bounds box,Vector3 eye)
+        {
+            if(shadows<=0) return false;
+            float reach=Min(box.size.y/Max(.12f,-rays.y),2*shadows);
+            for(float t=14;t<reach+14;t+=14)
+            {
+                var fallen=new Bounds(box.center+rays*Min(t,reach),box.size);
+                if(fallen.SqrDistance(eye)<shadows*shadows && GeometryUtility.TestPlanesAABB(planes,fallen)) return true;
+            }
+            return false;
         }
 
         void Draw(ScriptableRenderContext context,Camera cam)
@@ -307,6 +329,10 @@ namespace DebtHunt.World
             if(regions.Count==0) Prepare();
             var eye=cam.transform.position;
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
+            var sun=RenderSettings.sun;
+            var pipeline=UniversalRenderPipeline.asset;
+            shadows=sun && sun.isActiveAndEnabled && sun.shadows!=LightShadows.None && pipeline ? pipeline.shadowDistance : 0;
+            if(shadows>0) rays=sun.transform.forward;
             // Secondary editor cameras must not evict the active player's working set.
             var main=Camera.main;
             Collect(eye,!Application.isPlaying || !main || cam==main);
@@ -314,7 +340,8 @@ namespace DebtHunt.World
             {
                 if(pair.Value.Count==0) continue;
                 int key=pair.Key;
-                bool ground=key<0;
+                bool ground=key<0, unseen=key>=Shade;
+                if(unseen) key-=Shade;
                 var model=ground ? default : models[key/3];
                 var mesh=ground ? cover[~key] : model.tiers[key%3];
                 for(int sub=0;sub<mesh.subMeshCount;sub++)
@@ -322,7 +349,8 @@ namespace DebtHunt.World
                     var rp=new RenderParams(ground ? litter : model.materials[sub]) {
                         camera=cam,layer=gameObject.layer,receiveShadows=true, lightProbeUsage=LightProbeUsage.Off,
                         matProps=ground ? properties : null,
-                        shadowCastingMode=ground || key%3==2 ? ShadowCastingMode.Off : ShadowCastingMode.On };
+                        shadowCastingMode=ground || key%3==2 ? ShadowCastingMode.Off :
+                            unseen ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On };
                     for(int i=0;i<pair.Value.Count;i+=batch.Length)
                     {
                         int count=Min(batch.Length,pair.Value.Count-i);
