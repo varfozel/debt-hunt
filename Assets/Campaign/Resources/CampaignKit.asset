@@ -19,6 +19,8 @@ MonoBehaviour:
     prefab: {fileID: 3052816069517104888, guid: cfe179bce086eb842adea7192189c9be, type: 3}
   - name: DH_BEAR_TRAP_V01
     prefab: {fileID: 657465433762046938, guid: 6aaa7f8547b1818300a47039d7ac6cbe, type: 3}
+  - name: DH_BELL_V01
+    prefab: {fileID: 890424438132377828, guid: d4743a49f44fa7268470505e1eaac26b, type: 3}
   - name: DH_CABIN_INTERIOR_V01
     prefab: {fileID: 6688942661982560349, guid: 801d46cb61fa60a5e110e924189a78ce, type: 3}
   - name: DH_HANDCART_V01

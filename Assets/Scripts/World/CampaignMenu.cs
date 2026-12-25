@@ -231,8 +231,15 @@ namespace DebtHunt.World
                 Run.Defeated when !Hunted => Perk.FirstAid, _ => Perk.None
             };
             if(perk!=Perk.None) CampaignProfile.Unlock(perk);
-            if(run!=Run.Defeated) CampaignProfile.Wins++;
+            if(run==Run.Defeated) return;
+            // A guest who drops out on the last page and comes back sees it a second time. That is still one win.
+            if(state.Grid.seed!=wonSeed || Time.realtimeSinceStartup-wonAt>600) CampaignProfile.Wins++;
+            wonSeed=state.Grid.seed;
+            wonAt=Time.realtimeSinceStartup;
         }
+
+        static int wonSeed;
+        static float wonAt=-1e6f;
 
         // --- what this player knows ---------------------------------------------------------------
 

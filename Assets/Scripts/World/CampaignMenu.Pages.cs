@@ -292,7 +292,7 @@ namespace DebtHunt.World
         // --- the end ----------------------------------------------------------------------------------
 
         float ended;
-        string endTitle,endText,endStamp;
+        string endTitle,endText,endStamp,endNext;
         readonly List<(string what,string value)> facts=new(),honours=new();
 
         void Tally()
@@ -312,6 +312,10 @@ namespace DebtHunt.World
                 _ => ("THE DEBT REMAINS","LOST","The collector counts the money twice and closes his notebook. He takes the generator with him and leaves the gate open. "+
                     "Tonight something will come to the cabin, and it won't knock.")
             };
+            // Every player counts his own wins, and this one is counted already. At the top the debt stops growing.
+            int next=CampaignRules.Debt(1,CampaignProfile.Wins),last=CampaignRules.Debt(1,CampaignProfile.Wins-1);
+            endNext=run==Run.Defeated ? "" : next<=last ? $"The next debt starts at {Money(next)} again." :
+                (run==Run.Escaped ? "Next time you will owe more." : "Next time they will lend you more.")+$" The debt starts at {Money(next)}.";
             facts.Clear();
             honours.Clear();
             if(card==null) return;
@@ -371,6 +375,7 @@ namespace DebtHunt.World
                 Write(new Rect(x+74,y+29,wide-74,30),CampaignRules.Note(perk),Face.Text,20,Pale);
                 y+=84;
             }
+            if(endNext.Length>0) Para(x,y,wide,endNext,Face.Text,22,Muted);
             Enabled=age>3.9f;
             if(Button(1,new Rect(x,H-190,330,66),"Back to menu",Look.Main,size:25)) Leave();
             Enabled=true;

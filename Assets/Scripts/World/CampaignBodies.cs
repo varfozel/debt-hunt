@@ -188,7 +188,8 @@ namespace DebtHunt.World
                 CartId=Animator.StringToHash("Cart"),ClimbId=Animator.StringToHash("Climb"),DeadId=Animator.StringToHash("Dead"),
                 SpearId=Animator.StringToHash("Spear"),UseId=Animator.StringToHash("Use"),ThrowId=Animator.StringToHash("Throw"),
                 SwingId=Animator.StringToHash("Swing"),ThrustId=Animator.StringToHash("Thrust"),HitId=Animator.StringToHash("Hit"),
-                VaultId=Animator.StringToHash("Vault"),MoveId=Animator.StringToHash("Move"),RiseId=Animator.StringToHash("GetUp");
+                VaultId=Animator.StringToHash("Vault"),VaultLightId=Animator.StringToHash("VaultLight"),
+                MoveId=Animator.StringToHash("Move"),RiseId=Animator.StringToHash("GetUp");
             const float Rungs=2.1f; // metres of ladder per second
 
             internal readonly PlayerHealth health;
@@ -237,6 +238,7 @@ namespace DebtHunt.World
             // Over a rail: the root goes over it. He has a movement of his own for that, or he stays low, knees up, both hands on it.
             float hop,tuck,brace,low,rail,risen=1;
             bool leaps,due;
+            int leap; // Which movement: the left hand carries him, or the right one while the left one holds the torch.
             Vector3 crest,over;
 
             // Death.
@@ -292,7 +294,8 @@ namespace DebtHunt.World
                     crest=Rail(player.position,over);
                     rail=player.position.y;
                     hop=1.1f;
-                    leaps=due=animator && animator.HasState(0,VaultId);
+                    leap=torch.IsOn && animator && animator.HasState(0,VaultLightId) ? VaultLightId : VaultId;
+                    leaps=due=animator && animator.HasState(0,leap);
                 }
             }
 
@@ -500,10 +503,10 @@ namespace DebtHunt.World
                 due=false;
                 float quick=new Vector2(velocity.x,velocity.z).magnitude;
                 animator.speed=.5f/(Mathf.Lerp(.56f,.4f,(quick-4)/3)+.08f*Mathf.Clamp(crest.y-rail,0,1.3f));
-                animator.CrossFadeInFixedTime(VaultId,.05f,0);
+                animator.CrossFadeInFixedTime(leap,.05f,0);
             }
 
-            // He comes down on the right foot, and there the walk takes over.
+            // He comes down on one foot, and there the walk takes over.
             void Lands()
             {
                 hop=0;
@@ -511,7 +514,7 @@ namespace DebtHunt.World
                 leaps=due=false;
                 animator.speed=1;
                 if(down || animator.IsInTransition(0) || !animator.HasState(0,MoveId)) return;
-                if(animator.GetCurrentAnimatorStateInfo(0).shortNameHash==VaultId) animator.CrossFade(MoveId,.2f,0,.39f);
+                if(animator.GetCurrentAnimatorStateInfo(0).shortNameHash==leap) animator.CrossFade(MoveId,.2f,0,leap==VaultId ? .39f : .52f);
             }
 
             void Knobs(float dt)
@@ -798,17 +801,16 @@ namespace DebtHunt.World
                 Lift(thighR,shinR,footR,.12f,forward);
             }
 
-            // Both fists on the rail, but the torch and the thing stay up. In his own movement the left one lies where that puts it,
-            // and the right one makes room for the legs.
+            // Both fists on the rail, but the torch and the thing stay up. In a movement of his own only the fist that carries him is
+            // helped, wherever along the rail it lies. The other one makes room for the legs.
             void Lean()
             {
                 var right=Vector3.Cross(Vector3.up,over);
-                if(fistL)
-                {
-                    float side=leaps ? Vector3.Dot(fistL.position-crest,right) : -.21f;
-                    Grab(armL,foreL,palmL,fistL,crest+right*side+Vector3.up*(leaps ? -.03f : .03f),right,-1,brace*(1-lit));
-                }
-                if(fistR && !leaps) Grab(armR,foreR,palmR,fistR,crest+right*.21f+Vector3.up*.03f,right,1,brace*(1-holding));
+                bool carriesL=!leaps || leap==VaultId,carriesR=!leaps || leap!=VaultId;
+                Vector3 On(Transform fist,float side) =>
+                    leaps ? crest+right*Vector3.Dot(fist.position-crest,right)+Vector3.down*.03f : crest+right*side+Vector3.up*.03f;
+                if(fistL && carriesL) Grab(armL,foreL,palmL,fistL,On(fistL,-.21f),right,-1,brace*(1-lit));
+                if(fistR && carriesR) Grab(armR,foreR,palmR,fistR,On(fistR,.21f),right,1,brace*(1-holding));
             }
 
             void Lift(Joint thigh,Joint shin,Joint foot,float ahead,Vector3 forward)

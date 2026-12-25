@@ -166,6 +166,17 @@ Shader "DebtHunt/Forest Ground"
                 float2 cuv=((IN.uvMainAndLM.xy+(fine.rg-.5)*.0058)*(_Control_TexelSize.zw-1)+.5)*_Control_TexelSize.xy,cr=_Control_TexelSize.xy*.8;
                 half4 paint=(SAMPLE_TEXTURE2D(_Control,sampler_Control,cuv+cr)+SAMPLE_TEXTURE2D(_Control,sampler_Control,cuv-cr)
                     +SAMPLE_TEXTURE2D(_Control,sampler_Control,cuv+float2(cr.x,-cr.y))+SAMPLE_TEXTURE2D(_Control,sampler_Control,cuv+float2(-cr.x,cr.y)))*.25;
+                // The world cuts a swamp off within one metre where the pad of a place begins, a line drawn with a ruler. Near such a rim
+                // the mud gives way to the floor, sooner here and later there. Steps still sound as the world was painted.
+                UNITY_BRANCH if(paint.b>.02)
+                {
+                    float2 wd=_Control_TexelSize.xy*4.5;
+                    half round_=(SAMPLE_TEXTURE2D(_Control,sampler_Control,cuv+wd*float2(1,.3)).b+SAMPLE_TEXTURE2D(_Control,sampler_Control,cuv+wd*float2(-.3,1)).b
+                        +SAMPLE_TEXTURE2D(_Control,sampler_Control,cuv+wd*float2(-1,-.3)).b+SAMPLE_TEXTURE2D(_Control,sampler_Control,cuv+wd*float2(.3,-1)).b)*.25;
+                    half keep=smoothstep(.42,.95,round_/paint.b+(fine.r-.5)*.55+(tuft.r-.5)*.3);
+                    paint.r+=paint.b*(1-keep);
+                    paint.b*=keep;
+                }
                 half steep=saturate((.93-up.y)*7);
                 half dirt=smoothstep(.16,.74,paint.g+(fine.r-.5)*.36+(tuft.r-.5)*.16);
                 // Around houses: paths and bare earth, and a dark damp strip at the foot of walls, posts and crates.

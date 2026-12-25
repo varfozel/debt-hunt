@@ -22,14 +22,14 @@ namespace DebtHunt.World
             internal WorldCondition world;
             internal bool finished,broken,friends;
             internal float part;
-            internal string day,money,paid,when,stamp,code;
+            internal string day,money,paid,when,stamp,code,owes="",raised="";
         }
 
         readonly WorldGrid grid;
         readonly List<Slip> slips=new();
         readonly Reel reel=new(),near=new();
         Page page;
-        string code,port,friend="",issue,trouble;
+        string code,port,friend="",issue,trouble,owedAlone,owedMany,raised;
         int value,doomed;
         bool playable,welcome,findable;
         Slip chosen;
@@ -57,6 +57,7 @@ namespace DebtHunt.World
         {
             slips.Clear();
             trouble=null;
+            Terms();
             string prefix=$"world-v{WorldRecipe.Version}-";
             try
             {
@@ -71,6 +72,18 @@ namespace DebtHunt.World
             catch(UnauthorizedAccessException) { trouble="No access to your saved games. Check the permissions of the folder."; }
         }
 
+        // What a new world costs somebody who has won this often. A saved one keeps the debt it began with.
+        void Terms()
+        {
+            int tier=CampaignProfile.Wins;
+            raised=Raised(tier);
+            owedAlone="Debt: "+Money(CampaignRules.Debt(1,tier))+(raised.Length>0 ? ". "+raised : "");
+            owedMany="Debt for 1 to 4 players: "+Money(CampaignRules.Debt(1,tier));
+            for(int i=2;i<=4;i++) owedMany+=", "+Money(CampaignRules.Debt(i,tier));
+        }
+
+        static string Raised(int tier) => CampaignRules.Raise(tier) is >0 and var more ? $"They know that you pay: {more}% more than usual." : "";
+
         Slip Read(int seed,DateTime date)
         {
             var slip=new Slip {seed=seed,date=date,code="World "+seed,when=When(date)};
@@ -78,7 +91,8 @@ namespace DebtHunt.World
             {
                 var data=WorldCampaign.ReadSlot(seed,grid);
                 int day=Mathf.Clamp(data.day,1,CampaignRules.Nights);
-                int debt=data.debt>0 ? data.debt : CampaignRules.Debt(1),paid=data.paid ? debt : Mathf.Min(data.paidIn,debt);
+                int tier=data.tier>0 ? data.tier-1 : data.debt>0 ? 1 : CampaignProfile.Wins;
+                int debt=data.debt>0 ? data.debt : CampaignRules.Debt(1,tier),paid=data.paid ? debt : Mathf.Min(data.paidIn,debt);
                 slip.world=data.Condition;
                 slip.finished=data.Finished;
                 slip.friends=data.crew>1;
@@ -86,6 +100,8 @@ namespace DebtHunt.World
                 slip.day=data.state==GameManager.RunState.EndlessHunt ? "Last night" : data.day>=CampaignRules.LastMorning ? "Last morning" : data.night ? $"Night {day}" : $"Day {day}";
                 slip.money=$"{CampaignRules.Title(data.Condition)}, {Money(data.balance)} in cash";
                 slip.paid=paid>=debt ? $"Debt of {Money(debt)} paid" : $"{Money(paid)} of {Money(debt)} paid";
+                slip.owes=paid>=debt ? slip.paid : "Debt: "+slip.paid;
+                slip.raised=Raised(tier);
                 slip.stamp=data.state switch
                 {
                     GameManager.RunState.Extracted => "PAID", GameManager.RunState.CompleteVictory => "WOLF KILLED",
@@ -326,8 +342,12 @@ namespace DebtHunt.World
                 port=Field(22,new Rect(x+left-third,y+32,third,54),port,5,"7777","port",!Port(out _));
             }
             y+=104;
-            Write(new Rect(x,y,left,28),"The same code always grows the same forest.",Face.Text,18,Fade(Muted,.85f));
-            y+=46;
+            // Low windows have no room to spare for a host who gets one line more below. The page for one says this, too.
+            if(!host || raised.Length==0 || area.height>900)
+            {
+                Write(new Rect(x,y,left,28),"The same code always grows the same forest.",Face.Text,18,Fade(Muted,.85f));
+                y+=46;
+            }
 
             // What kind of forest it is. Nobody should learn that at night.
             // The strip has room for the longest of them, so nothing below moves when the code changes.
@@ -341,7 +361,20 @@ namespace DebtHunt.World
             Sign(Of(world),new Rect(strip.x+22,strip.center.y-20,40,40),lit);
             Write(new Rect(strip.x+84,at-2,room,32),CampaignRules.Title(world),Face.Strong,22,lit);
             Para(strip.x+84,at+30,room,note,Face.Text,19,Pale);
-            y+=strip.height+26;
+            y+=strip.height+10;
+
+            // And what it costs. A saved world says how far its own debt is paid.
+            bool saved=chosen!=null && !chosen.broken;
+            string owes=saved ? chosen.owes : host ? owedMany : owedAlone;
+            Write(new Rect(x,y,left,26),owes,Face.Text,Fits(owes,18,left),Muted);
+            y+=25;
+            if(host && raised.Length>0)
+            {
+                string more=saved ? chosen.raised : raised;
+                if(more.Length>0) Write(new Rect(x,y,left,26),more,Face.Text,Fits(more,18,left),Muted);
+                y+=24;
+            }
+            y+=15;
 
             y+=Perks(x,y,left)+20;
             if(host)
@@ -351,7 +384,7 @@ namespace DebtHunt.World
                 Write(new Rect(x,y,left-80,40),"Let friends in from the internet",Face.Strong,21,Pale,TextAnchor.MiddleLeft);
                 bool now=Toggle(23,new Rect(x,y,left,40),welcome);
                 if(now!=welcome) { welcome=now; PlayerPrefs.SetInt(WelcomeKey,now ? 1 : 0); }
-                Para(x,y+44,left-70,"While you play, your router opens one port and the game gives you a code for friends. "+
+                Para(x,y+44,left,"While you play, your router opens one port and the game gives you a code for friends. "+
                     "The code contains your internet address, so give it only to people you trust.",Face.Text,18,Muted);
             }
 
@@ -645,7 +678,8 @@ namespace DebtHunt.World
             "Walk past the crows, never run. The wolf hears them take off from far away.",
             "A light in the night that never sways is not your friend's flashlight.",
             "Scrap metal wedges a shut door against one attack. Keep another piece at hand.",
-            "By day the wolf sleeps in its den, right beside the relics and the gold. Crouch there, and don't run."
+            "By day the wolf sleeps in its den, right beside the relics and the gold. Crouch there, and don't run.",
+            "Lie down on the bunk to let the hours run. Everybody has to lie down, and at night the fence must be live."
         };
         int hint;
         float bar,hintAge;

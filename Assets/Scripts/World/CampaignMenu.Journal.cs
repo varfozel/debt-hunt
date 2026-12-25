@@ -108,7 +108,12 @@ namespace DebtHunt.World
                 case 2: Notes(area); break;
                 case 3: Events(area); break;
                 case 4: People(area); break;
-                case 5: Settings.Keys(area); break;
+                case 5:
+                    // Nobody would try this by himself.
+                    float end=area.y+Settings.Keys(area)+26;
+                    Rule(area.x,end,area.width,.1f);
+                    Para(area.x,end+22,area.width,"Lie down on the bunk to let the hours run. Everybody has to lie down, and at night the fence must be live.",Face.Text,21,Muted);
+                    break;
             }
         }
 
