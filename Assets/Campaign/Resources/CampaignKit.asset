@@ -57,6 +57,8 @@ MonoBehaviour:
     prefab: {fileID: 5178688253997338524, guid: b5efba3b3d42a77418fb2513c5834507, type: 3}
   - name: DH_STREET_LAMP_POST_V01
     prefab: {fileID: 7040728857436990704, guid: 601ebcb13634b1b409474c8556c385f3, type: 3}
+  - name: DH_TINS_V01
+    prefab: {fileID: 81158844842490944, guid: 03f8d5cebea81ae2781875e3cb1f8342, type: 3}
   - name: DH_WAYPOST_V01
     prefab: {fileID: 4457715161688519398, guid: d45f6eda12e64e745ae28f8f3fb61063, type: 3}
   - name: Debtor_1
