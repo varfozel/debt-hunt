@@ -325,6 +325,8 @@ namespace DebtHunt.World
 
         public void Use(string id,GameObject actor)
         {
+            if(Rises(actor)) return;
+            used=Time.frameCount;
             if(id!=null && devices.TryGetValue(id,out var device) && UseLocally(device,actor)) return;
             if(!NetworkClient.active) { Execute(id,actor); return; }
             var hand=actor.GetComponent<PlayerInventory>().SelectedItem;

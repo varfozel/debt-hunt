@@ -495,6 +495,42 @@ namespace DebtHunt.World
             }
         }
 
+        // --- eyelids: triangles, too -------------------------------------------------------------------------------
+
+        // How far the lids are apart: 0 open, 1 half shut, 2 a slit. By ratios, because the first half of the way is out of the picture.
+        internal static float Gap(float shut) => shut<1 ? HudLook.LidOpen*MathF.Pow(HudLook.LidHalf/HudLook.LidOpen,shut) :
+            HudLook.LidHalf*MathF.Pow(HudLook.LidSlit/HudLook.LidHalf,shut-1);
+
+        // Pairs across the edge of a lid: how far outside of it in shares of its softness, how strong.
+        static readonly float[] slope={.62f,1,.40f,.95f,.20f,.80f,.02f,.56f,-.14f,.32f,-.28f,.13f,-.42f,0};
+
+        // Two arcs that meet in the corners of the eye, which lie outside of the picture. So near to the eye nothing is sharp.
+        internal static void Lids(HudMesh m,float halfX,float halfY,float gap)
+        {
+            m.Clear();
+            Lid(m,halfX,halfY,gap,1);
+            Lid(m,halfX,halfY,gap*HudLook.LidLower,-1);
+        }
+
+        static void Lid(HudMesh m,float halfX,float halfY,float gap,float side)
+        {
+            const int columns=24;
+            int first=m.Count,rows=slope.Length/2+1;
+            // The nearer they come to one another, the less of the edge is left.
+            float line=-halfY*HudLook.LidLine,soft=halfY*HudLook.LidSoft*MathF.Min(1,.30f+.70f*gap/HudLook.LidHalf);
+            for(int i=0;i<=columns;i++)
+            {
+                float x=halfX*(2f*i/columns-1),part=x/(halfX*HudLook.LidCorner),edge=gap*halfY*(1-part*part);
+                m.Corner(x,line+side*MathF.Max(halfY*1.2f,edge+soft),0,1);
+                for(int k=0;k<slope.Length;k+=2)
+                    // The skin is thinnest at the edge. Blending is linear, the eye is not.
+                    m.Corner(x,line+side*(edge+soft*slope[k]),k==0 ? .45f : 1,1-MathF.Pow(1-slope[k+1],2.2f));
+                if(i==0) continue;
+                int now=first+i*rows,last=now-rows;
+                for(int k=0;k<rows-1;k++) m.Quad(last+k,last+k+1,now+k+1,now+k);
+            }
+        }
+
         // Where the blow came from: a thin crescent on the right side of the picture, turned by the caller.
         internal static byte[] Slash()
         {

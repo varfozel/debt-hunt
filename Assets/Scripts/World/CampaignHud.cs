@@ -68,6 +68,8 @@ namespace DebtHunt.World
 
         internal static void Hurt() { if(active) active.Wound(); }
         internal static void Mark(Vector3 at,string who) { if(active) active.Pin(at,who); }
+        // For a guest. Most of what he does is loud on the machine of the host only.
+        internal static void Noise(Vector3 at,float radius,string tag) { if(active) active.Heard(at,radius,tag); }
 
         internal static void Fade(float to,float seconds)
         {
@@ -93,6 +95,7 @@ namespace DebtHunt.World
             everything.alpha=0;
             BuildRim();
             BuildGlass();
+            BuildLids();
             // What lies out there is seen through the binoculars, too. What he has on him is not.
             afar=Group("Afar");
             living=Group("Living");
@@ -143,10 +146,10 @@ namespace DebtHunt.World
             life=Mathf.MoveTowards(life,dead ? 0 : 1,dt*1.4f);
             // A bright number costs the eyes their night.
             if(ready) glare=Mathf.MoveTowards(glare,state.Clock.IsNight ? HudLook.NightDim : 1,dt*.1f);
-            float seen=life*glare,near=seen*(1-glass.Shown);
-            if(afar.alpha!=seen) afar.alpha=seen;
+            float seen=life*glare,near=seen*(1-glass.Shown),far=seen*(1-Mathf.Clamp01(shut));
+            if(afar.alpha!=far) afar.alpha=far;
             if(living.alpha!=near) living.alpha=near;
-            foreach(var b in blocks) b.Cover(shown<=0 || (b.living && seen<=0) || (b.near && near<=0));
+            foreach(var b in blocks) b.Cover(shown<=0 || (b.living && (b.near ? near : far)<=0));
             if(!ready || shown<=0) return;
 
             size=root.rect.size;
@@ -158,6 +161,7 @@ namespace DebtHunt.World
             wasCovered=covered;
             Rim(dead,dt);
             Glass(dead,dt);
+            Bunk(dead,dt);
             Messages(dt);
             Raven(dead,dt);
             if(life<=0) return;
@@ -166,7 +170,7 @@ namespace DebtHunt.World
             Middle(dead,dt);
             Wolf(dt);
             Signs(dt);
-            if(!dead && !covered) Point();
+            if(!dead && !covered && !lies) Point();
         }
 
         // --- messages ---------------------------------------------------------------------
@@ -204,6 +208,7 @@ namespace DebtHunt.World
 
         void Receive(string text,float seconds)
         {
+            spoken=Time.time;
             // The corner under the clock already says what this night is like, and says it for just as long. A raven has no corners.
             if(state.Clock && !health.IsDead && text==CampaignRules.Dusk(state.Clock.CurrentDay)) return;
             // Nobody reads faster than about eighteen letters a second.

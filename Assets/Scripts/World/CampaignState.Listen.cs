@@ -136,6 +136,8 @@ namespace DebtHunt.World
         float whistled=-9;
         void Keys()
         {
+            // Not with the same press that has just laid him down.
+            if(Input.GetKeyDown(KeyCode.E) && Time.frameCount!=used && !CampaignMenu.Open && PlayerHealth.LocalPlayer) Rises(PlayerHealth.LocalPlayer.gameObject);
             if(!Input.GetKeyDown(KeyCode.Q) || Cursor.lockState!=CursorLockMode.Locked || CampaignMenu.Open || Time.unscaledTime<whistled+1.6f) return;
             var me=PlayerHealth.LocalPlayer;
             if(!me || me.IsDead) return;

@@ -47,6 +47,23 @@ namespace DebtHunt.World
             Tell(actor,up==0 ? "You close your eyes. A step gets you up." : up==1 ? "You lie down. One of you is still up." : $"You lie down. {up} of you are still up.",5);
         }
 
+        // His eyes lie on the pillow and see the boards, not the bunk. So E gets him up wherever he looks, and nothing else answers to it.
+        int rose=-1,used=-1;
+        bool Rises(GameObject actor)
+        {
+            if(Time.frameCount==rose) return true;
+            if(!Lies(actor.transform)) return false;
+            rose=Time.frameCount;
+            if(NetworkClient.active) CmdGetUp();
+            else GetUp(actor.GetComponent<PlayerController>());
+            return true;
+        }
+        [Command(requiresAuthority=false)]
+        void CmdGetUp(NetworkConnectionToClient sender=null)
+        {
+            if(sender?.identity && sender.identity.TryGetComponent<PlayerController>(out var who)) GetUp(who);
+        }
+
         void GetUp(PlayerController who)
         {
             lying.Remove(who);

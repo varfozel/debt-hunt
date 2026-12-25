@@ -19,6 +19,7 @@ namespace DebtHunt.World
             shade.localScale=new Vector3(1,-1,1);
             Picture(shade,HudArt.Corner,Of(HudLook.Shadow,HudLook.NoteShade));
             sun=new Gauge(Make("Clock",living.transform),upperLeft,HudIcon.Sun,false);
+            sun.block.rect.pivot=upperLeft; // it grows out of its corner
             BuildNote();
             BuildWork();
             cash=new Gauge(Make("Money",living.transform),upperRight,HudIcon.Coin,true);
@@ -50,8 +51,8 @@ namespace DebtHunt.World
             Body(dt);
         }
 
-        // By day a weak letter drowns in the sky, by night a strong one costs the eyes their dark.
-        float Quiet(float rest) => state.Clock.IsNight ? rest : Mathf.Lerp(rest,1,HudLook.DayLift);
+        // By day a weak letter drowns in the sky, by night a strong one costs the eyes their dark. Before shut eyes nothing rests.
+        float Quiet(float rest) => lies ? 0 : state.Clock.IsNight ? rest : Mathf.Lerp(rest,1,HudLook.DayLift);
 
         // --- clock ------------------------------------------------------------------------
 
@@ -180,7 +181,7 @@ namespace DebtHunt.World
             if(!Mathf.Approximately(noteBar.sizeDelta.y,tall)) noteBar.sizeDelta=new Vector2(HudLook.NoteBar,tall);
             // The lines about the work stand in its place. They step aside first.
             bool crowded=workSeen && workTop<HudLook.NoteDrop+Room()-5;
-            note.Step(wanted!=topic || topic==Topic.None || (crowded && note.Shown<=0) ? 0 : full ? 1 : Quiet(HudLook.RestClock),dt,.5f,.7f);
+            note.Step(lies || wanted!=topic || topic==Topic.None || (crowded && note.Shown<=0) ? 0 : full ? 1 : Quiet(HudLook.RestClock),dt,.5f,.7f);
         }
 
         float noteTall;
@@ -417,7 +418,7 @@ namespace DebtHunt.World
             float swell=weak && now>0 ? 1+.07f*Pulse(Mathf.Repeat(Time.time,1.05f)) : 1;
             if(heart[0].rectTransform.localScale.x!=swell) heart[0].rectTransform.localScale=new Vector3(swell,swell,1);
             // Whole and in daylight nobody thinks of his heart.
-            hearts.Step(weak ? 1 : now>=heart.Length && !night ? 0 : Quiet(HudLook.RestHearts),dt);
+            hearts.Step(weak && !lies ? 1 : now>=heart.Length && !night ? 0 : Quiet(HudLook.RestHearts),dt);
 
             int lit=lamp && lamp.IsOn ? 1 : 0;
             if(lit!=lampOn)
@@ -496,11 +497,16 @@ namespace DebtHunt.World
         void Heard(Vector3 at,float radius,string tag)
         {
             if(!player || tag==null) return;
-            bool steps=tag.StartsWith("Player",StringComparison.Ordinal);
-            if(!steps && !(tag is "FlashlightClick" or "MedkitUse" or "HuntingWeapon" or "SignalFlare" or "Case" or "Bite" or "Cart" or "Door" or
-                "Swamp" or "BerryBush" or "Container" or "Repair" or "Defibrillator" or "Voice" or "Whistle" or "Trap" or "Crate" or "Radio" or "Bell")) return;
-            float reach=steps ? .8f : 3.2f;
-            if((at-player.transform.position).sqrMagnitude<=reach*reach) loud=Mathf.Max(loud,Mathf.Min(radius,30));
+            float reach=tag.StartsWith("Player",StringComparison.Ordinal) ? .8f : tag switch
+            {
+                "FlashlightClick" or "MedkitUse" or "HuntingWeapon" or "SignalFlare" or "Case" or "Bite" or "Cart" or "Door" or "Swamp" or
+                    "BerryBush" or "Container" or "Repair" or "Defibrillator" or "Voice" or "Whistle" or "Trap" or "Crate" or "Radio" or
+                    "Bell" or "Thrown" => 3.2f,
+                // He ran under them or came too close. Now they tell everybody where he is.
+                "Crows" => 14,
+                _ => 0
+            };
+            if((at-player.transform.position).sqrMagnitude<reach*reach) loud=Mathf.Max(loud,Mathf.Min(radius,30));
         }
     }
 }

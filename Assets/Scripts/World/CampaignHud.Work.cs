@@ -22,7 +22,7 @@ namespace DebtHunt.World
             internal bool clean;                // seen undone since the last dawn
             internal bool led;                  // the way is shown
             internal int day=-1,have=-1,told;
-            internal float wait,born=-9,fresh=-99,ended,glow,warm,cut,y=-1,nextPlace;
+            internal float wait,born=-9,fresh=-99,ended,glow,warm,cut,y=-1,wide,nextPlace;
             internal Vector2 stands;
             internal Vector3? place;
         }
@@ -51,12 +51,14 @@ namespace DebtHunt.World
                 e.strike=Box(e.row,"Strike",upperLeft,HudLook.WorkIndent-4,HudLook.WorkTall*.5f,0,HudLook.WorkStrike);
                 Picture(e.strike,null,Of(HudLook.Alarm,.9f));
                 e.sign=NewSign(picture,HudLook.Light);
+                e.sign.lift=HudLook.MarkLift;
             }
         }
 
         // The siege is paid at dawn, and in the same breath the slate is wiped for the new day. Only the event sees that.
         void Told(string id,float value)
         {
+            stirred=true;
             if(value<.5f) return;
             if(id=="work/day/done") errands[0].told=Mathf.RoundToInt(value);
             else if(id=="work/night/done") errands[1].told=Mathf.RoundToInt(value);
@@ -176,7 +178,8 @@ namespace DebtHunt.World
             }
             x+=HudLook.WorkSpace;
             Move(e.pay.rectTransform,x,0);
-            e.strike.sizeDelta=new Vector2(x+e.pay.preferredWidth-HudLook.WorkIndent+8,HudLook.WorkStrike);
+            e.wide=x+e.pay.preferredWidth;
+            e.strike.sizeDelta=new Vector2(e.wide-HudLook.WorkIndent+8,HudLook.WorkStrike);
         }
 
         // --- the two lines ------------------------------------------------------------------------
@@ -198,7 +201,8 @@ namespace DebtHunt.World
             asking=tab || (mapped && !wasCovered);
             if(tab) WakeAll(.3f);
 
-            float room=HudLook.NoteDrop+Room(),y=0,shade=0;
+            // Over the bunk the clock is larger.
+            float grown=(sun.block.rect.localScale.y-1)*(HudLook.Top+HudLook.Ring),room=HudLook.NoteDrop+Mathf.Max(Room(),grown),y=0,shade=0;
             workTop=workSeen ? Near(workTop,room,dt) : room;
             workSeen=false;
             foreach(var e in errands)
@@ -291,20 +295,7 @@ namespace DebtHunt.World
                 }
                 any|=Show(e.sign,e.sign.at,goal,true,dt);
             }
-            if(day.sign.alpha>0 && dark.sign.alpha>0) Apart(day.sign.rect,dark.sign.rect);
             return any;
-        }
-
-        // Two ways in the same direction stand side by side, along the rim they lie on.
-        void Apart(RectTransform a,RectTransform b)
-        {
-            Vector2 p=a.anchoredPosition,way=b.anchoredPosition-p;
-            if(Mathf.Abs(way.x)>=HudLook.WayApart || Mathf.Abs(way.y)>=HudLook.WayApart) return;
-            bool upright=peers ? Mathf.Abs(p.x)>Mathf.Abs(p.y) : Mathf.Abs(p.x)>size.x*.5f-HudLook.MarkRim-1;
-            float now=upright ? way.y : way.x,push=(HudLook.WayApart-Mathf.Abs(now))*.5f*(now<0 ? -1 : 1);
-            var shift=upright ? new Vector2(0,push) : new Vector2(push,0);
-            a.anchoredPosition-=shift;
-            b.anchoredPosition+=shift;
         }
 
         // What the player looks at within the reach of his hand. The prompt itself is only words.

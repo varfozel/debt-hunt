@@ -17,6 +17,7 @@ namespace DebtHunt.World
         internal const float Ring=54,RingShare=.052f,RingIcon=25,RingGap=14,RingBack=.17f;
         internal const float Caps=13,CapsSpacing=7,Number=27,LineSize=15.5f,TitleSize=19,LetterShade=.85f;
         internal const float CapsDrop=5,NumberDrop=19;              // from the top of the ring
+        internal const float RingWords=90;                          // room for the words beside it, at least
         internal const float ShadeWide=700,ShadeTall=360,Shade=.96f;
 
         // Words under the clock: rule of the night, condition of the forest
@@ -31,7 +32,7 @@ namespace DebtHunt.World
         // Lower left: the body. The lamp stands after the hearts, the noise after the lamp.
         internal const float HeartSize=30,HeartStep=35,LampSize=30,LampLeft=88,NoiseSize=36,NoiseLeft=46;
         internal const float BodyRise=10,StaminaWide=170,StaminaTall=3.5f;
-        internal const float BiteRise=62,BiteIcon=24,TalkRise=98,TalkStep=26,TalkIcon=17;
+        internal const float BiteRise=62,BiteIcon=24,TalkRise=98,TalkStep=26,TalkIcon=17,TalkWide=180;
 
         // Lower middle: four slots and what the hand can do
         internal const float SlotWide=108,SlotTall=84,SlotGap=6,SlotRise=22,SlotIcon=36;
@@ -44,7 +45,7 @@ namespace DebtHunt.World
         internal static readonly float[] SayAge={1,.74f,.56f,.42f};
 
         // Middle of the screen
-        internal const float DotSmall=5,DotLarge=9.5f,DotAlpha=.55f;
+        internal const float DotSmall=5,DotLarge=9.5f,DotAlpha=.55f,DotRoom=12;
         internal const float PromptDrop=66,PromptSize=18.5f,PromptWide=640,KeySize=29,KeyText=15.5f,KeyGap=11;
         internal const float SnareRing=50,SnareBack=.22f;
 
@@ -59,11 +60,24 @@ namespace DebtHunt.World
         internal const float StalkLow=.72f,StalkHigh=.95f,StalkBeat=.30f,StalkLit=.30f,StalkWide=1.6f,StalkAhead=.88f,StalkAside=.47f;
 
         // Signs in the world
-        internal const float MarkIcon=24,MarkName=14,MarkAway=13,MarkRim=70,MarkArrow=17,NameSize=14.5f,HeadHeight=2.02f,CrouchHeight=1.5f,WayApart=52;
+        internal const float MarkIcon=24,MarkName=14,MarkAway=13,MarkRim=70,MarkArrow=17,MarkWords=18,MarkLift=54,NameSize=14.5f,
+            HeadHeight=2.02f,CrouchHeight=1.5f;
+        // How far a sign reaches from its point: to both sides, upwards with a name and without one, downwards.
+        internal const float SignHalf=30,SignRise=37,SignBare=19,SignDrop=36;
+        // The same with the arrow beside, above the name, above the bare sign, below the distance. An arrow in the picture, too, when the
+        // sign had to go that far away from its thing.
+        internal const float AimHalf=36,AimRise=52,AimBare=33,AimDrop=52,SignAway=40;
 
         // Binoculars: radius of the two openings against half of the screen, distance of their middles from the middle of the screen
         // against the radius, the angle the eyes see (as in PlayerCamera) for the scale, how much of the light on the glass is left at night
         internal const float GlassTall=.95f,GlassApart=.62f,GlassView=12,GlassWords=32,GlassNight=.16f,GlassIn=.15f,GlassOut=.2f;
+
+        // Eyelids over the bunk: how far they are apart when they are open, when he lies there and when the hours run, against half of
+        // the screen; the lower one against the upper one; the line on which they meet, below the middle; where the corners of the
+        // eye are against half of the width; how soft the edge is; how far and how fast the slit moves with the breath
+        internal const float LidOpen=6,LidHalf=.62f,LidSlit=.055f,LidLower=.84f,LidLine=.05f,LidCorner=1.22f,LidSoft=.30f,LidSway=.20f,LidBreath=1.3f;
+        internal static readonly float[] LidSkin={.105f,.040f,.030f};    // daylight through the skin
+        internal const float BedClock=1.5f,BedWords=60;                 // the clock grows, the line above the one with the key
 
         // Raven
         internal const float RavenRise=62,RavenSize=18.5f;
@@ -77,8 +91,9 @@ namespace DebtHunt.World
             RestEmpty=.20f,RestBite=.70f,DayLift=.74f,NightDim=.90f;
 
         // Seconds
-        internal const float WakeStart=9,WakeShort=4,WakeLong=6,RuleTime=10,WorldTime=12,UseTime=6,MarkTime=6,GainTime=2.6f,
+        internal const float WakeStart=9,WakeShort=4,WakeLong=6,RuleTime=10,WorldTime=12,UseTime=6,MarkTime=6,GlassTime=10,GainTime=2.6f,
             LastSeconds=30,AllFallenTime=7;                         // the last one as in CampaignState.Wiped
+        internal const float LidLie=.4f,LidDoze=.9f,LidRise=.35f,LidStart=.12f;
         internal const float WorkFresh=12,WorkDone=6,WorkFailed=4;
         internal const float WorkFirst=48,WorkDawn=13,WorkPayday=20;    // when the radio speaks, as in CampaignState.OfferWork
 

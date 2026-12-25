@@ -103,7 +103,7 @@ namespace DebtHunt.World
         static readonly Vector2 upperLeft=new(0,1),upperMiddle=new(.5f,1),upperRight=new(1,1),middle=new(.5f,.5f),
             lowerLeft=new(0,0),lowerMiddle=new(.5f,0),lowerRight=new(1,0);
 
-        static Color Of(float[] tone,float a=1) => new(tone[0],tone[1],tone[2],a);
+        internal static Color Of(float[] tone,float a=1) => new(tone[0],tone[1],tone[2],a);
 
         // Anchor and pivot are the same corner. X and y lead from it into the screen.
         static RectTransform Box(Transform parent,string name,Vector2 corner,float x,float y,float wide,float tall)

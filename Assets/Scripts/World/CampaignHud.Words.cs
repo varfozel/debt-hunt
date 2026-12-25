@@ -5,9 +5,12 @@ namespace DebtHunt.World
     {
         internal const string Time="{0}:{1:00}",Money="${0}",Percent="{0}%",Metres="{0} m",Pieces="x{0}",Gain="+${0}",Loss="−${0}",
             Progress="{0}/{1}";
+        // What the game marks in the world by itself, see CampaignState.MarkAll. Every other name is a friend.
+        internal const string Beast="Wolf",Crate="Crate",Crows="Crows";
         internal const string Cash="CASH",Machine="GENERATOR",Wolf="WOLF",Double="x2",You="You";
         internal const string Paid="Debt paid",MyPack="Your backpack";
-        internal const string Exposed="It can't see a thing. Strike now",Snare="The trap has your boot",Glass="E: put them down";
+        internal const string Exposed="It can't see a thing. Strike now",Snare="The trap has your boot",Glass="E: put them down",
+            Bunk="E: get up",Others="Waiting for the others. {0} of {1} lying down";
         internal const string RavenNight="You are a raven. Space: up. Shift: down. Left button: caw. Dawn in {0}:{1:00}.",
             RavenDay="You are a raven. Space: up. Shift: down. Left button: caw. You'll be back at dawn.",
             RavenLast="You are a raven. Space: up. Shift: down. Left button: caw. You're back in about a minute.";

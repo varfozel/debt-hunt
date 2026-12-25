@@ -102,8 +102,9 @@ namespace DebtHunt.World
             }
             slotShade=Mathf.MoveTowards(slotShade,slots.Woken ? 1 : any ? HudLook.RestSlot : 0,dt);
             Dim(slotCloud,slotShade);
-            // Four empty pockets are not worth looking at.
-            slots.Step(any ? 1 : .5f,dt);
+            // Four empty pockets are not worth looking at. Whoever lies on the bunk has nothing in his hands.
+            if(lies) slots.Rest();
+            slots.Step(lies ? 0 : any ? 1 : .5f,dt,.25f,lies ? HudLook.LidLie : 1.2f);
             Use(changed,dt);
         }
 
@@ -137,6 +138,7 @@ namespace DebtHunt.World
         TextMeshProUGUI useText;
         string useOf="";
         bool useHealthy;
+        float useWide;
 
         void Use(bool changed,float dt)
         {
@@ -148,7 +150,7 @@ namespace DebtHunt.World
                 useText.text=text;
                 useMouse.gameObject.SetActive(mouse);
                 useKey.gameObject.SetActive(!mouse);
-                float wide=useText.preferredWidth,all=HudLook.UseIcon+HudLook.UseGap+wide;
+                float wide=useText.preferredWidth,all=useWide=HudLook.UseIcon+HudLook.UseGap+wide;
                 float left=-all*.5f+HudLook.UseIcon*.5f;
                 Move(useMouse.rectTransform,left,HudLook.UseRise);
                 Move(useKey,left,HudLook.UseRise);
@@ -157,10 +159,10 @@ namespace DebtHunt.World
             }
             useOf=held.prefab;
             useHealthy=healthy;
-            if(useOf.Length==0) use.Rest();
+            if(useOf.Length==0 || lies) use.Rest();
             else if(changed) use.Wake(HudLook.UseTime);
             // A wound and the cure for it in the hand: this is the moment to be told.
-            use.Step(useOf=="Medkit" && !healthy ? 1 : 0,dt,.25f,.9f);
+            use.Step(useOf=="Medkit" && !healthy && !lies ? 1 : 0,dt,.25f,lies ? HudLook.LidLie : .9f);
         }
 
         // --- middle of the screen ---------------------------------------------------------------
@@ -171,7 +173,8 @@ namespace DebtHunt.World
         Image askMouse,askButton,askCloud;
         string asked="";
         bool usable,facesMap;
-        float dotSize;
+        float dotSize,snareWide;
+        Vector2 askSize;
 
         // A key as it looks on the keyboard. Its width follows the letters.
         static RectTransform Key(Transform parent,Vector2 corner,float edge,float points)
@@ -221,7 +224,8 @@ namespace DebtHunt.World
             Picture(cloud,HudArt.Soft,Of(HudLook.Shadow,HudLook.SayPlate),true,HudLook.CloudCorner);
             var words=Text(Box(snare.rect,"Words",middle,0,-HudLook.PromptDrop,HudLook.PromptWide,HudLook.KeySize),HudLook.PromptSize,Of(HudLook.Light),
                 TextAlignmentOptions.Capline,HudWords.Snare,HudFace.Strong);
-            cloud.sizeDelta=new Vector2(words.preferredWidth+HudLook.SayPadX*2,cloud.sizeDelta.y);
+            snareWide=words.preferredWidth;
+            cloud.sizeDelta=new Vector2(snareWide+HudLook.SayPadX*2,cloud.sizeDelta.y);
         }
 
         Block snare;
@@ -241,7 +245,7 @@ namespace DebtHunt.World
         {
             // Nobody opens a door with his boot in the iron.
             bool held=Held(dead,dt);
-            string words=!dead && !held && source.gameObject.activeSelf ? source.text : "";
+            string words=!dead && !held && !lies && source.gameObject.activeSelf ? source.text : "";
             bool has=!string.IsNullOrEmpty(words);
             if(has && words!=asked)
             {
@@ -254,7 +258,7 @@ namespace DebtHunt.World
             dotSize=Mathf.MoveTowards(dotSize,has && usable ? 1 : 0,dt*9);
             float s=Mathf.Lerp(HudLook.DotSmall/HudLook.DotLarge,1,Ease(dotSize));
             if(dot.localScale.x!=s) dot.localScale=new Vector3(s,s,1);
-            point.Step(Mathf.Lerp(HudLook.DotAlpha,1,dotSize),dt);
+            point.Step(lies ? 0 : Mathf.Lerp(HudLook.DotAlpha,1,dotSize),dt,.25f,lies ? HudLook.LidLie : 1.2f);
         }
 
         // "[E] Open", "[E / LMB] Bring back" or a plain hint without a key.
@@ -289,7 +293,8 @@ namespace DebtHunt.World
             if(mouse) { Move(askMouse.rectTransform,x+HudLook.KeySize*.5f-3,-HudLook.PromptDrop); x+=HudLook.KeySize+HudLook.KeyGap*.6f; }
             ask.rectTransform.sizeDelta=new Vector2(wide,tall);
             Move(ask.rectTransform,x+wide*.5f,-HudLook.PromptDrop);
-            askCloud.rectTransform.sizeDelta=new Vector2(all+HudLook.SayPadX*2,Mathf.Max(tall,HudLook.KeySize)+HudLook.SayPadY*2);
+            askSize=new Vector2(all,Mathf.Max(tall,HudLook.KeySize));
+            askCloud.rectTransform.sizeDelta=askSize+new Vector2(HudLook.SayPadX,HudLook.SayPadY)*2;
         }
 
         // --- last hunt ----------------------------------------------------------------------------
