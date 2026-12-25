@@ -15,6 +15,14 @@ MonoBehaviour:
   props:
   - name: Arms_1
     prefab: {fileID: 5952295051608048437, guid: 918580d1de95dfd4086b94761469b6e7, type: 3}
+  - name: Arms_2
+    prefab: {fileID: 5222189797772353117, guid: 2346c246f89703240baa5daf6c66a168, type: 3}
+  - name: Arms_3
+    prefab: {fileID: 7933445817935900718, guid: fff5210817c2def4a836cdf11c7eba59, type: 3}
+  - name: Arms_4
+    prefab: {fileID: 7602612423213417704, guid: 542518fbde10c9b41983fb08fa45c493, type: 3}
+  - name: Collector
+    prefab: {fileID: 6752319774442869537, guid: 324895a931917b741a5a32f6334bc01d, type: 3}
   - name: DH_BASE_GENERATOR_V01
     prefab: {fileID: 3052816069517104888, guid: cfe179bce086eb842adea7192189c9be, type: 3}
   - name: DH_BEAR_TRAP_V01
@@ -23,6 +31,8 @@ MonoBehaviour:
     prefab: {fileID: 890424438132377828, guid: d4743a49f44fa7268470505e1eaac26b, type: 3}
   - name: DH_BINOCULARS_V01
     prefab: {fileID: 778142590150313222, guid: df9fb1af91c7e296aa610bf948b87ea7, type: 3}
+  - name: DH_BRACES_V01
+    prefab: {fileID: 521099606370370069, guid: 8b98081452f812d6cdaef074b95a87ee, type: 3}
   - name: DH_CABIN_EXTERIOR_V01
     prefab: {fileID: 545319638139882552, guid: ce2fbfac5218b3797e4d5a4c026cd77c, type: 3}
   - name: DH_CABIN_INTERIOR_V01
@@ -37,6 +47,8 @@ MonoBehaviour:
     prefab: {fileID: 713080798997276822, guid: 2bca6027dc95cf045a53de24d72b3862, type: 3}
   - name: DH_LOGBOOK_V01
     prefab: {fileID: 7900526107016348921, guid: 1719b492cd6ba6342826f3d2960fc84c, type: 3}
+  - name: DH_PACK_DEAD_V01
+    prefab: {fileID: 190034821325054136, guid: 940e06a9b961bb9b70e497d6623f2cd8, type: 3}
   - name: DH_RADIO_RECEIVER_V01
     prefab: {fileID: 720877784596864999, guid: 6f50b46d2b5cef54bb442d1adcba549b, type: 3}
   - name: DH_SAFE_V01
@@ -49,6 +61,10 @@ MonoBehaviour:
     prefab: {fileID: 4457715161688519398, guid: d45f6eda12e64e745ae28f8f3fb61063, type: 3}
   - name: Debtor_1
     prefab: {fileID: 8339499273306640967, guid: eb593704bc515b249815ce42ca00d201, type: 3}
+  - name: Debtor_2
+    prefab: {fileID: 3665179225887519199, guid: 4fb2434a9417d054b9492bb88e1f71df, type: 3}
+  - name: Debtor_3
+    prefab: {fileID: 2176752533339597588, guid: 028aa11a437392a4fb0146b8a3034e82, type: 3}
   - name: Raven
     prefab: {fileID: 5005429869788371535, guid: c1dc69e7f611f1b4aa854c6a3e860a46, type: 3}
   sounds:

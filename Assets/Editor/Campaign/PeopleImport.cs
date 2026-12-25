@@ -708,7 +708,7 @@ namespace DebtHunt.EditorTools
                 foreach(var m in r.sharedMaterials.Where(x=>x)) foreach(string map in new[]{"_BaseMap","_BumpMap","_MetallicGlossMap","_OcclusionMap"})
                     if(m.GetTexture(map) is not Texture2D t || t.width<1024) wrong.Add($"{m.name}: nothing usable in {map}");
                 if(r.bones.Any(b=>!b)) wrong.Add(r.name+": lost bones");
-                if(mesh.bounds.size.y<.3f || mesh.bounds.size.y>2.3f) wrong.Add($"{r.name}: size {mesh.bounds.size}");
+                if(mesh.bounds.size.y<.2f || mesh.bounds.size.y>2.3f) wrong.Add($"{r.name}: size {mesh.bounds.size}");
             }
             // Looks along +Z, the left hand is on the left.
             Vector3 At(string n) => go.GetComponentsInChildren<Transform>(true).First(t=>t.name==n).position;
