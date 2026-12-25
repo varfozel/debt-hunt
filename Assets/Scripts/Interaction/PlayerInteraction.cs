@@ -66,7 +66,7 @@ public class PlayerInteraction : NetworkBehaviour
 
         Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
 
-        if (Physics.Raycast(ray, out RaycastHit hit, interactionRange))
+        if (FirstHit(ray, out RaycastHit hit))
         {
             IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
             if (interactable != null)
@@ -82,6 +82,23 @@ public class PlayerInteraction : NetworkBehaviour
 
         if (interactionUI != null)
             interactionUI.HidePrompt();
+    }
+
+    private static readonly RaycastHit[] hits = new RaycastHit[32];
+
+    // The eyes are at the edge of the own capsule and leave it when the head moves. Whoever looks down must not meet himself.
+    private bool FirstHit(Ray ray, out RaycastHit first)
+    {
+        first = default;
+        float nearest = float.PositiveInfinity;
+        int count = Physics.RaycastNonAlloc(ray, hits, interactionRange);
+        for (int i = 0; i < count; i++)
+        {
+            if (hits[i].distance >= nearest || hits[i].collider.transform.IsChildOf(transform)) continue;
+            nearest = hits[i].distance;
+            first = hits[i];
+        }
+        return nearest < float.PositiveInfinity;
     }
 
     private void HandleInteractionInput()

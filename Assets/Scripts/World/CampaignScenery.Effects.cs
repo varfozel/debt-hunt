@@ -627,7 +627,8 @@ namespace DebtHunt.World
         // --- cart ------------------------------------------------------------------------------------------
 
         Vector3 axle;
-        bool rolling;
+        bool rolling,mud;
+        float nextGround;
         const float Shaft=1.71f,AxleZ=.39f;
 
         internal void CartAt(Vector4 pose)
@@ -652,7 +653,13 @@ namespace DebtHunt.World
                 for(int i=0;i<PlayerInventory.SlotCount && !gold;i++)
                     gold=PlayerInventory.LocalInventory && CampaignState.Is(PlayerInventory.LocalInventory.GetSlot(i),"Loot_GoldBar");
                 me.Burdened=mine || gold;
-                me.SetSpeedMultiplier(mine ? OnRoad(me.transform.position) ? .82f : .58f : gold ? .9f : 1);
+                me.Pulling=mine;
+                if(Time.time>=nextGround && me.IsGrounded)
+                {
+                    nextGround=Time.time+.3f;
+                    mud=Ears.Mud(me.transform.position);
+                }
+                me.SetSpeedMultiplier((mine ? OnRoad(me.transform.position) ? .82f : .58f : gold ? .9f : 1)*(mud ? .8f : 1));
             }
             // R takes the last thing off, while he pulls and while he only stands beside it.
             if(me && Input.GetKeyDown(KeyCode.R) && !CampaignMenu.Open && (cart.position-me.transform.position).sqrMagnitude<16)
@@ -776,7 +783,13 @@ namespace DebtHunt.World
                 b.body=CampaignKit.Place("Raven",root,at,facing);
                 foreach(var c in b.body.GetComponentsInChildren<Collider>()) Destroy(c);
                 b.anim=b.body.GetComponentInChildren<Animator>();
-                if(b.anim) b.anim.cullingMode=AnimatorCullingMode.CullCompletely;
+                if(b.anim)
+                {
+                    b.anim.cullingMode=AnimatorCullingMode.CullCompletely;
+                    // Each begins at another place of its 22 s on the ground and lives a little faster or slower, or the flock pecks in step.
+                    b.anim.SetFloat("Seed",phase/6);
+                    b.anim.SetFloat("Pace",.92f+.16f*Mathf.Repeat(phase*1.7f,1));
+                }
                 return b;
             }
             b.body=new GameObject("Crow").transform;
@@ -848,21 +861,32 @@ namespace DebtHunt.World
                 }
                 if(!b.body.gameObject.activeSelf) continue;
                 b.air+=Time.deltaTime;
-                if(b.air<.6f && b.anim==null && b.air*2<b.phase*.1f) continue;
+                if(b.anim)
+                {
+                    // One after the other. The crouch and the leap take 0.2 s on the spot, then the wings carry it off.
+                    if(b.air<.5f) continue;
+                    b.anim.SetBool(Flying,true);
+                    float go=Mathf.SmoothStep(0,1,(b.air-.7f)/.6f);
+                    var pull=new Vector3(Mathf.Sin(b.phase*3)*1.7f,-.35f,Mathf.Cos(b.phase*3)*1.7f);
+                    b.velocity+=pull*(Time.deltaTime*go);
+                    b.body.position+=b.velocity*(Time.deltaTime*1.35f*go);
+                    var way=new Vector3(b.velocity.x,b.velocity.y*.35f,b.velocity.z);
+                    b.body.rotation=Quaternion.RotateTowards(b.body.rotation,Quaternion.LookRotation(way),(60+260*go)*Time.deltaTime);
+                    b.anim.SetFloat(Lean,Mathf.Clamp(Vector3.Dot(b.body.right,pull)*.35f,-1,1)*go);
+                    if(b.air>11) b.body.gameObject.SetActive(false);
+                    continue;
+                }
+                if(b.air<.6f && b.air*2<b.phase*.1f) continue;
                 b.velocity+=new Vector3(Mathf.Sin(b.phase*3)*1.7f,-.35f,Mathf.Cos(b.phase*3)*1.7f)*Time.deltaTime;
                 b.body.position+=b.velocity*Time.deltaTime*1.35f;
                 b.body.rotation=Quaternion.LookRotation(b.velocity);
-                if(b.anim) b.anim.SetBool(Flying,true);
-                else
-                {
-                    float wing=Mathf.Sin(Time.time*21+b.phase*5)*52;
-                    b.left.localRotation=Quaternion.Euler(0,0,-wing);
-                    b.right.localRotation=Quaternion.Euler(0,0,wing);
-                }
+                float wing=Mathf.Sin(Time.time*21+b.phase*5)*52;
+                b.left.localRotation=Quaternion.Euler(0,0,-wing);
+                b.right.localRotation=Quaternion.Euler(0,0,wing);
                 if(b.air>11) b.body.gameObject.SetActive(false);
             }
         }
-        static readonly int Flying=Animator.StringToHash("Fly");
+        static readonly int Flying=Animator.StringToHash("Fly"),Lean=Animator.StringToHash("Bank");
 
         // --- the false friend -----------------------------------------------------------------------------------
 

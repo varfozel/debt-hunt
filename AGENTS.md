@@ -4,7 +4,7 @@ Cooperative first-person survival horror. Leave the base, gather loot, survive, 
 
 ## Two scene workflows
 
-- Open one saved scene in Edit Mode outside Prefab Mode. **Debt Hunt → Scene Builders → Build Visual Prototype** opens, rebuilds, validates and saves `Assets/Scenes/SceneForCodex.unity`. **Visual Prototype Settings** provides partial rebuilds and validation. **Build Co-op Windows Player** packages this scene alone. Keep player generation enabled for Solo/Host/Join.
+- Open one saved scene in Edit Mode outside Prefab Mode. **Debt Hunt → Scene Builders → Build Visual Prototype** opens, rebuilds, validates and saves `Assets/Scenes/Archive/SceneForCodex.unity`. **Visual Prototype Settings** provides partial rebuilds and validation. **Build Co-op Windows Player** packages this scene alone. Keep player generation enabled for Solo/Host/Join.
 - PrototypeLocalSession selects solo or Mirror/KCP at runtime. Keep spawnable GUIDs in `Assets/Art/VisualPrototype/Resources/BorealCoop.asset` aligned with player, backpack, wolf and loot. Only the host spawns shared objects, bakes navigation, processes trades and revives players. See [co-op checks](Docs/Development/CurrentState.md).
 - Change generation in `Assets/Editor/ArtTools` (VisualPrototypeBuilder, BorealPass, EnvironmentAudioBuilder). Keep hand-built roots outside VisualPrototype_World and the player. Boreal_Generated is replaceable. Preserve seed determinism, GUIDs, manual objects, one active listener, one audio manager and one cabin zone. Reuse NoiseSystem and pooled voices.
 - **DebtHunt → Generate Full Scene (One-Click)** runs FullSceneGenerator and stage builders for the separate gameplay scene. Avoid changing fullscene for prototype work.

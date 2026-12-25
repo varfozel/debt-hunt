@@ -260,7 +260,7 @@ namespace DebtHunt.Art
 
             void Base()
             {
-                var scene=EditorSceneManager.OpenPreviewScene("Assets/Scenes/SceneForCodex.unity");
+                var scene=EditorSceneManager.OpenPreviewScene("Assets/Scenes/Archive/SceneForCodex.unity");
                 try
                 {
                     var nodes=scene.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<Transform>(true)).ToArray();

@@ -79,7 +79,7 @@ These measurements cover fixed-camera rendering only. Standalone frame rate, mem
 
 ### Reproduction
 
-Open only the saved `Assets/Scenes/SceneForCodex.unity` in Edit Mode. The assets are ready to view without rebuilding.
+Open only the saved `Assets/Scenes/Archive/SceneForCodex.unity` in Edit Mode. The assets are ready to view without rebuilding.
 
 - `DebtHunt/Art/Capture SceneForCodex review` refreshes the six after shots and two detail views, leaving the baseline intact.
 - `DebtHunt/Art/Measure SceneForCodex 1080p` logs the four-view test in the Console.

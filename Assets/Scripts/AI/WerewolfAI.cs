@@ -1968,6 +1968,28 @@ public class WerewolfAI : NetworkBehaviour
 
     #region Multi-Player Sensors
 
+    private struct Pace { public Vector3 at; public float when, speed; }
+    private static readonly Dictionary<PlayerHealth, Pace> paces = new Dictionary<PlayerHealth, Pace>();
+
+    // The legs of the others are counted on their own machines. Here only their way is known.
+    private static float PaceOf(PlayerHealth who)
+    {
+        Vector3 at = who.transform.position;
+        if (!paces.TryGetValue(who, out Pace pace))
+        {
+            paces[who] = new Pace { at = at, when = Time.time };
+            return 0f;
+        }
+        float time = Time.time - pace.when;
+        if (time < 0.3f)
+            return pace.speed;
+        pace.speed = time > 2f ? 0f : Vector3.Distance(at, pace.at) / time;
+        pace.at = at;
+        pace.when = Time.time;
+        paces[who] = pace;
+        return pace.speed;
+    }
+
     private bool TryDetectAnyPlayer(out PlayerHealth detectedPlayer, out string reason)
     {
         detectedPlayer = null;
@@ -1988,10 +2010,18 @@ public class WerewolfAI : NetworkBehaviour
 
             DebtHunt.World.Perk perk = den != null ? den.PerkOf(candidate) : DebtHunt.World.Perk.None;
             float touch = closeDetectionRadius * (perk == DebtHunt.World.Perk.WolfFur ? 0.5f : 1f);
+            PlayerController mover = candidate.GetComponent<PlayerController>();
+            bool upright = mover == null || !mover.IsCrouching;
             if (den != null && resting)
             {
-                PlayerController mover = candidate.GetComponent<PlayerController>();
-                touch = mover != null && mover.IsCrouching ? 5f : 16f; // Broad daylight
+                touch = upright ? 16f : 5f; // Broad daylight
+            }
+            else if (den != null && upright && senses.sight > 0f && dist < 12f &&
+                     Vector3.Dot(transform.forward, (playerTr.position - transform.position).normalized) > 0.25f)
+            {
+                // Without a light he still makes out whoever stands upright in the open before him, and sooner if he moves.
+                float far = (PaceOf(candidate) > 0.8f ? 9f : 5.5f) * Mathf.Clamp(senses.sight, 0.5f, 1.25f);
+                touch = Mathf.Max(touch, far * (perk == DebtHunt.World.Perk.WolfFur ? 0.7f : 1f));
             }
 
             if (dist < touch && HasLineOfSightToPlayer(playerTr))
@@ -2070,7 +2100,10 @@ public class WerewolfAI : NetworkBehaviour
     private bool HasLineOfSightToPlayer(Transform playerTr)
     {
         Vector3 eyePos = transform.position + Vector3.up * 2.0f;
-        Vector3 targetPos = playerTr.position + Vector3.up * 1.1f;
+        // Whoever crouches is as low as a fallen trunk and disappears behind it. From close by nothing hides him.
+        PlayerController body = playerTr.GetComponent<PlayerController>();
+        bool low = body != null && body.IsCrouching && (playerTr.position - transform.position).sqrMagnitude > 3.5f * 3.5f;
+        Vector3 targetPos = playerTr.position + Vector3.up * (low ? 0.6f : 1.1f);
         return IsRayUnobstructed(eyePos, targetPos, playerTr);
     }
 

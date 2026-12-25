@@ -3,7 +3,7 @@
 ## Start
 
 1. Save any pending edits and leave Prefab Mode. Open one scene in Edit Mode.
-2. Select **Debt Hunt → Scene Builders → Build Visual Prototype**. The builder opens or creates `Assets/Scenes/SceneForCodex.unity`, rebuilds it, validates the hierarchy and saves it. The scene stays open.
+2. Select **Debt Hunt → Scene Builders → Build Visual Prototype**. The builder opens or creates `Assets/Scenes/Archive/SceneForCodex.unity`, rebuilds it, validates the hierarchy and saves it. The scene stays open.
 3. Press **Play**. Click the Game view to recapture the mouse if focus changes.
 
 The local player starts on the road at X −5, Z −38 on the default layout. Follow the bend to the illuminated cabin and take the right fork to the porch. [Starting camera](Captures/playable-0.jpg)

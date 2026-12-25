@@ -158,7 +158,7 @@ namespace DebtHunt.World
                     CampaignProfile.Sensitivity,CampaignProfile.SenseMin,CampaignProfile.SenseMax,.05f);
                 CampaignProfile.Fov=Line(ref y,x,wide,51,"Field of view",Degrees(CampaignProfile.Fov),
                     CampaignProfile.Fov,CampaignProfile.FovMin,CampaignProfile.FovMax,1);
-                CampaignProfile.HeadBob=Switch(ref y,x,wide,52,"Camera sway while walking",CampaignProfile.HeadBob);
+                CampaignProfile.HeadBob=Switch(ref y,x,wide,52,"Camera sway",CampaignProfile.HeadBob);
                 y+=14;
                 Head(ref y,x,"Picture");
                 CampaignProfile.Quality=Pick(ref y,x,wide,53,"Quality",qualities[CampaignProfile.Quality],CampaignProfile.Quality,3);
@@ -203,8 +203,8 @@ namespace DebtHunt.World
             {
                 (new[]{"W","A","S","D"},"Walk"),
                 (new[]{"Shift"},"Run, and be heard"),
-                (new[]{"Ctrl"},"Crouch, almost silent"),
-                (new[]{"Space"},"Jump"),
+                (new[]{"Ctrl"},"Crouch: quiet, hard to see"),
+                (new[]{"Space"},"Jump, or climb over a rail"),
                 (new[]{"F"},"Flashlight"),
                 (new[]{"V"},"Talk to those nearby"),
                 (new[]{"B"},"Radio, once the mast works"),

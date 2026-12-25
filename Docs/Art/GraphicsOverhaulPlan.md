@@ -49,7 +49,7 @@ The repository already contains substantial, reusable graphics infrastructure ra
 
 ## Approved scope for Visual Quality Pass 2
 
-The user saved and selected `Assets/Scenes/SceneForCodex.unity` as the dedicated vertical slice. Keep this scene and its existing terrain identity. Work only on the visual environment, the accompanying local assets, review tools and captures. Preserve source materials, main scenes, Mirror, gameplay, navigation, project render settings and Build Settings.
+The user saved and selected `Assets/Scenes/Archive/SceneForCodex.unity` as the dedicated vertical slice. Keep this scene and its existing terrain identity. Work only on the visual environment, the accompanying local assets, review tools and captures. Preserve source materials, main scenes, Mirror, gameplay, navigation, project render settings and Build Settings.
 
 1. Shape a winding, rutted road through a dense mixed conifer stand. Leave sight lines to the cabin, mark the fork with rocks and give the skyline a second band of trees.
 2. Use the existing PBR maps, local terrain layers, ten original tree variants, three mesh tiers, instanced ground cover and a scene-local URP lighting setup. Record source and usage terms before importing any new third-party assets.

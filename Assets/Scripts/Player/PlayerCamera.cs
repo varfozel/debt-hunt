@@ -2,8 +2,8 @@ using Mirror;
 using UnityEngine;
 
 /// <summary>
-/// First-person camera controller with toggleable head-bobbing (walk/sprint/crouch),
-/// damage/recoil camera shake, and smooth physical inertia for the flashlight & held items.
+/// The eyes of the player: they follow the steps, lean into a turn, sink at a landing, shake from a blow.
+/// All of that can be switched off in the settings. The flashlight and the things in the hands lag behind a little.
 /// </summary>
 public class PlayerCamera : MonoBehaviour
 {
@@ -14,6 +14,7 @@ public class PlayerCamera : MonoBehaviour
 
     [Header("Head Bobbing (Toggleable)")]
     [SerializeField] private bool enableHeadBob = true;
+#pragma warning disable 0414 // Values of the prototype. A built game reads the prefab in this order, so they go with the next change of the prefab.
     [SerializeField] private float walkBobFrequency = 8.5f;
     [SerializeField] private float walkBobAmplitudeY = 0.036f;
     [SerializeField] private float walkBobAmplitudeX = 0.020f;
@@ -23,6 +24,7 @@ public class PlayerCamera : MonoBehaviour
     [SerializeField] private float crouchBobFrequency = 5.2f;
     [SerializeField] private float crouchBobAmplitudeY = 0.018f;
     [SerializeField] private float bobReturnSpeed = 9f;
+#pragma warning restore 0414
 
     [Header("Flashlight & Hand Inertia")]
     [SerializeField] private bool enableEquipmentInertia = true;
@@ -35,8 +37,12 @@ public class PlayerCamera : MonoBehaviour
     private PlayerController playerController;
 
     private Vector3 baseLocalPos;
-    private float bobTimer;
     private Vector3 currentBobOffset;
+    private Camera view;
+
+    internal float Tilt; // The body rolls over a rail.
+    private float weight, stepRoll, lean, dip, dipSpeed, breath, kick;
+    private bool staleView = true;
 
     private float shakeIntensity;
     private float shakeDuration;
@@ -60,6 +66,7 @@ public class PlayerCamera : MonoBehaviour
         ownerIdentity = GetComponentInParent<NetworkIdentity>();
         playerController = GetComponentInParent<PlayerController>();
         baseLocalPos = transform.localPosition;
+        view = GetComponent<Camera>();
     }
 
     private void Start()
@@ -98,12 +105,17 @@ public class PlayerCamera : MonoBehaviour
             shakeRoll = n3 * amp * 16f;
         }
 
-        UpdateHeadBobOffset();
+        UpdateHeadBobOffset(mouseX);
         UpdateGroundLag();
+        UpdateLanding();
+        UpdateRunningView();
 
         float crouchY = playerController != null ? playerController.CurrentCrouchOffsetY : 0f;
-        transform.localPosition = baseLocalPos + new Vector3(0f, crouchY + groundLag, 0f) + currentBobOffset + shakeOffset;
-        transform.localRotation = Quaternion.Euler(verticalRotation, 0f, shakeRoll);
+        float tired = playerController != null && enableHeadBob ? 1f - playerController.StaminaNormalized : 0f;
+        breath += Time.deltaTime * (1.9f + 3.4f * tired);
+        float chest = Mathf.Sin(breath) * (0.0012f + 0.0055f * tired) * (enableHeadBob ? 1f : 0f);
+        transform.localPosition = baseLocalPos + new Vector3(0f, crouchY + groundLag + dip + chest, 0f) + currentBobOffset + shakeOffset;
+        transform.localRotation = Quaternion.Euler(verticalRotation - dip * 34f + chest * 30f, 0f, shakeRoll + stepRoll + lean + (enableHeadBob ? Tilt : 0f));
 
         if (enableEquipmentInertia)
             UpdateEquipmentInertia(mouseX, mouseY);
@@ -118,56 +130,94 @@ public class PlayerCamera : MonoBehaviour
         float feet = playerController != null ? playerController.transform.position.y : 0f;
         float jump = lastFeet - feet;
         lastFeet = feet;
-        if (playerController != null && playerController.IsGrounded && Mathf.Abs(jump) < 0.6f)
+        if (playerController != null && playerController.IsGrounded && !playerController.IsVaulting && Mathf.Abs(jump) < 0.6f)
             groundLag = Mathf.Clamp(groundLag + jump, -0.32f, 0.32f);
         groundLag = Mathf.Lerp(groundLag, 0f, 1f - Mathf.Exp(-13f * Time.deltaTime));
     }
 
     public void TriggerCameraShake(float intensity, float duration)
     {
+        // One switch in the settings for everything that moves the view without the player.
+        if (!enableHeadBob)
+            return;
+
         shakeIntensity = Mathf.Max(shakeIntensity, Mathf.Clamp(intensity, 0.01f, 1.2f));
         shakeDuration = Mathf.Max(0.05f, duration);
         shakeRemaining = Mathf.Max(shakeRemaining, shakeDuration);
     }
 
-    private void UpdateHeadBobOffset()
+    /// <summary>He comes down with so many metres per second.</summary>
+    internal void Land(float speed)
     {
-        if (!enableHeadBob || playerController == null || !playerController.IsMovementEnabled || !playerController.IsGrounded || !playerController.IsMoving)
+        if (!enableHeadBob)
+            return;
+
+        dipSpeed -= Mathf.Min(speed, 18f) * 0.3f;
+        if (speed > 10f)
+            TriggerCameraShake(0.08f + 0.25f * Mathf.InverseLerp(10f, 20f, speed), 0.4f);
+    }
+
+    // The knees give and push back.
+    private void UpdateLanding()
+    {
+        if (dip == 0f && dipSpeed == 0f)
+            return;
+
+        float left = Mathf.Min(Time.deltaTime, 0.1f);
+        while (left > 0f)
         {
-            currentBobOffset = Vector3.Lerp(currentBobOffset, Vector3.zero, Time.deltaTime * bobReturnSpeed);
+            float dt = Mathf.Min(left, 0.01f);
+            left -= dt;
+            dipSpeed += (-160f * dip - 20f * dipSpeed) * dt;
+            dip = Mathf.Clamp(dip + dipSpeed * dt, -0.4f, 0.1f);
+        }
+        if (Mathf.Abs(dip) < 0.0002f && Mathf.Abs(dipSpeed) < 0.002f)
+            dip = dipSpeed = 0f;
+    }
+
+    // The head is lowest just after the foot has come down, and it swings over the leg that carries. The sound of the step comes from
+    // the same count, so eyes and ears always agree.
+    private void UpdateHeadBobOffset(float mouseX)
+    {
+        float dt = Time.deltaTime;
+        bool walks = enableHeadBob && playerController != null && playerController.IsMovementEnabled && playerController.IsGrounded &&
+            playerController.IsMoving && !playerController.IsVaulting;
+        float speed = walks ? playerController.CurrentHorizontalSpeed : 0f;
+        float run = Mathf.InverseLerp(4f, 7f, speed);
+        bool low = walks && playerController.IsCrouching;
+        weight = Mathf.MoveTowards(weight, Mathf.Clamp01(speed / 2f), 5f * dt);
+        float phase = playerController != null ? playerController.Stride * Mathf.PI : 0f;
+        Vector3 bob = new Vector3(
+            Mathf.Sin(phase) * (low ? 0.012f : Mathf.Lerp(0.018f, 0.034f, run)),
+            -Mathf.Cos(2f * phase - 0.5f) * (low ? 0.013f : Mathf.Lerp(0.023f, 0.046f, run)),
+            0f) * weight;
+        currentBobOffset = Vector3.Lerp(currentBobOffset, bob, 1f - Mathf.Exp(-22f * dt));
+        stepRoll = Mathf.Lerp(stepRoll, Mathf.Sin(phase) * -Mathf.Lerp(0.22f, 0.75f, run) * weight, 1f - Mathf.Exp(-22f * dt));
+
+        float into = !enableHeadBob || playerController == null || !playerController.IsMovementEnabled ? 0f :
+            Mathf.Clamp(-playerController.Sidestep * 0.24f - mouseX * 0.22f * Mathf.Clamp01(speed / 4f), -2.2f, 2.2f);
+        lean = Mathf.Lerp(lean, into, 1f - Mathf.Exp(-6f * dt));
+    }
+
+    // Whoever runs sees a little wider. A dead one looks through other eyes: his view is left alone.
+    private void UpdateRunningView()
+    {
+        if (view == null || playerController == null)
+            return;
+        if (!playerController.IsMovementEnabled)
+        {
+            kick = 0f;
+            staleView = true;
             return;
         }
 
-        float freq;
-        float ampY;
-        float ampX;
-
-        if (playerController.IsCrouching)
-        {
-            freq = crouchBobFrequency;
-            ampY = crouchBobAmplitudeY;
-            ampX = walkBobAmplitudeX * 0.5f;
-        }
-        else if (playerController.IsSprinting)
-        {
-            freq = sprintBobFrequency;
-            ampY = sprintBobAmplitudeY;
-            ampX = sprintBobAmplitudeX;
-        }
-        else
-        {
-            freq = walkBobFrequency;
-            ampY = walkBobAmplitudeY;
-            ampX = walkBobAmplitudeX;
-        }
-
-        bobTimer += Time.deltaTime * freq;
-        Vector3 targetBob = new Vector3(
-            Mathf.Cos(bobTimer * 0.5f) * ampX,
-            Mathf.Sin(bobTimer) * ampY,
-            0f);
-
-        currentBobOffset = Vector3.Lerp(currentBobOffset, targetBob, Time.deltaTime * 14f);
+        bool runs = enableHeadBob && playerController.IsSprinting && playerController.CurrentHorizontalSpeed > 4.6f;
+        float before = kick;
+        kick = Mathf.MoveTowards(kick, runs ? playerController.IsAdrenalineActive ? 7f : 4.5f : 0f, (runs ? 11f : 16f) * Time.deltaTime);
+        if (kick == before && !staleView)
+            return;
+        staleView = false;
+        view.fieldOfView = DebtHunt.World.CampaignProfile.Fov + kick;
     }
 
     private void UpdateEquipmentInertia(float mouseX, float mouseY)
@@ -188,7 +238,7 @@ public class PlayerCamera : MonoBehaviour
         if (handHoldTransform != null)
         {
             handHoldTransform.localRotation = handHoldBaseLocalRot * currentSwayRot;
-            handHoldTransform.localPosition = handHoldBaseLocalPos + new Vector3(currentBobOffset.x * 0.55f, currentBobOffset.y * 0.45f, 0f);
+            handHoldTransform.localPosition = handHoldBaseLocalPos + new Vector3(currentBobOffset.x * 0.55f, currentBobOffset.y * 0.45f + dip * 0.35f, 0f);
         }
     }
 

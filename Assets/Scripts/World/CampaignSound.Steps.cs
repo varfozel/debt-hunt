@@ -81,6 +81,10 @@ namespace DebtHunt.World
             return Take(cue);
         }
 
+        // Mud holds the boots. The wolf's paws are wider.
+        internal bool Mud(Vector3 foot) => Physics.Raycast(foot+Vector3.up*.35f,Vector3.down,out var hit,1.2f,~0,QueryTriggerInteraction.Ignore) &&
+            hit.collider is TerrainCollider && Ground(foot)=="step_mud";
+
         // Only the tile underfoot is read, and only when it changes.
         string Ground(Vector3 foot)
         {

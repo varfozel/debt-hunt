@@ -494,7 +494,7 @@ namespace DebtHunt.World
             internal bool up;
         }
         readonly List<Raven> ravens=new();
-        static readonly int Flying=Animator.StringToHash("Fly");
+        static readonly int Flying=Animator.StringToHash("Fly"),Lean=Animator.StringToHash("Bank"),Beating=Animator.StringToHash("Flap");
 
         // A few positions per second are enough for a bird that never stops.
         void Ravens(float dt)
@@ -532,7 +532,7 @@ namespace DebtHunt.World
                 raven.speed=Vector3.zero;
                 raven.when=Time.time;
                 raven.heading=raven.who.RavenHeading;
-                if(up && raven.anim) raven.anim.SetBool(Flying,true);
+                if(up && raven.anim) { raven.anim.SetBool(Flying,true); raven.anim.Play(Beating,0,0); }
             }
             if(!up) return;
             if(now!=raven.heard)
@@ -548,7 +548,9 @@ namespace DebtHunt.World
             raven.heading+=off*(1-Mathf.Exp(-5*dt));
             raven.bank=Mathf.Lerp(raven.bank,Mathf.Clamp(-off*1.6f,-40,40),1-Mathf.Exp(-4*dt));
             float climb=Mathf.Clamp(Mathf.Atan2(raven.speed.y,Mathf.Max(3,new Vector2(raven.speed.x,raven.speed.z).magnitude))*Mathf.Rad2Deg,-35,35);
-            raven.body.SetPositionAndRotation(raven.shown,Quaternion.Euler(-climb,raven.heading,raven.bank));
+            // It leans by 30 to 36 degrees itself, with the outer wing stretched and the tail turned.
+            if(raven.anim) raven.anim.SetFloat(Lean,raven.bank/-40);
+            raven.body.SetPositionAndRotation(raven.shown,Quaternion.Euler(-climb*.6f,raven.heading,raven.anim ? 0 : raven.bank));
         }
     }
 }

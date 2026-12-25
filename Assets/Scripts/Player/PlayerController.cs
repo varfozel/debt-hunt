@@ -1,3 +1,4 @@
+using System.Collections;
 using Mirror;
 using UnityEngine;
 
@@ -8,7 +9,9 @@ public class PlayerController : NetworkBehaviour
     [SerializeField] private float walkSpeed = 4f;
     [SerializeField] private float runSpeed = 7f;
     [SerializeField] private float crouchSpeed = 2.0f;
+#pragma warning disable 0414 // Values of the prototype. A built game reads the prefab in this order, so they go with the next change of the prefab.
     [SerializeField] private float jumpForce = 7f;
+#pragma warning restore 0414
     [SerializeField] private float gravity = 20f;
 
     [Header("Crouch / Stealth")]
@@ -27,9 +30,11 @@ public class PlayerController : NetworkBehaviour
     [SerializeField] private float walkNoiseRadius = 6.0f;
     [SerializeField] private float sprintNoiseRadius = 14.0f;
     [SerializeField] private float jumpLandNoiseRadius = 10.0f;
+#pragma warning disable 0414
     [SerializeField] private float crouchStepInterval = 0.72f;
     [SerializeField] private float walkStepInterval = 0.48f;
     [SerializeField] private float sprintStepInterval = 0.30f;
+#pragma warning restore 0414
 
     [Header("Mouse")]
     [SerializeField] private float mouseSensitivity = 2f;
@@ -44,8 +49,20 @@ public class PlayerController : NetworkBehaviour
     private Vector3 standingCameraLocalPos;
     private bool hasCachedCameraPos;
 
-    private Vector3 velocity;
-    private Vector3 walked; // Two moves in a frame: the controller itself only remembers the second one, the fall.
+    // How a body moves: speed is gained and lost, it is never switched on. Metres per second, and per second of time.
+    private const float Gain = 28f, RunUp = 9f, Brake = 22f, Air = 6f, Pull = 4.5f;
+    private const float Sideways = 0.92f, Backwards = 0.76f;
+    private const float JumpSpeed = 5.9f, TiredJump = 4.3f, JumpCost = 9f, VaultCost = 7f;
+    private const float Stand = 1.8f, Ducked = 1.2f;
+    private const float HardLanding = 10.5f, Hurts = 15f;
+
+    private Vector3 velocity; // Only y: the fall.
+    private Vector3 planar;   // Where the legs carry him.
+    private Vector3 walked;   // What became of it: a wall in the way and he stands.
+    private Vector3 slope = Vector3.up;
+    private float sinceGround, sinceJump = 9f, jumpAsked = 9f, stagger;
+    private float stride;     // Steps so far. What is behind the point is the way through the present one.
+    private bool vaulting;
     private bool isGrounded;
     private bool wasGrounded = true;
     private float environmentSpeedMultiplier = 1f;
@@ -61,7 +78,6 @@ public class PlayerController : NetworkBehaviour
     private bool isCrouching;
     private bool isSprinting;
     private float currentCrouchOffsetY;
-    private float stepNoiseTimer;
 
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
     private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
@@ -75,6 +91,7 @@ public class PlayerController : NetworkBehaviour
     // Settings and the campaign: mouse, a heavy load, quiet boots.
     internal static float LookScale = 1f;
     internal bool Burdened;
+    internal bool Pulling; // The shafts of the cart in both hands.
     internal float NoiseScale = 1f;
     public bool IsAdrenalineActive => adrenalineTimer > 0f;
     public float SpeedMultiplier => environmentSpeedMultiplier * adrenalineSpeedMultiplier;
@@ -84,6 +101,11 @@ public class PlayerController : NetworkBehaviour
     public float StaminaNormalized => maxStamina > 0.01f ? Mathf.Clamp01(currentStamina / maxStamina) : 1f;
     public bool IsExhausted => exhaustedTimer > 0f;
     public float CurrentCrouchOffsetY => currentCrouchOffsetY;
+    internal float Stride => stride;
+    internal float RunSpeed => runSpeed;
+    internal bool IsVaulting => vaulting;
+    /// <summary>Speed across the view, for the lean of the head.</summary>
+    internal float Sidestep => Vector3.Dot(planar, transform.right);
 
     public float CurrentContinuousNoiseRadius
     {
@@ -170,55 +192,279 @@ public class PlayerController : NetworkBehaviour
 
     private void HandleMovement()
     {
-        wasGrounded = isGrounded;
-        isGrounded = characterController.isGrounded;
+        float dt = Time.deltaTime;
+        if (vaulting || dt <= 0f)
+            return;
 
-        if (!wasGrounded && isGrounded && velocity.y < -3.5f)
+        wasGrounded = isGrounded;
+        isGrounded = characterController.isGrounded && sinceJump > 0.08f;
+        sinceJump += dt;
+        sinceGround = isGrounded ? 0f : sinceGround + dt;
+        if (!wasGrounded && isGrounded)
+            Land(-velocity.y);
+        if (isGrounded && velocity.y < 0f)
+            velocity.y = 0f;
+
+        // The ray starts inside the own capsule and never meets it.
+        slope = isGrounded && Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, out RaycastHit floor, 0.8f, ~0, QueryTriggerInteraction.Ignore)
+            ? floor.normal : Vector3.up;
+
+        bool busy = DebtHunt.World.CampaignMenu.Open;
+        Crouch(!busy && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C)), dt);
+
+        Vector2 stick = busy ? Vector2.zero : new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+        if (stick.sqrMagnitude < 0.04f)
+            stick = Vector2.zero;
+        else if (stick.sqrMagnitude > 1f)
+            stick.Normalize();
+        bool hasMoveInput = stick != Vector2.zero;
+
+        // Nobody runs backwards, nobody runs with a load.
+        bool wantsSprint = !isCrouching && hasMoveInput && stick.y > 0.35f && !Burdened && stagger <= 0f && Input.GetKey(KeyCode.LeftShift);
+        UpdateStamina(wantsSprint);
+
+        Vector3 wish = Wish(stick, dt);
+        jumpAsked = !busy && Input.GetButtonDown("Jump") ? 0f : jumpAsked + dt;
+        if (jumpAsked < 0.13f && sinceGround < 0.1f && sinceJump > 0.35f && !Burdened && stagger <= 0f)
         {
-            float landRadius = isCrouching ? jumpLandNoiseRadius * 0.5f : jumpLandNoiseRadius;
-            EmitPlayerNoise(transform.position, landRadius, "PlayerLand");
+            jumpAsked = 9f;
+            if (stick.y > 0.5f && TryVault(wish.sqrMagnitude > 0.01f ? wish.normalized : transform.forward))
+                return;
+            Jump();
         }
 
-        if (isGrounded && velocity.y < 0f)
-            velocity.y = -2f;
-
-        bool newCrouching = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
-        if (newCrouching != isCrouching)
+        Vector3 along = planar;
+        if (isGrounded)
         {
-            isCrouching = newCrouching;
+            // Along the ground, not into it: the same speed on a path that climbs, and no hopping down a slope.
+            along.y = -(slope.x * planar.x + slope.z * planar.z) / Mathf.Max(0.35f, slope.y);
+            along = along.normalized * planar.magnitude;
+        }
+        Vector3 motion = along * dt;
+        if (isGrounded)
+        {
+            motion.y -= (2f + planar.magnitude * 0.5f) * dt;
+        }
+        else
+        {
+            motion.y += velocity.y * dt - 0.5f * gravity * dt * dt;
+            velocity.y -= gravity * dt;
+        }
+
+        CollisionFlags met = characterController.Move(motion);
+        walked = characterController.velocity;
+        if ((met & CollisionFlags.Above) != 0 && velocity.y > 0f)
+            velocity.y = 0f;
+
+        // Whoever runs into something loses his speed there and does not carry it round the corner.
+        float asked = new Vector2(along.x, along.z).magnitude, got = CurrentHorizontalSpeed;
+        if (asked > 0.5f && got < asked * 0.85f)
+            planar = Vector3.MoveTowards(planar, new Vector3(walked.x, 0f, walked.z), 40f * dt);
+
+        HandleFootstepNoise(dt);
+    }
+
+    // Where the legs want to go, and how much of it they manage in this moment.
+    private Vector3 Wish(Vector2 stick, float dt)
+    {
+        bool going = stick != Vector2.zero;
+        float pace = isCrouching ? crouchSpeed : isSprinting ? runSpeed : walkSpeed;
+        pace *= environmentSpeedMultiplier * adrenalineSpeedMultiplier;
+        pace *= 1f - (1f - Sideways) * Mathf.Abs(stick.x) * (1f - Mathf.Abs(stick.y)) - (1f - Backwards) * Mathf.Max(0f, -stick.y);
+        if (stagger > 0f)
+        {
+            stagger -= dt;
+            pace *= 0.45f;
+        }
+
+        Vector3 wish = transform.right * stick.x + transform.forward * stick.y;
+        if (isGrounded && going)
+        {
+            float climb = -Vector3.Dot(wish.normalized, slope) / Mathf.Max(0.35f, slope.y);
+            pace *= climb > 0f ? Mathf.Lerp(1f, 0.74f, climb) : Mathf.Lerp(1f, 1.05f, -2f * climb);
+        }
+        wish *= pace;
+
+        float rate = Brake;
+        if (!isGrounded)
+        {
+            // In the air the legs push against nothing.
+            rate = Air;
+            wish = going ? Vector3.ClampMagnitude(wish, Mathf.Max(planar.magnitude, walkSpeed * 0.5f)) : planar;
+        }
+        else if (slope.y < 0.62f)
+        {
+            // Too steep to stand on.
+            wish = wish * 0.4f + new Vector3(slope.x, 0f, slope.z).normalized * 4f;
+            rate = 14f;
+        }
+        else if (Pulling)
+        {
+            rate = Pull;
+        }
+        else if (going)
+        {
+            bool faster = wish.sqrMagnitude > planar.sqrMagnitude && Vector3.Dot(planar, wish) > 0f;
+            rate = faster && planar.magnitude > walkSpeed * 0.95f ? RunUp : Gain;
+        }
+        planar = Vector3.MoveTowards(planar, wish, rate * dt);
+        return wish;
+    }
+
+    private void Jump()
+    {
+        bool strong = currentStamina > JumpCost && !IsExhausted && !isCrouching;
+        velocity.y = (strong ? JumpSpeed : TiredJump) * Mathf.Sqrt(Mathf.Clamp(environmentSpeedMultiplier, 0.4f, 1f));
+        currentStamina = Mathf.Max(0f, currentStamina - JumpCost);
+        staminaRegenDelayTimer = Mathf.Max(staminaRegenDelayTimer, staminaRegenDelay);
+        sinceJump = 0f;
+        sinceGround = 9f;
+        isGrounded = false;
+        EmitPlayerNoise(transform.position, jumpLandNoiseRadius, "PlayerJump");
+        PlayFootstepAudio(volumeScale: 0.9f);
+    }
+
+    private void Land(float speed)
+    {
+        // A step down is no landing.
+        if (speed < 3.2f)
+            return;
+
+        float hard = Mathf.InverseLerp(6f, 16f, speed);
+        EmitPlayerNoise(transform.position, (isCrouching ? 0.5f : 1f) * Mathf.Lerp(jumpLandNoiseRadius, 19f, hard), "PlayerLand");
+        planar *= Mathf.Lerp(0.82f, 0.2f, hard);
+        if (playerCameraController != null)
+            playerCameraController.Land(speed);
+        if (speed < HardLanding)
+            return;
+
+        stagger = Mathf.Lerp(0.35f, 1.3f, hard);
+        if (speed < Hurts)
+            return;
+        if (!IsNetworkActive || isServer)
+            Fell();
+        else if (isLocalPlayer)
+            CmdFell();
+    }
+
+    [Command]
+    private void CmdFell() => Fell();
+
+    // From the lookout to the ground costs a heart, but never the last one.
+    private void Fell()
+    {
+        PlayerHealth body = GetComponent<PlayerHealth>();
+        if (body != null && !body.IsDead && body.CurrentHearts > 1)
+            body.TakeDamage(1);
+    }
+
+    private void Crouch(bool wanted, float dt)
+    {
+        // Under a table nobody stands up.
+        if (!wanted && isCrouching && Physics.SphereCast(transform.position + Vector3.up * (Ducked - characterController.radius), characterController.radius * 0.9f,
+                Vector3.up, out _, Stand - Ducked, ~0, QueryTriggerInteraction.Ignore))
+            wanted = true;
+        if (wanted != isCrouching)
+        {
+            isCrouching = wanted;
             if (IsNetworkActive && isLocalPlayer)
                 CmdSetCrouching(isCrouching);
         }
+        Fit(Mathf.MoveTowards(characterController.height, isCrouching ? Ducked : Stand, 5f * dt));
+    }
 
-        bool busy = DebtHunt.World.CampaignMenu.Open;
-        float horizontal = busy ? 0f : Input.GetAxis("Horizontal");
-        float vertical = busy ? 0f : Input.GetAxis("Vertical");
+    // The feet stay where they are.
+    private void Fit(float height)
+    {
+        if (Mathf.Approximately(characterController.height, height))
+            return;
+        characterController.height = height;
+        characterController.center = new Vector3(0f, height * 0.5f, 0f);
+    }
 
-        Vector3 move = transform.right * horizontal + transform.forward * vertical;
-        if (move.sqrMagnitude > 1f)
-            move.Normalize();
+    // --- over a rail, a log, a low rock -----------------------------------------------------------------------
 
-        bool hasMoveInput = move.sqrMagnitude > 0.01f;
-        bool wantsSprint = !isCrouching && hasMoveInput && !Burdened && Input.GetKey(KeyCode.LeftShift);
-        UpdateStamina(wantsSprint);
+    // Only what is low, thin and has room behind it. A sill has a wall above it and stays closed.
+    private bool TryVault(Vector3 way)
+    {
+        if (!isGrounded || isCrouching || Pulling || IsExhausted || currentStamina < VaultCost)
+            return false;
 
-        float baseSpeed = isCrouching ? crouchSpeed : (isSprinting ? runSpeed : walkSpeed);
-        float finalSpeed = baseSpeed * environmentSpeedMultiplier * adrenalineSpeedMultiplier;
+        const QueryTriggerInteraction solid = QueryTriggerInteraction.Ignore;
+        Vector3 feet = transform.position;
+        float body = characterController.radius;
+        // Rails have gaps, so three heights are felt.
+        RaycastHit face = default;
+        for (int i = 0; i < 3 && face.collider == null; i++)
+            if (Physics.SphereCast(feet + Vector3.up * (0.95f - 0.25f * i), 0.12f, way, out RaycastHit hit, body + 0.85f, ~0, solid))
+                face = hit;
+        if (face.collider == null || face.rigidbody != null || face.collider is CharacterController || face.normal.y > 0.6f ||
+            Vector3.Dot(face.normal, way) > -0.5f || face.collider.GetComponentInParent<WerewolfAI>() || face.collider.GetComponentInParent<IInteractable>() != null)
+            return false;
 
-        characterController.Move(move * finalSpeed * Time.deltaTime);
-        walked = characterController.velocity;
+        Vector3 above = new Vector3(face.point.x, feet.y + 1.7f, face.point.z) + way * 0.06f;
+        if (!Physics.SphereCast(above, 0.1f, Vector3.down, out RaycastHit crest, 1.4f, ~0, solid))
+            return false;
+        float height = crest.point.y - feet.y;
+        if (height < 0.42f || height > 1.3f || Physics.Raycast(crest.point + Vector3.up * 0.1f, Vector3.up, 1.5f, ~0, solid))
+            return false;
 
-        if (!busy && !Burdened && Input.GetButtonDown("Jump") && isGrounded)
+        for (float far = 0.5f; far < 1.7f; far += 0.2f)
         {
-            velocity.y = jumpForce;
-            EmitPlayerNoise(transform.position, jumpLandNoiseRadius, "PlayerJump");
-            PlayFootstepAudio(volumeScale: 0.9f);
+            Vector3 over = above + way * far;
+            if (!Physics.Raycast(over, Vector3.down, out RaycastHit floor, 3.4f, ~0, solid))
+                continue;
+            float drop = floor.point.y - feet.y;
+            if (drop > 0.35f || floor.normal.y < 0.7f)
+                continue;
+            Vector3 foot = floor.point + Vector3.up * 0.06f;
+            if (Physics.CheckCapsule(foot + Vector3.up * (body + 0.02f), foot + Vector3.up * (Stand - body), body * 0.92f, ~0, solid))
+                continue;
+            Vector3 from = feet + Vector3.up * (height + 0.5f), to = new Vector3(foot.x, from.y, foot.z);
+            if (Physics.SphereCast(from, 0.32f, (to - from).normalized, out _, (to - from).magnitude, ~0, solid))
+                return false;
+            StartCoroutine(Vault(feet, foot, height, way));
+            return true;
         }
+        return false;
+    }
 
-        velocity.y -= gravity * Time.deltaTime;
-        characterController.Move(velocity * Time.deltaTime);
-
-        HandleFootstepNoise(hasMoveInput);
+    private IEnumerator Vault(Vector3 from, Vector3 to, float height, Vector3 way)
+    {
+        vaulting = true;
+        float speed = Mathf.Max(planar.magnitude, walkSpeed * 0.7f), time = 0f;
+        float length = Mathf.Lerp(0.56f, 0.4f, Mathf.InverseLerp(walkSpeed, runSpeed, speed)) + 0.08f * height;
+        currentStamina = Mathf.Max(0f, currentStamina - VaultCost);
+        staminaRegenDelayTimer = Mathf.Max(staminaRegenDelayTimer, staminaRegenDelay);
+        EmitPlayerNoise(from, jumpLandNoiseRadius * 0.8f, "PlayerJump");
+        characterController.enabled = false;
+        Vector3 last = from;
+        while (time < length)
+        {
+            // Bitten, or carried off to another place meanwhile.
+            if (!movementEnabled || (transform.position - last).sqrMagnitude > 1f)
+                break;
+            time += Time.deltaTime;
+            float way01 = Mathf.Clamp01(time / length), smooth = way01 * way01 * (3f - 2f * way01), up = Mathf.Sin(Mathf.PI * way01);
+            last = Vector3.Lerp(from, to, smooth);
+            last.y += Mathf.Max(0f, height + 0.06f - Mathf.Max(0f, last.y - from.y)) * up;
+            transform.position = last;
+            // The knees come up, not the eyes.
+            currentCrouchOffsetY = -0.62f * up;
+            if (playerCameraController != null)
+                playerCameraController.Tilt = 4.5f * up;
+            yield return null;
+        }
+        if (playerCameraController != null)
+            playerCameraController.Tilt = 0f;
+        characterController.enabled = true;
+        vaulting = false;
+        velocity = Vector3.zero;
+        planar = way * (speed * 0.85f);
+        sinceJump = 0.1f;
+        wasGrounded = isGrounded = true;
+        if (movementEnabled)
+            EmitPlayerNoise(transform.position, jumpLandNoiseRadius * 0.7f, "PlayerLand");
     }
 
     private void UpdateStamina(bool wantsSprint)
@@ -311,34 +557,31 @@ public class PlayerController : NetworkBehaviour
         return lib.stepGroundClip;
     }
 
-    private void HandleFootstepNoise(bool hasMoveInput)
+    // A step is a length, not a time: whoever is slow takes fewer.
+    private void HandleFootstepNoise(float dt)
     {
-        if (!isGrounded || !hasMoveInput)
-        {
-            stepNoiseTimer = 0.05f;
+        float speed = CurrentHorizontalSpeed;
+        if (!isGrounded || speed < 0.3f)
             return;
-        }
 
-        stepNoiseTimer -= Time.deltaTime;
-        if (stepNoiseTimer > 0f)
+        float before = Mathf.Floor(stride);
+        stride += speed * dt / (isCrouching ? 1.35f : Mathf.Lerp(1.5f, 2.15f, Mathf.InverseLerp(2f, 7f, speed)));
+        if (Mathf.Floor(stride) == before)
             return;
 
         if (isCrouching)
         {
-            stepNoiseTimer = crouchStepInterval;
             if (crouchNoiseRadius > 0.01f)
                 EmitPlayerNoise(transform.position, crouchNoiseRadius, "PlayerCrouch");
             PlayFootstepAudio(0.24f);
         }
         else if (isSprinting)
         {
-            stepNoiseTimer = sprintStepInterval;
             EmitPlayerNoise(transform.position, sprintNoiseRadius, "PlayerSprint");
             PlayFootstepAudio(0.78f);
         }
         else
         {
-            stepNoiseTimer = walkStepInterval;
             EmitPlayerNoise(transform.position, walkNoiseRadius, "PlayerWalk");
             PlayFootstepAudio(0.50f);
         }
@@ -369,6 +612,9 @@ public class PlayerController : NetworkBehaviour
 
     private void UpdateCrouchCameraVisual()
     {
+        if (vaulting)
+            return;
+
         float targetOffset = isCrouching ? crouchCameraOffsetY : 0f;
         currentCrouchOffsetY = Mathf.Lerp(currentCrouchOffsetY, targetOffset, Time.deltaTime * crouchTransitionSpeed);
 
@@ -425,7 +671,10 @@ public class PlayerController : NetworkBehaviour
         if (!enabled)
         {
             velocity = Vector3.zero;
+            planar = Vector3.zero;
             walked = Vector3.zero;
+            stagger = 0f;
+            Fit(Stand);
             // Otherwise the others and the wolf see him crouching until he ducks again.
             if (isCrouching && IsNetworkActive && isLocalPlayer)
                 CmdSetCrouching(false);

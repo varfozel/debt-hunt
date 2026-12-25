@@ -6,19 +6,20 @@ namespace DebtHunt.World
 {
     // The forest behind the lobby and behind the last page. Four sheets of trees, two of fog and a lamp in a window.
     // The sheets are drawn once by a worker thread. After that a frame costs about thirty textured rectangles.
+    // In the lobby a picture from the engine takes their place, as soon as there is one.
     internal static partial class CampaignSkin
     {
         internal struct Mood
         {
             internal Color top,low,rise,far,mid,near,mist;
             internal float fog,moon,lamp;
-            internal bool eyes,cars;
+            internal bool eyes,cars,still;
         }
 
         internal static readonly Mood Night=new()
         {
             top=new(.02f,.045f,.054f),low=new(.12f,.222f,.228f),rise=new(.42f,.62f,.58f,.22f),far=new(.078f,.152f,.158f),
-            mid=new(.036f,.077f,.083f),near=new(.012f,.028f,.032f),mist=new(.52f,.7f,.68f),fog=.22f,lamp=1,eyes=true
+            mid=new(.036f,.077f,.083f),near=new(.012f,.028f,.032f),mist=new(.52f,.7f,.68f),fog=.22f,lamp=1,eyes=true,still=true
         };
         internal static readonly Mood Dawn=new()
         {
@@ -45,7 +46,7 @@ namespace DebtHunt.World
         const float Strip=2600;
         static Task<Stencil[]> drawing;
         static readonly Texture2D[] sheets=new Texture2D[5];
-        static Texture2D fog,ramp,rim,grain;
+        static Texture2D fog,ramp,side,rim,grain;
         static float seen;
         static bool lost;
 
@@ -238,6 +239,9 @@ namespace DebtHunt.World
             s=new Stencil(2,128);
             for(int i=0;i<256;i++) s.a[i]=Ease(1-(i/2)/127f);
             ramp=Bake(s);
+            s=new Stencil(128,2);
+            for(int i=0;i<256;i++) s.a[i]=Ease(1-i%128/127f);
+            side=Bake(s);
             s=new Stencil(192,108);
             for(int y=0;y<s.h;y++)
                 for(int x=0;x<s.w;x++)
@@ -255,6 +259,8 @@ namespace DebtHunt.World
         static readonly Vector2[] hides={new(-250,-44),new(-420,-40),new(480,-42),new(660,-47),new(820,-40)};
 
         static float Clock => Time.realtimeSinceStartup;
+        // Time for everything that drifts. It stands still for a person who has switched the sway of the camera off.
+        static float flow;
 
         static void Trees(int i,float foot,float tall,float depth,Color c)
         {
@@ -265,7 +271,7 @@ namespace DebtHunt.World
 
         static void Mist(float y,float tall,float stretch,float speed,Color c)
         {
-            float at=Mathf.Repeat(Clock*speed,1);
+            float at=Mathf.Repeat(flow*speed,1);
             Image(new Rect(0,y,W,tall),fog,new Rect(at,0,W/(1920*stretch),1),c);
         }
 
@@ -273,10 +279,27 @@ namespace DebtHunt.World
         {
             if(Event.current.type!=EventType.Repaint) return;
             if(!fog) Air();
+            bool sway=CampaignProfile.HeadBob;
+            if(sway) flow+=step;
+            float x=sway ? (Mouse.x/W-.5f)*-2 : 0,y=sway ? (Mouse.y/H-.5f)*-2 : 0,ease=1-Mathf.Exp(-2.4f*step);
+            lookX=Mathf.Lerp(lookX,Mathf.Clamp(x,-1,1),ease);
+            lookY=Mathf.Lerp(lookY,Mathf.Clamp(y,-1,1),ease);
             var all=new Rect(0,0,W,H);
             Fill(all,m.low);
             Image(new Rect(0,0,W,H*.92f),ramp,m.top);
-            float ground=H-250,quiet=Mathf.Clamp01(1-dim*.6f);
+            float quiet=Mathf.Clamp01(1-dim*.6f);
+            // While the picture is being read only the sky is there, otherwise the drawn forest would flash up before it.
+            if(!m.still || !Photo()) Drawing(m,quiet);
+            else if(photo) Still(m,quiet);
+            if(dim>0) Fill(all,Fade(Ink,dim));
+            // A picture from the engine is dark at its edges by itself.
+            Image(all,rim,new Color(0,0,0,m.still && photo ? .34f : .54f));
+            Image(all,grain,new Rect(0,0,W*Unit/256,H*Unit/256),new Color(1,1,1,.022f));
+        }
+
+        static void Drawing(in Mood m,float quiet)
+        {
+            float ground=H-250;
             Glow(W*.5f+Hut+40,ground-40,W*.62f,330,m.rise);
             if(m.moon>0)
             {
@@ -286,28 +309,74 @@ namespace DebtHunt.World
                 Round(new Rect(right-46,high-46,92,92),46,new Color(.86f,.92f,.87f,.92f));
             }
             Mist(40,H*.5f,1.7f,.0021f,Fade(m.mist,m.fog*.42f));
-            float x=(Mouse.x/W-.5f)*-2,y=(Mouse.y/H-.5f)*-2,ease=1-Mathf.Exp(-2.4f*step);
-            lookX=Mathf.Lerp(lookX,Mathf.Clamp(x,-1,1),ease);
-            lookY=Mathf.Lerp(lookY,Mathf.Clamp(y,-1,1),ease);
-            if(Drawn())
-            {
-                float whole=Alpha;
-                Alpha*=Ease(seen=Mathf.MoveTowards(seen,1,step*1.4f));
-                Trees(0,H-150,440,5,m.far);
-                Fill(new Rect(0,H-152+lookY*1.5f,W,90),m.far);
-                Mist(ground-150,250,1.25f,.0042f,Fade(m.mist,m.fog*.75f));
-                Trees(1,H,650,12,m.mid);
-                Lamp(m,ground);
-                if(m.eyes) Eyes(ground);
-                Mist(ground-60,300,.95f,.0066f,Fade(m.mist,m.fog*.6f*quiet));
-                Trees(2,H+24,1200,30,m.near);
-                Mist(H-230,270,.8f,.0092f,Fade(m.mist,m.fog*.24f*quiet));
-                Alpha=whole;
-            }
-            if(dim>0) Fill(all,Fade(Ink,dim));
-            Image(all,rim,new Color(0,0,0,.54f));
-            Image(all,grain,new Rect(0,0,W*Unit/256,H*Unit/256),new Color(1,1,1,.022f));
+            if(!Drawn()) return;
+            float whole=Alpha;
+            Alpha*=Ease(seen=Mathf.MoveTowards(seen,1,step*1.4f));
+            Trees(0,H-150,440,5,m.far);
+            Fill(new Rect(0,H-152+lookY*1.5f,W,90),m.far);
+            Mist(ground-150,250,1.25f,.0042f,Fade(m.mist,m.fog*.75f));
+            Trees(1,H,650,12,m.mid);
+            Lamp(m,ground);
+            if(m.eyes && Watched(out float age)) Eyes(W*.5f+hides[eyesWhere].x+lookX*12,ground+130+hides[eyesWhere].y,age);
+            Mist(ground-60,300,.95f,.0066f,Fade(m.mist,m.fog*.6f*quiet));
+            Trees(2,H+24,1200,30,m.near);
+            Mist(H-230,270,.8f,.0092f,Fade(m.mist,m.fog*.24f*quiet));
+            Alpha=whole;
         }
+
+        // --- the picture from the engine ----------------------------------------------------------
+
+        // Assets/Campaign/Resources/Menu/Forest.png: night, 16:9, nobody in it. The lit window of the cabin stands at Home,
+        // measured from the left and from the top. The left third is dark, there stands the menu.
+        const string Picture="Menu/Forest";
+        const float Aspect=16f/9; // Not taken from the texture: an import with the usual settings squeezes it to powers of two.
+        static readonly Vector2 Home=new(.57f,.8f);
+        static ResourceRequest asked;
+        static Texture2D photo;
+        static bool none;
+
+        // Also true while nobody knows yet. The answer is kept, because the request looks the file up again each time it is asked.
+        static bool Photo()
+        {
+            if(photo) return true;
+            if(none) return false;
+            asked??=Resources.LoadAsync<Texture2D>(Picture);
+            if(asked.isDone) none=!(photo=asked.asset as Texture2D);
+            return !none;
+        }
+
+        // It comes closer by two percent in a minute and goes back in the next. Around it moves what a picture can't have:
+        // fog, the light of the lamp, and now and then somebody between the trees.
+        static void Still(in Mood m,float quiet)
+        {
+            // The window keeps the cabin at its place in every shape and at every step. The part of the picture changes and not
+            // the rectangle, because a rectangle could only go in whole pixels.
+            float look=W/H,near=1.012f+.01f*(1-Mathf.Cos(flow*Mathf.PI/60));
+            float w=Mathf.Min(1,look/Aspect)/near,h=Mathf.Min(1,Aspect/look)/near;
+            var part=new Rect(Home.x*(1-w)-lookX*5/W*w,(1-Home.y)*(1-h)+lookY*1.5f/H*h,w,h);
+            float whole=Alpha;
+            Alpha*=Ease(seen=Mathf.MoveTowards(seen,1,step*1.4f));
+            Image(new Rect(0,0,W,H),photo,part,Color.white);
+            float wick=.6f*Noise(flow*2.3f,.5f,71)+.4f*Noise(flow*9,.5f,72);
+            Glow(W*Home.x+lookX*5,H*Home.y+lookY*1.5f,300,190,Fade(Amber,.04f+.06f*wick));
+            if(m.eyes && Watched(out float age))
+            {
+                // The same hides as in the drawn forest, which is 1920 wide and 1080 high in this shape.
+                float u=.5f+hides[eyesWhere].x/1920,v=(120-hides[eyesWhere].y)/1080;
+                Eyes((u-part.x)/w*W,(1-(v-part.y)/h)*H,age);
+            }
+            Mist(H-480,300,1.25f,.0042f,Fade(m.mist,m.fog*.36f));
+            Mist(H-330,310,.95f,.0066f,Fade(m.mist,m.fog*.44f*quiet));
+            Mist(H-230,270,.8f,.0092f,Fade(m.mist,m.fog*.32f*quiet));
+            // Dark behind the words, whatever the picture does there.
+            var dark=new Color(.008f,.02f,.024f);
+            Image(new Rect(0,0,W*.6f,H),side,Fade(dark,.55f));
+            Image(new Rect(0,0,W,H*.36f),ramp,Fade(dark,.3f));
+            Image(new Rect(0,H*.74f,W,H*.26f),ramp,new Rect(0,1,1,-1),Fade(dark,.3f));
+            Alpha=whole;
+        }
+
+        // --- what lives in both ---------------------------------------------------------------------
 
         // Somebody is at home. The light breathes like a wick, never enough to notice why.
         static void Lamp(in Mood m,float ground)
@@ -316,7 +385,7 @@ namespace DebtHunt.World
             var yard=new Rect(x-Yard*.5f,foot-Rise+24,Yard,Rise);
             // Mist behind the roof parts it from the trees.
             Glow(x+10,foot-76,250,120,Fade(m.mist,.1f));
-            float wick=m.lamp*(.9f+.1f*Noise(t*2.3f,.5f,71)+.05f*Noise(t*9,.5f,72));
+            float wick=m.lamp*(.9f+.1f*Noise(flow*2.3f,.5f,71)+.05f*Noise(flow*9,.5f,72));
             if(wick>0) Glow(x-24,foot-44,330,210,Fade(Amber,.13f*wick));
             Image(yard,sheets[3],Color.Lerp(m.mid,m.near,.5f));
             if(wick>0)
@@ -328,7 +397,7 @@ namespace DebtHunt.World
                 Glow(x-22,foot-37,24,24,Fade(Amber,.5f*wick));
                 for(int i=0;i<5;i++)
                 {
-                    float up=Mathf.Repeat(t*.055f+i*.2f,1),puff=9+56*up;
+                    float up=Mathf.Repeat(flow*.055f+i*.2f,1),puff=9+56*up;
                     Glow(x+52+34*up*up+9*Mathf.Sin(up*5+i),foot-154-200*up,puff,puff,Fade(m.mist,.15f*Mathf.Sin(Mathf.PI*Mathf.Sqrt(up))));
                 }
             }
@@ -348,7 +417,7 @@ namespace DebtHunt.World
         // When the picture came up. A page that wants a story to begin with it sets this.
         internal static float Opened;
 
-        static void Eyes(float ground)
+        static bool Watched(out float age)
         {
             float t=Clock;
             if(t>nextEyes)
@@ -357,13 +426,15 @@ namespace DebtHunt.World
                 eyesWhere=UnityEngine.Random.Range(0,hides.Length);
                 nextEyes=t+UnityEngine.Random.Range(26f,58f);
             }
-            float age=t-eyesAt;
-            if(age>5.2f) return;
+            return (age=t-eyesAt)<=5.2f;
+        }
+
+        static void Eyes(float x,float y,float age)
+        {
             float a=Ease(age/.9f)*Ease((5.2f-age)/.7f);
             // One blink, and at the end he looks away.
             float lid=Mathf.Clamp01(Mathf.Abs(age-2.6f)/.12f);
-            var at=hides[eyesWhere];
-            float x=W*.5f+at.x+lookX*12+Mathf.Sin(age*.7f)*3,y=ground+130+at.y;
+            x+=Mathf.Sin(flow*.7f)*3;
             for(int side=-1;side<=1;side+=2)
             {
                 Glow(x+side*8,y,24,16,Fade(Amber,.32f*a*lid));

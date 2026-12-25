@@ -1,15 +1,75 @@
-# Debt Hunt — Campaign menu and compatibility
+# Debt Hunt — Campaign 0.2
+
+## Campaign 0.2 — debt in three payments, night rules, places (2026-12-25)
+
+Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. All text in the game is English. Sections further down describe earlier passes. Where they disagree with this one, this one is right.
+
+### How a campaign runs
+
+- **Debt.** $2,300, $3,100, $3,900 or $4,400 for one to four players. Whoever joins later adds only the share of the days that are left. The collector comes at dawn of days 3, 5 and 7, waits 75 seconds and wants 10%, 40% and 100% of the debt paid in by then. The first time money is missing he takes the generator for one night. The second time, or on day 7, the run is lost. He credits $600 for a gold bar.
+- **Nights.** Six, each with its own rule, announced at dusk. Introductions: the wolf keeps close to its den. Light: it sees a flashlight from twice as far. Two of them: two wolves. Hearing: blind to light, hears twice as far. The straggler: it follows whoever is farthest from the cabin. Siege: they come to the cabin.
+- **Forest.** The world code also sets one condition: ordinary forest, full moon, fog, downpour, fuel shortage, the pack or greedy collector.
+- **Cabin.** The generator starts with 35 of 100 units of fuel and burns .25 a second, a fuel can adds 50, a copper coil halves the consumption. While it runs, the fence keeps the wolf out, and every wolf at the wire costs extra fuel. The workbench sells, the table pays, the radio orders supplies, the map shows the places. The stove turns three forest mushrooms into a brew that heals a wound and a bite. Scrap metal wedges a door.
+- **Places.** Each gives something and asks a price.
+  - Sawmill: turns a fuel can into $180 once a day. The whole forest hears the saw.
+  - Radio mast: a copper coil repairs it for a day. It tells what pays double tomorrow and where the wolf is, and it carries radio voice.
+  - Village: one ration a day for a wounded player, and a handcart for six things.
+  - Depot: sealed containers. Opening one costs old tools or an axe.
+  - Den: artifacts and gold. From day 3 on the wolf sleeps there by day.
+  - Lookout: a ladder and a lamp that can be seen from everywhere.
+  - Camp: a fire for 100 seconds that keeps the wolf away, once a day.
+  - Shelter: the trader buys everything at half price.
+  - Truck: needs a copper coil, old tools and a fuel can. After 18 seconds of warming up everybody close to it escapes.
+  - Woodshed: a new axe every morning.
+- **Bites and death.** A bite lets the player feel where the wolf is, and makes him growl until the brew heals it. The dead come back at dawn for $150 each, taken from the cash box or added to the debt. A defibrillator brings a friend back at once. When all are dead the night ends early.
+- **Endings.** Pay and go home (`Extracted`). Pay, stay for the last hunt and kill the wolf (`CompleteVictory`). Escape in the truck (`Escaped`). Miss the payments or die in the last hunt (`Defeated`).
+- **Friends.** Up to four players over UDP 7777. Games in the same network are found through UDP 47771. Friends elsewhere type a code. The host has to allow that, and his router has to support UPnP. The network protocol is 2: name and perk travel with the join request, older builds cannot join.
+- **Saves.** Still one `world-v2-<seed>.json` per world, format 1.
+
+### Where the code is
+
+- `CampaignRules.cs` holds the numbers and decisions without engine types, so a console test can run it alone. `CampaignState*.cs` is the authority of the host, split into Debt, Night, Base, Places, Items, Crew and Prompts. `CampaignHunt.cs` leads the wolves.
+- `CampaignScenery*.cs` adds light, fire, smoke and moving things on every machine alike. `CampaignFx.cs` has the flare and the lightning of the spear. `CampaignSound.cs` plays named cues. `CampaignHud*.cs`, `CampaignMenu*.cs` and `CampaignLobby.cs` are the screens. `CampaignOnline.cs` finds games, `CampaignVoice.cs` carries voices, `CampaignNotes.cs` has the notes in the forest.
+- `Assets/Campaign/Resources/CampaignKit.asset` lists every prop, sound and material that is placed or played at run time. A new name in the code needs a line there, otherwise it is missing in a build.
+- `Assets/Campaign/Shaders` has `DebtHunt/Glow` for fire, lamps and sparks, `DebtHunt/Smoke` and `DebtHunt/Rain`. They work without material keywords, in Forward+ and with fog.
+- `BorealCoop.asset` lists all 16 things that Mirror may spawn. New ones: `Canister.prefab`, `Axe.prefab`, plus the shock spear and the defibrillator that were missing.
+- `DebtHuntWorld.unity` is the only scene in the build. The four older scenes are in `Assets/Scenes/Archive`. Keep `SceneForCodex.unity`: **Build POIs** copies the cabin and the camp from it.
+
+### Changed settings
+
+- The company name is now `varfozel` instead of `DefaultCompany`. Unity keeps saves and settings in a folder with that name, so this version does not find the worlds of older builds. To keep them, copy `%USERPROFILE%/AppData/LocalLow/DefaultCompany/Debt Hunt` to `%USERPROFILE%/AppData/LocalLow/varfozel/Debt Hunt`. Options of older builds (Unity keeps them in the registry under the company name) start from their defaults again.
+- Version 0.2.0. The window can be resized. The game keeps running in the background, so a host who switches to another window no longer stops the game for his friends.
+- `com.coplaydev.unity-mcp` is gone from the packages. Nothing in Assets used it, and it needed git and a network connection. `com.unity.nuget.newtonsoft-json` is now named directly, because four editor scripts use it.
+
+### Checked outside the Editor
+
+- Player and editor scripts compile with the compiler of 6000.0.85f2.
+- 36,951 GUID references in 3,642 text assets were followed. None is broken in the game itself. Dead ones remain inside the vegetation pack `Assets/ZNS3D`, in `PC_Renderer.asset`, `DefaultVolumeProfile.asset`, the two `DefaultNetworkPrefabs.asset` and the icon of `Readme.cs`; they were there before this pass. 360 references could not be judged, and 23 assets are saved in binary.
+- The three shaders compile in all 126 variants for shader models 4 and 5. Fire, lamps, smoke, rain, sparks, flare and lightning were rendered at 1080p in a small Direct3D program, not in Unity.
+
+### Not verified yet
+
+- Nobody has played this campaign in the Editor or in a build yet.
+- Look and cost of the effects inside Unity, and the frame rate on an RTX 2060.
+- Two to four PCs: join by code through a real router, voice, handcart, leaving and coming back.
+- Continuing a world that was saved by an older build.
+
+### Next checks
+
+Go through [the release checklist](ReleaseChecklist.md).
 
 ## Engine update to 6000.0.85f2 (prepared, not opened in Unity yet)
 
 - Reason: [CVE-2025-59489](https://unity.com/en/security/sept-2025-01) affects every player built with a 6000.0 release before 6000.0.58f2. 6000.0.85f2 is the newest 6000.0 release that Unity Hub offers without an extended support plan.
-- Changed: ProjectVersion.txt and the version named in README, AGENTS and TECHNICAL_STANDARDS. No code, scene, prefab or package changes. Prepared on a machine without Unity, so nothing here has been compiled or played.
-- On first open the Editor reimports the project and rewrites Packages (URP 17.0.3 to 17.0.4) and possibly some ProjectSettings files. Review that diff and commit it to the same branch.
+- Changed: ProjectVersion.txt and the version named in README, AGENTS and TECHNICAL_STANDARDS. No code, scene or prefab changes. Prepared on a machine without Unity, so nothing here has been compiled or played.
+- `Packages/manifest.json` and `packages-lock.json` now name the versions that this Editor carries (URP 17.0.4, AI Navigation 2.0.15 and others), and the first import on 2026-12-25 left both files as they were. Review any ProjectSettings diff after an import and commit it to the same branch.
 - Check before merging: no compile errors, **Validate Open World**, a new solo seed with save and reload, a host and client on two PCs, one Windows build. Compare an F8 capture with the old version. 6000.0.85f2 lists a [known issue](https://issuetracker.unity.com/api/v1.0/redirects/guid/UUM-156125) where a player can hang after repeated SceneManager.LoadSceneAsync calls. The campaign calls LoadScene instead, but still leave to the menu with F10 and start again several times.
 - Players built with 6000.0.34f1 stay vulnerable. Rebuild them or stop sharing them.
 - Test results below were recorded on 6000.0.34f1.
 
-## Campaign menu
+## Campaign menu (earlier pass)
+
+The Ukrainian labels, LAN protocol 1 and the menu described here are replaced by Campaign 0.2 above.
 
 The Pass 9.5 follow-up runs on the Pass 10.1 world. Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. No scene regeneration is needed. Both peers need the updated scripts.
 

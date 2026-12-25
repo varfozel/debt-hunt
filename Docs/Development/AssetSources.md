@@ -9,7 +9,7 @@
 | Що | Де лежить | Джерело | Ліцензія | Чи можна в гру |
 | --- | --- | --- | --- | --- |
 | Дерева, кущі, трава, каміння | `Assets/ZNS3D` | FREE 3D VEGETATION PACK, Unity Asset Store | Asset Store EULA | Так, у складі гри. **Викладати самі файли не можна**, тому репозиторій має бути приватним |
-| Набори текстур `PH_*` (кора, мох, дошки, іржа, бетон, багно, стежка, підстилка) | `Assets/Art/Textures` | [Poly Haven](https://polyhaven.com) | CC0 | Так |
+| Набори текстур `PH_*`: дошки `weathered_brown_planks`, іржа `rust_coarse_01`, бетон `concrete_wall_008`, багно `brown_mud_02`, кора `bark_brown_02`, мох `rock_moss_set_01`, підстилка `forest_leaves_02`, стежка `gravelly_sand` | `Assets/Art/Textures` | [Poly Haven](https://polyhaven.com), назви зі старого README | CC0 | Так |
 | Кроки по траві, каменю, землі, дереву | `Assets/Audio/Field` | Fantozzi, qubodup | CC0 | Так, посилання в [EnvironmentalAudio.md](../Art/EnvironmentalAudio.md) |
 | Кроки по гравію | `Assets/Audio/Field` | Ali_6868 | CC0 | Так, там само |
 | Птахи | `Assets/Audio/Field` | pauliuw | CC0 | Так, там само |
@@ -27,6 +27,9 @@
 | Дрібний реквізит | `Assets/Art/ProceduralProps` | Sculta, сценарії в `Tools/ArtPipeline/Sculta` |
 | Старі прості моделі | `Assets/Art/Models` | Зроблені для проєкту |
 | Земля, стежки, розстановка лісу | `Assets/Terrain`, код світу | Обчислюються з коду світу |
+| Клуб диму, шум і папір: `Puff`, `Grain`, `PaperBump` | `Assets/Campaign/Textures` | Обчислені сценарієм `Tools/ArtPipeline/campaign_effects.py`, без чужих зображень |
+| Шейдери вогню, диму й дощу, матеріали кампанії | `Assets/Campaign/Shaders`, `Assets/Campaign/Materials` | Написані для гри. Папір, метал і чорнило використовують стандартний шейдер Unity |
+| Каністра та сокира в руках і на землі | `Assets/Prefabs/Loot` | Зібрані з власних моделей `DH_FUEL_CANISTER_V01` і `DH_AXE_V01` |
 
 ## Треба з’ясувати
 

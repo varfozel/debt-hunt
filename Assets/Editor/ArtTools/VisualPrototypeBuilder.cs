@@ -14,7 +14,7 @@ namespace DebtHunt.Art
 
     public static class VisualPrototypeBuilder
     {
-        const string ScenePath = "Assets/Scenes/SceneForCodex.unity";
+        const string ScenePath = "Assets/Scenes/Archive/SceneForCodex.unity";
         const string Art = "Assets/Art/VisualPrototype/";
         const string TerrainPath = Art+"VisualPrototypeTerrain.asset";
         const string Player = "Assets/Prefabs/PlayerNetworked.prefab";
