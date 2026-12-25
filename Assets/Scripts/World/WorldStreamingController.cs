@@ -312,6 +312,7 @@ namespace DebtHunt.World
         {
             if(shadows<=0) return false;
             float reach=Min(box.size.y/Max(.12f,-rays.y),2*shadows);
+            if(box.SqrDistance(eye)>(shadows+reach)*(shadows+reach)) return false;
             for(float t=14;t<reach+14;t+=14)
             {
                 var fallen=new Bounds(box.center+rays*Min(t,reach),box.size);
