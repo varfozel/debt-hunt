@@ -35,16 +35,14 @@ public class FlareItem : LootItem
         base.OnStartClient();
         if (!isServer && expires > NetworkTime.time)
         {
-            IgniteAndThrow(transform.position,Vector3.zero);
+            IgniteAndThrow(transform.position,Vector3.zero,(float)(expires-NetworkTime.time));
             isFlying = false;
-            burnTimer = (float)(expires-NetworkTime.time);
         }
     }
     private float burnTimer;
     private float blindPulseTimer;
     private Vector3 throwVelocity;
     private bool isFlying;
-    private Light flareLight;
     private AudioSource audioSource;
 
     public override bool CanBeSold => false;
@@ -76,11 +74,11 @@ public class FlareItem : LootItem
         return true;
     }
 
-    private void IgniteAndThrow(Vector3 origin, Vector3 direction)
+    private void IgniteAndThrow(Vector3 origin, Vector3 direction, float seconds = 0f)
     {
         isLit = true;
         isFlying = true;
-        burnTimer = burnDuration;
+        burnTimer = seconds > 0f ? seconds : burnDuration;
         blindPulseTimer = 0f;
         throwVelocity = direction * throwSpeed;
 
@@ -93,12 +91,7 @@ public class FlareItem : LootItem
         for (int i = 0; i < cols.Length; i++)
             cols[i].enabled = false;
 
-        flareLight = gameObject.AddComponent<Light>();
-        flareLight.type = LightType.Point;
-        flareLight.color = new Color(1.0f, 0.22f, 0.28f);
-        flareLight.range = 24f;
-        flareLight.intensity = 26f;
-        flareLight.shadows = LightShadows.None;
+        DebtHunt.World.CampaignFx.Burn(transform, Vector3.up * 0.14f, burnTimer);
 
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.spatialBlend = 1f;
@@ -109,55 +102,10 @@ public class FlareItem : LootItem
             : CreateFlareIgniteClip();
         audioSource.PlayOneShot(hiss, 0.8f);
 
-        SpawnFlareSparkParticles();
-
         NoiseSystem.EmitNoise(origin, flareNoiseRadius, "SignalFlare");
         Debug.Log($"[FlareItem] Запущено сигнальний фаєр! Радіус осліплення: {blindRadius:F0} м.", this);
 
         TryBlindWerewolf();
-    }
-
-    private void SpawnFlareSparkParticles()
-    {
-        GameObject psObj = new GameObject("FlareSparksVFX");
-        psObj.transform.SetParent(transform, false);
-        psObj.transform.localPosition = Vector3.up * 0.14f;
-
-        ParticleSystem ps = psObj.AddComponent<ParticleSystem>();
-        var main = ps.main;
-        main.loop = true;
-        main.duration = burnDuration;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.6f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.14f);
-        main.startColor = new ParticleSystem.MinMaxGradient(
-            new Color(1.0f, 0.25f, 0.18f, 1f),
-            new Color(1.0f, 0.78f, 0.35f, 1f));
-        main.gravityModifier = 0.55f;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 90;
-
-        var emission = ps.emission;
-        emission.rateOverTime = 42f;
-
-        var shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Cone;
-        shape.angle = 32f;
-        shape.radius = 0.04f;
-
-        ParticleSystemRenderer rend = psObj.GetComponent<ParticleSystemRenderer>();
-        if (rend != null)
-        {
-            Shader s = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
-            if (s != null)
-            {
-                Material m = new Material(s);
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1f, 0.45f, 0.3f, 1f));
-                rend.sharedMaterial = m;
-            }
-        }
-
-        ps.Play();
     }
 
     private void Update()
@@ -169,13 +117,6 @@ public class FlareItem : LootItem
             UpdateFlight();
 
         burnTimer -= Time.deltaTime;
-        if (flareLight != null)
-        {
-            float fade = Mathf.Clamp01(burnTimer / 1.5f);
-            float flicker = 0.85f + Mathf.PerlinNoise(Time.time * 18f, 0f) * 0.35f;
-            flareLight.intensity = 26f * flicker * fade;
-        }
-
         // Keep blinding during initial intense flash window
         if (burnTimer > burnDuration - 3.0f)
         {

@@ -15,8 +15,6 @@ public class HuntingWeaponItem : LootItem
     private AudioClip synthShotClip;
     private Light muzzleLight;
     private float muzzleTimer;
-    private LineRenderer arcLine;
-    private float arcTimer;
 
     public override bool CanBeSold => false;
 
@@ -70,13 +68,6 @@ public class HuntingWeaponItem : LootItem
             muzzleTimer -= Time.deltaTime;
             if (muzzleTimer <= 0f && muzzleLight != null)
                 muzzleLight.enabled = false;
-        }
-
-        if (arcTimer > 0f)
-        {
-            arcTimer -= Time.deltaTime;
-            if (arcTimer <= 0f && arcLine != null)
-                arcLine.enabled = false;
         }
     }
 
@@ -149,60 +140,7 @@ public class HuntingWeaponItem : LootItem
         return false;
     }
 
-    private void ShowElectricDischargeVFX(Vector3 from, Vector3 to)
-    {
-        if (arcLine != null)
-        {
-            const int segments = 6;
-            arcLine.positionCount = segments + 1;
-            for (int i = 0; i <= segments; i++)
-            {
-                float t = i / (float)segments;
-                Vector3 p = Vector3.Lerp(from, to, t);
-                if (i > 0 && i < segments)
-                    p += Random.insideUnitSphere * 0.14f;
-                arcLine.SetPosition(i, p);
-            }
-
-            arcLine.enabled = true;
-            arcTimer = 0.09f;
-        }
-
-        GameObject sparkBurst = new GameObject("ElectroImpactSparks");
-        sparkBurst.transform.position = to;
-        ParticleSystem ps = sparkBurst.AddComponent<ParticleSystem>();
-        var main = ps.main;
-        main.loop = false;
-        main.duration = 0.25f;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.12f, 0.28f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, 5.5f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
-        main.startColor = new Color(0.48f, 0.92f, 1f, 1f);
-        main.gravityModifier = 0.7f;
-
-        var emission = ps.emission;
-        emission.rateOverTime = 0f;
-        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 18) });
-
-        var shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 0.15f;
-
-        ParticleSystemRenderer pr = sparkBurst.GetComponent<ParticleSystemRenderer>();
-        if (pr != null)
-        {
-            Shader s = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
-            if (s != null)
-            {
-                Material m = new Material(s);
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.55f, 0.95f, 1f, 1f));
-                pr.sharedMaterial = m;
-            }
-        }
-
-        ps.Play();
-        Destroy(sparkBurst, 0.65f);
-    }
+    private static void ShowElectricDischargeVFX(Vector3 from, Vector3 to) => DebtHunt.World.CampaignFx.Discharge(from, to);
 
     private void EnsureAudioAndMuzzle()
     {
@@ -230,26 +168,6 @@ public class HuntingWeaponItem : LootItem
             muzzleLight.intensity = 16f;
             muzzleLight.shadows = LightShadows.None;
             muzzleLight.enabled = false;
-        }
-
-        if (arcLine == null)
-        {
-            GameObject arcObj = new GameObject("ElectroArcLine");
-            arcObj.transform.SetParent(transform, false);
-            arcLine = arcObj.AddComponent<LineRenderer>();
-            arcLine.useWorldSpace = true;
-            arcLine.startWidth = 0.06f;
-            arcLine.endWidth = 0.025f;
-            Shader s = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
-            if (s != null)
-            {
-                Material m = new Material(s);
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.45f, 0.95f, 1f, 1f));
-                arcLine.sharedMaterial = m;
-            }
-            arcLine.startColor = new Color(0.65f, 0.98f, 1f, 1f);
-            arcLine.endColor = new Color(0.25f, 0.72f, 1f, 0.85f);
-            arcLine.enabled = false;
         }
     }
 
