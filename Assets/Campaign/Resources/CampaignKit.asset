@@ -27,6 +27,8 @@ MonoBehaviour:
     prefab: {fileID: 545319638139882552, guid: ce2fbfac5218b3797e4d5a4c026cd77c, type: 3}
   - name: DH_CABIN_INTERIOR_V01
     prefab: {fileID: 6688942661982560349, guid: 801d46cb61fa60a5e110e924189a78ce, type: 3}
+  - name: DH_CRATE_LOST_V01
+    prefab: {fileID: 637070109453939105, guid: c2c3614ae62443a2ed677a9407f6abb1, type: 3}
   - name: DH_HANDCART_V01
     prefab: {fileID: 6934996809500941857, guid: 452b9218a8d2533419b13515ccfbc14c, type: 3}
   - name: DH_KIT_FENCE_V01
