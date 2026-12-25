@@ -1,44 +1,53 @@
-# Debt Hunt — Campaign 0.2
+# Debt Hunt — Campaign 0.3
 
-## Campaign 0.2 — debt in three payments, night rules, places (2026-12-25)
+## Campaign 0.3 — work for every day and night, a stalking wolf (2026-12-26)
 
 Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. All text in the game is English. Sections further down describe earlier passes. Where they disagree with this one, this one is right.
 
 ### How a campaign runs
 
-- **Debt.** $2,300, $3,100, $3,900 or $4,400 for one to four players. Whoever joins later adds only the share of the days that are left. The collector comes at dawn of days 3, 5 and 7, waits 75 seconds and wants 10%, 40% and 100% of the debt paid in by then. The first time money is missing he takes the generator for one night. The second time, or on day 7, the run is lost. He credits $600 for a gold bar.
+- **Debt.** The first campaign of a player asks $1,500, $2,100, $2,700 or $3,200 for one to four players. After the first win it is $2,200, $3,400, $4,700 or $5,800, and every further win adds a quarter, up to twice as much. The wins of whoever owns the campaign count, and a saved world keeps its debt. Whoever joins later adds only the share of the days that are left. The collector comes at dawn of days 3, 5 and 7, waits 75 seconds, on the last morning 120, and wants 15%, 50% and 100% of the debt paid in by then. The first time money is missing he takes the generator for one night. The second time, or on day 7, the run is lost. He credits $600 for a gold bar.
 - **Nights.** Six, each with its own rule, announced at dusk. Introductions: the wolf keeps close to its den. Light: it sees a flashlight from twice as far. Two of them: two wolves. Hearing: blind to light, hears twice as far. The straggler: it follows whoever is farthest from the cabin. Siege: they come to the cabin.
-- **Forest.** The world code also sets one condition: ordinary forest, full moon, fog, downpour, fuel shortage, the pack or greedy collector.
-- **Cabin.** The generator starts with 35 of 100 units of fuel and burns .25 a second, a fuel can adds 50, a copper coil halves the consumption. While it runs, the fence keeps the wolf out, and every wolf at the wire costs extra fuel. The workbench sells, the table pays, the radio orders supplies, the map shows the places. The stove turns three forest mushrooms into a brew that heals a wound and a bite. Scrap metal wedges a door.
+- **Forest.** The world code also sets one condition: ordinary forest, full moon, fog, downpour, fuel shortage, the pack or greedy collector. The land ends in a high bank all round, nobody meets an invisible wall.
+- **Cabin.** The generator starts with 35 of 100 units of fuel and burns .25 a second, a fuel can adds 50, a copper coil halves the consumption. While it runs, the fence keeps the wolf out, and every wolf at the wire costs extra fuel. The workbench sells, the table pays, the radio orders supplies, the map shows the places. The stove turns three forest mushrooms into a brew that heals a wound and a bite. Scrap metal wedges a door. When everybody lies down on the bunk, the hours run nine times as fast, and fuel with them. Nobody sleeps while the fence is dead, something touches the wire or knocks, the collector waits, or in the night of the siege.
 - **Places.** Each gives something and asks a price.
-  - Sawmill: turns a fuel can into $180 once a day. The whole forest hears the saw.
+  - Sawmill: turns a fuel can into $180 once a day, in three parts of $60. The saw jams once and dies if nobody frees it. The whole forest hears it.
   - Radio mast: a copper coil repairs it for a day. It tells what pays double tomorrow and where the wolf is, and it carries radio voice.
-  - Village: one ration a day for a wounded player, and a handcart for six things.
-  - Depot: sealed containers. Opening one costs old tools or an axe.
+  - Village: one ration a day for a wounded player, a handcart for six things, and a bell.
+  - Depot: sealed containers. Opening one costs old tools or an axe. In one of them something scratches.
   - Den: artifacts and gold. From day 3 on the wolf sleeps there by day.
-  - Lookout: a ladder and a lamp that can be seen from everywhere.
-  - Camp: a fire for 100 seconds that keeps the wolf away, once a day.
-  - Shelter: the trader buys everything at half price.
+  - Lookout: a ladder, a lamp that can be seen from everywhere, and binoculars that show where things lie and where the wolf is.
+  - Camp: a fire for 100 seconds that keeps the wolf away, once a day. Two mushrooms roasted on it heal a heart.
+  - Shelter: the trader buys everything at half price and swaps one kind of thing a day.
   - Truck: needs a copper coil, old tools and a fuel can. After 18 seconds of warming up everybody close to it escapes.
   - Woodshed: a new axe every morning.
+- **Work.** Every morning the radio offers a job for the day and, from day 2, one for the dark: sell three pieces of scrap, bring four things on the cart, read a note, light the lamp on the tower, stay close to the wolf for a while, ring the bell and so on. Pay is between $90 and $260. Nobody has to do them, and both end at the next dawn. The jobs come from the world code.
+- **The safe.** It stands in the cabin and takes four digits. Each is pencilled on the note of a quiet place: Lookout, Camp, Shelter, Woodshed. Inside are a gold bar, a shock spear, two flares and the thirteenth note.
+- **Finds.** On day 2 a crate from the collector's truck lies beside a road until dusk, on day 3 a dead man's backpack lies where the crows circle. Days 4 and 5 bring one of each.
+- **Bear traps.** Five rusty ones lie near the Den and the Village, more can be bought for $60. A trap holds the wolf for 4.5 seconds and a player for 3. Whoever sees it can jump over it.
+- **For the cabin.** The radio also sells braces for the door ($100), tin cans on the fence ($50), yard lights that keep the wolf farther away and cost fuel ($140), and an atlas that counts what still lies at every place ($120).
+- **At night.** The generator chokes once a night from the third night on, somebody has to clear it. The radio sometimes says where the wolf is, and one time in four it lies. The mast can be used to listen for 20 seconds, then everybody sees the wolf for a minute and a half. The bell of the village draws it there, once in four minutes. A whistle (`Q`) is heard by friends, and by the wolf.
+- **The Den** can be fed: two relics that somebody carried and left near the lair before dusk keep the wolf close to home that night. In the night of the siege only one wolf comes then.
+- **The wolf** no longer attacks on sight. It circles at the edge of the light, backs away from a lamp, and comes when somebody runs, turns his back or its patience ends. Lamps and torches stutter when it is within 18 metres.
+- **Voices.** `V` carries as far as a voice does, `B` over the radio while the mast works. From the second night on the forest may say a few words of a friend to somebody who is alone outside, from where a wolf stands. The pieces live in memory only, each is used once, and *The forest may repeat voices* in the settings switches it off for both sides.
 - **Bites and death.** A bite lets the player feel where the wolf is, and makes him growl until the brew heals it. The dead come back at dawn for $150 each, taken from the cash box or added to the debt. A defibrillator brings a friend back at once. When all are dead the night ends early.
 - **Endings.** Pay and go home (`Extracted`). Pay, stay for the last hunt and kill the wolf (`CompleteVictory`). Escape in the truck (`Escaped`). Miss the payments or die in the last hunt (`Defeated`).
-- **Friends.** Up to four players over UDP 7777. Games in the same network are found through UDP 47771. Friends elsewhere type a code. The host has to allow that, and his router has to support UPnP. The network protocol is 2: name and perk travel with the join request, older builds cannot join.
+- **Friends.** Up to four players over UDP 7777. Games in the same network are found through UDP 47771. Friends elsewhere type a code. The host has to allow that, and his router has to support UPnP. The network protocol is 4: name and perk travel with the join request, older builds cannot join.
 - **Saves.** Still one `world-v2-<seed>.json` per world, format 1.
 
 ### Where the code is
 
-- `CampaignRules.cs` holds the numbers and decisions without engine types, so a console test can run it alone. `CampaignState*.cs` is the authority of the host, split into Debt, Night, Base, Places, Items, Crew and Prompts. `CampaignHunt.cs` leads the wolves.
-- `CampaignScenery*.cs` adds light, fire, smoke and moving things on every machine alike. `CampaignFx.cs` has the flare and the lightning of the spear. `CampaignSound.cs` plays named cues. `CampaignHud*.cs`, `CampaignMenu*.cs` and `CampaignLobby.cs` are the screens. `CampaignOnline.cs` finds games, `CampaignVoice.cs` carries voices, `CampaignNotes.cs` has the notes in the forest.
+- `CampaignRules.cs` holds the numbers and decisions without engine types, so a console test can run it alone. `CampaignState*.cs` is the authority of the host, split into Debt, Night, Base, Places, Items, Crew, Prompts, Tricks, Jobs, Stash, Finds, Fittings, Traps, Listen and Bunk. `CampaignHunt.cs` leads the wolves.
+- `CampaignScenery*.cs` adds light, fire, smoke and moving things on every machine alike. `CampaignScenery.Things.cs` places the safe, the bell, the binoculars, traps and finds, with plain boxes where the kit has no model yet. `CampaignBodies.cs` moves the people, `PrototypeHands.cs` the first person arms, `CampaignVoice.*.cs` carries voices and their echo. `CampaignFx.cs` has the flare and the lightning of the spear. `CampaignSound.cs` plays named cues. `CampaignHud*.cs`, `CampaignMenu*.cs` and `CampaignLobby.cs` are the screens. `CampaignOnline.cs` finds games, `CampaignVoice.cs` carries voices, `CampaignNotes.cs` has the notes in the forest.
 - `Assets/Campaign/Resources/CampaignKit.asset` lists every prop, sound and material that is placed or played at run time. A new name in the code needs a line there, otherwise it is missing in a build.
 - `Assets/Campaign/Shaders` has `DebtHunt/Glow` for fire, lamps and sparks, `DebtHunt/Smoke` and `DebtHunt/Rain`. They work without material keywords, in Forward+ and with fog.
-- `BorealCoop.asset` lists all 16 things that Mirror may spawn. New ones: `Canister.prefab`, `Axe.prefab`, plus the shock spear and the defibrillator that were missing.
+- `BorealCoop.asset` lists all 17 things that Mirror may spawn, the bear trap is the newest. New ones: `Canister.prefab`, `Axe.prefab`, plus the shock spear and the defibrillator that were missing.
 - `DebtHuntWorld.unity` is the only scene in the build. The four older scenes are in `Assets/Scenes/Archive`. Keep `SceneForCodex.unity`: **Build POIs** copies the cabin and the camp from it.
 
 ### Changed settings
 
 - The company name is now `varfozel` instead of `DefaultCompany`. Unity keeps saves and settings in a folder with that name, so this version does not find the worlds of older builds. To keep them, copy `%USERPROFILE%/AppData/LocalLow/DefaultCompany/Debt Hunt` to `%USERPROFILE%/AppData/LocalLow/varfozel/Debt Hunt`. Options of older builds (Unity keeps them in the registry under the company name) start from their defaults again.
-- Version 0.2.0. The window can be resized. The game keeps running in the background, so a host who switches to another window no longer stops the game for his friends.
+- Version 0.3.0. The window can be resized. The game keeps running in the background, so a host who switches to another window no longer stops the game for his friends.
 - `com.coplaydev.unity-mcp` is gone from the packages. Nothing in Assets used it, and it needed git and a network connection. `com.unity.nuget.newtonsoft-json` is now named directly, because four editor scripts use it.
 
 ### Checked outside the Editor
@@ -49,7 +58,7 @@ Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. All text in the gam
 
 ### Not verified yet
 
-- Nobody has played this campaign in the Editor or in a build yet.
+- Windows builds run since 25 December. The self-test plays them, a person has only tried the first one for a short time. Nobody has played a campaign from the first day to an ending by hand.
 - Look and cost of the effects inside Unity, and the frame rate on an RTX 2060.
 - Two to four PCs: join by code through a real router, voice, handcart, leaving and coming back.
 - Continuing a world that was saved by an older build.
