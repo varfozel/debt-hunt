@@ -144,7 +144,8 @@ namespace DebtHunt.EditorTools
                 string argument=loop ? second : first;
                 // "step_"+ground is only the beginning of a name.
                 bool begins=argument.Contains('+');
-                foreach(var word in Words(argument))
+                // In "part=="fuel" ? "pour" : "repair"" the first word is only a question.
+                foreach(var word in Words(Regex.Replace(argument,@"[=!]=\s*""[^""]*""","")))
                 {
                     var known=prop ? props : sounds;
                     if(begins) wanted.UnionWith(known.Where(n=>n.StartsWith(word)));
@@ -448,6 +449,8 @@ namespace DebtHunt.EditorTools
                 if(Path.GetFileName(file).StartsWith("CampaignAutotest") || !cyrillic.IsMatch(code)) continue;
                 foreach(var (line,text) in Texts(code))
                 {
+                    // The letters of a Ukrainian keyboard that a typed code may hold.
+                    if(text.StartsWith("IiLl|")) continue;
                     found++;
                     string what=$"line {line} is not English: {Short(text)}";
                     // The wolf gives his reasons to the log only.

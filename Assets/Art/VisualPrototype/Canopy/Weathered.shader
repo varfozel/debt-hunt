@@ -110,6 +110,18 @@ Shader "DebtHunt/Weathered"
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma instancing_options renderinglayer
+            // URP gives rough matter a bright rim: at a flat angle a dry board returns a quarter of the sky, so every edge of a plank looks
+            // like a gap with light behind it. This is the usual fit of the real curve, five times less for wood and the same for water.
+            #define EnvironmentBRDF UrpEnvironmentBRDF
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/BRDF.hlsl"
+            #undef EnvironmentBRDF
+            half3 EnvironmentBRDF(BRDFData brdf,half3 indirectDiffuse,half3 indirectSpecular,half fresnelTerm)
+            {
+                half facing=1-sqrt(sqrt(fresnelTerm));
+                half4 r=brdf.perceptualRoughness*half4(-1,-.0275,-.572,.022)+half4(1,.0425,1.04,-.04);
+                half a=min(r.x*r.x,exp2(-9.28*facing))*r.x+r.y;
+                return indirectDiffuse*brdf.diffuse+indirectSpecular*max(0,brdf.specular*(r.z-1.04*a)+(1.04*a+r.w));
+            }
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
 
             Varyings Stand(Attributes input)
