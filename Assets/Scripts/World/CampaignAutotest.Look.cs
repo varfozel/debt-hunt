@@ -17,6 +17,7 @@ namespace DebtHunt.World
             yield return Must("start",1200,Enter(report.seed));
             yield return Must("a picture",120,Film(1280,720));
             yield return Do("by day",3600,LookByDay());
+            yield return Do("from the bunk",900,LookFromBunk());
             yield return Do("the people",1800,LookAtPeople());
             yield return Do("at night",2400,LookByNight());
             yield return Do("the wolf",2400,LookAtWolf());
@@ -41,6 +42,7 @@ namespace DebtHunt.World
             var scenery=State.Scenery;
             yield return Hour(false,.4f);
             yield return Screened("l00_screen");
+            yield return Portrait("l17_inside_day",home.TransformPoint(1.4f,.2f,-1.9f),home.TransformPoint(.7f,1.35f,2.1f),.5f);
             var safe=scenery.Safe;
             yield return Portrait("l01_safe",safe.position-safe.forward*1.45f+safe.right*.25f,safe.position+Vector3.up*.35f,.5f);
             State.TestLevel("base/safe",1);
@@ -96,6 +98,26 @@ namespace DebtHunt.World
                 yield return Rest(1);
                 yield return Shoot("l12_pack",Tripod(deep+Vector3.up*.4f,6.5f,Quaternion.LookRotation(-side).eulerAngles.y,1.6f,1),deep+Vector3.up*.4f,50,.5f);
             }
+        }
+
+        // His own view from the pillow: first the eyes are still open, then the hours run.
+        IEnumerator LookFromBunk()
+        {
+            yield return Hour(false,.35f);
+            FenceOn();
+            string bunk=State.devices.First(d=>d.Value.action==WorldDevice.Action.Bunk).Key;
+            var me=Near(bunk);
+            Day.SetPaused(false);
+            State.Use(bunk,me);
+            yield return Until("he lies down",60,()=>State.Lies(Me));
+            yield return Rest(.8f);
+            yield return Screened("l15_bunk");
+            yield return Rest(1.8f);
+            yield return Screened("l16_bunk_asleep");
+            Note("asleep "+State.Dozing+", the eyes at "+State.Home.transform.InverseTransformPoint(Eye.transform.position).ToString("0.00"));
+            State.Use(bunk,me);
+            yield return Until("he is up again",60,()=>!State.Lies(Me));
+            Day.SetPaused(true);
         }
 
         // Everybody in a row on the road. They are only the models here, nobody plays them.
@@ -157,6 +179,7 @@ namespace DebtHunt.World
             yield return Rest(2.5f);
             yield return Shoot("l13_yard_lights",Tripod(home.position+Vector3.up*1.6f,17,home.eulerAngles.y+200,1.8f,4),home.position+Vector3.up*1.6f,60,.8f);
             yield return Screened("l14_screen_night");
+            yield return Portrait("l18_inside_night",home.TransformPoint(1.4f,.2f,-1.9f),home.TransformPoint(.7f,1.35f,2.1f),.8f);
         }
     }
 }

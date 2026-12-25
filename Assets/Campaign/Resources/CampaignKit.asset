@@ -61,6 +61,8 @@ MonoBehaviour:
     prefab: {fileID: 81158844842490944, guid: 03f8d5cebea81ae2781875e3cb1f8342, type: 3}
   - name: DH_WAYPOST_V01
     prefab: {fileID: 4457715161688519398, guid: d45f6eda12e64e745ae28f8f3fb61063, type: 3}
+  - name: DH_YARD_LIGHT_V01
+    prefab: {fileID: 772841796525569576, guid: 69c23f2648844af3c2f252a14b70893c, type: 3}
   - name: Debtor_1
     prefab: {fileID: 8339499273306640967, guid: eb593704bc515b249815ce42ca00d201, type: 3}
   - name: Debtor_2
