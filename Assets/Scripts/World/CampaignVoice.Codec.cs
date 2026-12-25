@@ -3,11 +3,12 @@ using System;
 namespace DebtHunt.World
 {
     // The voice without Unity: a console program runs these very files against test speech, lost packets and clock drift.
-    // Everything works at 16 kHz mono in packets of 40 ms. No sound is kept longer than it takes to pass it on.
+    // Everything works at 16 kHz mono in packets of 40 ms.
     internal static class VoiceFormat
     {
         internal const int Rate=16000,Packet=640,Block=160,Span=Packet+Block,MaxBytes=200;
-        internal const byte Radio=1,End=2,Quiet=4;
+        // Shy: whoever said this does not want it to be kept.
+        internal const byte Radio=1,End=2,Quiet=4,Shy=8;
     }
 
     // Any rate and channel count a microphone may have to 16 kHz mono.

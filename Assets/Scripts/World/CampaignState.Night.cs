@@ -63,6 +63,7 @@ namespace DebtHunt.World
             Wisp(dt);
             Relic(dt);
             Knock(dt*clock.Haste);
+            CampaignVoice.Haunt(dt*clock.Haste);
             TickWork(dt);
             TickTrouble(dt*clock.Haste);
             Tins(dt);

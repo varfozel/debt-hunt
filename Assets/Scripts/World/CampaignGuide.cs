@@ -51,6 +51,7 @@ namespace DebtHunt.World
             if(me.CurrentHearts==1 && me.MaxHearts>1)
                 Hint("heart","One heart left. A medkit, a brew on the cabin stove or hot porridge in the Village gives one back.");
             else if(Stalked(here)) Hint("stalk","It's circling you. Keep your light on it and back away. Don't run, and don't turn your back.",8);
+            else if(CampaignVoice.Fooled) Hint("echo","That was not your friend.",7);
             else if(Hunted(here)) Hint("chase","Lose it: light off, crouch behind a log or a rock. Space climbs over logs and low fences.",8);
             else if(Trap(here)) Hint("trap","A bear trap in the grass. It holds the wolf as well as it holds you. Pick it up with E, set it with the left button.",9);
             else if(night && Junk() && Near(here)) Hint("throw","It's close. Throw scrap or tools with the left button and it will go and look where they land.",8);

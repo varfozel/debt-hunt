@@ -25,6 +25,7 @@ namespace DebtHunt.World
             yield return Must("open the game",900,Opens());
             yield return Must("a friend comes",900,FriendComes());
             yield return Pair("see",120,SeeEachOther(1.6f));
+            yield return Pair("voice",240,HostTalks());
             yield return Pair("use",240,HostUses());
             yield return Pair("trade",300,HostTrades());
             yield return Pair("cart",400,HostCart());
@@ -46,6 +47,7 @@ namespace DebtHunt.World
             ClearFlags();
             yield return Must("come in",1500,ComesIn(true));
             yield return Pair("see",120,SeeEachOther(-1.6f));
+            yield return Pair("voice",240,GuestTalks());
             yield return Pair("use",240,GuestUses());
             yield return Pair("trade",300,GuestTrades());
             yield return Pair("cart",400,GuestCart());

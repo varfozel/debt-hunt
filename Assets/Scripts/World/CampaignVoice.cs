@@ -8,15 +8,16 @@ namespace DebtHunt.World
     // Talking in a campaign with friends. Hold V: heard around the speaker, and by the wolf. Hold B: heard in every radio as long as
     // the mast is on the air, and around the speaker as well.
     // Privacy: what the microphone hears is dropped unread unless one of the two keys is held. Sound goes only to the players who
-    // may hear it, the server forgets a packet as soon as it is passed on, and nothing is ever recorded or written to a disk.
-    internal sealed class CampaignVoice : MonoBehaviour
+    // may hear it, the server forgets a packet as soon as it is passed on, and nothing is ever written to a disk. A few words stay
+    // in the memory of those who heard them, so that the forest can repeat them (CampaignVoice.Echo.cs). One switch ends that.
+    internal sealed partial class CampaignVoice : MonoBehaviour
     {
         // Player to server, unreliable, 25 a second while a key is held.
         public struct Speak : NetworkMessage { public byte flags; public ushort order; public ArraySegment<byte> data; }
         // Server to the players who may hear it.
         public struct Heard : NetworkMessage { public uint who; public byte flags; public ushort order; public ArraySegment<byte> data; }
-        // "I am ready to hear voices", and from the dead also where they listen.
-        public struct Ear : NetworkMessage { public Vector3 at; }
+        // "I am ready to hear voices", from the dead also where they listen, and whether the forest has to leave him alone.
+        public struct Ear : NetworkMessage { public Vector3 at; public bool shy; }
 
         const KeyCode NearKey=KeyCode.V,RadioKey=KeyCode.B;
         const float Clear=8,Gone=32,Reach=34,Whisper=9,Shout=24,Handset=6;
@@ -33,6 +34,9 @@ namespace DebtHunt.World
             internal double last,noise;
             internal double tokens=Burst;
             internal float before=-100,loudest=-100;
+            internal bool shy;
+            // Players of whom his machine remembers nothing, and until when nobody asks again.
+            internal readonly Dictionary<uint,double> unheard=new Dictionary<uint,double>();
 
             internal bool Here(NetworkConnectionToClient from)
             {
@@ -47,16 +51,27 @@ namespace DebtHunt.World
         }
         const double Burst=40,PerSecond=30;
 
+        // A voice that comes from somewhere, and what stands in its way.
+        class Source
+        {
+            internal VoicePlace place;
+            internal double look;
+            internal bool blocked;
+            internal float wall;
+        }
+
         // Another player as this one hears him.
-        sealed class Speaker
+        sealed class Speaker : Source
         {
             internal uint id;
             internal PlayerHealth health;
             internal PlayerController body;
             internal readonly VoiceSeat seat=new VoiceSeat();
-            internal double sound=-9,radio=-9,packet=-9,look;
-            internal bool blocked;
-            internal float wall;
+            internal VoiceMemory memory;
+            internal double sound=-9,radio=-9,packet=-9;
+            internal bool shy;
+
+            internal Speaker() => place=seat;
         }
 
         static CampaignVoice active;
@@ -145,9 +160,15 @@ namespace DebtHunt.World
         {
             NetworkServer.ReplaceHandler<Speak>(OnSpeak);
             NetworkServer.ReplaceHandler<Ear>(OnEar);
+            NetworkServer.ReplaceHandler<Echoed>(OnEchoed);
         }
 
-        internal static void Listen() => NetworkClient.ReplaceHandler<Heard>(OnHeard);
+        internal static void Listen()
+        {
+            NetworkClient.ReplaceHandler<Heard>(OnHeard);
+            NetworkClient.ReplaceHandler<Echo>(OnEcho);
+            NetworkClient.ReplaceHandler<Unsaid>(OnUnsaid);
+        }
 
         // For a test without people: a made up voice talks for some seconds.
         internal static void Rehearse(float seconds,bool radio)
@@ -165,7 +186,7 @@ namespace DebtHunt.World
         internal static string Report()
         {
             if(!active) return "no voice chat";
-            int lost=0,late=0,skipped=0;
+            int lost=0,late=0,skipped=0,kept=0;
             foreach(var speaker in active.speakers)
             {
                 if(speaker==null) continue;
@@ -173,17 +194,30 @@ namespace DebtHunt.World
                 lost+=stream.Lost;
                 late+=stream.Late;
                 skipped+=stream.Skipped;
+                if(speaker.memory!=null) kept+=speaker.memory.Count;
             }
             string sound=active.failed ? "failed" : "fine";
             return $"sent {active.sent}, received {active.received}, lost {lost}, late {late}, skipped {skipped}, sound {sound}, "+
-                $"{active.blocks} blocks of {active.cardChannels} channels at {active.cardRate} Hz, now {active.output:0.000}";
+                $"{active.blocks} blocks of {active.cardChannels} channels at {active.cardRate} Hz, now {active.output:0.000}, "+
+                $"{kept} pieces kept, {active.echoes} repeated";
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Forget() => active=null;
 
         static void OnSpeak(NetworkConnectionToClient from,Speak message) => Guarded(from,message);
-        static void OnEar(NetworkConnectionToClient from,Ear message) { if(active) active.Admit(from,message.at); }
+        static void OnEar(NetworkConnectionToClient from,Ear message) { if(active) active.Admit(from,message); }
+        static void OnEchoed(NetworkConnectionToClient from,Echoed message) { if(active) active.Answer(from,message); }
+        static void OnUnsaid(Unsaid message) { if(active) active.Forgo(message.who); }
+
+        // Mirror also closes the connection after an exception. A voice is not worth that.
+        static void Guarded(NetworkConnectionToClient from,Speak message)
+        {
+            if(!active) return;
+            try { active.Relay(from,message); }
+            catch(Exception problem) { active.Complain(problem); }
+        }
+
         static void OnHeard(Heard message)
         {
             if(!active) return;
@@ -191,11 +225,10 @@ namespace DebtHunt.World
             catch(Exception problem) { active.Complain(problem); }
         }
 
-        // Mirror also closes the connection after an exception. A voice is not worth that.
-        static void Guarded(NetworkConnectionToClient from,Speak message)
+        static void OnEcho(Echo message)
         {
             if(!active) return;
-            try { active.Relay(from,message); }
+            try { active.Hearken(message); }
             catch(Exception problem) { active.Complain(problem); }
         }
 
@@ -237,6 +270,13 @@ namespace DebtHunt.World
             // Off means off in both directions: the settings hide the volume along with everything else.
             volume=allowed ? CampaignProfile.VoiceVolume : 0;
             chosen=CampaignProfile.Microphone ?? "";
+            bool wants=!allowed || !CampaignProfile.Repeats;
+            if(wants==shy) return;
+            shy=wants;
+            if(shy) foreach(var speaker in speakers) if(speaker!=null) speaker.memory=null;
+            // The server is told in the next frame.
+            toldAt=-9;
+            nextCensus=0;
         }
 
         void NewCard(bool device) => rewire=true;
@@ -312,7 +352,13 @@ namespace DebtHunt.World
             if(crowd>1) company=now+10;
             for(int i=0;i<speakers.Length;i++)
             {
-                if(speakers[i]==null || speakers[i].health) continue;
+                var speaker=speakers[i];
+                if(speaker==null) continue;
+                if(speaker.health)
+                {
+                    if(!shy && !speaker.shy) speaker.memory??=new VoiceMemory();
+                    continue;
+                }
                 speakers[i]=null;
                 mixer[i]=null;
             }
@@ -490,16 +536,18 @@ namespace DebtHunt.World
             if(now-toldAt<(raven && (at-told).sqrMagnitude>1 ? .25 : 4)) return;
             toldAt=now;
             told=at;
-            NetworkClient.Send(new Ear {at=at});
+            NetworkClient.Send(new Ear {at=at,shy=shy});
         }
 
         // --- the server ------------------------------------------------------------------------------------------------------
 
-        void Admit(NetworkConnectionToClient from,Vector3 at)
+        void Admit(NetworkConnectionToClient from,Ear message)
         {
             if(!guests.TryGetValue(from,out var guest)) guests[from]=guest=new Guest();
             // Broken numbers would make every distance true or false at random.
-            guest.ear=float.IsNaN(at.sqrMagnitude) || float.IsInfinity(at.sqrMagnitude) ? Vector3.zero : at;
+            float size=message.at.sqrMagnitude;
+            guest.ear=float.IsNaN(size) || float.IsInfinity(size) ? Vector3.zero : message.at;
+            Spare(from,guest,message.shy);
         }
 
         // Decides who hears a packet. The client says only what he sounds like and which key he holds.
@@ -518,6 +566,7 @@ namespace DebtHunt.World
             float level=-100;
             if(sound ? !decoder.Level(message.data.Array,message.data.Offset,size,out level) : size>0) return;
             if((flags&VoiceFormat.Radio)!=0 && !OnAir) flags&=unchecked((byte)~VoiceFormat.Radio);
+            if(guest.shy) flags|=VoiceFormat.Shy;
             if(sound) Rouse(guest,guest.health.transform.position,level);
 
             var mouth=Mouth(guest.health,guest.body);
@@ -576,7 +625,7 @@ namespace DebtHunt.World
             var speaker=Find(message.who);
             if(speaker==null) return;
             received++;
-            byte flags=(byte)(message.flags&(VoiceFormat.Radio|VoiceFormat.End|VoiceFormat.Quiet));
+            byte flags=(byte)(message.flags&(VoiceFormat.Radio|VoiceFormat.End|VoiceFormat.Quiet|VoiceFormat.Shy));
             var stream=speaker.seat.Stream;
             var span=stream.Open(message.order,now);
             if(span==null) return;
@@ -587,6 +636,7 @@ namespace DebtHunt.World
                 else flags|=VoiceFormat.Quiet;
             }
             if((flags&VoiceFormat.Radio)!=0) speaker.radio=now;
+            Remember(speaker,message.order,flags,span);
             stream.Close(flags);
         }
 
@@ -610,8 +660,9 @@ namespace DebtHunt.World
                 if(speaker==null || !speaker.health) continue;
                 var mouth=Mouth(speaker.health,speaker.body);
                 var way=mouth-at;
-                float far=way.magnitude,side=far>.01f ? Vector3.Dot(way,right)/far*Mathf.Clamp01(far/1.2f) : 0;
-                if(now-speaker.packet<1.5) Hear(speaker,at,mouth,way,far,side,ahead);
+                float far=way.magnitude,side=Side(way,right,far);
+                if(now-speaker.packet<1.5) Hear(speaker,1,at,way,far,side,ahead);
+                speaker.seat.Noise=Mathf.Clamp01(far/1000);
                 // Somebody else's handset nearby is heard too, but not the one that is being spoken into.
                 if(far>=Handset || speaker.health.IsDead || now-speaker.radio<.5) continue;
                 float near=1-far/Handset,level=(dead ? .55f*near : .06f)*near*volume;
@@ -621,37 +672,41 @@ namespace DebtHunt.World
             mixer.Handset=dead ? 0 : volume;
             mixer.OthersLeft=left;
             mixer.OthersRight=other;
+            if(forest.place!=null) Haunted(at,right,ahead);
         }
 
+        static float Side(Vector3 way,Vector3 right,float far) =>
+            far>.01f ? Vector3.Dot(way,right)/far*Mathf.Clamp01(far/1.2f) : 0;
+
         // Clear up to 8 m, gone at 32, duller with every step and behind a wall.
-        void Hear(Speaker speaker,Vector3 at,Vector3 mouth,Vector3 way,float far,float side,Vector3 ahead)
+        void Hear(Source voice,float level,Vector3 at,Vector3 way,float far,float side,Vector3 ahead)
         {
-            bool first=now-speaker.look>1;
-            if(now>=speaker.look && far<Reach)
+            bool first=now-voice.look>1;
+            if(now>=voice.look && far<Reach)
             {
-                speaker.look=now+.2;
-                speaker.blocked=Blocked(at,way,far);
+                voice.look=now+.2;
+                voice.blocked=Blocked(at,way,far,out _);
             }
-            float wall=speaker.blocked ? 1 : 0;
-            speaker.wall=first ? wall : Mathf.MoveTowards(speaker.wall,wall,Time.unscaledDeltaTime*4);
+            float wall=voice.blocked ? 1 : 0;
+            voice.wall=first ? wall : Mathf.MoveTowards(voice.wall,wall,Time.unscaledDeltaTime*4);
             float loud=far<Clear ? Mathf.Lerp(1,.62f,Mathf.InverseLerp(1.5f,Clear,far))
                 : .62f*Mathf.Pow(Mathf.InverseLerp(Gone,Clear,far),1.7f);
             // 12 kHz beside him, 1.8 kHz at the edge.
             float treble=12000*Mathf.Pow(.15f,Mathf.InverseLerp(3,Gone,far));
             float behind=far>.5f ? Mathf.Max(0,-Vector3.Dot(way,ahead)/far) : 0;
             treble*=1-.35f*behind;
-            treble=Mathf.Lerp(treble,Mathf.Min(treble,1100),speaker.wall);
-            var seat=speaker.seat;
-            seat.Near=1.5f*volume*loud*Mathf.Lerp(1,.42f,speaker.wall);
-            seat.Treble=treble;
-            seat.Side=side;
-            seat.Noise=Mathf.Clamp01(far/1000);
+            treble=Mathf.Lerp(treble,Mathf.Min(treble,1100),voice.wall);
+            var place=voice.place;
+            place.Near=1.5f*level*volume*loud*Mathf.Lerp(1,.42f,voice.wall);
+            place.Treble=treble;
+            place.Side=side;
         }
 
         // A wall or a hill. Trunks and stones share one mesh per piece of forest and stop no voice. Nor do poles, things and anybody
         // who stands between: those are capsules, bodies or small.
-        bool Blocked(Vector3 from,Vector3 way,float far)
+        bool Blocked(Vector3 from,Vector3 way,float far,out bool trunk)
         {
+            trunk=false;
             if(far<.5f) return false;
             int count=Physics.RaycastNonAlloc(from,way/far,hits,far-.3f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             for(int i=0;i<count;i++)
@@ -659,7 +714,7 @@ namespace DebtHunt.World
                 var hit=hits[i].collider;
                 if(hit is TerrainCollider) return true;
                 if(hit is CharacterController || hit is CapsuleCollider || hit.attachedRigidbody) continue;
-                if(hit is MeshCollider && hit.TryGetComponent<WorldChunk>(out _)) continue;
+                if(hit is MeshCollider && hit.TryGetComponent<WorldChunk>(out _)) { trunk=true; continue; }
                 var size=hit.bounds.size;
                 if(Mathf.Max(size.x,Mathf.Max(size.y,size.z))>1.6f) return true;
             }

@@ -10,7 +10,8 @@ namespace DebtHunt.World
     internal sealed class VoiceStream
     {
         const int Slots=32,Packet=VoiceFormat.Packet,Block=VoiceFormat.Block,Rate=VoiceFormat.Rate;
-        const int Half=13,Taps=2*Half,Phases=128,Patience=24,FarBehind=8;
+        internal const int Half=13,Taps=2*Half;
+        const int Phases=128,Patience=24,FarBehind=8;
         const float Margin=.015f*Rate,Enough=.12f*Rate;
         enum Kind { Wait, Speech, Silence, Gap }
         enum Rest { None, Tail, Bridge }
@@ -132,17 +133,23 @@ namespace DebtHunt.World
             {
                 while((int)at+Half>=count && playing) More();
                 if(!playing) { Array.Clear(to,i,frames-i); return true; }
-                int first=(int)at-Half+1,row;
-                float place=(float)(at-(int)at)*Phases,sum=0;
-                row=Math.Min((int)place,Phases-1);
-                float blend=place-row;
-                row*=Taps;
-                for(int t=0;t<Taps;t++) sum+=line[first+t]*(table[row+t]+(table[row+Taps+t]-table[row+t])*blend);
-                to[i]=sum;
+                to[i]=Between(line,at);
                 at+=step;
             }
             Watch((float)((frames-start)*ratio),(float)(speed-1));
             return true;
+        }
+
+        // The sound between two samples. Needs Half of them on either side.
+        internal static float Between(float[] line,double at)
+        {
+            int first=(int)at-Half+1,row;
+            float place=(float)(at-(int)at)*Phases,sum=0;
+            row=Math.Min((int)place,Phases-1);
+            float blend=place-row;
+            row*=Taps;
+            for(int t=0;t<Taps;t++) sum+=line[first+t]*(table[row+t]+(table[row+Taps+t]-table[row+t])*blend);
+            return sum;
         }
 
         void Begin()
@@ -367,17 +374,25 @@ namespace DebtHunt.World
         }
     }
 
-    // Where a speaker is for this listener. The main thread sets the goals, the audio thread glides towards them.
-    internal sealed class VoiceSeat
+    // Where a voice comes from for this listener. The main thread sets the goals, the audio thread glides towards them.
+    internal class VoicePlace
     {
-        internal readonly VoiceStream Stream=new VoiceStream();
-        // Loudness, treble in Hz, side from -1 to 1, and how noisy his radio is from 0 to 1.
-        internal volatile float Near,Treble=8000,Side,Noise;
+        // Loudness, treble in Hz, side from -1 to 1.
+        internal volatile float Near,Treble=8000,Side;
         // Audio thread only.
         internal readonly float[] Line=new float[256];
-        internal float near,treble,side,first,second,shadeLeft,shadeRight,radio;
+        internal float near,treble,side,first,second,shadeLeft,shadeRight;
         internal int Turn;
         internal bool Sounding;
+    }
+
+    // A friend.
+    internal sealed class VoiceSeat : VoicePlace
+    {
+        internal readonly VoiceStream Stream=new VoiceStream();
+        // How noisy his radio is from 0 to 1.
+        internal volatile float Noise;
+        internal float radio;
     }
 
     // Everything the listener hears of the others: voices around him in stereo, and the radio in his hand.
@@ -390,6 +405,8 @@ namespace DebtHunt.World
         // Own handset, handsets of others nearby on either side, and the hiss of a dead channel. Set by the main thread.
         internal volatile float Handset,OthersLeft,OthersRight;
         internal volatile bool Hiss;
+        // Words that the forest repeats. Null most of the time.
+        internal volatile VoiceEcho Echo;
         int clicks;
         // Audio thread only.
         int clicked,designed;
@@ -398,7 +415,7 @@ namespace DebtHunt.World
         float burst,after,bed,hand,othersLeft,othersRight,wander,channel;
         Filter high,low1,low2,last;
 
-        struct Filter
+        internal struct Filter
         {
             float g0,g1,g2,p1,p2,a,b;
 
@@ -463,6 +480,12 @@ namespace DebtHunt.World
                 talking=true;
                 noise=Math.Max(noise,seat.Noise);
             }
+            var echo=Echo;
+            if(echo!=null && echo.Read(mono,frames,rate))
+            {
+                if(!sound) { Array.Clear(left,0,frames); Array.Clear(right,0,frames); Array.Clear(air,0,frames); sound=true; }
+                Around(echo,frames,rate,glide);
+            }
             int pressed=Volatile.Read(ref clicks);
             bool click=pressed!=clicked,hiss=Hiss;
             clicked=pressed;
@@ -482,7 +505,7 @@ namespace DebtHunt.World
         }
 
         // Distance, walls and direction: level, treble, a later and duller far ear.
-        void Around(VoiceSeat seat,int frames,int rate,float glide)
+        void Around(VoicePlace seat,int frames,int rate,float glide)
         {
             if(!seat.Sounding)
             {
@@ -515,7 +538,7 @@ namespace DebtHunt.World
             }
         }
 
-        static float Back(VoiceSeat seat,float samples)
+        static float Back(VoicePlace seat,float samples)
         {
             int whole=(int)samples;
             float part=samples-whole,a=seat.Line[seat.Turn-whole&255],b=seat.Line[seat.Turn-whole-1&255];
