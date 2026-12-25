@@ -61,6 +61,17 @@ namespace DebtHunt.World
 
         static readonly RaycastHit[] below=new RaycastHit[8];
 
+        // Until all four are modelled, somebody else's model is better than none. The same choice everywhere.
+        internal static string Kind(string what,int person)
+        {
+            for(int i=0;i<4;i++)
+            {
+                string name=what+((person+3+i)%4+1);
+                if(CampaignKit.Has(name)) return name;
+            }
+            return null;
+        }
+
         // The world under a point. Loot, backpacks, wolves and other people are not ground.
         bool Floor(Vector3 from,float reach,out RaycastHit floor)
         {
@@ -70,16 +81,45 @@ namespace DebtHunt.World
             for(int i=0;i<n;i++)
             {
                 if(below[i].distance>=best) continue;
-                var c=below[i].collider;
-                if(c is not TerrainCollider)
-                {
-                    var owner=c.GetComponentInParent<NetworkIdentity>();
-                    if(owner && owner.gameObject!=gameObject) continue;
-                }
+                if(Loose(below[i].collider)) continue;
                 best=below[i].distance;
                 floor=below[i];
             }
             return best<float.MaxValue;
+        }
+
+        static bool Loose(Collider c)
+        {
+            if(c is TerrainCollider) return false;
+            var owner=c.GetComponentInParent<NetworkIdentity>();
+            return owner && !owner.GetComponent<CampaignState>();
+        }
+
+        // The first thing on his way that a hand can lean on. Felt from above, once per climb. A friend is seen a little later than
+        // the news of his climb comes, so it is looked for further ahead than he could reach.
+        internal static Vector3 Rail(Vector3 feet,Vector3 way)
+        {
+            var best=feet+way*.7f+Vector3.up*.9f;
+            float high=.3f;
+            for(int i=0;i<14;i++)
+            {
+                var from=feet+way*(.2f+.17f*i)+Vector3.up*1.75f;
+                int n=Physics.SphereCastNonAlloc(from,.1f,Vector3.down,below,1.5f,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+                float here=0;
+                for(int k=0;k<n;k++)
+                {
+                    float y=below[k].point.y-feet.y;
+                    if(y<=here || y>1.45f || below[k].distance<=0 || Loose(below[k].collider)) continue;
+                    here=y;
+                    if(y<=high || below[k].collider is TerrainCollider) continue;
+                    high=y;
+                    best=below[k].point;
+                }
+                // Behind it the ground is low again. What comes there is no business of his.
+                if(high>.3f && here<high-.25f) break;
+            }
+            return best;
         }
 
         // Models come from different exporters. Whatever lies on its back or looks aside is turned to the front.
@@ -146,7 +186,10 @@ namespace DebtHunt.World
                 CrouchId=Animator.StringToHash("Crouch"),GroundedId=Animator.StringToHash("Grounded"),
                 HoldingId=Animator.StringToHash("Holding"),LightId=Animator.StringToHash("Light"),
                 CartId=Animator.StringToHash("Cart"),ClimbId=Animator.StringToHash("Climb"),DeadId=Animator.StringToHash("Dead"),
-                UseId=Animator.StringToHash("Use"),ThrowId=Animator.StringToHash("Throw"),HitId=Animator.StringToHash("Hit");
+                SpearId=Animator.StringToHash("Spear"),UseId=Animator.StringToHash("Use"),ThrowId=Animator.StringToHash("Throw"),
+                SwingId=Animator.StringToHash("Swing"),ThrustId=Animator.StringToHash("Thrust"),HitId=Animator.StringToHash("Hit"),
+                VaultId=Animator.StringToHash("Vault"),MoveId=Animator.StringToHash("Move"),RiseId=Animator.StringToHash("GetUp");
+            const float Rungs=2.1f; // metres of ladder per second
 
             internal readonly PlayerHealth health;
             readonly CampaignBodies all;
@@ -169,6 +212,8 @@ namespace DebtHunt.World
             Transform hips,fistL,fistR,lamp;
             Vector3 hipsSource,hipsWritten;
             float sole;
+            Vector3 mouth=Vector3.right,gaze=Vector3.forward; // the hinge of the jaw and the way the face looks, in their own axes
+            int acts=-1; // the layer of the short movements
             MeshRenderer glass;
 
             // Motion, measured from the transform.
@@ -179,7 +224,7 @@ namespace DebtHunt.World
             // Hands.
             LootItem shown;
             Quaternion hang=Quaternion.identity;
-            float lit,holding,kick,pull,talk;
+            float lit,holding,both,kick,pull,talk;
             bool charged=true;
             int hearts;
 
@@ -188,6 +233,11 @@ namespace DebtHunt.World
             bool climbsUp;
             Vector3 strayAt;
             Quaternion strayTurn=Quaternion.identity;
+
+            // Over a rail: the root goes over it. He has a movement of his own for that, or he stays low, knees up, both hands on it.
+            float hop,tuck,brace,low,rail,risen=1;
+            bool leaps,due;
+            Vector3 crest,over;
 
             // Death.
             bool down,landed,gone,taken;
@@ -229,13 +279,35 @@ namespace DebtHunt.World
                 figure=null;
             }
 
-            void Gesture(byte kind) => Set(kind==NetworkPlayerSetup.Throw ? ThrowId : UseId,1);
+            void Gesture(byte kind)
+            {
+                if(down) return;
+                if(kind==NetworkPlayerSetup.Use) Act(UseId,UseId,0);
+                else if(kind==NetworkPlayerSetup.Throw) Act(ThrowId,ThrowId,.24f);
+                else if(kind==NetworkPlayerSetup.Chop) Act(SwingId,UseId,.1f);
+                else if(kind==NetworkPlayerSetup.Vault)
+                {
+                    over=new Vector3(velocity.x,0,velocity.z);
+                    over=over.sqrMagnitude>1 ? over.normalized : Quaternion.Euler(0,player.eulerAngles.y,0)*Vector3.forward;
+                    crest=Rail(player.position,over);
+                    rail=player.position.y;
+                    hop=1.1f;
+                    leaps=due=animator && animator.HasState(0,VaultId);
+                }
+            }
+
+            // The news comes when the thing already flies, so the arm does not swing back first.
+            void Act(int what,int instead,float from)
+            {
+                if(acts>=0 && animator.HasState(acts,what)) animator.CrossFadeInFixedTime(what,.06f,acts,from);
+                else Set(knobs.ContainsKey(what) ? what : instead,true);
+            }
 
             void Dress()
             {
                 if(visual) old=visual.Find("Character_Model");
-                string name="Debtor_"+(setup ? setup.Person : 1);
-                if(!CampaignKit.Has(name))
+                string name=Kind("Debtor_",setup ? setup.Person : 1);
+                if(name==null)
                 {
                     if(old) { oldAt=old.localPosition; oldTurn=old.localRotation; oldSize=old.localScale; }
                     return;
@@ -257,7 +329,11 @@ namespace DebtHunt.World
                 {
                     animator.applyRootMotion=false;
                     animator.cullingMode=AnimatorCullingMode.CullUpdateTransforms;
-                    if(animator.runtimeAnimatorController) foreach(var p in animator.parameters) knobs[p.nameHash]=p.type;
+                    if(animator.runtimeAnimatorController)
+                    {
+                        foreach(var p in animator.parameters) knobs[p.nameHash]=p.type;
+                        acts=animator.GetLayerIndex("Act");
+                    }
                 }
 
                 var bones=Bones(figure);
@@ -281,6 +357,9 @@ namespace DebtHunt.World
                     upright=Upright(figure,head.at.position-hips.position,armR.at.position-armL.at.position);
                 figure.localRotation=upright;
                 sole=footL!=null ? footL.at.position.y-player.position.y : .1f;
+                low=hips ? Mathf.Clamp(hips.position.y-player.position.y-.27f,.3f,.7f) : .5f;
+                if(jaw!=null) mouth=Quaternion.Inverse(jaw.at.rotation)*(player.rotation*Vector3.right);
+                if(head!=null) gaze=Quaternion.Inverse(head.at.rotation)*(player.rotation*Vector3.forward);
                 if(mine) { Shade(true); return; }
                 if(fistR && setup) setup.Carry(fistR);
                 if(!fistL) return;
@@ -331,7 +410,7 @@ namespace DebtHunt.World
                 if(!figure) Stiff(dt);
                 else
                 {
-                    Knobs();
+                    Knobs(dt);
                     // Who joins late finds him lying, not falling.
                     if(fresh && down && animator) for(int i=0;i<4;i++) animator.Update(2);
                     if(mine) Shade(!(down && all.Outside(player)));
@@ -357,11 +436,13 @@ namespace DebtHunt.World
                     ground=hit.point;
                     normal=Vector3.Slerp(normal,hit.normal,fresh ? 1 : 1-Mathf.Exp(-10*dt)).normalized;
                 }
-                grounded=gap<.35f && velocity.y<2.4f;
+                // Away from the ground, not upwards: running up a hill is no jump.
+                Hop(now,gap,dt);
+                grounded=hop>0 || (gap<.35f && Vector3.Dot(velocity,normal)<2.4f);
                 // The capsule hovers a skin's width over the ground and higher on a slope. Boots do not.
-                float want=grounded ? Mathf.Clamp(gap,-.06f,.34f) : .08f;
+                float want=grounded && hop<=0 ? Mathf.Clamp(gap,-.06f,.34f) : .08f;
                 sunk=fresh ? want : Mathf.Lerp(sunk,want,1-Mathf.Exp(-16*dt));
-                stand=Mathf.MoveTowards(stand,grounded && climb<0 ? 1 : 0,dt*6);
+                stand=Mathf.MoveTowards(stand,grounded && climb<0 && hop<=0 ? 1 : 0,dt*6);
 
                 // A look around does not turn the boots. They follow when he walks or turns far.
                 float yaw=player.eulerAngles.y;
@@ -378,7 +459,7 @@ namespace DebtHunt.World
                 pitch=Mathf.Lerp(pitch,setup ? setup.LookPitch : 0,fresh ? 1 : 1-Mathf.Exp(-13*dt));
                 if(!figure) return;
 
-                var at=now+Vector3.down*sunk;
+                var at=now+Vector3.down*(sunk+low*tuck);
                 var turn=Quaternion.Euler(0,facing,0);
                 Climb(dt);
                 if(climb>=0) { at=strayAt; turn=strayTurn; }
@@ -396,17 +477,59 @@ namespace DebtHunt.World
                 figure.SetPositionAndRotation(at,turn*upright);
             }
 
-            void Knobs()
+            // Told by where he is, not by a clock: the news of the climb is faster than his smoothed way.
+            void Hop(Vector3 now,float gap,float dt)
             {
-                bool climbing=climb>=0;
+                float bent=0,hold=0;
+                if(hop>0)
+                {
+                    float past=Vector3.Dot(now-crest,over);
+                    bent=Mathf.SmoothStep(0,1,1.25f-Mathf.Abs(past)/.75f);
+                    hold=bent*Mathf.Clamp01((.4f-past)/.25f);
+                    if(due && now.y>rail+.1f) Leap();
+                    hop=past>1 || (past>.2f && gap<.15f && now.y<crest.y-.25f) ? 0 : hop-dt;
+                    if(hop<=0) Lands();
+                }
+                tuck=Mathf.MoveTowards(tuck,leaps ? 0 : bent,dt*7);
+                brace=Mathf.MoveTowards(brace,hold,dt*9);
+            }
+
+            // It lasts as long as PlayerController takes for this rail at this speed.
+            void Leap()
+            {
+                due=false;
+                float quick=new Vector2(velocity.x,velocity.z).magnitude;
+                animator.speed=.5f/(Mathf.Lerp(.56f,.4f,(quick-4)/3)+.08f*Mathf.Clamp(crest.y-rail,0,1.3f));
+                animator.CrossFadeInFixedTime(VaultId,.05f,0);
+            }
+
+            // He comes down on the right foot, and there the walk takes over.
+            void Lands()
+            {
+                hop=0;
+                if(!leaps) return;
+                leaps=due=false;
+                animator.speed=1;
+                if(down || animator.IsInTransition(0) || !animator.HasState(0,MoveId)) return;
+                if(animator.GetCurrentAnimatorStateInfo(0).shortNameHash==VaultId) animator.CrossFade(MoveId,.2f,0,.39f);
+            }
+
+            void Knobs(float dt)
+            {
+                bool climbing=climb>=0,free=!down && !climbing && !pulls && !leaps;
+                var spear=setup ? setup.Shown as HuntingWeaponItem : null;
+                kick*=Mathf.Exp(-9*dt);
+                if(spear && charged && !spear.Ready) { kick=1; Act(ThrustId,UseId,.1f); }
+                charged=!spear || spear.Ready;
                 var flat=Quaternion.Inverse(Quaternion.Euler(0,facing,0))*velocity;
                 if(flat.x*flat.x+flat.z*flat.z<.006f) flat=Vector3.zero;
-                Set(SpeedId,down ? 0 : climbing ? (climbsUp ? 1.5f : -1.5f) : flat.z);
+                Set(SpeedId,down ? 0 : climbing ? (climbsUp ? Rungs : -Rungs) : flat.z);
                 Set(SideId,down || climbing ? 0 : flat.x);
                 Set(CrouchId,motor.IsCrouching && !down);
                 Set(GroundedId,grounded || climbing || down);
-                Set(HoldingId,!down && !climbing && !pulls && setup && setup.Model);
-                Set(LightId,!down && !climbing && !pulls && torch.IsOn);
+                Set(HoldingId,free && setup && setup.Model);
+                Set(SpearId,free && spear && !torch.IsOn);
+                Set(LightId,(free || leaps) && torch.IsOn);
                 Set(CartId,pulls);
                 Set(ClimbId,climbing);
                 Set(DeadId,down);
@@ -429,10 +552,9 @@ namespace DebtHunt.World
             {
                 if(climb<0) return;
                 var foot=all.state.Scenery.LadderFoot;
-                climb+=dt/2.4f;
                 float length=Mathf.Max(1,Vector3.Dot(all.state.Scenery.LadderTop.position-foot.position,foot.up)-.9f);
-                float way=Mathf.SmoothStep(0,1,climb);
-                strayAt=foot.position+foot.up*(length*(climbsUp ? way : 1-way))-foot.forward*.34f;
+                climb+=dt*Rungs/length;
+                strayAt=foot.position+foot.up*(length*Mathf.Clamp01(climbsUp ? climb : 1-climb))-foot.forward*.34f;
                 strayTurn=foot.rotation;
                 stray=1;
                 if(climb<1) return;
@@ -453,7 +575,8 @@ namespace DebtHunt.World
                 stock=0;
                 bag=null;
                 climb=-1;
-                stray=0;
+                stray=tuck=brace=0;
+                Lands();
             }
 
             void Stand()
@@ -464,6 +587,7 @@ namespace DebtHunt.World
                 normal=Vector3.up;
                 if(gone) Hide(false);
                 gone=false;
+                risen=animator && animator.HasState(0,RiseId) ? 0 : 1;
             }
 
             // He lies where he fell until somebody takes the backpack. At dawn he wakes up somewhere else.
@@ -497,12 +621,12 @@ namespace DebtHunt.World
                     if(sink>=1) { gone=true; Hide(true); }
                 }
                 if(!figure) return;
-                // The bag lies at the same spot. He ends beside it, not in it, and along the slope.
+                // He ends along the slope and a hand's breadth away from the bag, which stands where he stood.
                 float settle=fresh ? 1 : Mathf.SmoothStep(0,1,t/1.1f);
                 var turn=Quaternion.Euler(0,facing,0);
                 var tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(Vector3.up,normal),settle);
-                var beside=tilt*(turn*Vector3.left)*(.42f*settle);
-                figure.SetPositionAndRotation(now+Vector3.down*(drop+sink*.5f)+beside,tilt*turn*upright);
+                var ahead=tilt*(turn*Vector3.forward)*(.12f*settle);
+                figure.SetPositionAndRotation(now+Vector3.down*(drop+sink*.5f)+ahead,tilt*turn*upright);
             }
 
             void Loot()
@@ -574,29 +698,36 @@ namespace DebtHunt.World
                 }
                 bool busy=down || climb>=0;
                 lit=Mathf.MoveTowards(lit,torch.IsOn && !busy && !pulls ? 1 : 0,dt*5);
-                holding=Mathf.MoveTowards(holding,!busy && !pulls && setup && setup.Model ? 1 : 0,dt*5);
+                holding=Mathf.MoveTowards(holding,!busy && !pulls && !leaps && setup && setup.Model ? 1 : 0,dt*5);
                 pull=Mathf.MoveTowards(pull,pulls && !busy ? 1 : 0,dt*3);
+                bool two=setup && setup.Shown is HuntingWeaponItem && !torch.IsOn && !busy && !pulls && !leaps && knobs.ContainsKey(SpearId);
+                both=Mathf.MoveTowards(both,two ? 1 : 0,dt*5);
+                // Who gets up from the ground looks around only when he stands.
+                risen=Mathf.MoveTowards(risen,1,dt/1.8f);
                 if(!busy)
                 {
-                    float yaw=facing+twist;
+                    float awake=Mathf.SmoothStep(0,1,risen*2.5f-1.5f),yaw=facing+twist,nod=pitch*awake;
                     var right=Quaternion.Euler(0,yaw,0)*Vector3.right;
                     if(pulls)
                     {
                         // The back works on the shafts, only the head looks around.
-                        Bend(neck,twist*.4f,pitch*.35f,right);
-                        Bend(head,twist*.6f,pitch*.5f,right);
+                        Bend(neck,twist*.4f,nod*.35f,right);
+                        Bend(head,twist*.6f,nod*.5f,right);
                     }
                     else
                     {
-                        Bend(spine,twist*.2f,pitch*.1f,right);
-                        Bend(chest,twist*.25f,pitch*.15f,right);
-                        Bend(ribs,twist*.25f,pitch*.15f,right);
-                        Bend(neck,twist*.15f,pitch*.2f,right);
-                        Bend(head,twist*.15f,pitch*.4f,right);
+                        Bend(spine,twist*.2f,nod*.1f+18*tuck,right);
+                        Bend(chest,twist*.25f,nod*.15f+14*tuck,right);
+                        Bend(ribs,twist*.25f,nod*.15f,right);
+                        Bend(neck,twist*.15f,nod*.2f,right);
+                        Bend(head,twist*.15f,nod*.4f,right);
                     }
+                    Face(Quaternion.Euler(nod,yaw,0)*Vector3.forward,awake);
                     if(fistL) Swing(armL,fistL.forward,torch.LightDirection,lit);
-                    Weapon(dt,Quaternion.Euler(pitch,yaw,0)*Vector3.forward,right);
-                    if(stand>0) Legs();
+                    Weapon(Quaternion.Euler(nod,yaw,0)*Vector3.forward,right);
+                    if(tuck>0) Tuck();
+                    else if(stand>0) Legs();
+                    if(brace>0) Lean();
                     if(pull>0) Shafts();
                 }
                 Speak(dt);
@@ -605,21 +736,28 @@ namespace DebtHunt.World
                 if(hips) hipsWritten=hips.localPosition;
             }
 
-            // The spear points where he looks and jumps when it fires. Short things are lifted into the light.
-            void Weapon(float dt,Vector3 look,Vector3 right)
+            // The clips look around by themselves. His friends shall see where he really looks.
+            void Face(Vector3 look,float weight)
             {
-                kick*=Mathf.Exp(-9*dt);
+                if(head==null) return;
+                Swing(neck,head.at.rotation*gaze,look,.35f*weight);
+                Swing(head,head.at.rotation*gaze,look,.85f*weight);
+            }
+
+            // The spear points where he looks and jumps when it fires. Short things are lifted into the light.
+            void Weapon(Vector3 look,Vector3 right)
+            {
                 var item=setup ? setup.Shown : null;
-                if(item is HuntingWeaponItem spear)
+                if(item is HuntingWeaponItem)
                 {
-                    if(charged && !spear.Ready) kick=1;
-                    charged=spear.Ready;
                     if(!fistR) return;
+                    // Where the left fist closes on the shaft is up to the clip. It goes with the shaft from there.
+                    float grip=both>0 && fistL ? Mathf.Clamp(Vector3.Dot(fistL.position-fistR.position,fistR.forward),.15f,.7f) : 0;
                     Swing(armR,fistR.forward,Quaternion.AngleAxis(-14*kick,right)*look,holding);
                     if(armR!=null) armR.at.rotation=Quaternion.AngleAxis(-7*kick,right)*armR.at.rotation;
+                    if(grip>0) Grab(armL,foreL,palmL,fistL,fistR.position+fistR.forward*grip,fistR.forward,-1,both);
                     return;
                 }
-                charged=true;
                 if(item && setup.Pose.raise>0 && foreR!=null)
                     foreR.at.rotation=Quaternion.AngleAxis(-setup.Pose.raise*holding,right)*foreR.at.rotation;
             }
@@ -631,11 +769,13 @@ namespace DebtHunt.World
                 if(normal.y<.62f || normal.y>.9995f || !all.eye || (all.eye.transform.position-player.position).sqrMagnitude>32*32) return;
                 float w=stand;
                 float l=Rise(footL.at.position)*w,r=Rise(footR.at.position)*w;
-                hips.position+=Vector3.up*Mathf.Min(0,Mathf.Min(l,r));
+                // The hips give way for the lower foot, but not all the way: the last bit is a stretched leg and a raised heel.
+                float give=Mathf.Min(0,Mathf.Min(l,r))*.6f;
+                hips.position+=Vector3.up*give;
                 var forward=Quaternion.Euler(0,facing,0)*Vector3.forward;
                 var tilt=Quaternion.FromToRotation(Vector3.up,normal);
-                Step(thighL,shinL,footL,l,Mathf.Min(l,r),forward,tilt,w);
-                Step(thighR,shinR,footR,r,Mathf.Min(l,r),forward,tilt,w);
+                Step(thighL,shinL,footL,l,give,forward,tilt,w);
+                Step(thighR,shinR,footR,r,give,forward,tilt,w);
             }
 
             float Rise(Vector3 foot) =>
@@ -643,29 +783,61 @@ namespace DebtHunt.World
 
             void Step(Joint thigh,Joint shin,Joint foot,float rise,float lowered,Vector3 forward,Quaternion tilt,float weight)
             {
-                var ankle=foot.at.position-Vector3.up*Mathf.Min(0,lowered);
+                var ankle=foot.at.position-Vector3.up*lowered;
                 var turn=foot.at.rotation;
                 float lifted=ankle.y-figure.position.y-sole;
                 Reach(thigh.at,shin.at,foot.at,ankle+Vector3.up*rise,forward);
                 foot.at.rotation=Quaternion.Slerp(Quaternion.identity,tilt,weight*(1-Mathf.Clamp01((lifted-.02f)/.16f)))*turn;
             }
 
+            // The boots stay at the height of the root, which goes over the rail, while he himself is lower.
+            void Tuck()
+            {
+                var forward=Quaternion.Euler(0,facing,0)*Vector3.forward;
+                Lift(thighL,shinL,footL,.24f,forward);
+                Lift(thighR,shinR,footR,.12f,forward);
+            }
+
+            // Both fists on the rail, but the torch and the thing stay up. In his own movement the left one lies where that puts it,
+            // and the right one makes room for the legs.
+            void Lean()
+            {
+                var right=Vector3.Cross(Vector3.up,over);
+                if(fistL)
+                {
+                    float side=leaps ? Vector3.Dot(fistL.position-crest,right) : -.21f;
+                    Grab(armL,foreL,palmL,fistL,crest+right*side+Vector3.up*(leaps ? -.03f : .03f),right,-1,brace*(1-lit));
+                }
+                if(fistR && !leaps) Grab(armR,foreR,palmR,fistR,crest+right*.21f+Vector3.up*.03f,right,1,brace*(1-holding));
+            }
+
+            void Lift(Joint thigh,Joint shin,Joint foot,float ahead,Vector3 forward)
+            {
+                if(thigh==null || shin==null || foot==null) return;
+                var turn=foot.at.rotation;
+                var to=thigh.at.position+forward*ahead;
+                to.y=figure.position.y+low*tuck+sole;
+                // A long way for the foot. Without a firm hand the knee would stay behind him.
+                Reach(thigh.at,shin.at,foot.at,Vector3.Lerp(foot.at.position,to,tuck),(forward+Vector3.up)*(150*tuck));
+                foot.at.rotation=turn;
+            }
+
             // Both fists close on the shafts of the cart wherever it stands behind him.
             void Shafts()
             {
                 var cart=all.state.Scenery ? all.state.Scenery.Cart : null;
-                if(!cart || !fistL || !fistR || foreL==null || foreR==null || palmL==null || palmR==null || armL==null || armR==null) return;
+                if(!cart || !fistL || !fistR) return;
                 float w=Mathf.SmoothStep(0,1,pull);
-                Grab(armL,foreL,palmL,fistL,cart,-1,w);
-                Grab(armR,foreR,palmR,fistR,cart,1,w);
+                // The cart is pushed backwards by its own measure: its front looks away from him, its right shaft is on his left.
+                float x=Vector3.Dot(cart.right,player.right)<0 ? .327f : -.327f;
+                Grab(armL,foreL,palmL,fistL,cart.TransformPoint(x,.385f,-1.26f),cart.forward,-1,w);
+                Grab(armR,foreR,palmR,fistR,cart.TransformPoint(-x,.385f,-1.26f),cart.forward,1,w);
             }
 
-            void Grab(Joint arm,Joint fore,Joint palm,Transform fist,Transform cart,int side,float weight)
+            // Brings a fist to a shaft and closes it around it.
+            void Grab(Joint arm,Joint fore,Joint palm,Transform fist,Vector3 shaft,Vector3 along,int side,float weight)
             {
-                // The cart is pushed backwards by its own measure: its front looks away from him, its right shaft is on his left.
-                float x=Vector3.Dot(cart.right,player.right)<0 ? -side : side;
-                var shaft=cart.TransformPoint(x*.327f,.385f,-1.26f);
-                var along=cart.forward;
+                if(arm==null || fore==null || palm==null) return;
                 if(Vector3.Dot(along,fist.forward)<0) along=-along;
                 var turn=Quaternion.FromToRotation(fist.forward,along)*palm.at.rotation;
                 var inside=Quaternion.Inverse(palm.at.rotation)*(fist.position-palm.at.position);
@@ -681,7 +853,7 @@ namespace DebtHunt.World
                 bool speaks=!down && setup && setup.netId!=0 && CampaignVoice.Talking(setup.netId);
                 float open=speaks ? 2+9*Mathf.PerlinNoise(Time.time*9,facing) : 0;
                 talk=Mathf.Lerp(talk,open,1-Mathf.Exp(-22*dt));
-                if(talk>.05f) jaw.at.localRotation*=Quaternion.AngleAxis(talk,Vector3.right);
+                if(talk>.05f) jaw.at.localRotation*=Quaternion.AngleAxis(talk,mouth);
             }
 
             // What hangs by its handle hangs down, however the fist is turned.
@@ -732,7 +904,11 @@ namespace DebtHunt.World
                     }
                 }
                 var eye=all.eye;
-                if(!glass && on) glass=CampaignFx.Spot(figure ? figure : player,torch.LightOrigin,new Color(.87f,.95f,1,.62f),.4f).GetComponent<MeshRenderer>();
+                if(!glass && on)
+                {
+                    var card=CampaignFx.Spot(figure ? figure : player,torch.LightOrigin,new Color(.87f,.95f,1,.62f),.4f);
+                    glass=card.GetComponent<MeshRenderer>();
+                }
                 if(!glass) return;
                 bool lights=on && eye;
                 if(lights)
@@ -833,7 +1009,8 @@ namespace DebtHunt.World
                 for(int i=0;i<8;i++)
                 {
                     var corner=new Vector3((i&1)==0 ? -1 : 1,(i&2)==0 ? -1 : 1,(i&4)==0 ? -1 : 1);
-                    var point=part.localPosition+part.localRotation*Vector3.Scale(part.localScale,mesh.center+Vector3.Scale(mesh.extents,corner));
+                    var point=mesh.center+Vector3.Scale(mesh.extents,corner);
+                    point=part.localPosition+part.localRotation*Vector3.Scale(part.localScale,point);
                     if(first) box=new Bounds(point,Vector3.zero);
                     else box.Encapsulate(point);
                     first=false;
@@ -852,6 +1029,8 @@ namespace DebtHunt.World
             thing.localPosition=pose.turn*(pose.at*-pose.scale);
             return thing;
         }
+
+        internal static readonly Vector3 Edge=new(-.35f,-.3f,1); // where the blade of the axe looks in front of the eye
 
         // Axis of the shaft and the direction of its front, seen from the eye.
         static Quaternion Along(Vector3 axis,Vector3 front) => Quaternion.LookRotation(Vector3.ProjectOnPlane(front,axis),axis);
@@ -879,13 +1058,14 @@ namespace DebtHunt.World
             if(item is FlareItem)
             {
                 var way=new Vector3(-.16f,.86f,.48f).normalized;
-                return Shaft(new Vector3(0,-.165f,0),Quaternion.Euler(90,0,0),.56f,new Vector3(.2f,-.225f,.42f),way,Along(way,Vector3.forward),42);
+                return Shaft(new Vector3(0,-.165f,0),Quaternion.Euler(90,0,0),.56f,
+                    new Vector3(.2f,-.225f,.42f),way,Along(way,Vector3.forward),42);
             }
             if(item is AxeItem)
             {
                 // Mesh: the haft stands on +Y, the blade looks along +X.
                 var way=new Vector3(.1f,.84f,.54f).normalized;
-                var blade=Vector3.ProjectOnPlane(new Vector3(-.35f,-.3f,1),way).normalized;
+                var blade=Vector3.ProjectOnPlane(Edge,way).normalized;
                 return Shaft(new Vector3(-.045f,.2f,0),Quaternion.LookRotation(Vector3.left,Vector3.forward),1,
                     new Vector3(.235f,-.25f,.42f),way,Quaternion.LookRotation(Vector3.Cross(blade,way),way),36);
             }
@@ -897,6 +1077,8 @@ namespace DebtHunt.World
             if(CampaignState.Is(item,"Loot_MilitaryCase")) return Hung(new Vector3(0,.108f,-.008f),90,.72f,.56f,202);
             if(CampaignState.Is(item,"Loot_OldTools")) return Hung(new Vector3(0,.085f,0),90,.8f,.6f,204);
             if(CampaignState.Is(item,"Loot_ScrapMetal")) return Hung(new Vector3(0,.11f,0),90,.85f,.66f,200);
+            // Folded together: the shut jaws are an arch, and he carries it by the top of that.
+            if(CampaignState.Is(item,"Trap")) return Hung(new Vector3(box.center.x,box.max.y-.01f,box.center.z),90,.9f,.62f,204);
             if(CampaignState.Is(item,"Loot_CopperCoil"))
             {
                 // A ring of cable hangs over the fingers by its rim.
@@ -965,7 +1147,8 @@ namespace DebtHunt.World
                 profile.Add(new Vector2(.0152f,z+.009f));
                 profile.Add(new Vector2(.0152f,z+.0115f));
             }
-            profile.AddRange(new Vector2[] {new(.0175f,-.054f),new(.0265f,-.03f),new(.0275f,-.004f),new(.0268f,0),new(.0238f,-.001f),new(.022f,-.012f),new(0,-.014f)});
+            profile.AddRange(new Vector2[] {new(.0175f,-.054f),new(.0265f,-.03f),new(.0275f,-.004f),new(.0268f,0),
+                new(.0238f,-.001f),new(.022f,-.012f),new(0,-.014f)});
             const int sides=16;
             var v=new List<Vector3>();
             var uv=new List<Vector2>();

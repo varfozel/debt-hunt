@@ -10,7 +10,7 @@ using UnityEngine;
 /// </summary>
 public class NetworkPlayerSetup : NetworkBehaviour
 {
-    internal const byte Use = 1, Throw = 2;
+    internal const byte Use = 1, Throw = 2, Chop = 3, Caw = 4, Vault = 5;
 
     [Header("Local vs Remote Visuals")]
     [SerializeField] private Camera playerCamera;
@@ -29,7 +29,7 @@ public class NetworkPlayerSetup : NetworkBehaviour
     private LootItem displayed;
     private Transform model;
     private HeldPose pose;
-    private float nextLook, refreshLook, nextGesture, serverGesture;
+    private float nextLook, refreshLook, nextGesture, serverGesture, vanish;
     private sbyte sentLook;
     private bool lit;
 
@@ -134,6 +134,7 @@ public class NetworkPlayerSetup : NetworkBehaviour
         }
         model = null;
         displayed = null;
+        vanish = 0;
     }
 
     // A real body has a real fist. The model moves there from the belt of the old figure.
@@ -155,14 +156,21 @@ public class NetworkPlayerSetup : NetworkBehaviour
     {
         if (heldItemId == 0 || health.IsDead)
         {
-            if (model) ClearModel();
+            if (!model) return;
+            // What was used up is seen until the hand has done its work. What was thrown or dropped already lies elsewhere.
+            if (displayed || health.IsDead) vanish = 0;
+            else if (vanish <= 0) vanish = Time.time + .35f;
+            if (Time.time >= vanish) ClearModel();
             return;
         }
         if (model && displayed && displayed.netId == heldItemId && displayed.IsInInventory) return;
-        if (model) ClearModel();
         // A late join may receive the public ID before the corresponding loot spawn.
-        if (!NetworkClient.spawned.TryGetValue(heldItemId,out var identity) || !identity ||
-            !identity.TryGetComponent<LootItem>(out var item) || !item.IsInInventory) return;
+        LootItem item = null;
+        bool here = NetworkClient.spawned.TryGetValue(heldItemId,out var identity) && identity &&
+            identity.TryGetComponent(out item) && item.IsInInventory;
+        // Gone together with its ID: the empty hand is announced a moment later.
+        if (model && (here || displayed)) ClearModel();
+        if (!here || model) return;
         displayed = item;
         model = HeldPose.Copy(item,socket,null,out pose);
     }
@@ -205,7 +213,8 @@ public class NetworkPlayerSetup : NetworkBehaviour
     [Command]
     private void CmdShow(byte kind)
     {
-        if (health.IsDead || Time.unscaledTime < serverGesture) return;
+        // The living use their hands, the dead call.
+        if (health.IsDead != (kind == Caw) || Time.unscaledTime < serverGesture) return;
         serverGesture = Time.unscaledTime + .2f;
         RpcShow(kind);
     }

@@ -12,7 +12,7 @@ namespace DebtHunt.World
     internal sealed class CampaignGhost : MonoBehaviour
     {
         const float Dark=2,Ascent=2.6f;                        // seconds
-        const float Lowest=2,Highest=140,Edge=485;             // metres
+        const float Lowest=2,Highest=140,Edge=485,Rim=45;      // metres
         const float Slow=6,Cruise=9.5f,Fast=16;                // metres per second
         const float Rest=12;                                   // seconds between two caws
         const float WolfSight=150,TorchSight=220,Card=3.5f;
@@ -30,7 +30,6 @@ namespace DebtHunt.World
         // What is given back.
         Vector3 homeAt;
         Quaternion homeTurn;
-        float homeFov,ownFov;
         bool homeEyes;
 
         // Flight.
@@ -101,6 +100,8 @@ namespace DebtHunt.World
             var low=head.localPosition;
             head.localPosition=new Vector3(low.x-.3f*t,Mathf.Lerp(low.y,.34f,t),low.z+.12f*t);
             head.localRotation*=Quaternion.Euler(-14*t,0,72*t);
+            // He may have looked through the binoculars, and PlayerCamera leaves the view of the dead alone.
+            view.fieldOfView=Mathf.MoveTowards(view.fieldOfView,CampaignProfile.Fov,Time.deltaTime*90);
         }
 
         void TakeOff()
@@ -110,7 +111,6 @@ namespace DebtHunt.World
             var head=view.transform;
             homeAt=head.localPosition;
             homeTurn=head.localRotation;
-            homeFov=ownFov=view.fieldOfView;
             homeEyes=!eyes || eyes.enabled;
             if(eyes) eyes.enabled=false;
 
@@ -146,7 +146,7 @@ namespace DebtHunt.World
             if(!view) return;
             view.transform.localPosition=homeAt;
             view.transform.localRotation=homeTurn;
-            view.fieldOfView=homeFov;
+            view.fieldOfView=CampaignProfile.Fov;
             if(eyes) eyes.enabled=homeEyes;
         }
 
@@ -159,7 +159,7 @@ namespace DebtHunt.World
         void OnDestroy()
         {
             foreach(var s in sights) s.Dispose();
-            foreach(var r in ravens) if(r.body) Destroy(r.body.gameObject);
+            foreach(var r in ravens) r.Dispose();
             if(volume) Destroy(volume.sharedProfile);
         }
 
@@ -168,7 +168,7 @@ namespace DebtHunt.World
         void Fly(float dt)
         {
             bool now=Cursor.lockState==CursorLockMode.Locked && !CampaignMenu.Open;
-            float side=0,push=0,lift=0;
+            float side=0,push=0,lift=0,wind=Wind();
             if(now)
             {
                 side=Input.GetAxis("Horizontal");
@@ -177,13 +177,13 @@ namespace DebtHunt.World
                 float turn=Input.GetAxis("Mouse X")*2*PlayerController.LookScale;
                 yaw+=turn;
                 pitch=Mathf.Clamp(pitch-Input.GetAxis("Mouse Y")*2*PlayerController.LookScale,-80,80);
-                rate=Mathf.Lerp(rate,Mathf.Clamp(turn/dt,-170,170)*.3f+side*52,1-Mathf.Exp(-4.5f*dt));
+                rate=Mathf.Lerp(rate,Mathf.Clamp(turn/dt,-170,170)*.3f+side*52+wind,1-Mathf.Exp(-4.5f*dt));
                 // The click that only catches the cursor again is not a caw.
                 if(free && Input.GetMouseButtonDown(0) && Time.time>=nextCaw) Caw();
             }
-            else rate*=Mathf.Exp(-3*dt);
+            else rate=Mathf.Lerp(rate,wind,1-Mathf.Exp(-3*dt));
             free=now;
-            yaw+=side*52*dt;
+            yaw+=(side*52+wind)*dt;
             bank=Mathf.Lerp(bank,Mathf.Clamp(-rate*.55f,-34,34),1-Mathf.Exp(-5*dt));
 
             // He may look straight down without diving there.
@@ -215,7 +215,16 @@ namespace DebtHunt.World
         }
 
         // Nobody flies off the map. Near the rim the way out gets shorter and shorter.
-        static float Inside(float where,float way) => where*way<=0 ? 1 : Mathf.Clamp01((Edge-Mathf.Abs(where))/45);
+        static float Inside(float where,float way) => where*way<=0 ? 1 : Mathf.Clamp01((Edge-Mathf.Abs(where))/Rim);
+
+        // And because he cannot stand in the air, the wind turns him along the rim.
+        float Wind()
+        {
+            float near=Mathf.Clamp01((Mathf.Max(Mathf.Abs(at.x),Mathf.Abs(at.z))-Edge+Rim*1.8f)/Rim);
+            if(near<=0) return 0;
+            float home=Mathf.DeltaAngle(yaw,Mathf.Atan2(-at.x,-at.z)*Mathf.Rad2Deg);
+            return Mathf.Clamp((Mathf.Abs(home)-75)/20,0,1)*Mathf.Sign(home)*near*110;
+        }
 
         float Height(Vector3 p)
         {
@@ -315,11 +324,8 @@ namespace DebtHunt.World
             var turn=Quaternion.Euler(Mathf.Clamp(pitch+down+.7f*wave,-85,85),yaw,still ? bank*.3f : bank);
             view.transform.SetPositionAndRotation(at+Vector3.up*(.055f*wave),turn);
 
-            // The settings may give the camera another angle meanwhile. That one is given back then.
-            if(!Mathf.Approximately(view.fieldOfView,ownFov)) homeFov=view.fieldOfView;
-            ownFov=Mathf.Min(110,homeFov+5+.7f*Mathf.Max(0,pace-Cruise));
-            view.fieldOfView=ownFov;
-            ownFov=view.fieldOfView;
+            // Wider than the eyes of a man, and wider still in a dive.
+            view.fieldOfView=Mathf.Min(110,CampaignProfile.Fov+5+.7f*Mathf.Max(0,pace-Cruise));
             if(volume) volume.weight=Mathf.MoveTowards(volume.weight,1,dt);
         }
 
@@ -367,6 +373,7 @@ namespace DebtHunt.World
         {
             nextCaw=Time.time+Rest;
             state.Caw(new Vector3(at.x,Height(at)+1.5f,at.z));
+            if(setup) setup.Show(NetworkPlayerSetup.Caw);
         }
 
         // --- other eyes ---------------------------------------------------------------------------------
@@ -492,16 +499,27 @@ namespace DebtHunt.World
             internal Vector3 heard,speed,shown;
             internal float when,heading,bank;
             internal bool up;
+
+            internal void Hear(byte kind)
+            {
+                if(kind==NetworkPlayerSetup.Caw && up && anim) anim.SetTrigger(Calling);
+            }
+            internal void Dispose()
+            {
+                if(who) who.Gestured-=Hear;
+                if(body) Destroy(body.gameObject);
+            }
         }
         readonly List<Raven> ravens=new();
-        static readonly int Flying=Animator.StringToHash("Fly"),Lean=Animator.StringToHash("Bank"),Beating=Animator.StringToHash("Flap");
+        static readonly int Flying=Animator.StringToHash("Fly"),Beating=Animator.StringToHash("Flap"),
+            Leaning=Animator.StringToHash("Bank"),Calling=Animator.StringToHash("Caw");
 
         // A few positions per second are enough for a bird that never stops.
         void Ravens(float dt)
         {
             if(dt<=0) return;
             for(int i=ravens.Count-1;i>=0;i--)
-                if(!ravens[i].who) { if(ravens[i].body) Destroy(ravens[i].body.gameObject); ravens.RemoveAt(i); }
+                if(!ravens[i].who) { ravens[i].Dispose(); ravens.RemoveAt(i); }
             var everyone=PlayerHealth.AllPlayers;
             for(int i=0;i<everyone.Count;i++)
             {
@@ -516,6 +534,7 @@ namespace DebtHunt.World
                     raven.anim=raven.body.GetComponentInChildren<Animator>();
                     if(raven.anim) { raven.anim.applyRootMotion=false; raven.anim.cullingMode=AnimatorCullingMode.CullCompletely; }
                     raven.body.gameObject.SetActive(false);
+                    who.Gestured+=raven.Hear;
                 }
                 Draw(raven,who.Raven,dt);
             }
@@ -532,7 +551,8 @@ namespace DebtHunt.World
                 raven.speed=Vector3.zero;
                 raven.when=Time.time;
                 raven.heading=raven.who.RavenHeading;
-                if(up && raven.anim) { raven.anim.SetBool(Flying,true); raven.anim.Play(Beating,0,0); }
+                // He is in the air at once, without taking off from the ground.
+                if(up && raven.anim) { raven.anim.SetBool(Flying,true); raven.anim.Play(Beating,0); }
             }
             if(!up) return;
             if(now!=raven.heard)
@@ -547,9 +567,10 @@ namespace DebtHunt.World
             float off=Mathf.DeltaAngle(raven.heading,raven.who.RavenHeading);
             raven.heading+=off*(1-Mathf.Exp(-5*dt));
             raven.bank=Mathf.Lerp(raven.bank,Mathf.Clamp(-off*1.6f,-40,40),1-Mathf.Exp(-4*dt));
-            float climb=Mathf.Clamp(Mathf.Atan2(raven.speed.y,Mathf.Max(3,new Vector2(raven.speed.x,raven.speed.z).magnitude))*Mathf.Rad2Deg,-35,35);
-            // It leans by 30 to 36 degrees itself, with the outer wing stretched and the tail turned.
-            if(raven.anim) raven.anim.SetFloat(Lean,raven.bank/-40);
+            float flat=Mathf.Max(3,new Vector2(raven.speed.x,raven.speed.z).magnitude);
+            float climb=Mathf.Clamp(Mathf.Atan2(raven.speed.y,flat)*Mathf.Rad2Deg,-35,35);
+            // Its own movement leans into the curve, with the outer wing stretched and the tail turned.
+            if(raven.anim) raven.anim.SetFloat(Leaning,raven.bank/-40);
             raven.body.SetPositionAndRotation(raven.shown,Quaternion.Euler(-climb*.6f,raven.heading,raven.anim ? 0 : raven.bank));
         }
     }

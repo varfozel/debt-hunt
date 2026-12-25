@@ -13,7 +13,7 @@ using Object=UnityEngine.Object;
 namespace DebtHunt.EditorTools
 {
     // The raven: a flock beside the road, a dead friend over the forest, a single bird on a post. In batch mode:
-    //   tools/unity.sh run DebtHunt.EditorTools.RavenImport.Run
+    //   tools/unityrun.py NAME -- -projectPath PROJECT -executeMethod DebtHunt.EditorTools.RavenImport.Run
     // Repeatable. Exit code 0 done, 1 failed. Afterwards tools/kit.py puts the prefab into the CampaignKit.
     //
     // What the game can tell the animator:

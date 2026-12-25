@@ -60,8 +60,9 @@ namespace DebtHunt.EditorTools
             var common=first!=null && Here(first) ? Debtor(first,moves[first]) : null;
             foreach(string who in everybody)
             {
-                moves.TryGetValue(who,out var own);
-                RuntimeAnimatorController mind=who==Boss ? (own!=null ? Collector(own) : null) : who==first || own==null ? common : Own(who,common,own);
+                // The movements of another person carry his bone lengths and would stretch this one.
+                if(!moves.TryGetValue(who,out var own)) { Debug.Log("[people] "+who+" waits for movements, no prefab yet"); continue; }
+                RuntimeAnimatorController mind=who==Boss ? Collector(own) : who==first ? common : Own(who,common,own);
                 Person(who,mind,own);
                 made.Add(who);
             }
@@ -97,6 +98,7 @@ namespace DebtHunt.EditorTools
             Settle(t,()=>
             {
                 t.textureType=normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                t.textureShape=TextureImporterShape.Texture2D;  // a bare .meta file makes a cube of it
                 t.sRGBTexture=colour;
                 t.alphaSource=normal || colour && !cut ? TextureImporterAlphaSource.None : TextureImporterAlphaSource.FromInput;
                 t.alphaIsTransparency=false;                    // the colour already runs on beside the hair
@@ -131,7 +133,11 @@ namespace DebtHunt.EditorTools
             var m=AssetDatabase.LoadAssetAtPath<Material>(Source+name+".mat");
             if(!m) AssetDatabase.CreateAsset(m=new Material(shader),Source+name+".mat");
             m.shader=shader;
-            Texture2D Map(string kind) => AssetDatabase.LoadAssetAtPath<Texture2D>(Source+name+kind+".png");
+            Texture2D Map(string kind)
+            {
+                var t=AssetDatabase.LoadAssetAtPath<Texture2D>(Source+name+kind+".png");
+                return t ? t : throw new InvalidDataException(Source+name+kind+".png is not a plain picture");
+            }
             m.SetTexture("_BaseMap",Map("_Albedo"));
             m.SetTexture("_MainTex",Map("_Albedo"));
             m.SetColor("_BaseColor",Color.white);
@@ -265,6 +271,9 @@ namespace DebtHunt.EditorTools
                 int before=c.layers.Length;
                 c.AddLayer("Body");
                 for(int i=0;i<before;i++) c.RemoveLayer(0);
+                var layers=c.layers;                            // the new one had to be called "Body 0" beside the old one
+                layers[0].name="Body";
+                c.layers=layers;
                 while(c.parameters.Length>0) c.RemoveParameter(0);
                 at=c.layers[0].stateMachine;
                 foreach(var old in AssetDatabase.LoadAllAssetsAtPath(path)) if(old && old!=c && old!=at) Object.DestroyImmediate(old,true);
@@ -414,6 +423,18 @@ namespace DebtHunt.EditorTools
             Go(dead,rise,.2f,"!Dead");
             After(rise,stand,.95f,.15f);
 
+            // Over a rail or a log. Nothing leads in: CampaignBodies fades to the state "Vault" itself when somebody's feet leave the ground
+            // for it, and sets the speed. It ends on the right foot, there the run goes on. "VaultLight" is the same the other way round:
+            // the right hand carries, the torch stays in the left one, and it ends on the left foot.
+            foreach(var (name,step) in new[]{("Vault",.39f),("VaultLight",.52f)}) if(clip.TryGetValue(name,out var over))
+            {
+                var vault=m.State(name,over);
+                After(vault,walk,1,.1f);
+                vault.transitions[0].offset=step;
+                Go(vault,death,.12f,"Dead");
+                Go(vault,climb,.2f,"Climb");
+            }
+
             // One arm holds something out while the legs do what they want. `both`: when that arm is needed for a bigger thing.
             void Hand(string layer,string bone,string flag,string standing,string crouching,params string[] both)
             {
@@ -547,22 +568,34 @@ namespace DebtHunt.EditorTools
             return o;
         }
 
+        // Left alone he waits, looks into the ledger, looks about and counts. The game may ask for every single movement by its name without
+        // "Collector" (a trigger each: Count, Nod, Point, Ledger, Turn, ...) and lets him walk with Speed.
         static AnimatorController Collector(Clips clip)
         {
             var m=new Mind(Source+"Collector.controller",AssetDatabase.LoadAssetAtPath<GameObject>(Source+Boss+".fbx"),clip);
-            m.Parameters(AnimatorControllerParameterType.Trigger,"Count","Nod","Point");
+            var once=clip.Where(c=>c.Key.StartsWith(Boss,StringComparison.Ordinal) && !c.Value.isLooping).Select(c=>c.Key[Boss.Length..]).OrderBy(n=>n,StringComparer.Ordinal).ToArray();
+            m.Parameters(AnimatorControllerParameterType.Trigger,once);
+            m.Parameters(AnimatorControllerParameterType.Float,"Speed");
             var wait=m.State("Idle",clip["CollectorIdle"]);
             var more=m.State("IdleMore",clip["CollectorIdle"]);
+            var look=clip.TryGetValue("CollectorWait",out var about) ? m.State("Wait",about) : more;
             m.Machine.defaultState=wait;
-            var acts=new[]{"Count","Nod","Point"}.ToDictionary(n=>n,n=>m.State(n,clip["Collector"+n]));
+            var still=new[]{wait,more,look}.Distinct().ToArray();
+            var acts=once.ToDictionary(n=>n,n=>m.State(n,clip[Boss+n]));
             foreach(var (name,s) in acts)
             {
-                foreach(var from in new[]{wait,more}) Go(from,s,.25f,name);
-                After(s,name=="Count" ? more : wait,.92f,.25f);
+                foreach(var from in still) Go(from,s,.25f,name);
+                After(s,name=="Ledger" ? look : name=="Count" ? wait : more,.92f,.25f);
             }
-            // On his own he counts, nods to himself, and waits most of the time.
-            After(wait,acts["Count"],3,.25f);
-            After(more,acts["Nod"],2,.25f);
+            if(clip.TryGetValue("CollectorWalk",out var stride))
+            {
+                var walk=m.State("Walk",stride);
+                foreach(var from in still) Go(from,walk,.3f,"Speed>0.2");
+                Go(walk,wait,.3f,"Speed<0.1");
+            }
+            After(wait,acts.TryGetValue("Ledger",out var book) ? book : acts["Count"],2,.25f);
+            if(look!=more) After(look,more,1,.4f);
+            After(more,acts["Count"],2,.25f);
             EditorUtility.SetDirty(m.c);
             return m.c;
         }
@@ -668,6 +701,8 @@ namespace DebtHunt.EditorTools
                 long triangles=Enumerable.Range(0,mesh.subMeshCount).Sum(i=>(long)mesh.GetIndexCount(i)/3);
                 counts.Add($"{r.name} {triangles}");
                 if(r.sharedMaterials.Any(x=>!x || !x.name.StartsWith(who))) wrong.Add(r.name+": materials "+string.Join(", ",r.sharedMaterials.Select(x=>x ? x.name : "none")));
+                foreach(var m in r.sharedMaterials.Where(x=>x)) foreach(string map in new[]{"_BaseMap","_BumpMap","_MetallicGlossMap","_OcclusionMap"})
+                    if(m.GetTexture(map) is not Texture2D t || t.width<1024) wrong.Add($"{m.name}: nothing usable in {map}");
                 if(r.bones.Any(b=>!b)) wrong.Add(r.name+": lost bones");
                 if(mesh.bounds.size.y<.3f || mesh.bounds.size.y>2.3f) wrong.Add($"{r.name}: size {mesh.bounds.size}");
             }

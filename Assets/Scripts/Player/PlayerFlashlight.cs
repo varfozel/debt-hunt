@@ -231,18 +231,29 @@ public class PlayerFlashlight : NetworkBehaviour
         if (!steady || Quaternion.Angle(wrist, aim) > 60f) wrist = aim;
         steady = true;
         wrist = Quaternion.Slerp(wrist, aim, 1f - Mathf.Exp(-13f * Time.deltaTime));
-        float t = Time.time, pace = motor ? Mathf.Clamp01(motor.CurrentHorizontalSpeed / 7f) : 0f;
+        float t = Time.time, pace = motor ? Mathf.Clamp01(motor.CurrentHorizontalSpeed / 7f) : 0f, step = motor ? motor.Stride * Mathf.PI : 0f;
         Quaternion sway = Quaternion.Euler(
-            (Mathf.PerlinNoise(t * .6f, 3.1f) - .5f) * 1.5f + Mathf.Sin(t * 11f) * pace * .7f,
-            (Mathf.PerlinNoise(7.7f, t * .5f) - .5f) * 1.7f + Mathf.Sin(t * 5.5f) * pace * 1.1f, 0f);
+            (Mathf.PerlinNoise(t * .6f, 3.1f) - .5f) * 1.5f + Mathf.Sin(step * 2f) * pace * .7f,
+            (Mathf.PerlinNoise(7.7f, t * .5f) - .5f) * 1.7f + Mathf.Sin(step) * pace * 1.1f, 0f);
         spotLight.transform.SetPositionAndRotation(Grip ? Grip.position : eye.TransformPoint(.18f, -.12f, .15f), wrist * sway);
         // It stutters when he is near. Whoever notices has a second more than the others.
         float fear = DebtHunt.World.CampaignScenery.Fear(transform.position);
-        float want = (filtered ? power * .5f : power) * (fear > 0f && Mathf.PerlinNoise(t * 9f, 1.7f) < .3f + fear * .22f ? .3f : 1f);
+        float want = (filtered ? power * .5f : power) * Dimmed() * (fear > 0f && Mathf.PerlinNoise(t * 9f, 1.7f) < .3f + fear * .22f ? .3f : 1f);
         if (want != burning)
             spotLight.intensity = burning = want;
     }
-    private float burning;
+    private float burning, close = 1f;
+
+    // What is close to the lamp would burn out to white. The eye narrows then, so the light does it for him.
+    private float Dimmed()
+    {
+        Transform lamp = spotLight.transform;
+        float near = Mathf.Min(Near(lamp.forward, 2.4f), Near(lamp.forward - lamp.up * .3f, 1.9f));
+        return close = Mathf.Lerp(close, Mathf.Clamp(near * near, .12f, 1f), 1f - Mathf.Exp(-9f * Time.deltaTime));
+    }
+
+    private float Near(Vector3 way, float reach) =>
+        Physics.Raycast(spotLight.transform.position, way, out RaycastHit met, reach, ~0, QueryTriggerInteraction.Ignore) ? met.distance / reach : 1f;
 
     internal void Filter(bool on)
     {
