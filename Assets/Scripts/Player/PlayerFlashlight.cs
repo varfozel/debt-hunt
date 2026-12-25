@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 
+// After the camera and the hands have moved.
+[DefaultExecutionOrder(210)]
 public class PlayerFlashlight : NetworkBehaviour
 {
     public static PlayerFlashlight LocalFlashlight { get; private set; }
@@ -27,6 +29,17 @@ public class PlayerFlashlight : NetworkBehaviour
     private bool syncedIsOn;
     [SyncVar] private short aimPitch;
     private Light remoteBeam;
+    // The red filter: a weaker light that the wolf notices late.
+    [SyncVar(hook = nameof(OnFilterChanged))] private bool filtered;
+    // The wolf notices this much of the light. The weak ring around it only shows the way.
+    private const float Beam = 52f, Spread = 74f;
+    private static readonly Color Clear = new Color(.9f, .955f, 1f), Red = new Color(1f, .16f, .09f);
+    private static Texture2D lens;
+    private float power;
+    private Quaternion wrist = Quaternion.identity;
+    private bool steady;
+    // Where the light leaves the lamp: set by whoever draws the hand that holds it.
+    internal Transform Grip { get; set; }
     private PlayerController motor;
     private PlayerHealth health;
     private float nextAim, refreshAim;
@@ -42,15 +55,18 @@ public class PlayerFlashlight : NetworkBehaviour
 
     public bool IsOn => IsNetworkActive ? syncedIsOn : localIsOn && spotLight && spotLight.enabled;
     public float LightRange => spotLight != null ? spotLight.range : 0f;
-    public float SpotAngle => spotLight != null ? spotLight.spotAngle : 0f;
+    public float SpotAngle => Beam;
     private Vector3 Shoulder => transform.TransformPoint(-.21f, motor && motor.IsCrouching ? 1.02f : 1.47f, .26f);
     private Quaternion Aim => transform.rotation * Quaternion.Euler(aimPitch * .1f, 0, 0);
+    private Vector3 Hand => Grip ? Grip.position : Shoulder;
     public Vector3 LightOrigin => IsRemote ? Shoulder : spotLight.transform.position;
     public Vector3 LightDirection => IsRemote ? Aim * Vector3.forward : spotLight.transform.forward;
 
     private void Awake()
     {
         ResolveSpotLight();
+        power = spotLight.intensity * 1.45f;
+        Dress(spotLight);
         motor = GetComponent<PlayerController>();
         health = GetComponent<PlayerHealth>();
         EnsureClickAudio();
@@ -160,7 +176,7 @@ public class PlayerFlashlight : NetworkBehaviour
     }
 
     private short ReadPitch() => (short)Mathf.RoundToInt(
-        -Mathf.Asin(Mathf.Clamp(spotLight.transform.forward.y,-1f,1f)) * Mathf.Rad2Deg * 10f);
+        -Mathf.Asin(Mathf.Clamp((spotLight.transform.parent ? spotLight.transform.parent : spotLight.transform).forward.y,-1f,1f)) * Mathf.Rad2Deg * 10f);
 
     [Command(channel = Channels.Unreliable)]
     private void CmdAim(short pitch)
@@ -170,6 +186,8 @@ public class PlayerFlashlight : NetworkBehaviour
 
     private void LateUpdate()
     {
+        if (spotLight.enabled && HasLocalControl) Carry();
+        else steady = false;
         if (!IsNetworkActive || !syncedIsOn) return;
         if (isLocalPlayer)
         {
@@ -191,18 +209,98 @@ public class PlayerFlashlight : NetworkBehaviour
             mount.transform.SetParent(transform.Find("Visual") ?? transform,false);
             remoteBeam = mount.AddComponent<Light>();
             remoteBeam.type = LightType.Spot;
-            remoteBeam.color = spotLight.color;
-            remoteBeam.intensity = spotLight.intensity;
             remoteBeam.range = spotLight.range;
-            remoteBeam.spotAngle = spotLight.spotAngle;
-            remoteBeam.innerSpotAngle = spotLight.innerSpotAngle;
             remoteBeam.shadows = LightShadows.None;
             remoteBeam.enabled = false;
+            Dress(remoteBeam);
+            DebtHunt.World.CampaignBeam.Attach(remoteBeam, false);
         }
         var beam = remoteBeam.transform;
-        beam.SetPositionAndRotation(Shoulder, remoteBeam.enabled
+        beam.SetPositionAndRotation(Hand, remoteBeam.enabled
             ? Quaternion.Slerp(beam.rotation,Aim,1f-Mathf.Exp(-18f*Time.deltaTime)) : Aim);
         remoteBeam.enabled = true;
+    }
+
+    // The arm is slower than the eye, and a hand is never quite still.
+    private void Carry()
+    {
+        Transform eye = spotLight.transform.parent;
+        if (!eye) return;
+        Quaternion aim = eye.rotation;
+        if (!steady || Quaternion.Angle(wrist, aim) > 60f) wrist = aim;
+        steady = true;
+        wrist = Quaternion.Slerp(wrist, aim, 1f - Mathf.Exp(-13f * Time.deltaTime));
+        float t = Time.time, pace = motor ? Mathf.Clamp01(motor.CurrentHorizontalSpeed / 7f) : 0f;
+        Quaternion sway = Quaternion.Euler(
+            (Mathf.PerlinNoise(t * .6f, 3.1f) - .5f) * 1.5f + Mathf.Sin(t * 11f) * pace * .7f,
+            (Mathf.PerlinNoise(7.7f, t * .5f) - .5f) * 1.7f + Mathf.Sin(t * 5.5f) * pace * 1.1f, 0f);
+        spotLight.transform.SetPositionAndRotation(Grip ? Grip.position : eye.TransformPoint(.18f, -.12f, .15f), wrist * sway);
+    }
+
+    internal void Filter(bool on)
+    {
+        filtered = on;
+        OnFilterChanged(!on, on);
+    }
+
+    private void OnFilterChanged(bool oldValue, bool newValue)
+    {
+        Dress(spotLight);
+        Dress(remoteBeam);
+    }
+
+    private void Dress(Light lamp)
+    {
+        if (!lamp) return;
+        lamp.type = LightType.Spot;
+        lamp.spotAngle = Spread;
+        lamp.innerSpotAngle = Spread - 6f;
+        lamp.color = filtered ? Red : Clear;
+        lamp.intensity = filtered ? power * .5f : power;
+        lamp.cookie = Lens;
+    }
+
+    // What a cheap lamp throws at a wall: a hot middle, faint rings around it, a weak even glow with a sharp rim, dust on the glass.
+    private static Texture2D Lens
+    {
+        get
+        {
+            if (lens) return lens;
+            const int n = 256;
+            lens = new Texture2D(n, n, TextureFormat.RGBA32, false, true) { name = "Lens", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            var random = new System.Random(41);
+            var dust = new Vector4[26];
+            for (int i = 0; i < dust.Length; i++)
+                dust[i] = new Vector4((float)random.NextDouble() * 1.7f - .85f, (float)random.NextDouble() * 1.7f - .85f,
+                    .012f + .03f * (float)random.NextDouble(), .05f + .13f * (float)random.NextDouble());
+            var pixels = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + .5f) / n * 2f - 1f, v = (y + .5f) / n * 2f - 1f;
+                    float r = Mathf.Sqrt(u * u + v * v), a = Mathf.Atan2(v, u);
+                    float wobble = r * (1f + .02f * Mathf.Sin(a * 3f + .7f) + .012f * Mathf.Sin(a * 7f + 2f));
+                    float hot = Mathf.Exp(-Mathf.Pow(wobble / .235f, 2.6f));
+                    float corona = .34f * Mathf.Exp(-wobble * wobble / .16f);
+                    float rings = .035f * Mathf.Sin(wobble * 46f) * Mathf.Clamp01((wobble - .2f) * 8f) * Mathf.Clamp01((.72f - wobble) * 5f);
+                    float glow = .125f + .035f * Mathf.Clamp01(1f - Mathf.Abs(wobble - .84f) / .06f);
+                    float light = Mathf.Max(0f, hot * .8f + corona + rings + glow * (.92f + .16f * Mathf.PerlinNoise(u * 2.6f + 9f, v * 2.6f + 4f)));
+                    light *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.87f, .93f, wobble));
+                    foreach (Vector4 d in dust)
+                    {
+                        float q = ((u - d.x) * (u - d.x) + (v - d.y) * (v - d.y)) / (d.z * d.z);
+                        if (q < 6f) light *= 1f - d.w * Mathf.Exp(-q);
+                    }
+                    light = Mathf.Clamp01(light);
+                    float warm = Mathf.Clamp01(hot + corona);
+                    pixels[y * n + x] = new Color(light * Mathf.Lerp(.9f, 1f, warm), light * Mathf.Lerp(.95f, .985f, warm), light * Mathf.Lerp(1f, .93f, warm), light);
+                }
+            for (int i = 0; i < n; i++)
+                pixels[i] = pixels[(n - 1) * n + i] = pixels[i * n] = pixels[i * n + n - 1] = new Color32(0, 0, 0, 0);
+            lens.SetPixels32(pixels);
+            lens.Apply(false, true);
+            return lens;
+        }
     }
 
     private void ApplyServerFlashlightState(bool state, bool emitNoiseAndLog)

@@ -391,6 +391,7 @@ namespace DebtHunt.World
             var inv=player.GetComponent<PlayerInventory>();
             players.Add(key,player);
             perks[player]=perk;
+            player.GetComponent<PlayerFlashlight>().Filter(perk==Perk.RedFilter);
             Introduce(player,name);
             // A host hears of a death twice, once as the owner and once as a client.
             var health=player.GetComponent<PlayerHealth>();

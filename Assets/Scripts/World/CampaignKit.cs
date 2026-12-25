@@ -13,7 +13,7 @@ namespace DebtHunt.World
         public Prop[] props=Array.Empty<Prop>();
         public Sound[] sounds=Array.Empty<Sound>();
         [Tooltip("Particle materials: light that adds up, and smoke that covers.")]
-        public Material glow,smoke,rain,paper,metal,ink;
+        public Material glow,smoke,rain,paper,metal,ink,beam;
 
         static CampaignKit active;
         static readonly Dictionary<string,GameObject> byName=new();
