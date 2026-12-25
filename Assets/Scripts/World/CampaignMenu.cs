@@ -190,8 +190,7 @@ namespace DebtHunt.World
                 return;
             }
             if(page!=Page.Shop) return;
-            for(int i=0;i<CampaignRules.Shop.Length;i++)
-                if(Input.GetKeyDown(KeyCode.Alpha1+i) || Input.GetKeyDown(KeyCode.Keypad1+i)) Buy(i);
+            Dialled();
         }
 
         static bool Over(Run run) => run is Run.Extracted or Run.CompleteVictory or Run.Defeated or Run.Escaped;

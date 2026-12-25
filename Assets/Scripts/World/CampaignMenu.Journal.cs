@@ -6,14 +6,14 @@ using Kind=DebtHunt.World.WorldPoi.Kind;
 
 namespace DebtHunt.World
 {
-    // What the player carries in his head: the debt, the notes, what was said, who is with him, which key does what.
+    // What the player carries in his head: the day, the debt, the notes, what was said, who is with him, which key does what.
     public sealed partial class CampaignMenu
     {
-        static readonly string[] tabs={"Debt","Notes","Log","People","Controls"};
+        static readonly string[] tabs={"Today","Debt","Notes","Log","People","Controls"};
         static readonly int[] visitDays={3,5,CampaignRules.LastMorning};
         int tab,sheet=-1;
         readonly Reel events=new(),leaf=new();
-        string dayTitle="",strikeLine="",foundLine="";
+        string dayTitle="",strikeLine="",foundLine="",leafPencil;
 
         enum Mood { Later, Next, Done, Missed }
         readonly (string day,string sum,string word,Mood mood)[] visits=new (string,string,string,Mood)[3];
@@ -45,11 +45,13 @@ namespace DebtHunt.World
             strikeLine=state.On(CampaignState.Hostage) ? "You missed a payment. The collector has the generator until tomorrow. Miss another and he takes everything." :
                 state.Strikes>0 ? "You have missed one payment. Miss another and the collector takes everything." : "";
             dayTitle=dayLine.ToUpperInvariant();
+            LearnToday();
 
             int found=0;
             foreach(string id in noteIds) if(state.On(id)) found++;
             foundLine=$"{found} of {noteIds.Length} found";
             if(sheet<0) for(int i=CampaignNotes.All.Length-1;i>=0;i--) if(state.On(noteIds[i])) sheet=i;
+            leafPencil=sheet<0 ? null : CampaignNotes.Pencil(state,sheet);
 
             log.Clear();
             var said=CampaignHud.Log;
@@ -101,11 +103,12 @@ namespace DebtHunt.World
             var area=new Rect(x,y+86,inner,r.yMax-y-86-44);
             switch(tab)
             {
-                case 0: Debt(area); break;
-                case 1: Notes(area); break;
-                case 2: Events(area); break;
-                case 3: People(area); break;
-                case 4: Settings.Keys(area); break;
+                case 0: Today(area); break;
+                case 1: Debt(area); break;
+                case 2: Notes(area); break;
+                case 3: Events(area); break;
+                case 4: People(area); break;
+                case 5: Settings.Keys(area); break;
             }
         }
 
@@ -172,6 +175,7 @@ namespace DebtHunt.World
                 if(Press(30+i,r,out float lit,found))
                 {
                     sheet=i;
+                    leafPencil=CampaignNotes.Pencil(state,i);
                     leaf.to=0;
                     CampaignProfile.NoteRead(i);
                     Cue("paper");
@@ -180,8 +184,9 @@ namespace DebtHunt.World
                 else if(lit>0) Round(r,10,Fade(Pale,.07f*lit));
                 if(Reached(30+i)) Outline(r,10,Amber,2);
                 var place=(Kind)(i<11 ? i : (int)Kind.Settlement);
-                Sign(found ? Icon.Note : Of(place),new Rect(r.x+14,r.center.y-14,28,28),found ? mine ? Amber : Muted : Fade(Muted,.35f));
-                Write(new Rect(r.x+56,r.y,left-60,r.height),found ? CampaignNotes.All[i].title : CampaignState.PlaceName(place)+(i>=11 ? ", second note" : "")+", not found yet",
+                bool safe=i==CampaignState.SafeNote;
+                Sign(found ? Icon.Note : safe ? Icon.Safe : Of(place),new Rect(r.x+14,r.center.y-14,28,28),found ? mine ? Amber : Muted : Fade(Muted,.35f));
+                Write(new Rect(r.x+56,r.y,left-60,r.height),found ? CampaignNotes.All[i].title : safe ? "Stepan's safe, not opened" : CampaignState.PlaceName(place)+(i>=11 ? ", second note" : "")+", not found yet",
                     Face.Text,20,found ? mine ? Pale : Color.Lerp(Fade(Pale,.8f),Pale,lit) : Fade(Muted,.5f),TextAnchor.MiddleLeft);
             }
             Write(new Rect(a.x,y+10,left,30),foundLine,Face.Text,19,Muted);
@@ -193,9 +198,9 @@ namespace DebtHunt.World
                 return;
             }
             var one=CampaignNotes.All[sheet];
-            float wide=view.width-28,tall=Mathf.Max(PaperTall(one,wide,out float size),view.height-46);
+            float wide=view.width-28,tall=Mathf.Max(PaperTall(one,leafPencil,wide),view.height-46);
             float top=CampaignSkin.Open(leaf,view);
-            Paper(new Rect(view.x+10,top+12,wide,tall),sheet,one,size);
+            Paper(new Rect(view.x+10,top+12,wide,tall),sheet,one,leafPencil);
             CampaignSkin.Shut(leaf,290,tall+40);
         }
 

@@ -7,7 +7,7 @@ using Run=GameManager.RunState;
 
 namespace DebtHunt.World
 {
-    // Pause, radio, notes, the choice after the debt and the last page.
+    // Pause, notes, the choice after the debt and the last page.
     public sealed partial class CampaignMenu
     {
         // --- words that change while a page is open -----------------------------------------------
@@ -41,8 +41,11 @@ namespace DebtHunt.World
             marketLine=prices.Contains(day) ? $"Double price today: {CampaignState.Name(state.DoubleToday)}." :
                 "Something sells for double today. Hold your loot up at the workbench to find out what.";
             radioLine=prices.Contains(day+1) && !last ? $"Double price tomorrow: {CampaignState.Name(state.DoubleTomorrow)}." : "";
+            if(page is Page.Board or Page.Journal) LearnWork();
+            if(page==Page.Shop) LearnPurse();
             if(page==Page.Board) LearnPlaces();
             if(page==Page.Journal) LearnJournal();
+            if(page==Page.Note) pencil=CampaignNotes.Pencil(state,note);
         }
 
         // What waits for the players tonight, or hunts them already.
@@ -175,94 +178,10 @@ namespace DebtHunt.World
             Settings.Draw(new Rect(r.x+60,r.y+138,r.width-120,r.height-180));
         }
 
-        // --- radio --------------------------------------------------------------------------------
-
-        int order=-1,lack;
-        Vector3 stood;                                                  // where the shop was opened
-        float ordered;
-
-        void Buy(int i)
-        {
-            order=i;
-            ordered=Time.unscaledTime;
-            lack=state.Price(i)-state.Game.CurrentMoney;
-            bool can=state.Sold(i) && lack<=0;
-            Cue(can ? "ui_buy" : "ui_deny");
-            if(!can) return;
-            state.Buy(i,player.gameObject);
-            Learn(true);
-        }
-
-        void Shop()
-        {
-            Dim(.58f);
-            const float wide=1180,tall=862,pad=54;
-            var r=new Rect((W-wide)*.5f,(H-tall)*.5f,wide,tall);
-            Glass(r,20,.93f);
-            float x=r.x+pad,y=r.y+40,inner=wide-2*pad;
-            Write(new Rect(x,y,600,62),"RADIO",Face.Title,46,Pale);
-            Write(new Rect(x,y+62,760,30),"Orders are left outside, by the crate.",Face.Text,20,Muted);
-            Write(new Rect(r.xMax-pad-400,y+2,400,28),"Cash",Face.Text,19,Muted,TextAnchor.UpperRight);
-            Write(new Rect(r.xMax-pad-400,y+28,400,56),moneyLine,Face.Strong,40,Pale,TextAnchor.UpperRight);
-            Dial(new Rect(x,y+116,inner,84));
-            y+=226;
-            var shop=CampaignRules.Shop;
-            for(int i=0;i<shop.Length;i++,y+=100) Ware(i,shop[i],new Rect(x-16,y,inner+32,92));
-            y+=16;
-            Sign(HudIcon.Coin,new Rect(x-2,y-3,36,36),Fade(Muted,.9f));
-            float at=r.xMax-pad-Wide("Close",Face.Text,19)-62;
-            Write(new Rect(x+44,y-2,at-x-68,34),radioLine.Length>0 ? radioLine : marketLine,Face.Text,19,Muted,TextAnchor.MiddleLeft);
-            Hint(at,y+15,"Esc","Close");
-        }
-
-        // A lit scale with a needle that cannot quite hold the station.
-        static void Dial(Rect r)
-        {
-            Round(r,10,new Color(.02f,.04f,.044f,.96f));
-            Outline(r,10,Fade(Pale,.1f));
-            if(Event.current.type!=EventType.Repaint) return;
-            float x0=r.x+34,run=r.width-68,t=Time.realtimeSinceStartup;
-            float at=.632f+.0035f*Mathf.Sin(t*1.3f)+.006f*(Noise(t*3.1f,.5f,5)-.5f),x=x0+run*at;
-            Glow(r.center.x,r.center.y+6,run*.55f,70,Fade(Amber,.09f));
-            for(int i=0;i<=80;i++)
-            {
-                float near=Mathf.Clamp01(1-Mathf.Abs(i/80f-at)*9),tick=i%8==0 ? 24 : i%4==0 ? 16 : 9;
-                Fill(new Rect(x0+run*i/80f,r.yMax-16-tick,1.6f,tick),Color.Lerp(Fade(Muted,.4f),Amber,near));
-                if(i%8==0) Write(new Rect(x0+run*i/80f-40,r.y+10,80,26),scale[i/8],Face.Strong,17,Color.Lerp(Fade(Muted,.7f),Amber,near),TextAnchor.MiddleCenter);
-            }
-            Glow(x,r.center.y,46,52,Fade(Amber,.35f));
-            Fill(new Rect(x-1.5f,r.y+7,3,r.height-14),Amber);
-        }
-        static readonly string[] scale={"88","90","92","94","96","98","100","102","104","106","108"};
-
-        void Ware(int i,CampaignRules.Ware ware,Rect r)
-        {
-            bool sold=state.Sold(i);
-            int price=state.Price(i);
-            bool can=sold && price<=state.Game.CurrentMoney;
-            if(Press(10+i,r,out float lit,sold)) Buy(i);
-            if(Event.current.type!=EventType.Repaint) return;
-            float told=order==i ? Mathf.Clamp01((3.2f-(Time.unscaledTime-ordered))/.5f) : 0;
-            Round(r,12,Fade(Pale,.03f+.06f*lit));
-            if(told>0) Outline(r,12,Fade(lack>0 ? Error : Amber,.8f*told),2);
-            if(Reached(10+i)) Outline(new Rect(r.x-4,r.y-4,r.width+8,r.height+8),16,Amber,2);
-            float y=r.center.y,quiet=sold ? 1 : .45f;
-            Cap(r.x+18,y,digits[i],20);
-            Sign(HudWords.Picture(ware.prefab),new Rect(r.x+80,y-30,60,60),Fade(can ? Color.Lerp(Pale,Amber,lit) : Muted,quiet));
-            Write(new Rect(r.x+162,r.y+15,600,34),ware.name,Face.Strong,24,Fade(Pale,quiet));
-            bool say=told>0;
-            Write(new Rect(r.x+162,r.y+48,r.width-400,30),!sold ? "Sold to teams only. It is no use to you alone." :
-                say ? lack>0 ? "Not enough money." : "Ordered. It lies outside, by the crate." : ware.note,
-                Face.Text,19,say ? lack>0 ? Error : Amber : Fade(Muted,quiet));
-            bool poor=sold && !can;
-            Write(new Rect(r.xMax-240,r.y-(poor ? 13 : 0),216,r.height),Money(price),Face.Strong,30,can ? Amber : Fade(Muted,quiet),TextAnchor.MiddleRight);
-            if(poor) Write(new Rect(r.xMax-300,r.y+52,276,26),$"{Money(price-state.Game.CurrentMoney)} short",Face.Text,17,Fade(Error,.85f),TextAnchor.UpperRight);
-        }
-        static readonly string[] digits={"1","2","3","4","5","6","7","8","9"};
-
         // --- a found note ---------------------------------------------------------------------------
 
         int note;
+        string pencil;                                                  // what somebody added to it later, or null
         // Torn from school books: these have squares, the others are bare.
         const int Squared=1<<0|1<<1|1<<7|1<<11;
 
@@ -271,11 +190,11 @@ namespace DebtHunt.World
             Dim(.7f);
             float wide=840,most=H-190;
             var one=CampaignNotes.All[note];
-            float tall=PaperTall(one,wide,out float size);
-            for(;tall>most && wide<1160;wide+=60) tall=PaperTall(one,wide+60,out size);
+            float tall=PaperTall(one,pencil,wide);
+            for(;tall>most && wide<1160;wide+=60) tall=PaperTall(one,pencil,wide+60);
             var r=new Rect((W-wide)*.5f,(H-tall)*.5f-30,wide,tall);
             Shift=new Vector2(0,34*(1-Ease(came)));
-            Paper(r,note,one,size);
+            Paper(r,note,one,pencil);
             Shift=Vector2.zero;
             float x=r.x,y=Mathf.Min(H-46,r.yMax+48);
             if(!CampaignProfile.Has(Perk.RedFilter))
@@ -284,13 +203,12 @@ namespace DebtHunt.World
             Hint(r.xMax-Wide("Close",Face.Text,19)-56,y,"E","Close");
         }
 
-        static float PaperTall(CampaignNotes.Note one,float wide,out float size)
-        {
-            size=23;
-            return 176+Tall(one.text,Face.Hand,size,wide-168);
-        }
+        const float written=23,pencilled=31;
 
-        static void Paper(Rect r,int index,CampaignNotes.Note one,float size)
+        static float PaperTall(CampaignNotes.Note one,string pencil,float wide) => 176+Tall(one.text,Face.Hand,written,wide-168)+
+            (string.IsNullOrEmpty(pencil) ? 0 : Scribble(0,0,wide-228,pencil,pencilled,default,false)-8);
+
+        static void Paper(Rect r,int index,CampaignNotes.Note one,string pencil)
         {
             CampaignSkin.Sheet(r,index,1,7);
             if((Squared>>index&1)!=0 && Event.current.type==EventType.Repaint)
@@ -301,7 +219,8 @@ namespace DebtHunt.World
                 Fill(new Rect(r.xMax-66,r.y,1.6f,r.height),new Color(.62f,.16f,.12f,.3f));
             }
             Write(new Rect(r.x+84,r.y+44,r.width-150,56),one.title,Face.Hand,28,Fade(Pencil,.95f));
-            Para(r.x+84,r.y+118,r.width-168,one.text,Face.Hand,size,Fade(Pencil,.9f));
+            float end=r.y+118+Para(r.x+84,r.y+118,r.width-168,one.text,Face.Hand,written,Fade(Pencil,.9f));
+            if(!string.IsNullOrEmpty(pencil)) Scribble(r.x+116,end+6,r.width-228,pencil,pencilled,Fade(Lead,.94f));
         }
 
         // --- the debt is paid -----------------------------------------------------------------------

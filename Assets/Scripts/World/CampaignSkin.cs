@@ -13,7 +13,8 @@ namespace DebtHunt.World
         internal static readonly Color Ink=new(.043f,.087f,.096f), Panel=new(.075f,.14f,.15f), Slate=new(.115f,.21f,.22f),
             Pale=new(.9f,.93f,.88f), Muted=new(.62f,.75f,.73f), Amber=new(1,.69f,.34f), Error=new(1,.58f,.45f);
         // Paper belongs to the story: notes, the map, debts of old campaigns. Glass belongs to the game.
-        internal static readonly Color Paper=new(.76f,.69f,.55f), Pencil=new(.15f,.115f,.085f), Stamp=new(.56f,.15f,.1f);
+        internal static readonly Color Paper=new(.76f,.69f,.55f), Pencil=new(.15f,.115f,.085f), Stamp=new(.56f,.15f,.1f),
+            Lead=new(.27f,.34f,.46f), Ochre=new(.68f,.36f,.04f);
 
         // --- window -----------------------------------------------------------------------------
 
@@ -101,8 +102,9 @@ namespace DebtHunt.World
         // --- fonts ------------------------------------------------------------------------------
 
         // Title is the worn stamp: one or two on a screen, never small.
-        internal enum Face { Text, Strong, Title, Hand }
-        static readonly Font[] fonts=new Font[4];
+        // Hand writes the notes, Scrawl is somebody else with a pencil.
+        internal enum Face { Text, Strong, Title, Hand, Scrawl }
+        static readonly Font[] fonts=new Font[5];
         static bool fontsReady;
 
         // The three faces of the game are the ones of CampaignFonts, here as plain fonts because IMGUI knows no other kind.
@@ -117,6 +119,7 @@ namespace DebtHunt.World
             fonts[(int)Face.Strong]=Own("DebtHunt-Strong") ?? Find(paths,"seguisb.ttf","Segoe UI Semibold");
             fonts[(int)Face.Title]=Own("DebtHunt-Stamp") ?? fonts[(int)Face.Strong];
             fonts[(int)Face.Hand]=Find(paths,"segoepr.ttf","Segoe Print") ?? fonts[(int)Face.Text];
+            fonts[(int)Face.Scrawl]=Find(paths,"inkfree.ttf","Ink Free",false) ?? Find(paths,"segoesc.ttf","Segoe Script",false) ?? fonts[(int)Face.Hand];
         }
 
         static Font Own(string name)
@@ -126,14 +129,14 @@ namespace DebtHunt.World
         }
 
         // The file is the surest way to one weight of a family, the family name is the second.
-        static Font Find(string[] paths,string file,string family)
+        static Font Find(string[] paths,string file,string family,bool names=true)
         {
             Font Keep(Font font)
             {
                 if(!font) return null;
                 font.name=family;
                 font.hideFlags=HideFlags.HideAndDontSave;
-                if(Opens(font)) return font;
+                if(Opens(font,names)) return font;
                 UnityEngine.Object.Destroy(font);
                 return null;
             }
@@ -143,13 +146,14 @@ namespace DebtHunt.World
         }
 
         // The engine draws nothing at all with a font it cannot open, so each one is opened here first.
-        static bool Opens(Font font)
+        // Names of people may come in Cyrillic. A face that never writes a name does not need it.
+        static bool Opens(Font font,bool names=true)
         {
             if(!font) return false;
             FontAsset asset=null;
             try { asset=FontAsset.CreateFontAsset(font); }
             catch(Exception e) { Debug.LogWarning($"Menu font {font.name}: {e.Message}"); }
-            bool good=asset && asset.HasCharacter('ї',false,true) && asset.HasCharacter('Ґ',false,true);
+            bool good=asset && (names ? asset.HasCharacter('ї',false,true) && asset.HasCharacter('Ґ',false,true) : asset.HasCharacter('w',false,true));
             if(asset) UnityEngine.Object.Destroy(asset);
             return good;
         }
@@ -215,6 +219,25 @@ namespace DebtHunt.World
         {
             float tall=Tall(text,face,size,wide);
             Write(new Rect(x,y,wide,tall),text,face,size,c,TextAnchor.UpperLeft,true);
+            return tall;
+        }
+
+        // A remark in another hand. The line climbs a little: every word stands higher than the one before it.
+        // Words and not a turned matrix, because the engine cuts turned things wrongly inside a scrolled list.
+        static string remark;
+        static string[] words;
+        internal static float Scribble(float x,float y,float wide,string text,float size,Color c,bool draw=true)
+        {
+            const float climb=.055f;
+            if(text!=remark) { remark=text; words=text.Split(' '); }
+            float row=size*1.42f,gap=size*.34f,at=0,tall=row+wide*climb;
+            for(int i=0;i<words.Length;i++)
+            {
+                float w=Wide(words[i],Face.Scrawl,size);
+                if(at>0 && at+w>wide) { at=0; y+=row; tall+=row; }
+                if(draw) Write(new Rect(x+at,y+(wide-at)*climb+(Hash(i,words.Length,5)-.5f)*size*.12f,w+4,row),words[i],Face.Scrawl,size,c);
+                at+=w+gap;
+            }
             return tall;
         }
 

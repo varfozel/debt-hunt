@@ -151,7 +151,8 @@ namespace DebtHunt.World
         {
             None, Friends, Back, Dice, Trash, Lock, Check, Cross, Left, Right, Tree, Moon, Fog, Rain, Drop, Paw, Coin,
             Boots, Lamp, Can, Mushroom, Kit, Wolf, Note, Mic, Sound, Skull, Truck, House, Saw, Mast, Homes, Crate, Den,
-            Tower, Fire, Stall, Axe, Person, Ear, Road
+            Tower, Fire, Stall, Axe, Person, Ear, Road,
+            Sun, Trap, Braces, Tins, Flood, Atlas, Safe, Swap, Cart, Pot, Bell, Bolt, Lantern, Phones
         }
 
         // Paths on a grid of 24: M move, L line, C curve, O circle (x y r), D dot (x y r), Z close.
@@ -197,7 +198,21 @@ namespace DebtHunt.World
             "M 5.5 20.5 L 15 7 M 11.8 5.2 C 14 4.6 16.6 3.8 18 3.4 C 20 5.8 20.6 8.8 20 11.8 L 15.8 8.6 Z",
             "O 12 8 3.8 M 4.8 20 C 4.8 15.8 7.8 13.9 12 13.9 C 16.2 13.9 19.2 15.8 19.2 20",
             "M 7 10 C 7 6.3 9 4 12.2 4 C 15.6 4 17.8 6.5 17.8 9.7 C 17.8 13.2 15 14 14.3 16.5 C 13.8 18.6 12.9 20 11 20 C 9.2 20 8.2 18.9 8 17.3 M 10 10 C 10 8.2 10.9 7.2 12.3 7.2 C 13.8 7.2 14.7 8.3 14.7 9.7 C 14.7 11.4 13.2 11.7 12.6 13.2",
-            "M 9 4 L 5 20 M 15 4 L 19 20 M 12 5 L 12 8 M 12 11 L 12 14 M 12 17 L 12 20"
+            "M 9 4 L 5 20 M 15 4 L 19 20 M 12 5 L 12 8 M 12 11 L 12 14 M 12 17 L 12 20",
+            "O 12 12 4 M 12 3 L 12 5.2 M 12 18.8 L 12 21 M 3 12 L 5.2 12 M 18.8 12 L 21 12 M 5.6 5.6 L 7.2 7.2 M 16.8 16.8 L 18.4 18.4 M 18.4 5.6 L 16.8 7.2 M 7.2 16.8 L 5.6 18.4",
+            "M 3.4 19.4 L 20.6 19.4 M 6 19.4 C 2.4 15 2.8 8.6 7.5 5 L 9.8 8.4 L 5 9.2 L 8.6 12.2 L 4 12.8 L 8 15.6 L 4.6 16.4 M 18 19.4 C 21.6 15 21.2 8.6 16.5 5 L 14.2 8.4 L 19 9.2 L 15.4 12.2 L 20 12.8 L 16 15.6 L 19.4 16.4 M 10 19.4 L 10 17.4 L 14 17.4 L 14 19.4",
+            "M 6.8 3.4 L 17.2 3.4 L 17.2 20.6 L 6.8 20.6 Z M 3.2 8.4 L 20.8 8.4 M 3.2 15.6 L 20.8 15.6 M 3.2 6.6 L 3.2 10.2 M 20.8 6.6 L 20.8 10.2 M 3.2 13.8 L 3.2 17.4 M 20.8 13.8 L 20.8 17.4",
+            "M 2 5 C 7.5 7.6 16.5 7.6 22 5 M 7.6 6.6 L 7.6 9.6 M 4.8 9.6 L 10.4 9.6 L 10.4 16.4 L 4.8 16.4 Z M 4.8 11.8 L 10.4 11.8 M 16.4 6.6 L 16.4 13 M 13.6 13 L 19.2 13 L 19.2 19.8 L 13.6 19.8 Z M 13.6 15.2 L 19.2 15.2",
+            "M 4 21 L 10 21 M 7 21 L 7 6.4 C 7 4.6 8.2 3.4 10 3.4 L 14 3.4 M 10.6 7.6 C 10.6 5 12 3.4 14.4 3.4 C 16.8 3.4 18.2 5 18.2 7.6 Z M 11.2 10.8 L 9.8 15.2 M 14.4 11 L 14.4 16.6 M 17.6 10.8 L 19 15.2",
+            "M 3.4 6.6 L 9 4.4 L 15 6.6 L 20.6 4.4 L 20.6 17.4 L 15 19.6 L 9 17.4 L 3.4 19.6 Z M 9 4.4 L 9 17.4 M 15 6.6 L 15 19.6 M 16.6 9.8 L 19 12.2 M 19 9.8 L 16.6 12.2",
+            "M 4 3.8 L 20 3.8 L 20 18.6 L 4 18.6 Z O 11 11.2 3.7 M 11 11.2 L 13 8.8 M 17.2 8.6 L 17.2 13.8 M 6.6 18.6 L 6.6 20.8 M 17.4 18.6 L 17.4 20.8",
+            "M 4 8.6 L 19.6 8.6 M 16 5 L 19.6 8.6 L 16 12.2 M 20 15.8 L 4.4 15.8 M 8 12.2 L 4.4 15.8 L 8 19.4",
+            "M 7 8 L 21 8 L 19.4 14.4 L 8.4 14.4 Z M 7 8 L 2.4 5.4 O 13.6 17.6 2.9",
+            "M 5 9.8 L 19 9.8 L 18.2 17.6 C 18 19.4 17 20.2 15.4 20.2 L 8.6 20.2 C 7 20.2 6 19.4 5.8 17.6 Z M 2.8 12.6 L 5.3 12.6 M 18.7 12.6 L 21.2 12.6 M 9.4 7 C 8.4 5.9 10.2 4.9 9.2 3.6 M 14 7 C 13 5.9 14.8 4.9 13.8 3.6",
+            "M 12 4.4 C 8.7 4.4 7.2 6.8 7.2 10 C 7.2 13.8 6.2 15.4 4.6 17 L 19.4 17 C 17.8 15.4 16.8 13.8 16.8 10 C 16.8 6.8 15.3 4.4 12 4.4 Z M 12 4.4 L 12 2.8 M 10 19.6 C 10.4 20.7 11.1 21.2 12 21.2 C 12.9 21.2 13.6 20.7 14 19.6",
+            "M 13.6 2.8 L 6 13.4 L 11.2 13.4 L 10 21.2 L 18 10 L 12.5 10 Z",
+            "M 8.6 8 L 15.4 8 L 17 18 L 7 18 Z M 6 20.8 L 18 20.8 M 9.4 8 C 9.4 5 14.6 5 14.6 8 M 12 5.6 L 12 3 M 12 10.6 C 13.8 12.6 13.6 15.4 12 15.4 C 10.4 15.4 10.2 12.6 12 10.6",
+            "M 4.6 15 L 4.6 12 C 4.6 7.6 7.8 4.6 12 4.6 C 16.2 4.6 19.4 7.6 19.4 12 L 19.4 15 M 4.6 13.4 L 7.6 13.4 L 7.6 19.6 L 5.8 19.6 C 5 19.6 4.6 19 4.6 18.2 Z M 19.4 13.4 L 16.4 13.4 L 16.4 19.6 L 18.2 19.6 C 19 19.6 19.4 19 19.4 18.2 Z"
         };
 
         // The strokes of an icon as polylines. A line of one point is a dot, its radius is kept beside it.
@@ -322,6 +337,27 @@ namespace DebtHunt.World
             Perk.QuietBoots => Icon.Boots, Perk.RedFilter => Icon.Lamp, Perk.SpareCanister => Icon.Can, Perk.Herbalist => Icon.Mushroom,
             Perk.FirstAid => Icon.Kit, Perk.WolfFur => Icon.Wolf, _ => Icon.Person
         };
+
+        internal static Icon Of(CampaignRules.Job job) => job switch
+        {
+            CampaignRules.Job.Haul => Icon.Cart, CampaignRules.Job.Read => Icon.Note, CampaignRules.Job.Cook => Icon.Pot,
+            CampaignRules.Job.Mast => Icon.Mast, CampaignRules.Job.Lamp => Icon.Lantern, CampaignRules.Job.Fire => Icon.Fire,
+            CampaignRules.Job.Saw => Icon.Saw, CampaignRules.Job.Watch => Icon.Wolf, CampaignRules.Job.Listen => Icon.Phones,
+            CampaignRules.Job.Bell => Icon.Bell, CampaignRules.Job.Power => Icon.Bolt, _ => Icon.Coin
+        };
+
+        internal static Icon Of(in CampaignRules.Fitting thing) => thing.id switch
+        {
+            CampaignRules.Braces => Icon.Braces, CampaignRules.Tins => Icon.Tins, CampaignRules.Flood => Icon.Flood,
+            CampaignRules.Atlas => Icon.Atlas, _ => Icon.House
+        };
+
+        // A ware as the hand knows it. The trap has no picture on the screen of the walk.
+        internal static void Goods(string prefab,Rect r,Color c)
+        {
+            if(prefab=="Trap") Sign(Icon.Trap,new Rect(r.x+r.width*.06f,r.y+r.height*.06f,r.width*.88f,r.height*.88f),c);
+            else Sign(HudWords.Picture(prefab),r,c);
+        }
 
         internal static Icon Of(WorldPoi.Kind kind) => kind switch
         {
