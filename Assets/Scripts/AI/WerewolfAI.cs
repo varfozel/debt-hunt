@@ -1687,7 +1687,7 @@ public class WerewolfAI : NetworkBehaviour
 
         if (!arrivedAtDestination && ReachedGoal(patrolArriveDistance))
         {
-            if (den != null && den.Cornered(rule, out Vector3 prey))
+            if (den != null && den.Cornered(rule, senses.roam, out Vector3 prey))
             {
                 EnterInvestigate(prey, "запах");
                 return;

@@ -15,7 +15,7 @@ namespace DebtHunt.World
         CampaignState state;
         readonly List<WerewolfAI> wolves=new();
         readonly List<NavMeshObstacle> gates=new();
-        readonly NavMeshPath path=new();
+        NavMeshPath path; // Made in Setup: the editor forbids it in the constructor of a component.
         Vector3 lair,home;
         float ring;
         int perimeter;
@@ -27,6 +27,7 @@ namespace DebtHunt.World
 
         public void Setup(CampaignState campaign)
         {
+            path=new NavMeshPath();
             state=campaign;
             var grid=campaign.Grid;
             var timer=System.Diagnostics.Stopwatch.StartNew();
@@ -318,13 +319,15 @@ namespace DebtHunt.World
 
         // Whoever stays in one place behind a shut door is found in the end: in the siege at once, on other nights after 70 seconds.
         readonly Dictionary<PlayerHealth,(Vector3 at,float since)> stays=new();
-        internal bool Cornered(NightRule rule,out Vector3 prey)
+        internal bool Cornered(NightRule rule,float roam,out Vector3 prey)
         {
             prey=default;
             foreach(var p in PlayerHealth.AllPlayers)
             {
                 if(!p || p.IsDead) continue;
                 var here=p.transform.position;
+                // On a night near the den he does not smell what is far from it.
+                if(roam>0 && (here-lair).sqrMagnitude>roam*roam*4) continue;
                 if(!stays.TryGetValue(p,out var stay) || Vector3.Distance(stay.at,here)>18) stays[p]=stay=(here,Time.time);
                 if((rule!=NightRule.Siege && Time.time-stay.since<70) || (powered && Flat(here)<ring) || !state.ShutDoorNear(here,14)) continue;
                 prey=here;
