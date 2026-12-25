@@ -20,7 +20,8 @@ public enum WerewolfState
     GoingHome,
     Breaking,
     Lured,
-    Howling
+    Howling,
+    Stalking
 }
 
 [RequireComponent(typeof(NavMeshAgent))]
@@ -60,7 +61,7 @@ public class WerewolfAI : NetworkBehaviour
     [SerializeField] private float patrolSpeed = 4.2f;
     [SerializeField] private float investigateSpeed = 5.4f;
     [SerializeField] private float chaseSpeed = 8.3f;
-    [SerializeField] private float retreatSpeed = 8.0f;
+    [SerializeField] private float retreatSpeed = 6.0f;
 
     [Header("Detection, Alert & Search")]
     [SerializeField] private float closeDetectionRadius = 3.5f;
@@ -140,7 +141,7 @@ public class WerewolfAI : NetworkBehaviour
     private float stuckCheckTimer;
     private int failedMoves;
     private float stridePhase;
-    private float smoothedSpeed;
+    private float smoothedSpeed, forwardSpeed;
     private float smoothedLeanAngle;
 
     private float growlTimer;
@@ -179,6 +180,7 @@ public class WerewolfAI : NetworkBehaviour
     private Vector3 doorstep;
     private float attackWindup;
     private float bangTimer;
+    private bool bangSwung;
     private float fenceCooldown;
     private float moodTimer;
     private bool resting;
@@ -495,6 +497,9 @@ public class WerewolfAI : NetworkBehaviour
             case WerewolfState.Howling:
                 UpdateHowling();
                 break;
+            case WerewolfState.Stalking:
+                UpdateStalking();
+                break;
         }
 
         if (den != null)
@@ -663,6 +668,8 @@ public class WerewolfAI : NetworkBehaviour
         currentHealth = Mathf.Max(0f, currentHealth - damage);
         SyncNetworkVariables();
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        if (currentHealth > 0f)
+            TriggerHitAnimation();
 
         if (isCritical)
         {
@@ -793,6 +800,10 @@ public class WerewolfAI : NetworkBehaviour
         }
 
         if (currentState == WerewolfState.Lured && sourceTag != "Artifact")
+            return;
+
+        // While he stalks somebody, only something that crashes down elsewhere turns his head.
+        if (currentState == WerewolfState.Stalking && sourceTag != "Thrown")
             return;
 
         if (currentState == WerewolfState.Chase || currentState == WerewolfState.Alert)
@@ -1173,8 +1184,9 @@ public class WerewolfAI : NetworkBehaviour
         doorstep = step;
         currentState = WerewolfState.Breaking;
         arrivedAtDestination = false;
-        stateTimer = den.DoorHold;
+        stateTimer = den.DoorHold(shut);
         bangTimer = 0.6f;
+        bangSwung = false;
         SyncNetworkVariables();
         agent.isStopped = false;
         agent.speed = InvestigateSpeed;
@@ -1192,20 +1204,31 @@ public class WerewolfAI : NetworkBehaviour
 
         if (!arrivedAtDestination)
         {
-            if ((transform.position - doorstep).sqrMagnitude > 2.6f * 2.6f && !ReachedGoal(1.2f))
+            if ((transform.position - doorstep).sqrMagnitude > 0.6f * 0.6f && !ReachedGoal(0.6f))
                 return;
             arrivedAtDestination = true;
             agent.isStopped = true;
             agent.velocity = Vector3.zero;
         }
 
-        RotateTowardsPosition(door.transform.position, 6f);
+        // The agent stops 0.4 m short. The last step brings him to the doorstep, 1.5 m from the wood: his claws reach 1.55 m.
+        Vector3 rest = doorstep - transform.position;
+        rest.y = 0f;
+        if (rest.sqrMagnitude > 0.0025f)
+            agent.Move(Vector3.ClampMagnitude(rest, 1.8f * Time.deltaTime));
+
+        RotateTowardsPosition(door.TryGetComponent(out Collider wood) ? wood.bounds.center : door.transform.position, 6f);
         stateTimer -= Time.deltaTime;
         bangTimer -= Time.deltaTime;
+        if (bangTimer <= 0.5f && !bangSwung)
+        {
+            bangSwung = true;
+            TriggerAttackAnimation(); // the claws need half a second to the wood
+        }
         if (bangTimer <= 0f)
         {
             bangTimer = Random.Range(1.7f, 2.9f);
-            TriggerAttackAnimation();
+            bangSwung = false;
             den.Bang(door);
         }
 
@@ -1270,6 +1293,171 @@ public class WerewolfAI : NetworkBehaviour
         agent.isStopped = false;
         den.Fed(investigateTarget);
         EnterPatrol();
+    }
+
+    // --- stalking: he keeps to the edge of the light and waits for a back or for a runner ---
+
+    private const float Running = 5.3f;
+    private float patience, patient, unseen, nextStalk, nextStep, stare;
+    private bool heldByLight, yielding;
+
+    private void EnterStalking(PlayerHealth who, string reason)
+    {
+        targetPlayerHealth = who;
+        targetFlashlight = who.GetComponent<PlayerFlashlight>();
+        targetPlayerController = who.GetComponent<PlayerController>();
+        currentState = WerewolfState.Stalking;
+        arrivedAtDestination = false;
+        patience = patient = Random.Range(16f, 26f);
+        unseen = nextStep = stare = loseTargetTimer = 0f;
+        yielding = false;
+        lastKnownPlayerPos = who.transform.position;
+        SyncNetworkVariables();
+        growlTimer = Random.Range(3f, 5f);
+        BroadcastSound(SoundGrowl, 0.85f);
+        den.Stalks(this);
+        if (agent != null && agent.enabled)
+            agent.isStopped = false;
+        Debug.Log($"[WerewolfAI] Stalking {who.name} ({reason}).", this);
+    }
+
+    // Whoever holds a lamp on him or looks him in the face keeps him off for a while.
+    private bool Watched(out bool lit)
+    {
+        lit = false;
+        bool faced = false;
+        Vector3 chest = transform.position + Vector3.up * 1.4f;
+        for (int i = 0; i < PlayerHealth.AllPlayers.Count; i++)
+        {
+            PlayerHealth p = PlayerHealth.AllPlayers[i];
+            if (p == null || p.IsDead)
+                continue;
+            Vector3 to = transform.position - p.transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 26f * 26f || Vector3.Dot(p.transform.forward, to.normalized) < 0.74f || !HasLineOfSightToPlayer(p.transform))
+                continue;
+            faced = true;
+            PlayerFlashlight lamp = p.GetComponent<PlayerFlashlight>();
+            lit |= lamp != null && lamp.IsOn && lamp.IsPointInLightCone(chest);
+        }
+        return faced;
+    }
+
+    private void Pounce(string reason)
+    {
+        nextStalk = Time.time + 25f;
+        PlayerHealth prey = targetPlayerHealth;
+        EnterAlert(prey, prey.transform.position, reason);
+        stateTimer = 0.4f;
+    }
+
+    private void UpdateStalking()
+    {
+        PlayerHealth prey = targetPlayerHealth;
+        if (prey == null || prey.IsDead || resting)
+        {
+            EnterPatrol();
+            return;
+        }
+
+        Vector3 at = prey.transform.position;
+        Vector3 to = transform.position - at;
+        to.y = 0f;
+        float distance = to.magnitude;
+        bool hidden = !HasLineOfSightToPlayer(prey.transform) ||
+            (targetPlayerController != null && targetPlayerController.IsCrouching && distance > 11f && !(targetFlashlight != null && targetFlashlight.IsOn));
+        if (hidden || den.Barred(at))
+        {
+            loseTargetTimer += Time.deltaTime;
+            if (loseTargetTimer > 4f)
+            {
+                nextStalk = Time.time + 8f;
+                EnterSearch(lastKnownPlayerPos);
+                return;
+            }
+        }
+        else
+        {
+            loseTargetTimer = 0f;
+            lastKnownPlayerPos = at;
+        }
+
+        bool faced = Watched(out bool lit);
+        heldByLight = lit;
+        if (PaceOf(prey) > Running && !hidden)
+        {
+            Pounce("побіг");
+            return;
+        }
+        if (distance < 4.5f)
+        {
+            Pounce("підійшов упритул");
+            return;
+        }
+
+        // A back that stays turned is an invitation.
+        bool back = !faced && !hidden && distance < 19f && Vector3.Dot(prey.transform.forward, to / Mathf.Max(0.1f, distance)) < 0f;
+        unseen = back ? unseen + Time.deltaTime : 0f;
+        if (unseen > 1.6f)
+        {
+            Pounce("відвернувся");
+            return;
+        }
+
+        patience -= Time.deltaTime * (lit ? 0.7f : 1f);
+        if (patience <= 0f)
+        {
+            // In the end he either comes or thinks better of it. A lamp in his eyes helps to decide.
+            if (Random.value < (lit ? 0.3f : 0.65f) && !hidden)
+            {
+                Pounce("терпець урвався");
+                return;
+            }
+            nextStalk = Time.time + 20f;
+            BroadcastSound(SoundSnarl, 0.7f);
+            EnterRetreatAfterHit(at);
+            stateTimer = Random.Range(6f, 9f);
+            return;
+        }
+
+        if (agent == null || !agent.enabled || agent.pathPending)
+            return;
+
+        float near = Mathf.Lerp(8f, 15f, patience / patient);
+        if (faced && distance < 20f)
+        {
+            // He stands and stares. Under a lamp from close by he gives a little ground.
+            RotateTowardsPosition(at, 7f);
+            stare += Time.deltaTime;
+            bool yields = yielding = lit && distance < 10f;
+            agent.isStopped = !yields;
+            if (yields && Time.time > nextStep)
+            {
+                nextStep = Time.time + 0.6f;
+                agent.speed = 3f;
+                SetDestinationSafe(SampleNavMeshPoint(at + to.normalized * (distance + 4f), 4f, transform.position), true);
+            }
+            return;
+        }
+
+        yielding = false;
+        agent.isStopped = false;
+        if (Time.time < nextStep)
+            return;
+        nextStep = Time.time + 0.45f;
+        // Around him, always toward the side he does not look at.
+        float side = Vector3.SignedAngle(prey.transform.forward, to, Vector3.up) >= 0f ? 1f : -1f;
+        for (int i = 0; i < 3; i++)
+        {
+            Vector3 goal = at + Quaternion.Euler(0f, side * (30f - i * 22f), 0f) * to.normalized * near;
+            if (den.Barred(goal) || !NavMesh.SamplePosition(goal, out NavMeshHit hit, 4f, NavMesh.AllAreas) || den.Barred(hit.position))
+                continue;
+            agent.speed = distance > near + 7f ? InvestigateSpeed : 3.3f * senses.speed;
+            SetDestinationSafe(hit.position, true);
+            return;
+        }
+        agent.isStopped = true;
+        RotateTowardsPosition(at, 5f);
     }
 
     // A fire flares up right before him.
@@ -1464,11 +1652,21 @@ public class WerewolfAI : NetworkBehaviour
 
     #region State Updates
 
+    // From a distance he does not come running at once. He would rather have a back in front of him.
+    private void Notice(PlayerHealth who, string reason)
+    {
+        if (den != null && !resting && !mortal && senses.sight > 0f && Time.time > nextStalk && PaceOf(who) < Running &&
+            Vector3.Distance(who.transform.position, transform.position) > 6.5f && !den.Barred(who.transform.position))
+            EnterStalking(who, reason);
+        else
+            EnterAlert(who, who.transform.position, reason);
+    }
+
     private void UpdatePatrol()
     {
         if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason))
         {
-            EnterAlert(detected, detected.transform.position, detectReason);
+            Notice(detected, detectReason);
             return;
         }
 
@@ -1513,7 +1711,7 @@ public class WerewolfAI : NetworkBehaviour
     {
         if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason))
         {
-            EnterAlert(detected, detected.transform.position, detectReason);
+            Notice(detected, detectReason);
             return;
         }
 
@@ -1581,7 +1779,8 @@ public class WerewolfAI : NetworkBehaviour
 
         // Sweep head/body side to side looking for crouched players in the dark
         searchElapsed += Time.deltaTime;
-        float sweepYaw = searchBaseYaw + Mathf.Sin(searchElapsed * 2.1f) * 62f;
+        float sweep = animator != null && animator.runtimeAnimatorController != null ? 18f : 62f; // the clip turns the head itself
+        float sweepYaw = searchBaseYaw + Mathf.Sin(searchElapsed * 2.1f) * sweep;
         Quaternion targetRot = Quaternion.Euler(0f, sweepYaw, 0f);
         transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 4.5f);
 
@@ -1712,6 +1911,21 @@ public class WerewolfAI : NetworkBehaviour
             EnterPatrol();
     }
 
+    private void TriggerHitAnimation()
+    {
+        if (knowsHit)
+            animator.SetTrigger(AnimHitTriggerHash);
+        if (IsNetworkActive && isServer)
+            RpcTriggerHitAnimation();
+    }
+
+    [ClientRpc]
+    private void RpcTriggerHitAnimation()
+    {
+        if (!isServer && knowsHit)
+            animator.SetTrigger(AnimHitTriggerHash);
+    }
+
     private void TriggerAttackAnimation()
     {
         if (animator != null && animator.runtimeAnimatorController != null)
@@ -1743,6 +1957,8 @@ public class WerewolfAI : NetworkBehaviour
             speed = (transform.position - lastFramePos).magnitude / Time.deltaTime;
         }
 
+        if (Time.deltaTime > 0.0001f) // below zero: he walks backwards
+            forwardSpeed = Mathf.Lerp(forwardSpeed, Mathf.Clamp(Vector3.Dot(transform.position - lastFramePos, transform.forward) / Time.deltaTime, -12f, 12f), Time.deltaTime * 8f);
         lastFramePos = transform.position;
         smoothedSpeed = Mathf.Lerp(smoothedSpeed, speed, Time.deltaTime * 8f);
 
@@ -1778,6 +1994,8 @@ public class WerewolfAI : NetworkBehaviour
     // Older controllers do not know these moods. Asking for a missing parameter would log every frame.
     private static readonly int AnimMoodHash = Animator.StringToHash("Mood");
     private bool? knowsMood;
+    private bool knowsHit;
+    private static readonly int AnimHitTriggerHash = Animator.StringToHash("HitTrigger");
 
     private void SetMood(WerewolfState state)
     {
@@ -1786,6 +2004,7 @@ public class WerewolfAI : NetworkBehaviour
             knowsMood = false;
             foreach (AnimatorControllerParameter p in animator.parameters)
                 if (p.nameHash == AnimMoodHash) knowsMood = true;
+                else if (p.nameHash == AnimHitTriggerHash) knowsHit = true;
         }
         if (knowsMood.Value)
             animator.SetInteger(AnimMoodHash, state switch
@@ -1797,8 +2016,53 @@ public class WerewolfAI : NetworkBehaviour
                 WerewolfState.Lured => 5,
                 WerewolfState.RetreatAfterHit => 6,
                 WerewolfState.Howling => 7,
+                WerewolfState.Stalking => forwardSpeed < -0.6f ? 9 : 8,
                 _ => 0
             });
+    }
+
+    // While he circles, the body follows its path and the head stays on the nearest player.
+    private static readonly string[] NeckBones = { "Neck_01", "Neck_02", "Head" };
+    private static readonly float[] NeckShare = { 0.3f, 0.3f, 0.4f };
+    private readonly Quaternion[] turned = new Quaternion[3];
+    private Transform[] neck;
+    private float lookYaw;
+
+    private void LateUpdate()
+    {
+        if (animator == null || animator.runtimeAnimatorController == null)
+            return;
+
+        if (neck == null)
+        {
+            neck = new Transform[NeckBones.Length];
+            foreach (Transform bone in animator.GetComponentsInChildren<Transform>(true))
+                for (int i = 0; i < neck.Length; i++)
+                    if (bone.name == NeckBones[i]) neck[i] = bone;
+        }
+        if (neck[0] == null || neck[1] == null || neck[2] == null)
+            return; // Another model.
+
+        float want = 0f;
+        PlayerHealth prey = CurrentState == WerewolfState.Stalking ? FindNearestAlivePlayer(transform.position) : null;
+        if (prey != null)
+        {
+            Vector3 to = prey.transform.position - transform.position;
+            to.y = 0f;
+            want = Mathf.Clamp(Vector3.SignedAngle(transform.forward, to, Vector3.up), -75f, 75f);
+        }
+        lookYaw = Mathf.Lerp(lookYaw, want, 1f - Mathf.Exp(-5f * Time.deltaTime));
+        if (Mathf.Abs(lookYaw) < 0.5f)
+            return;
+
+        for (int i = 0; i < neck.Length; i++)
+        {
+            // While nobody sees him the Animator writes no bones. Then the turn is still in there and must not be added again.
+            if (neck[i].localRotation == turned[i])
+                continue;
+            neck[i].rotation = Quaternion.AngleAxis(lookYaw * NeckShare[i], Vector3.up) * neck[i].rotation;
+            turned[i] = neck[i].localRotation;
+        }
     }
 
     private void UpdateProceduralVisualMotion()
@@ -1851,7 +2115,12 @@ public class WerewolfAI : NetworkBehaviour
 
     private void UpdateSmoothFacing()
     {
-        if (agent == null || !agent.enabled || agent.isStopped)
+        if (agent == null || !agent.enabled)
+            return;
+        // Giving ground to a lamp he walks backwards. Nothing may turn him away from it.
+        bool backs = yielding && currentState == WerewolfState.Stalking;
+        agent.updateRotation = !backs;
+        if (agent.isStopped || backs)
             return;
 
         Vector3 vel = agent.desiredVelocity;
@@ -2280,7 +2549,7 @@ public class WerewolfAI : NetworkBehaviour
             footstepTimer -= Time.deltaTime;
             if (footstepTimer <= 0f)
             {
-                footstepTimer = agent.speed >= 7f ? 0.28f : 0.52f;
+                footstepTimer = agent.speed >= 7f ? 0.267f * 8.3f / agent.speed : 0.367f * 4.6f / Mathf.Max(agent.speed, 3f);
                 BroadcastSound(SoundStep, agent.speed >= 7f ? 0.45f : 0.26f);
             }
         }

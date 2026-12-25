@@ -107,7 +107,7 @@ namespace DebtHunt.World
         {
             if(Time.time<alarm) return;
             alarm=Time.time+35;
-            Near(door.transform.position,9,"It's breaking the door. That takes it twenty seconds.",6);
+            Near(door.transform.position,9,$"It's breaking the door. That takes it {(Hold(door)>30 ? "forty" : "twenty")} seconds.",6);
         }
 
         internal void Stirs(Vector3 at) => Near(at,14,"It's stirring. Don't move.",3);

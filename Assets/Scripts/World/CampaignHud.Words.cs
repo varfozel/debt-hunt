@@ -7,9 +7,9 @@ namespace DebtHunt.World
         internal const string Cash="CASH",Machine="GENERATOR",Wolf="WOLF",Double="x2",You="You";
         internal const string Paid="Debt paid",MyPack="Your backpack";
         internal const string Exposed="It can't see a thing. Strike now";
-        internal const string RavenNight="You are a raven. Left button: caw. Dawn in {0}:{1:00}.",
-            RavenDay="You are a raven. Left button: caw. You'll be back at dawn.",
-            RavenLast="You are a raven. Left button: caw. Hold out for a minute, then you're back at the cabin.";
+        internal const string RavenNight="You are a raven. Space: up. Shift: down. Left button: caw. Dawn in {0}:{1:00}.",
+            RavenDay="You are a raven. Space: up. Shift: down. Left button: caw. You'll be back at dawn.",
+            RavenLast="You are a raven. Space: up. Shift: down. Left button: caw. You're back in about a minute.";
 
         internal static string Phase(int day,bool night,bool last) => last ? "THE LAST NIGHT" :
             night ? $"NIGHT {day} OF {CampaignRules.Nights}" :

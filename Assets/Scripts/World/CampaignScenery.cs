@@ -90,6 +90,7 @@ namespace DebtHunt.World
             Notes();
             Signs();
             Nests();
+            Things();
             Effects();
             Weather=gameObject.AddComponent<CampaignWeather>();
             Weather.Setup(state,this);
@@ -141,7 +142,7 @@ namespace DebtHunt.World
                 var b=Post(i+1);
                 if(!open[i])
                 {
-                    Stretch(fence,b,a);
+                    panels.Add(Stretch(fence,b,a));
                     wire.Add((a+b)*.5f+Vector3.up*1.35f);
                     continue;
                 }
@@ -162,7 +163,7 @@ namespace DebtHunt.World
             Gates.RemoveAt(Gates.Count-1);
         }
 
-        void Stretch(Transform parent,Vector3 a,Vector3 b)
+        Transform Stretch(Transform parent,Vector3 a,Vector3 b)
         {
             var right=b-a;
             float length=right.magnitude;
@@ -173,6 +174,7 @@ namespace DebtHunt.World
             var box=t.gameObject.AddComponent<BoxCollider>();
             box.center=new Vector3(0,1.45f,0);
             box.size=new Vector3(Panel,3,.22f);
+            return t;
         }
 
         void Leaf(Transform parent,Vector3 hinge,Vector3 along,bool flip)

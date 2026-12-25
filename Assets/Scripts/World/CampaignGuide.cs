@@ -50,7 +50,9 @@ namespace DebtHunt.World
             // The most urgent comes first.
             if(me.CurrentHearts==1 && me.MaxHearts>1)
                 Hint("heart","One heart left. A medkit, a brew on the cabin stove or hot porridge in the Village gives one back.");
+            else if(Stalked(here)) Hint("stalk","It's circling you. Keep your light on it and back away. Don't run, and don't turn your back.",8);
             else if(Hunted(here)) Hint("chase","Lose it: light off, crouch behind a log or a rock. Space climbs over logs and low fences.",8);
+            else if(Trap(here)) Hint("trap","A bear trap in the grass. It holds the wolf as well as it holds you. Pick it up with E, set it with the left button.",9);
             else if(night && Junk() && Near(here)) Hint("throw","It's close. Throw scrap or tools with the left button and it will go and look where they land.",8);
             else if(!night && Asleep(here)) Hint("asleep","It's asleep. Crouch and don't run.",7);
             else if(day==1 && !night && left<45) Hint("dusk","The light is going. The wolf comes out at night. Get back to the cabin and shut the door.");
@@ -64,6 +66,10 @@ namespace DebtHunt.World
                 Hint("short","The days are getting shorter. From now on you won't be back before dark.");
             else if(day>1 && !night && state.On(CampaignState.Power) && clock.PhaseProgress>.08f)
                 Hint("fuel","It's light. Stop the generator and save the fuel for tonight.",7);
+            else if(!state.SafeOpen && state.NearSafe(here))
+                Hint("safe","Stepan kept a safe here. Its numbers are written down in the four quiet places: Lookout, Camp, Shelter, Woodshed.",10);
+            else if(CampaignState.Networked && Alone(here))
+                Hint("whistle","Q is a whistle. Friends hear it from far away, and so does the wolf.",7);
             else if(truck && (truck.position-here).sqrMagnitude<81)
                 Hint("truck","There's another way out. The truck needs a coil, tools and a fuel can.",8);
         }
@@ -76,10 +82,33 @@ namespace DebtHunt.World
             return false;
         }
 
+        bool Trap(Vector3 here)
+        {
+            for(int i=0;i<CampaignState.TrapIds.Length;i++)
+                if((int)state.Level(CampaignState.TrapIds[i])==CampaignState.Armed && (state.TrapAt(i)-here).sqrMagnitude<36) return true;
+            return false;
+        }
+
+        // Somebody is out there with him, but not beside him.
+        bool Alone(Vector3 here)
+        {
+            float near=float.PositiveInfinity;
+            foreach(var p in PlayerHealth.AllPlayers)
+                if(p && p!=me && !p.IsDead) near=Mathf.Min(near,Vector3.Distance(p.transform.position,here));
+            return near is >45 and <400;
+        }
+
         static bool Near(Vector3 here)
         {
             foreach(var wolf in WerewolfAI.All)
                 if(wolf && wolf.IsActiveInWorld && !wolf.IsAsleep && !wolf.IsChasingPlayer && (wolf.transform.position-here).sqrMagnitude<45*45) return true;
+            return false;
+        }
+
+        static bool Stalked(Vector3 here)
+        {
+            foreach(var wolf in WerewolfAI.All)
+                if(wolf && wolf.CurrentState==WerewolfState.Stalking && (wolf.transform.position-here).sqrMagnitude<24*24) return true;
             return false;
         }
 

@@ -158,7 +158,7 @@ namespace DebtHunt.World
                     CampaignProfile.Sensitivity,CampaignProfile.SenseMin,CampaignProfile.SenseMax,.05f);
                 CampaignProfile.Fov=Line(ref y,x,wide,51,"Field of view",Degrees(CampaignProfile.Fov),
                     CampaignProfile.Fov,CampaignProfile.FovMin,CampaignProfile.FovMax,1);
-                CampaignProfile.HeadBob=Switch(ref y,x,wide,52,"Camera sway",CampaignProfile.HeadBob);
+                CampaignProfile.HeadBob=Switch(ref y,x,wide,52,"Camera sway and shake",CampaignProfile.HeadBob);
                 y+=14;
                 Head(ref y,x,"Picture");
                 CampaignProfile.Quality=Pick(ref y,x,wide,53,"Quality",qualities[CampaignProfile.Quality],CampaignProfile.Quality,3);
@@ -215,7 +215,8 @@ namespace DebtHunt.World
                 (new[]{"1","2","3","4"},"Pick a slot, or scroll"),
                 (new[]{"G"},"Drop it. Shift: all of it"),
                 (new[]{"R"},"Take a thing off the cart"),
-                (new[]{"Esc"},"Pause")
+                (new[]{"Esc"},"Pause"),
+                (new[]{"Space","Shift"},"As a raven: up and down")
             };
             const string Left="mouse left",Middle="mouse middle";
 
@@ -230,7 +231,11 @@ namespace DebtHunt.World
 
             internal static float Keys(Rect area)
             {
-                float gap=60,wide=(area.width-gap)*.5f,pitch=62;
+                // In a 4:3 window the words move closer to the keys. What is still too long makes all of them a little smaller,
+                // so that every line stays one line.
+                bool narrow=area.width<1060;
+                float gap=narrow ? 44 : 60,hand=narrow ? 184 : 204,wide=(area.width-gap)*.5f,pitch=62,size=21;
+                foreach(var line in keyboard) size=Fits(line.what,size,wide-hand);
                 int half=(keyboard.Length+1)/2;
                 for(int i=0;i<keyboard.Length;i++)
                 {
@@ -239,7 +244,7 @@ namespace DebtHunt.World
                     foreach(string key in keyboard[i].keys)
                         if(key==Left || key==Middle) Click(at,y+pitch*.5f,key==Middle);
                         else at+=Cap(at,y+pitch*.5f,key,19)+7;
-                    Write(new Rect(x+204,y,wide-204,pitch),keyboard[i].what,Face.Text,21,Pale,TextAnchor.MiddleLeft,true);
+                    Write(new Rect(x+hand,y,wide-hand,pitch),keyboard[i].what,Face.Text,size,Pale,TextAnchor.MiddleLeft,true);
                     if(i%half>0) Rule(x,y,wide,.07f);
                 }
                 return half*pitch;

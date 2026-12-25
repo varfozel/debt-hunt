@@ -440,7 +440,7 @@ namespace DebtHunt.World
             if(slips.Count==0)
             {
                 Sign(Icon.Note,new Rect(area.x,area.y+76,44,44),Fade(Muted,.5f));
-                Write(new Rect(area.x+62,area.y+70,area.width-62,90),"Your debts will pile up here. Every game saves itself.",
+                Write(new Rect(area.x+62,area.y+70,area.width-62,90),"Nothing here yet. Every game saves itself.",
                     Face.Text,20,Muted,TextAnchor.UpperLeft,true);
                 return;
             }
@@ -618,14 +618,14 @@ namespace DebtHunt.World
         static readonly string[] hints=
         {
             "The collector comes at dawn on days 3, 5 and 7. Each time he takes only what is due, and the rest waits for his next visit.",
-            "Miss one payment and he takes the generator until the next dawn. Miss another and he takes everything.",
+            "Miss one payment and the collector takes the generator until the next dawn. Miss another and he takes everything.",
             "While the generator runs, the wolf won't cross the fence. It can hear the generator from far away, though.",
             "A bitten player growls, a little more often every day, and the wolf hears it. A brew of three forest mushrooms cures the bite.",
-            "A copper coil can be sold, built into the generator or carried to the radio mast. The mast tells you what sells for double tomorrow.",
+            "A copper coil can be sold, or it goes into the generator, the radio mast or the truck. The mast tells you what sells for double tomorrow.",
             $"The sawmill pays {Money(CampaignRules.SawPay)} once a day. The whole forest hears it, so look for a way out first.",
             "The swamp relic whispers, and the wolf comes for whoever carries it. Throw it far away from you, and it goes there instead.",
             "Blind the wolf with a flare, then use the shock spear. Without the flare it barely feels it.",
-            "Walk past the crows, never run. When they take off, the wolf knows where you are.",
+            "Walk past the crows, never run. The wolf hears them take off from far away.",
             "A light in the night that never sways is not your friend's flashlight.",
             "Scrap metal wedges a shut door against one attack. Keep another piece at hand.",
             "By day the wolf sleeps in its den, right beside the relics and the gold. Crouch there, and don't run."

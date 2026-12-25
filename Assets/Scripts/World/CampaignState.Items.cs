@@ -79,14 +79,25 @@ namespace DebtHunt.World
         void Sell(GameObject actor,bool half=false)
         {
             var inv=actor.GetComponent<PlayerInventory>();
-            int sum=Offered(inv,half,out bool all);
+            int sum=Offered(inv,half,out bool all),carted=0;
+            var sold=new List<(string what,int n)>();
+            void Part(int slot)
+            {
+                sold.Add((Clean(inv.GetSlot(slot)),inv.GetSlot(slot).StackCount));
+                inv.ServerConsume(slot);
+            }
             if(all)
             {
                 for(int i=0;i<PlayerInventory.SlotCount;i++)
-                    if(Worth(inv.GetSlot(i))>0 && !Is(inv.GetSlot(i),"ForestMushroom")) inv.ServerConsume(i);
-                if(!half) sum+=SellCart(actor.transform.position);
+                    if(Worth(inv.GetSlot(i))>0 && !Is(inv.GetSlot(i),"ForestMushroom")) Part(i);
+                if(!half)
+                {
+                    carted=sold.Count;
+                    sum+=SellCart(actor.transform.position,sold);
+                    carted=sold.Count-carted;
+                }
             }
-            else inv.ServerConsume(inv.SelectedSlotIndex);
+            else Part(inv.SelectedSlotIndex);
             if(sum<=0)
             {
                 Tell(actor,half ? "The trader is waiting for something to buy." : "Nothing to sell. The loot is out in the forest.");
@@ -97,6 +108,13 @@ namespace DebtHunt.World
             Track(actor,gold:sum);
             Sound("coins",actor.transform.position+Vector3.up,.9f,24);
             Say($"+${sum}. ${game.CurrentMoney} in the cash box.",4);
+            foreach(var (what,n) in sold)
+            {
+                if(half) { if(what=="Loot_SwampArtifact") Worked(CampaignRules.Job.Trade); continue; }
+                Worked(CampaignRules.Job.Sell,n,what);
+                if(what=="Loot_MilitaryCase") Worked(CampaignRules.Job.Case);
+            }
+            if(carted>0) Worked(CampaignRules.Job.Haul,carted);
         }
 
         // --- left mouse button --------------------------------------------------------
@@ -105,7 +123,7 @@ namespace DebtHunt.World
         internal bool UseHeld(PlayerInventory inv)
         {
             var item=inv.SelectedItem;
-            bool mine=Is(item,"Loot_") || item is AxeItem or HuntingWeaponItem or DefibrillatorItem;
+            bool mine=Is(item,"Loot_") || Is(item,"Trap") || item is AxeItem or HuntingWeaponItem or DefibrillatorItem;
             if(!mine) return item is CanisterItem || (item && item.CanBeSold);
             var eye=inv.GetComponentInChildren<Camera>().transform;
             if(item is HuntingWeaponItem spear && !spear.Ready) return true;
@@ -134,6 +152,7 @@ namespace DebtHunt.World
             else if(item is AxeItem) Swing(inv,slot,eye,aim);
             else if(item is HuntingWeaponItem spear) Fire(spear,actor,eye,aim);
             else if(item is DefibrillatorItem) Shock(inv,slot);
+            else if(Is(item,"Trap")) SetTrap(inv,slot,eye,aim);
             else if(Is(item,"Loot_")) Hurl(inv,slot,eye,aim);
             dirty=true;
         }
@@ -248,7 +267,7 @@ namespace DebtHunt.World
         internal static string Name(string prefab) => prefab switch
         {
             "Medkit" => "medkit", "Flare" => "flare", "HuntingWeapon" => "shock spear",
-            "Defibrillator" => "defibrillator", "Canister" => "fuel can", "Axe" => "axe",
+            "Defibrillator" => "defibrillator", "Canister" => "fuel can", "Axe" => "axe", "Trap" => "bear trap",
             "Loot_ScrapMetal" => "scrap metal", "Loot_OldTools" => "old tools", "Loot_CopperCoil" => "copper coil",
             "Loot_SwampArtifact" => "swamp relic", "Loot_MilitaryCase" => "military case",
             "Loot_GoldBar" => "gold bar", _ => "mushrooms"

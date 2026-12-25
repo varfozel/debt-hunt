@@ -236,7 +236,13 @@ public class PlayerFlashlight : NetworkBehaviour
             (Mathf.PerlinNoise(t * .6f, 3.1f) - .5f) * 1.5f + Mathf.Sin(t * 11f) * pace * .7f,
             (Mathf.PerlinNoise(7.7f, t * .5f) - .5f) * 1.7f + Mathf.Sin(t * 5.5f) * pace * 1.1f, 0f);
         spotLight.transform.SetPositionAndRotation(Grip ? Grip.position : eye.TransformPoint(.18f, -.12f, .15f), wrist * sway);
+        // It stutters when he is near. Whoever notices has a second more than the others.
+        float fear = DebtHunt.World.CampaignScenery.Fear(transform.position);
+        float want = (filtered ? power * .5f : power) * (fear > 0f && Mathf.PerlinNoise(t * 9f, 1.7f) < .3f + fear * .22f ? .3f : 1f);
+        if (want != burning)
+            spotLight.intensity = burning = want;
     }
+    private float burning;
 
     internal void Filter(bool on)
     {

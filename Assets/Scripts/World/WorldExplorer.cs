@@ -107,7 +107,7 @@ namespace DebtHunt.World
                 manager.networkAddress=ip;
                 manager.Invite=invite;
                 go.SetActive(true);
-                message="Connecting…  F10: menu";
+                message="Connecting…";
                 if(mode=="host")
                 {
                     manager.StartHost();
@@ -272,7 +272,7 @@ namespace DebtHunt.World
             {
                 waiting=0;
                 if(!playing && !failed && !NetworkClient.isConnected)
-                    message="The host does not answer. Check the code or the address, and that the host is in the game. F10: menu";
+                    message="The host does not answer. Check the code or the address, and that the host is in the game.";
             }
             // A host that crashed says no goodbye either. Nobody should walk through a frozen forest for two minutes.
             if(playing && manager && !NetworkServer.active && NetworkClient.isConnected &&

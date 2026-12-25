@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace DebtHunt.World
 {
@@ -128,8 +129,114 @@ namespace DebtHunt.World
             new() {prefab="Medkit",name="Medkit",note="Gives back one heart",price=60},
             new() {prefab="Flare",name="Flare",note="Blinds the wolf for a few seconds",price=70},
             new() {prefab="HuntingWeapon",name="Shock spear",note="Barely scratches the wolf. Once it is blind, every hit counts",price=150},
-            new() {prefab="Defibrillator",name="Defibrillator",note="Brings a friend back at their backpack",price=100,team=true}
+            new() {prefab="Defibrillator",name="Defibrillator",note="Brings a friend back at their backpack",price=100,team=true},
+            new() {prefab="Trap",name="Bear trap",note="Lies on the ground and holds the wolf for a few seconds",price=80}
         };
+
+        // Bought once, for the cabin. Whoever invests has less for the collector.
+        public struct Fitting { public string id,name,note; public int price; }
+        public const string Braces="base/braces",Tins="base/tins",Flood="base/flood",Atlas="base/atlas";
+        public static readonly Fitting[] Fittings=
+        {
+            new() {id=Braces,name="Door braces",note="The cabin door holds out twice as long",price=160},
+            new() {id=Tins,name="Cans on a wire",note="They rattle when the wolf comes near the fence",price=90},
+            new() {id=Flood,name="Yard light",note="The wolf keeps farther away. The generator burns a quarter more",price=140},
+            new() {id=Atlas,name="Ranger's map",note="Every morning the map shows where things lie",price=120}
+        };
+
+        // --- work the radio offers ---------------------------------------------------------------
+
+        public enum Job { None, Sell, Haul, Read, Trade, Cook, Mast, Lamp, Fire, Saw, Watch, Case, Listen, Bell, Power }
+        public struct Work { public Job job; public string prefab; public WorldPoiKind place; public int need,pay; }
+
+        // The four quiet places. There is not much to carry away, but somebody wrote down a number.
+        public static readonly WorldPoiKind[] Quiet={WorldPoiKind.Lookout,WorldPoiKind.Camp,WorldPoiKind.Shelter,WorldPoiKind.Shed};
+
+        static void Shuffle<T>(IList<T> list,Random rng)
+        {
+            for(int i=list.Count-1;i>0;i--)
+            {
+                int j=rng.Next(i+1);
+                (list[i],list[j])=(list[j],list[i]);
+            }
+        }
+
+        // One stream for the whole campaign, so that nothing is offered twice.
+        public static Work ByDay(int stream,int day)
+        {
+            if(day<1 || day>Nights) return default;
+            var rng=new Random(stream);
+            var quiet=(WorldPoiKind[])Quiet.Clone();
+            Shuffle(quiet,rng);
+            if(day==1) return new Work {job=Job.Read,place=quiet[0],need=1,pay=110};
+            var goods=new[]
+            {
+                new Work {job=Job.Sell,prefab="Loot_ScrapMetal",need=3,pay=90},
+                new Work {job=Job.Sell,prefab="Loot_OldTools",need=3,pay=120},
+                new Work {job=Job.Sell,prefab="Loot_CopperCoil",need=2,pay=120}
+            };
+            Shuffle(goods,rng);
+            var all=new[]
+            {
+                goods[0], goods[1],
+                new Work {job=Job.Haul,place=WorldPoiKind.Settlement,need=4,pay=170},
+                new Work {job=Job.Trade,prefab="Loot_SwampArtifact",place=WorldPoiKind.Shelter,need=1,pay=190},
+                new Work {job=Job.Cook,prefab="ForestMushroom",place=WorldPoiKind.Settlement,need=4,pay=130},
+                new Work {job=Job.Mast,prefab="Loot_CopperCoil",place=WorldPoiKind.Radio,need=1,pay=150},
+                new Work {job=Job.Read,place=quiet[1],need=1,pay=120}
+            };
+            Shuffle(all,rng);
+            return all[day-2];
+        }
+
+        // From the second night on. In the siege everybody is at home, so the work is at home, too.
+        public static Work ByNight(int stream,int day,WorldCondition world,bool bell=true)
+        {
+            if(day<2 || day>Nights) return default;
+            if(Rule(day)==NightRule.Siege) return new Work {job=Job.Power,place=WorldPoiKind.Base,need=1,pay=250};
+            var rng=new Random(stream^0x2f6e2b1);
+            var hide=new[]{WorldPoiKind.Danger,WorldPoiKind.Storage,WorldPoiKind.Sawmill,WorldPoiKind.Settlement};
+            var all=new List<Work>
+            {
+                new Work {job=Job.Lamp,place=WorldPoiKind.Lookout,need=1,pay=200},
+                new Work {job=Job.Saw,place=WorldPoiKind.Sawmill,need=1,pay=150},
+                new Work {job=Job.Watch,need=20,pay=240},
+                new Work {job=Job.Case,prefab="Loot_MilitaryCase",place=hide[rng.Next(hide.Length)],need=1,pay=160},
+                new Work {job=Job.Listen,place=WorldPoiKind.Radio,need=1,pay=200}
+            };
+            if(world!=WorldCondition.Downpour) all.Add(new Work {job=Job.Fire,place=WorldPoiKind.Camp,need=1,pay=170});
+            if(bell) all.Add(new Work {job=Job.Bell,place=WorldPoiKind.Settlement,need=1,pay=180});
+            Shuffle(all,rng);
+            return all[day-2];
+        }
+
+        // --- the trader's swap ------------------------------------------------------------------------
+
+        public struct Swap { public string want,give; public int count; }
+        static readonly Swap[] swaps=
+        {
+            new() {want="Loot_ScrapMetal",give="Medkit",count=1},
+            new() {want="Loot_OldTools",give="Flare",count=2},
+            new() {want="Loot_CopperCoil",give="HuntingWeapon",count=1},
+            new() {want="Loot_SwampArtifact",give="Canister",count=3},
+            new() {want="Loot_MilitaryCase",give="Loot_GoldBar",count=1}
+        };
+        public static Swap SwapOf(int stream,int day) => swaps[(int)(((uint)stream/11+(uint)day*3u)%(uint)swaps.Length)];
+
+        // Four digits, never the same one four times and never a year.
+        public static int[] Code(int stream)
+        {
+            var rng=new Random(stream);
+            var code=new int[4];
+            do for(int i=0;i<4;i++) code[i]=rng.Next(10);
+            while(code[0]==code[1] && code[1]==code[2] && code[2]==code[3] || code[0]==1 && code[1]==9);
+            return code;
+        }
+
+        public const int SawPart=60,SawParts=3; // SawPay in all.
+        public const float FloodFuel=1.25f,FloodReach=9;
+        public const float TrapWolf=4.5f,TrapPlayer=3;
+        public const int WildTraps=5,Traps=16;
 
         public static readonly string[] Valuables=
             {"Loot_ScrapMetal","Loot_OldTools","Loot_CopperCoil","Loot_SwampArtifact","Loot_MilitaryCase"};

@@ -17,7 +17,7 @@ namespace DebtHunt.World
             hunt.Players(Mathf.Max(1,players.Count));
             if(data.Finished || game.CurrentRunState==GameManager.RunState.DebtPaidDecision) { hunt.Calm(); return; }
             if(game.CurrentRunState==GameManager.RunState.EndlessHunt) hunt.Night(CampaignRules.Nights,true);
-            else if(clock.IsNight) hunt.Night(clock.CurrentDay);
+            else if(clock.IsNight) hunt.Night(clock.CurrentDay,false,FedTonight);
             else hunt.Day(clock.CurrentDay);
         }
 
@@ -26,10 +26,14 @@ namespace DebtHunt.World
             // He does not stay for the night, and neither does his offer.
             if(CollectorHere) Settle();
             if(game.CurrentRunState!=GameManager.RunState.Playing) return;
-            hunt.Night(day);
-            Say(CampaignRules.Dusk(day),10);
+            bool fed=Feed(day);
+            hunt.Night(day,false,fed);
+            Say(fed ? $"Night {day}. It found what you left in its den. Tonight it stays close to home." : CampaignRules.Dusk(day),10);
             wispRest=25;
             Evening();
+            TroubleAtDusk(day);
+            WorkAtDusk(day);
+            FindsAtDusk();
         }
 
         void NightIsOver(int day)
@@ -57,6 +61,9 @@ namespace DebtHunt.World
             Wisp(dt);
             Relic(dt);
             Knock(dt);
+            TickWork(dt);
+            TickTrouble(dt);
+            Tins(dt);
             // The generator keeps them out and tells them where the cabin is.
             if(!On(Power) || (hum-=dt)>0) return;
             hum=17;

@@ -396,6 +396,7 @@ namespace DebtHunt.World
         void Changed(string id,float value)
         {
             bool on=value>.5f;
+            if(ShowThing(id,value)) return;
             if(id.EndsWith("/prop")) Brace(id.Substring(0,id.Length-5),on);
             else if(id.EndsWith("/broken")) { if(state.devices.TryGetValue(id.Substring(0,id.Length-7),out var door)) door.Fallen(on); }
             else if(id==CampaignState.Hostage) Generator.gameObject.SetActive(!on);
@@ -471,6 +472,7 @@ namespace DebtHunt.World
                 float d=Vector3.Distance(view,lamp.at.position);
                 float flick=lamp.kind is Glow.Beacon or Glow.Wreck ? 1 : lamp.kind==Glow.Gate ?
                     (Mathf.PerlinNoise(Time.time*3+lamp.phase,1)>.17f ? 1 : .55f) : .86f+.2f*Mathf.PerlinNoise(Time.time*4.3f,lamp.phase);
+                if(lamp.kind is Glow.Night or Glow.Gate or Glow.Tower && lamp.level>0) flick*=1-Fear(lamp.at.position)*(Mathf.PerlinNoise(Time.time*11,lamp.phase)>.52f ? .8f : .12f);
                 float reach=Mathf.Clamp01(lamp.kind==Glow.Tower ? (140-d)/25 : (62-d)/12);
                 lamp.light.enabled=lamp.level*reach>.01f;
                 lamp.light.intensity=lamp.power*lamp.level*flick*reach;
@@ -491,7 +493,7 @@ namespace DebtHunt.World
             Ears.Loop("stove","hearth",state.Home.transform.TransformPoint(-1.93f,.6f,1.5f),.4f,8,true);
             Run(exhaust,power);
             Crackle(power);
-            bool sawing=state.On(state.Key(Kind.Sawmill,"saw"));
+            bool sawing=state.On(state.Key(Kind.Sawmill,"saw")) && !state.On(state.Jam);
             if(saw)
             {
                 Ears.Loop("saw","saw",saw.position+Vector3.up,1,430,sawing);
@@ -508,9 +510,19 @@ namespace DebtHunt.World
             MoveCart();
             MoveWisp();
             MoveCrows(view);
+            MoveThings(view);
             if((slow-=Time.deltaTime)>0) return;
             slow=.4f;
             ShowCargo();
+        }
+
+        // Light does not like him. Lamps and torches begin to stutter when he is near, seen or not.
+        internal static float Fear(Vector3 p)
+        {
+            float fear=0;
+            foreach(var w in WerewolfAI.All)
+                if(w && w.IsActiveInWorld && !w.IsAsleep) fear=Mathf.Max(fear,Mathf.Clamp01((18-Vector3.Distance(w.transform.position,p))/9));
+            return fear;
         }
 
         static Vector3 Scaled(Transform parent,float size)

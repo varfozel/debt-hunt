@@ -286,7 +286,8 @@ namespace DebtHunt.World
             m.level=Mathf.MoveTowards(m.level,up ? 1 : 0,dt/(up ? m.warm ? .3f : m.rise : m.fall));
             float away=Vector3.Distance(Ear,position);
             bool heard=m.level>0 && away<range;
-            if(heard!=m.playing)
+            // A new sound card stops every source, and nobody else starts a loop again.
+            if(heard!=m.playing || heard && !m.source.isPlaying && !AudioListener.pause)
             {
                 m.playing=heard;
                 if(!heard) { m.source.Stop(); return; }

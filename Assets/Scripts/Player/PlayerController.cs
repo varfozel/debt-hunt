@@ -92,6 +92,7 @@ public class PlayerController : NetworkBehaviour
     internal static float LookScale = 1f;
     internal bool Burdened;
     internal bool Pulling; // The shafts of the cart in both hands.
+    internal bool Held; // A trap has his boot. He falls, looks around and goes nowhere.
     internal float NoiseScale = 1f;
     public bool IsAdrenalineActive => adrenalineTimer > 0f;
     public float SpeedMultiplier => environmentSpeedMultiplier * adrenalineSpeedMultiplier;
@@ -199,20 +200,21 @@ public class PlayerController : NetworkBehaviour
         wasGrounded = isGrounded;
         isGrounded = characterController.isGrounded && sinceJump > 0.08f;
         sinceJump += dt;
-        sinceGround = isGrounded ? 0f : sinceGround + dt;
         if (!wasGrounded && isGrounded)
             Land(-velocity.y);
         if (isGrounded && velocity.y < 0f)
             velocity.y = 0f;
 
-        // The ray starts inside the own capsule and never meets it.
-        slope = isGrounded && Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, out RaycastHit floor, 0.8f, ~0, QueryTriggerInteraction.Ignore)
+        // The ray starts inside the own capsule and never meets it. It is long, because on a cliff his middle hangs far out over the ground.
+        slope = isGrounded && Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, out RaycastHit floor, 1.6f, ~0, QueryTriggerInteraction.Ignore)
             ? floor.normal : Vector3.up;
+        bool cliff = slope.y < 0.62f;
+        sinceGround = isGrounded && !cliff ? 0f : sinceGround + dt;
 
         bool busy = DebtHunt.World.CampaignMenu.Open;
         Crouch(!busy && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C)), dt);
 
-        Vector2 stick = busy ? Vector2.zero : new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+        Vector2 stick = busy || Held ? Vector2.zero : new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
         if (stick.sqrMagnitude < 0.04f)
             stick = Vector2.zero;
         else if (stick.sqrMagnitude > 1f)
@@ -224,12 +226,17 @@ public class PlayerController : NetworkBehaviour
         UpdateStamina(wantsSprint);
 
         Vector3 wish = Wish(stick, dt);
-        jumpAsked = !busy && Input.GetButtonDown("Jump") ? 0f : jumpAsked + dt;
-        if (jumpAsked < 0.13f && sinceGround < 0.1f && sinceJump > 0.35f && !Burdened && stagger <= 0f)
+        if (Held)
+            planar = Vector3.zero;
+        jumpAsked = !busy && !Held && Input.GetButtonDown("Jump") ? 0f : jumpAsked + dt;
+        if (jumpAsked < 0.13f && (sinceGround < 0.1f || cliff) && sinceJump > 0.35f && !Burdened && stagger <= 0f)
         {
             jumpAsked = 9f;
             if (stick.y > 0.5f && TryVault(wish.sqrMagnitude > 0.01f ? wish.normalized : transform.forward))
                 return;
+            // From a cliff he pushes himself off, not up. Otherwise it could be climbed hop by hop.
+            if (cliff)
+                planar = new Vector3(slope.x, 0f, slope.z).normalized * 3.5f;
             Jump();
         }
 
@@ -393,17 +400,22 @@ public class PlayerController : NetworkBehaviour
         const QueryTriggerInteraction solid = QueryTriggerInteraction.Ignore;
         Vector3 feet = transform.position;
         float body = characterController.radius;
-        // Rails have gaps, so three heights are felt.
+        // Rails have gaps, so four heights are felt. What only brushes the top of a log says nothing about its side.
         RaycastHit face = default;
-        for (int i = 0; i < 3 && face.collider == null; i++)
-            if (Physics.SphereCast(feet + Vector3.up * (0.95f - 0.25f * i), 0.12f, way, out RaycastHit hit, body + 0.85f, ~0, solid))
+        for (int i = 0; i < 4 && face.collider == null; i++)
+            if (Physics.SphereCast(feet + Vector3.up * (0.95f - 0.23f * i), 0.12f, way, out RaycastHit hit, body + 0.85f, ~0, solid) && hit.normal.y <= 0.6f)
                 face = hit;
-        if (face.collider == null || face.rigidbody != null || face.collider is CharacterController || face.normal.y > 0.6f ||
+        if (face.collider == null || face.rigidbody != null || face.collider is CharacterController ||
             Vector3.Dot(face.normal, way) > -0.5f || face.collider.GetComponentInParent<WerewolfAI>() || face.collider.GetComponentInParent<IInteractable>() != null)
             return false;
 
         Vector3 above = new Vector3(face.point.x, feet.y + 1.7f, face.point.z) + way * 0.06f;
-        if (!Physics.SphereCast(above, 0.1f, Vector3.down, out RaycastHit crest, 1.4f, ~0, solid))
+        // The highest point of a log lies well behind its side.
+        RaycastHit crest = default;
+        for (float deep = 0f; deep < 0.5f; deep += 0.15f)
+            if (Physics.SphereCast(above + way * deep, 0.1f, Vector3.down, out RaycastHit top, 1.4f, ~0, solid) && (crest.collider == null || top.point.y > crest.point.y))
+                crest = top;
+        if (crest.collider == null)
             return false;
         float height = crest.point.y - feet.y;
         if (height < 0.42f || height > 1.3f || Physics.Raycast(crest.point + Vector3.up * 0.1f, Vector3.up, 1.5f, ~0, solid))
@@ -475,7 +487,8 @@ public class PlayerController : NetworkBehaviour
         if (exhaustedTimer > 0f)
             exhaustedTimer = Mathf.Max(0f, exhaustedTimer - Time.deltaTime);
 
-        bool canSprint = exhaustedTimer <= 0f && currentStamina > 1f;
+        // Whoever runs goes on until nothing is left and then has to walk for a while. A new run needs a little breath.
+        bool canSprint = exhaustedTimer <= 0f && currentStamina > (isSprinting ? 0f : 5f);
         isSprinting = wantsSprint && canSprint;
 
         if (isSprinting)

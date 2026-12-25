@@ -188,7 +188,7 @@ namespace DebtHunt.World
             var view=new Rect(a.x+left+30,a.y-20,a.width-left-52,a.height+34);
             if(sheet<0)
             {
-                Write(new Rect(view.x+20,view.y+30,view.width-40,120),"Notes lie where people used to live: in the houses, under the shelter, in the cab of the truck. Every one of them can keep you alive.",
+                Write(new Rect(view.x+20,view.y+30,view.width-40,120),"Notes lie where people used to live: in the houses, under the shelter, by the truck. Every one of them can keep you alive.",
                     Face.Text,21,Muted,TextAnchor.UpperLeft,true);
                 return;
             }

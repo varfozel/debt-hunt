@@ -52,6 +52,7 @@ namespace DebtHunt.World
             if(!On(Power)) return;
             float use=CampaignRules.FuelPerSecond;
             if(On(Coil)) use*=.5f;
+            if(clock.IsNight && On(CampaignRules.Flood)) use*=CampaignRules.FloodFuel;
             // Every wolf that leans on the wire costs fuel.
             use*=1+CampaignRules.FuelPerWolf*hunt.AtFence;
             fuel=Mathf.Max(0,fuel-use*dt);
@@ -64,6 +65,14 @@ namespace DebtHunt.World
         void UseGenerator(GameObject actor)
         {
             if(On(Hostage)) { Tell(actor,"The collector has the generator. He brings it back tomorrow."); return; }
+            if(On(Choke))
+            {
+                SetLevel(Choke,0);
+                Sound("repair",scenery.GeneratorPosition,.9f,24);
+                NoiseSystem.EmitNoise(scenery.GeneratorPosition,16,"Repair");
+                Tell(actor,"The fuel line is clear. Now start it again.",5);
+                return;
+            }
             var inv=actor.GetComponent<PlayerInventory>();
             // With a full tank the canister in the hand does not keep anybody from the switch.
             if(inv.SelectedItem is CanisterItem && (On(Power) || fuel<=CampaignRules.TankSize-10))
@@ -95,7 +104,7 @@ namespace DebtHunt.World
             return World==WorldCondition.ShortFuel && CampaignRules.Shop[ware].prefab=="Canister" ? price*2 : price;
         }
 
-        internal bool Sold(int ware) => !CampaignRules.Shop[ware].team || crew>1;
+        internal bool Sold(int ware) => (!CampaignRules.Shop[ware].team || crew>1) && prefabs.ContainsKey(CampaignRules.Shop[ware].prefab);
 
         internal void Buy(int ware,GameObject actor)
         {
@@ -111,6 +120,7 @@ namespace DebtHunt.World
 
         void ExecuteBuy(int ware,GameObject actor)
         {
+            if(ware>=FirstFitting) { Fit(ware-FirstFitting,actor); return; }
             if(!ownsCampaign || !Live || ware<0 || ware>=CampaignRules.Shop.Length || !Sold(ware) || !actor ||
                 actor.GetComponent<PlayerHealth>().IsDead ||
                 !devices.TryGetValue(Home.Socket("radio"),out var radio) || !Near(actor,radio,4.5f)) return;

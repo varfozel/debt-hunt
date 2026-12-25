@@ -193,6 +193,8 @@ namespace DebtHunt.World
         // Buzzing vowels with pauses, loud and quiet like a sentence.
         bool Act(float now)
         {
+            // After a long pause of the game the old sound is dropped here, too.
+            if(now-spoken>.4f) spoken=now-.1f;
             if(spoken>=now) return false;
             for(int i=0;i<chunk;i++)
             {

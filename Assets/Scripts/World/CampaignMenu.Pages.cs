@@ -307,10 +307,10 @@ namespace DebtHunt.World
         // --- the debt is paid -----------------------------------------------------------------------
 
         int picked;
-        const string night="One last night, without a dawn. Weapons and flares will lie outside, by the crate. "+
-            "Blind the wolf with a flare first. Otherwise the spear barely scratches it. ",
-            alone=night+"If you die, there is no morning.",
-            together=night+"Whoever dies is back at the cabin after about a minute, as long as somebody lives. If you are all dead, there is no morning.";
+        const string night="One last night, without a dawn. ",blind="Blind the wolf with a flare first. Otherwise the spear barely scratches it. ",
+            alone=night+"A spear and two flares will lie outside, by the crate. "+blind+"If you die, there is no morning.",
+            together=night+"A spear and two flares for each of you will lie outside, by the crate. "+blind+
+                "Whoever dies is back at the cabin after about a minute, as long as somebody lives. If you are all dead, there is no morning.";
 
         void Crossroads()
         {
@@ -319,7 +319,7 @@ namespace DebtHunt.World
             Write(new Rect(x,y,all,120),"DEBT PAID",Face.Title,88,Pale);
             y+=128;
             bool mine=state.Owner;
-            Write(new Rect(x,y,all,34),"The collector handed over the receipt and opened the gate. What comes next is up to you.",Face.Text,23,Muted);
+            Write(new Rect(x,y,all,34),"You owe nothing more, and the gate is open. What comes next is up to you.",Face.Text,23,Muted);
             y+=70;
             // Both cards are as tall as the longer text needs.
             string stay=Networked ? together : alone;

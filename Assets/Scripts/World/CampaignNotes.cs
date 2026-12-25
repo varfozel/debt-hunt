@@ -12,7 +12,7 @@ namespace DebtHunt.World
             public Note(string title,string text) { this.title=title; this.text=text; }
         }
 
-        // The order follows WorldPoi.Kind. The last one lies in a second house of the settlement.
+        // The order follows WorldPoi.Kind. The twelfth lies in a second house of the settlement, the thirteenth in Stepan's safe.
         public static readonly Note[] All=
         {
             new("Notebook on the cabin table",
@@ -28,7 +28,7 @@ namespace DebtHunt.World
                 "When it works I can pick up the city: they say what will sell for double tomorrow. Last night somebody pressed the button and breathed into the radio. For a long time. "+
                 "Then it said my name in Stepan's voice.\n\nStepan has been gone since Thursday.\n\nOlya"),
             new("Letter without an envelope",
-                "Mom, we're all fine here. We eat porridge out of tins. At night we shut the door and wedge it with a piece of iron: then it slams against the door, but it doesn't get in.\n\n"+
+                "Mom, we're all fine here. We eat porridge out of tins. At night we shut the door and wedge it with a piece of iron. It slams against the door, the iron bends, and it goes away. Then we need a new piece.\n\n"+
                 "Dad says not to show a light in the windows. The neighbors did.\n\nYou don't need to come. We'll come to you instead, once they fix the truck."),
             new("Waybill at the depot",
                 "Containers sealed until the owner arrives. The owner never arrived, and there are no keys.\n\n"+
@@ -50,7 +50,7 @@ namespace DebtHunt.World
                 "I don't recommend haggling after sunset, not for your sake and not for mine.\n\n"+
                 "A gold bar is better given to the man with the truck. He writes off more for it than the workbench pays. He likes things that shine."),
             new("Note under a windshield wiper",
-                "She still runs. She needs a coil, tools and a can of fuel. She takes about twenty seconds to warm up, and the whole forest hears it.\n\n"+
+                "She still runs. She needs a coil, tools and a can of fuel. She takes about a minute to warm up, and the whole forest hears it.\n\n"+
                 "We all go, or nobody goes.\n\nIf you are reading this and the truck is still here, we waited too long for somebody. "+
                 "Don't wait.\n\nNo. Wait."),
             new("Notches on a doorpost",
@@ -60,8 +60,22 @@ namespace DebtHunt.World
                 "I know why he lends to us, of all people. Nobody goes looking for debtors.\n\n"+
                 "The forest has to be fed. Otherwise the beast comes out to the highway, and the highway is his. Whoever doesn't bring the money spends the night without a fence. "+
                 "Bring all of it, and he will let you go. He keeps his word.\n\nBut the beast stays. And after you there will be somebody else in the cabin. "+
-                "Stepan was only a debtor once, too.")
+                "Stepan was only a debtor once, too."),
+            new("Letter from the safe",
+                "If you are reading this, you went to all four places. Then you know the forest better by now than the man you owe.\n\n"+
+                "The gold is for him. The spear is for me, if it comes to that. Don't wait for me to say your name.\n\n"+
+                "One more thing. What comes out of the swamp belongs to it. Lay two of those relics in its den while it sleeps, and it stays home that night. "+
+                "I tried it. In the morning they were gone, and so was the hunger.\n\nWhose hunger, I can't tell anymore.\n\nStepan")
         };
+
+        // What he wrote on the edge of four of them: one number of the safe each.
+        static readonly string[] order={"first","second","third","last"};
+        internal static string Pencil(CampaignState state,int note)
+        {
+            if(!state) return null;
+            int digit=state.Pencilled(note,out int k);
+            return digit<0 ? null : $"In pencil, on the edge: the {order[k]} number is {digit}. S.";
+        }
 
         // --- a sheet of paper from a distance ------------------------------------------------------
 

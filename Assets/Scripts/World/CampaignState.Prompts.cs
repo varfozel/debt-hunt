@@ -59,6 +59,9 @@ namespace DebtHunt.World
                 case UseType.Buyer:
                 {
                     int sum=Offered(inv,true,out bool all);
+                    if(SwapOpen && Is(held,SwapToday.want) && !(Wanted(CampaignRules.Job.Trade) && SwapToday.want=="Loot_SwampArtifact"))
+                        return $"[E] Swap {Named(Clean(held))} for {SwapGift}";
+                    if(sum<=0 && SwapOpen) return $"Trader. Half price for everything. Today he swaps {SwapText}";
                     return sum<=0 ? "Trader. Takes everything at half price" : all ? $"[E] Sell everything for ${sum}" : $"[E] Sell {Named(Clean(held))} for ${sum}";
                 }
 
@@ -70,7 +73,14 @@ namespace DebtHunt.World
 
                 case UseType.Chest: return device.opened ? "Empty" : "[E] Open the crate";
 
+                case UseType.Safe: return DescribeSafe();
+                case UseType.Find: return DescribeFind(id);
+                case UseType.Trap: return DescribeTrap(id);
+                case UseType.Bell: return On(id) ? "The bell is still swinging" : clock.IsNight ? "[E] Ring the bell. The wolf will come to it" : "[E] Ring the bell";
+                case UseType.Glass: return "[E] Look around";
+
                 case UseType.Generator:
+                    if(On(Choke)) return "[E] Clear the fuel line";
                     if(held is CanisterItem && (On(Power) || fuelShown<=CampaignRules.TankSize-10)) return fuelShown>CampaignRules.TankSize-10 ? $"The tank is full: {tank}%" : $"[E] Pour in the fuel. Tank at {tank}%";
                     if(Is(held,"Loot_CopperCoil") && !On(Coil)) return "[E] Fit the coil. The generator will need half the fuel";
                     if(On(Power)) return $"[E] Stop the generator. Tank at {tank}%";
@@ -95,15 +105,23 @@ namespace DebtHunt.World
                     return PayAmount>0 ? $"[E] Pay ${PayAmount}. He is waiting for ${DueNow}" : $"He is waiting for ${DueNow}. The cash box is empty";
 
                 case UseType.Saw:
-                    if(On(id)) return "The saw is running";
+                    if(On(Jam)) return "[E] Free the log";
+                    if(On(id)) return $"The saw is running. ${CampaignRules.SawPart} every twenty seconds";
                     if(On(Key(Kind.Sawmill,"done"))) return "Everything is sawn for today";
-                    return held is CanisterItem ? $"[E] Fill it up and start it. Pays ${CampaignRules.SawPay}, and the whole forest will hear" :
+                    return held is CanisterItem ? $"[E] Fill it up and start it. ${CampaignRules.SawPay} for a minute, and the whole forest will hear" :
                         "Saw. It needs a fuel can";
 
                 case UseType.Fire:
-                    if(On(id)) return "The fire is burning";
+                    if(On(id)) return Is(held,"ForestMushroom") ? "[E] Roast two mushrooms. Gives back a heart" : "The fire is burning";
                     if(World==WorldCondition.Downpour) return "The wood is soaked through";
                     return On(Key(Kind.Camp,"burnt")) ? "No more brushwood today" : "[E] Light the fire. It can be seen from far away";
+
+                case UseType.Kitchen when Wanted(CampaignRules.Job.Cook) && Is(held,"ForestMushroom"):
+                {
+                    var w=Work(false);
+                    int units=inv.CountUnits("forest_mushroom");
+                    return units<w.need ? $"The pot takes {w.need} mushrooms, you have {units}" : $"[E] Put {w.need} mushrooms in the pot. Pays ${w.pay}";
+                }
 
                 case UseType.Kitchen:
                     if(On(Key(Kind.Settlement,"cooked"))) return "No rations left today";
@@ -120,11 +138,15 @@ namespace DebtHunt.World
 
                 case UseType.Freight:
                     if(On(id)) return "The container is empty";
+                    if(Scratches(device))
+                        return Is(held,"Loot_OldTools") || held is AxeItem ? "[E] Break the seal. Something scratches inside" : "Sealed. Something scratches inside";
                     return Is(held,"Loot_OldTools") ? "[E] Break the seal. The tools won't survive it" :
                         held is AxeItem ? "[E] Break the seal. The axe won't survive it" :
                         "Sealed. You need tools or an axe";
 
                 case UseType.Mast:
+                    if(On(ListenId)) return "Quiet. Somebody is listening";
+                    if(clock.IsNight && !Is(held,"Loot_CopperCoil")) return "[E] Listen in for 20 seconds. You will know where the wolf is";
                     if((int)Level(id)==clock.CurrentDay+1) return "The mast is working";
                     return Is(held,"Loot_CopperCoil") ? "[E] Replace the winding" : "The winding is burned out. It needs a copper coil";
 

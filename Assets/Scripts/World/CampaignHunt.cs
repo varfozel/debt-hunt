@@ -121,13 +121,16 @@ namespace DebtHunt.World
             foreach(var wolf in wolves) if(wolf) wolf.UpdateHealthForPlayerCount(count);
         }
 
-        internal void Night(int day,bool final=false)
+        internal void Night(int day,bool final=false,bool fed=false)
         {
             stays.Clear();
             foreach(var p in PlayerHealth.AllPlayers) if(p) stays[p]=(p.transform.position,Time.time);
             var rule=final ? NightRule.Loner : CampaignRules.Rule(day);
             int count=final ? 1 : CampaignRules.Wolves(day,state.World);
+            // With a full stomach he does not go far.
+            if(fed) rule=NightRule.First;
             var senses=CampaignRules.Wolf(rule,state.World);
+            if(fed) senses.roam=70;
             if(final) { senses.sight=1.3f; senses.hearing=1.3f; senses.speed*=1.04f; }
             for(int i=0;i<wolves.Count;i++)
             {
@@ -182,6 +185,9 @@ namespace DebtHunt.World
             p.y=0;
             return p.magnitude;
         }
+
+        // Behind the live wire. He neither goes there nor waits in front of it, and in the light of the yard he keeps still farther away.
+        internal bool Barred(Vector3 p) => powered && Flat(p)<ring+(state.Flooded ? CampaignRules.FloodReach : 2);
 
         internal bool OnWire(Vector3 p) => powered && Mathf.Abs(Flat(p)-ring)<2.1f;
 
@@ -272,7 +278,7 @@ namespace DebtHunt.World
                 for(int i=0;i<8;i++)
                 {
                     var p=victim.transform.position+Quaternion.Euler(0,Random.value*360,0)*Vector3.forward*Random.Range(near,far);
-                    if(powered && Flat(p)<ring+2) continue;
+                    if(Barred(p)) continue;
                     if(Settle(p,out var hit)) return hit;
                 }
             }
@@ -307,7 +313,7 @@ namespace DebtHunt.World
 
         // --- doors ------------------------------------------------------------------
 
-        internal float DoorHold => CampaignRules.DoorHold;
+        internal float DoorHold(WorldDevice door) => state.Hold(door);
         internal Vector3 Home => home;
 
         // Whoever stays in one place behind a shut door is found in the end: in the siege at once, on other nights after 70 seconds.
@@ -378,6 +384,7 @@ namespace DebtHunt.World
                 if(wolf && Vector3.Distance(wolf.transform.position,at)<radius) wolf.Lure(at,stay);
         }
         internal void Stirs(WerewolfAI wolf) => state.Stirs(wolf.transform.position);
+        internal void Stalks(WerewolfAI wolf) => state.Sound("stalk",wolf.transform.position+Vector3.up*1.2f,.9f,48);
 
         internal void Scare(Vector3 at,float radius)
         {

@@ -401,7 +401,7 @@ namespace DebtHunt.World
             Kind.Settlement => "Rations in the kitchen give back a heart. There is a cart, too.",
             Kind.Storage => "Tools or an axe open the containers.",
             Kind.Danger => "Relics and gold. By day the wolf sleeps here.",
-            Kind.Lookout => "The lamp up there is seen by everyone. The wolf can't climb.",
+            Kind.Lookout => "Everyone sees the lamp up there, the wolf too. But it can't climb.",
             Kind.Camp => "A fire keeps the wolf away for a minute and a half.",
             Kind.Shelter => "The trader takes anything for half the price.",
             Kind.Truck => "Needs a coil, tools and a fuel can. Leaves only at night, from day 3 on.",

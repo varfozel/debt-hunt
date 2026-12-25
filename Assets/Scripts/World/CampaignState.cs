@@ -43,7 +43,7 @@ namespace DebtHunt.World
         internal bool Owner => ownsCampaign;
         internal WorldCondition World { get; private set; }
         internal WorldPoi Home => Grid.locations[(int)WorldGrid.Site.Base];
-        static bool Networked => NetworkServer.active || NetworkClient.active;
+        internal static bool Networked => NetworkServer.active || NetworkClient.active;
         internal static double Now => Networked ? NetworkTime.time : Time.timeAsDouble;
         internal bool Live => game && game.CurrentRunState is GameManager.RunState.Playing or GameManager.RunState.EndlessHunt;
 
@@ -135,6 +135,8 @@ namespace DebtHunt.World
             RestoreBase();
             RestorePlaces();
             RestoreNight();
+            RestoreTraps();
+            if(clock.CurrentDay==1 && !clock.IsNight && clock.PhaseProgress<.1f) OfferWork(48);
             scenery.Refresh();
             // Last of all. A world that was restored only by half must never be saved over the good one.
             ownsCampaign=true;
@@ -150,10 +152,14 @@ namespace DebtHunt.World
             FixDebt();
             // Fires, lamps and saws stop at dawn. An engine that is warming up does not care.
             foreach(var id in timers.Keys.ToArray()) if(!id.EndsWith("/run")) Expire(id);
+            WorkAtDawn(day); // Before the morning touches the generator.
             BaseAtDawn();
             // Yesterday's news from the radio mast.
             if(Level(Key(Kind.Radio,"mast"))<day) SetWord("radio","");
             PlacesAtDawn(day);
+            FindsAtDawn(day);
+            if(On(CampaignRules.Atlas)) Stock();
+            else SetWord("stock","");
             NightIsOver(day);
             DebtAtDawn(day);
             data.called=!CampaignRules.IsVisit(day);
@@ -192,6 +198,7 @@ namespace DebtHunt.World
         void Update()
         {
             if(ownsCampaign) Tick(Time.deltaTime);
+            Keys();
         }
 
         void Tick(float dt)
@@ -402,6 +409,10 @@ namespace DebtHunt.World
         internal static Quaternion Slope(Vector3 at) =>
             Physics.Raycast(at+Vector3.up*.25f,Vector3.down,out var under,1.2f,~0,QueryTriggerInteraction.Ignore) && under.normal.y>.75f
                 ? Quaternion.FromToRotation(Vector3.up,under.normal) : Quaternion.identity;
+
+        // Slope() calls a cliff level, because nothing leans that far. So it cannot tell where something may be put down.
+        internal static bool Steep(Vector3 at) =>
+            !Physics.Raycast(at+Vector3.up*.25f,Vector3.down,out var under,1.2f,~0,QueryTriggerInteraction.Ignore) || under.normal.y<.9f;
 
         // Out in the forest things lie any way round and flat on the slope. Indoors they lie along the board that carries them.
         static Quaternion Lie(LootItem model,Vector3 at,string id)
