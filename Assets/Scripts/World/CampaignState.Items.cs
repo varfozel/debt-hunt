@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using DebtHunt.Art;
@@ -104,7 +105,7 @@ namespace DebtHunt.World
         internal bool UseHeld(PlayerInventory inv)
         {
             var item=inv.SelectedItem;
-            bool mine=Is(item,"Loot_SwampArtifact") || Is(item,"Loot_MilitaryCase") || item is AxeItem or HuntingWeaponItem or DefibrillatorItem;
+            bool mine=Is(item,"Loot_") || item is AxeItem or HuntingWeaponItem or DefibrillatorItem;
             if(!mine) return item is CanisterItem || (item && item.CanBeSold);
             var eye=inv.GetComponentInChildren<Camera>().transform;
             if(item is HuntingWeaponItem spear && !spear.Ready) return true;
@@ -133,7 +134,68 @@ namespace DebtHunt.World
             else if(item is AxeItem) Swing(inv,slot,eye,aim);
             else if(item is HuntingWeaponItem spear) Fire(spear,actor,eye,aim);
             else if(item is DefibrillatorItem) Shock(inv,slot);
+            else if(Is(item,"Loot_")) Hurl(inv,slot,eye,aim);
             dirty=true;
+        }
+
+        // Flies like a stone and hops until it lies. The points of the way are two beats apart, everybody sees the same flight.
+        const float Beat=.03f;
+        static readonly List<Vector3> points=new();
+        static Vector3 Way(PlayerInventory inv,LootItem thing,Vector3 eye,Vector3 aim,float power,out float knock,out WerewolfAI struck)
+        {
+            struck=null;
+            knock=0;
+            points.Clear();
+            points.Add(inv.Hand);
+            var p=eye;
+            var v=aim*power+Vector3.up*power*.25f;
+            int hops=0;
+            for(int i=1;i<=90;i++)
+            {
+                var step=v*Beat;
+                bool lies=false;
+                if(Physics.Raycast(p,step.normalized,out var hit,step.magnitude+.12f,~0,QueryTriggerInteraction.Ignore) &&
+                    !hit.collider.transform.IsChildOf(inv.transform))
+                {
+                    p=hit.point+hit.normal*.13f;
+                    struck=struck ? struck : hit.collider.GetComponentInParent<WerewolfAI>();
+                    if(knock==0) knock=i*Beat;
+                    lies=hit.normal.y>.5f && (++hops>2 || v.magnitude<3);
+                    v=Vector3.Reflect(v,hit.normal)*.32f;
+                }
+                else p+=step;
+                v+=Vector3.down*(16.5f*Beat);
+                if(lies || (i&1)==0) points.Add(p);
+                if(lies) break;
+            }
+            if(Physics.Raycast(p+Vector3.up*.3f,Vector3.down,out var ground,30,~0,QueryTriggerInteraction.Ignore)) p=ground.point;
+            points.Add(p+Vector3.up*Rest(thing));
+            if(knock==0) knock=(points.Count-1)*Beat*2;
+            return p;
+        }
+
+        // Junk makes a noise where it comes down, and the wolf goes to see. It keeps its price.
+        void Hurl(PlayerInventory inv,int slot,Vector3 eye,Vector3 aim)
+        {
+            var item=inv.GetSlot(slot);
+            var floor=Way(inv,item,eye,aim,Is(item,"Loot_GoldBar") ? 8 : 13,out float knock,out var struck);
+            if(item.StackCount>1)
+            {
+                item.SetStackCountAuthoritative(item.StackCount-1);
+                item=Give(Clean(item),floor);
+            }
+            else if(item=inv.ServerTake(slot))
+                item.DropToWorldAuthoritative(floor+Vector3.up*Rest(item),Slope(floor+Vector3.up*.1f)*Quaternion.Euler(0,inv.transform.eulerAngles.y,0));
+            if(!item) return;
+            item.Toss(points.ToArray(),Beat*2,knock,1);
+            StartCoroutine(Crash(knock,struck ? inv.transform.position : floor));
+        }
+
+        // Whom it hits knows where it came from.
+        IEnumerator Crash(float after,Vector3 at)
+        {
+            yield return new WaitForSeconds(after);
+            NoiseSystem.EmitNoise(at,26,"Thrown");
         }
 
         // The artifact draws the wolf to where it lies. He takes it with him.
@@ -141,25 +203,9 @@ namespace DebtHunt.World
         {
             var item=inv.ServerTake(slot);
             if(!item) return;
-            var p=eye+aim*.6f;
-            var v=aim*13+Vector3.up*3.2f;
-            var floor=p;
-            for(int i=0;i<90;i++)
-            {
-                var step=v*.03f;
-                if(Physics.Raycast(p,step.normalized,out var hit,step.magnitude+.12f,~0,QueryTriggerInteraction.Ignore) &&
-                    !hit.collider.transform.IsChildOf(inv.transform))
-                {
-                    p=hit.point+hit.normal*.15f;
-                    if(hit.normal.y>.5f) break;
-                    v=Vector3.Reflect(v,hit.normal)*.25f;
-                }
-                else p+=step;
-                v+=Vector3.down*.5f;
-                floor=p;
-            }
-            if(Physics.Raycast(p+Vector3.up*.3f,Vector3.down,out var ground,30,~0,QueryTriggerInteraction.Ignore)) floor=ground.point;
-            item.DropToWorldAuthoritative(floor+Vector3.up*.2f,Quaternion.Euler(0,inv.transform.eulerAngles.y,0));
+            var floor=Way(inv,item,eye,aim,13,out float knock,out _);
+            item.DropToWorldAuthoritative(floor+Vector3.up*Rest(item),Slope(floor+Vector3.up*.1f)*Quaternion.Euler(0,inv.transform.eulerAngles.y,0));
+            item.Toss(points.ToArray(),Beat*2,knock,1);
             baits.Add(new Bait {at=floor,until=Time.time+60,item=item});
             Sound("whisper",floor,.8f,30);
             Tell(inv.gameObject,"The relic whispers. The wolf hears it better than you do.");

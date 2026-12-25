@@ -398,6 +398,32 @@ namespace DebtHunt.World
             return box ? box.size.y*.5f-box.center.y+.015f : .195f;
         }
 
+        // The ground under a thing: how far it leans.
+        internal static Quaternion Slope(Vector3 at) =>
+            Physics.Raycast(at+Vector3.up*.25f,Vector3.down,out var under,1.2f,~0,QueryTriggerInteraction.Ignore) && under.normal.y>.75f
+                ? Quaternion.FromToRotation(Vector3.up,under.normal) : Quaternion.identity;
+
+        // Out in the forest things lie any way round and flat on the slope. Indoors they lie along the board that carries them.
+        static Quaternion Lie(LootItem model,Vector3 at,string id)
+        {
+            var rng=new System.Random(Animator.StringToHash(id));
+            float any=rng.Next(360);
+            if(!Physics.Raycast(at+Vector3.up*.25f,Vector3.down,out var under,1.2f,~0,QueryTriggerInteraction.Ignore)) return Quaternion.Euler(0,any,0);
+            bool plant=model.GetComponent<SphereCollider>();
+            var lean=plant || under.normal.y<.75f ? Quaternion.identity : Quaternion.FromToRotation(Vector3.up,under.normal);
+            if(plant || under.collider is TerrainCollider) return lean*Quaternion.Euler(0,any,0);
+            var board=under.collider.transform;
+            var wide=under.collider switch
+            {
+                BoxCollider b => Vector3.Scale(b.size,board.lossyScale),
+                MeshCollider {sharedMesh: not null} m => Vector3.Scale(m.sharedMesh.bounds.size,board.lossyScale),
+                _ => Vector3.one
+            };
+            var box=model.GetComponent<BoxCollider>();
+            bool across=box && box.size.x>box.size.z != Mathf.Abs(wide.x)>Mathf.Abs(wide.z);
+            return lean*Quaternion.Euler(0,board.eulerAngles.y+(across ? 90 : 0)+rng.Next(-9,10)+(rng.Next(2)==0 ? 180 : 0),0);
+        }
+
         // Things that appear during play carry a running number instead of a socket.
         LootItem Give(string prefab,Vector3 floor,int count=1)
         {
@@ -413,7 +439,7 @@ namespace DebtHunt.World
                 Debug.LogError("No network item "+item.prefab);
                 return null;
             }
-            var loot=Instantiate(model,item.position,Quaternion.identity);
+            var loot=Instantiate(model,item.position,Lie(model,item.position,item.id));
             loot.name=item.prefab;
             loot.Sold+=()=>spawned.Remove(item.id);
             loot.stackCount=item.count;

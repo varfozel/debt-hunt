@@ -92,6 +92,14 @@ namespace DebtHunt.World
             if(clip) Active.Play(cue,clip,position,volume,range);
         }
 
+        // A thing that comes down. Iron clanks, the rest only thumps.
+        internal static void Thud(string what,Vector3 at,float loud)
+        {
+            bool iron=(what.StartsWith("Loot_") && !what.StartsWith("Loot_SwampArtifact")) || what.StartsWith("Axe") || what.StartsWith("Canister");
+            if(iron) At("prop",at,loud>0 ? .9f : .2f,loud>0 ? 48 : 14);
+            else At("step_dirt",at,.55f,14);
+        }
+
         // Never the same take twice in a row.
         readonly Dictionary<string,int> takes=new();
         AudioClip Take(string cue)

@@ -210,7 +210,7 @@ namespace DebtHunt.World
                 (new[]{"B"},"Radio, once the mast works"),
                 (new[]{"Tab"},"Journal: debt, notes, log"),
                 (new[]{"E"},"Take, open, read"),
-                (new[]{Left},"Use what you hold"),
+                (new[]{Left},"Use what you hold, or throw it"),
                 (new[]{Middle},"Show friends a place"),
                 (new[]{"1","2","3","4"},"Pick a slot, or scroll"),
                 (new[]{"G"},"Drop it. Shift: all of it"),

@@ -67,6 +67,8 @@ public class LootItem : NetworkBehaviour, IInteractable
 
     private void LateUpdate()
     {
+        if (way != null)
+            Glide(Time.deltaTime);
         if (pickupAnimTimer <= 0f)
             return;
 
@@ -85,6 +87,115 @@ public class LootItem : NetworkBehaviour, IInteractable
             if (hasCachedOriginalScale)
                 transform.localScale = originalLocalScale;
         }
+    }
+
+    // --- on its way to the ground ---
+
+    // Where a thing comes to rest is settled at once and by the server. What falls or flies there is only the picture of it.
+    private Transform picture;
+    private Vector3 pictureAt;
+    private Quaternion pictureTurn;
+    private Vector3[] way;
+    private float wayStep, wayTime, wayKnock, wayLoud;
+
+    /// <summary>
+    /// Shows the way to the place where the thing already lies. It knocks on the ground after so many seconds.
+    /// </summary>
+    internal void Toss(Vector3[] points, float step, float knock, float loudness)
+    {
+        if (IsNetworkActive && isServer)
+            RpcToss(points, step, knock, loudness);
+        Fly(points, step, knock, loudness);
+    }
+
+    [ClientRpc]
+    private void RpcToss(Vector3[] points, float step, float knock, float loudness)
+    {
+        if (!isServer)
+            Fly(points, step, knock, loudness);
+    }
+
+    private void Fly(Vector3[] points, float step, float knock, float loudness)
+    {
+        Land();
+        if (points == null || points.Length < 2 || !(step > 0f))
+            return;
+        if (picture == null)
+        {
+            picture = transform.Find("Visual");
+            if (picture == null)
+                return;
+            pictureAt = picture.localPosition;
+            pictureTurn = picture.localRotation;
+        }
+        way = points;
+        wayStep = step;
+        wayTime = 0f;
+        wayKnock = knock;
+        wayLoud = loudness;
+        Glide(0f);
+    }
+
+    private void Glide(float dt)
+    {
+        float before = wayTime;
+        wayTime += dt;
+        if (before < wayKnock && wayTime >= wayKnock)
+            DebtHunt.World.CampaignSound.Thud(name, transform.position, wayLoud);
+
+        float at = wayTime / wayStep;
+        int i = (int)at;
+        if (i >= way.Length - 1 || heldLocally || IsInInventory)
+        {
+            Land();
+            return;
+        }
+
+        // It turns over on the way and lies as it should when it arrives.
+        Vector3 along = way[way.Length - 1] - way[0];
+        Vector3 axis = Vector3.Cross(Vector3.up, new Vector3(along.x, 0f, along.z));
+        float left = (way.Length - 1 - at) * wayStep;
+        Quaternion tumble = axis.sqrMagnitude > 0.01f
+            ? Quaternion.AngleAxis(-left * (wayLoud > 0f ? 420f : 110f), axis.normalized)
+            : Quaternion.identity;
+        picture.SetPositionAndRotation(
+            Vector3.Lerp(way[i], way[i + 1], at - i) + transform.TransformPoint(pictureAt) - transform.position,
+            tumble * (transform.rotation * pictureTurn));
+    }
+
+    private void Land()
+    {
+        if (way == null)
+            return;
+        way = null;
+        picture.localPosition = pictureAt;
+        picture.localRotation = pictureTurn;
+    }
+
+    /// <summary>
+    /// Out of the hand and down, with a small hop at the end.
+    /// </summary>
+    internal void Fall(Vector3 hand)
+    {
+        const float g = 18f;
+        const int fall = 9, hop = 3;
+        Vector3 to = transform.position;
+        float time = Mathf.Sqrt(2f * Mathf.Max(0.3f, hand.y - to.y) / g) + 0.05f;
+        float up = (to.y - hand.y + 0.5f * g * time * time) / time;
+        float step = time / fall;
+        Vector3[] points = new Vector3[fall + hop + 1];
+        for (int i = 0; i <= fall; i++)
+        {
+            float t = i * step;
+            points[i] = Vector3.Lerp(hand, to, i / (float)fall);
+            points[i].y = hand.y + up * t - 0.5f * g * t * t;
+        }
+        for (int i = 1; i <= hop; i++)
+        {
+            float t = i * step;
+            points[fall + i] = to + Vector3.up * Mathf.Max(0f, 0.5f * g * t * (hop * step - t));
+        }
+        Toss(points, step, time, 0f);
     }
 
     public override void OnStartClient()
@@ -199,6 +310,7 @@ public class LootItem : NetworkBehaviour, IInteractable
     public void AttachToLocalHolder(Transform holdParent, bool visibleInHand)
     {
         bool wasAlreadyHeld = heldLocally;
+        Land();
         localInInventory = true;
         heldLocally = true;
         SetPhysicsEnabled(false);

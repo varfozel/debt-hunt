@@ -123,20 +123,30 @@ namespace DebtHunt.World
             dirty=true;
         }
 
-        // Parcels go around the crate beside the fire, never on top of one another.
+        // Parcels go around the crate beside the fire, never on top of one another and never into the fire.
         void Deliver(string prefab)
         {
-            for(int i=0;i<12;i++)
+            for(int i=0;i<24;i++)
             {
                 int n=parcels++;
-                float angle=(n%8)*45*Mathf.Deg2Rad,r=1.05f+(n/8%2)*.55f;
+                float angle=(n%8)*45*Mathf.Deg2Rad,r=1.05f+(n/8%3)*.55f;
                 var at=scenery.CratePosition+new Vector3(Mathf.Cos(angle)*r,0,Mathf.Sin(angle)*r);
                 if(!Ground(at,out var floor)) continue;
-                if(spawned.Values.Any(x=>x && !x.IsInInventory && (x.transform.position-floor).sqrMagnitude<.3f)) continue;
+                if(spawned.Values.Any(x=>x && !x.IsInInventory && (x.transform.position-floor).sqrMagnitude<.3f) || !Free(floor)) continue;
                 Give(prefab,floor);
                 return;
             }
             Give(prefab,scenery.CratePosition+Vector3.up);
+        }
+
+        // Nobody reaches what lies inside the stones of the fire or under a log.
+        static readonly Collider[] solids=new Collider[16];
+        static bool Free(Vector3 floor)
+        {
+            int n=Physics.OverlapSphereNonAlloc(floor+Vector3.up*.31f,.29f,solids,~0,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<n;i++)
+                if(solids[i] is not TerrainCollider && !solids[i].GetComponentInParent<LootItem>() && !solids[i].GetComponentInParent<PlayerController>()) return false;
+            return true;
         }
 
         internal bool Ground(Vector3 at,out Vector3 floor)

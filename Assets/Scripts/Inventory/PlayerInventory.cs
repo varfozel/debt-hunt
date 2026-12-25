@@ -458,7 +458,7 @@ public class PlayerInventory : NetworkBehaviour
             return false;
 
         Vector3 dropPos = CalculateDropPosition(item);
-        Quaternion dropRot = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+        Quaternion dropRot = DebtHunt.World.CampaignState.Slope(dropPos) * Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
 
         if (IsNetworkActive && !isServer)
         {
@@ -491,6 +491,7 @@ public class PlayerInventory : NetworkBehaviour
             SetLocalSlotReference(slotIndex, null);
             WriteSyncedSlotNetId(slotIndex, 0u);
             item.DropToWorldAuthoritative(dropPos, dropRot);
+            item.Fall(Hand);
 
             Debug.Log($"[PlayerInventory] Викинуто '{item.ItemName}' x{item.StackCount} зі слоту {slotIndex + 1}.", this);
             OnInventoryChanged?.Invoke();
@@ -503,11 +504,22 @@ public class PlayerInventory : NetworkBehaviour
         LootItem singleDrop = SpawnSingleUnitForDrop(item, dropPos, dropRot);
         if (singleDrop != null)
         {
+            singleDrop.Fall(Hand);
             Debug.Log($"[PlayerInventory] Викинуто 1 шт. '{item.ItemName}' (залишилось x{item.StackCount} у слоті {slotIndex + 1}).", this);
         }
 
         OnInventoryChanged?.Invoke();
         return true;
+    }
+
+    // Where the hand is, as far as everybody else can tell.
+    internal Vector3 Hand
+    {
+        get
+        {
+            PlayerController body = GetComponent<PlayerController>();
+            return transform.position + Vector3.up * (body != null && body.IsCrouching ? 0.7f : 1.2f) + transform.forward * 0.42f + transform.right * 0.2f;
+        }
     }
 
     public List<LootItem> ExtractAllItems()
