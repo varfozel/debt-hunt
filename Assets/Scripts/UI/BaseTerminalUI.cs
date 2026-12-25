@@ -69,11 +69,11 @@ public class BaseTerminalUI : MonoBehaviour
         if (payDebtButton != null) payDebtButton.onClick.AddListener(OnPayDebtClicked);
         if (payReviveButton != null) payReviveButton.onClick.AddListener(OnPayReviveClicked);
 
-        if (buyMedkitButton != null) buyMedkitButton.onClick.AddListener(() => TryBuyInventoryItem(0, medkitPrefab, medkitPrice, "Аптечка"));
+        if (buyMedkitButton != null) buyMedkitButton.onClick.AddListener(() => TryBuyInventoryItem(0, medkitPrefab, medkitPrice, "Medkit"));
         if (buyFuelCanisterButton != null) buyFuelCanisterButton.onClick.AddListener(TryBuyFuelCanister);
-        if (buyDefibrillatorButton != null) buyDefibrillatorButton.onClick.AddListener(() => TryBuyInventoryItem(2, defibrillatorPrefab, defibrillatorPrice, "Дефібрилятор"));
-        if (buyFlareButton != null) buyFlareButton.onClick.AddListener(() => TryBuyInventoryItem(3, flarePrefab, flarePrice, "Сигнальний фаєр"));
-        if (buyHuntingWeaponButton != null) buyHuntingWeaponButton.onClick.AddListener(() => TryBuyInventoryItem(4, huntingWeaponPrefab, huntingWeaponPrice, "Мисливський електро-спис"));
+        if (buyDefibrillatorButton != null) buyDefibrillatorButton.onClick.AddListener(() => TryBuyInventoryItem(2, defibrillatorPrefab, defibrillatorPrice, "Defibrillator"));
+        if (buyFlareButton != null) buyFlareButton.onClick.AddListener(() => TryBuyInventoryItem(3, flarePrefab, flarePrice, "Flare"));
+        if (buyHuntingWeaponButton != null) buyHuntingWeaponButton.onClick.AddListener(() => TryBuyInventoryItem(4, huntingWeaponPrefab, huntingWeaponPrice, "Shock spear"));
 
         if (gameManager != null)
             gameManager.OnEconomyChanged += HandleEconomyChanged;
@@ -139,7 +139,7 @@ public class BaseTerminalUI : MonoBehaviour
         if (activePlayerInventory != null)
             activePlayerInventory.SetInputEnabled(false);
 
-        SetFeedback("Оберіть операцію або спорядження для покупки. [Esc] — закрити.", Color.white);
+        SetFeedback("Choose an action or gear to buy. [Esc] closes.", Color.white);
         RefreshUI();
     }
 
@@ -190,7 +190,7 @@ public class BaseTerminalUI : MonoBehaviour
 
         if (!gameManager.CanPayDebt)
         {
-            SetFeedback($"Недостатньо коштів для погашення боргу! Потрібно ${gameManager.TargetDebt}.", new Color(1f, 0.4f, 0.35f));
+            SetFeedback($"Not enough cash for the debt. You need ${gameManager.TargetDebt}.", new Color(1f, 0.4f, 0.35f));
             return;
         }
 
@@ -211,16 +211,16 @@ public class BaseTerminalUI : MonoBehaviour
 
         if (gameManager.TryPayRevive())
         {
-            SetFeedback("Викуп оплачено! Загиблий напарник відродиться наступного ранку на базі.", new Color(0.45f, 0.95f, 0.55f));
+            SetFeedback("Ransom paid. Your teammate comes back to the cabin next morning.", new Color(0.45f, 0.95f, 0.55f));
             RefreshUI();
         }
         else if (!gameManager.HasUnpaidDeadPlayer)
         {
-            SetFeedback("Наразі немає загиблого напарника, який потребує викупу.", new Color(0.85f, 0.85f, 0.6f));
+            SetFeedback("No dead teammate needs a ransom right now.", new Color(0.85f, 0.85f, 0.6f));
         }
         else
         {
-            SetFeedback($"Недостатньо коштів для викупу (потрібно ${gameManager.ReviveCost}).", new Color(1f, 0.4f, 0.35f));
+            SetFeedback($"Not enough cash for the ransom. You need ${gameManager.ReviveCost}.", new Color(1f, 0.4f, 0.35f));
         }
     }
 
@@ -233,7 +233,7 @@ public class BaseTerminalUI : MonoBehaviour
 
         if (gameManager.CurrentMoney < price)
         {
-            SetFeedback($"Недостатньо коштів для '{displayName}' (${price}). Баланс: ${gameManager.CurrentMoney}.", new Color(1f, 0.4f, 0.35f));
+            SetFeedback($"Not enough cash for '{displayName}' (${price}). Cash: ${gameManager.CurrentMoney}.", new Color(1f, 0.4f, 0.35f));
             return;
         }
 
@@ -244,20 +244,20 @@ public class BaseTerminalUI : MonoBehaviour
         if (terminal != null && terminal.IsNetworkActive && !terminal.isServer)
         {
             terminal.CmdRequestPurchaseItem(shopIndex, price, spawnPos);
-            SetFeedback($"Куплено: {displayName} (${price}) → видано на точці видачі поруч із терміналом!", new Color(0.45f, 0.98f, 0.52f));
+            SetFeedback($"Bought: {displayName} (${price}). It is at the pickup spot next to the terminal.", new Color(0.45f, 0.98f, 0.52f));
             RefreshUI();
             return;
         }
 
         if (prefab == null)
         {
-            SetFeedback($"Помилка: префаб '{displayName}' не призначено в BaseTerminalUI!", new Color(1f, 0.35f, 0.35f));
+            SetFeedback($"Error: prefab '{displayName}' is not assigned in BaseTerminalUI.", new Color(1f, 0.35f, 0.35f));
             return;
         }
 
         if (!gameManager.SpendMoney(price))
         {
-            SetFeedback($"Недостатньо коштів для '{displayName}' (${price}). Баланс: ${gameManager.CurrentMoney}.", new Color(1f, 0.4f, 0.35f));
+            SetFeedback($"Not enough cash for '{displayName}' (${price}). Cash: ${gameManager.CurrentMoney}.", new Color(1f, 0.4f, 0.35f));
             return;
         }
 
@@ -269,12 +269,12 @@ public class BaseTerminalUI : MonoBehaviour
 
         if (activePlayerInventory != null && activePlayerInventory.TryAddItem(spawned))
         {
-            SetFeedback($"Куплено: {displayName} (${price}) → додано в інвентар!", new Color(0.45f, 0.98f, 0.52f));
+            SetFeedback($"Bought: {displayName} (${price}). It is in your pockets.", new Color(0.45f, 0.98f, 0.52f));
             Debug.Log($"[BaseTerminalUI] Куплено '{displayName}' за ${price} → додано в PlayerInventory.", this);
         }
         else
         {
-            SetFeedback($"Куплено: {displayName} (${price}) → слоти зайняті, видано поруч із терміналом!", new Color(1f, 0.85f, 0.35f));
+            SetFeedback($"Bought: {displayName} (${price}). Your slots are full, so it is next to the terminal.", new Color(1f, 0.85f, 0.35f));
             Debug.Log($"[BaseTerminalUI] Куплено '{displayName}' за ${price} → заспавнено на точці видачі {spawnPos}.", this);
         }
 
@@ -290,7 +290,7 @@ public class BaseTerminalUI : MonoBehaviour
 
         if (gameManager.CurrentMoney < fuelCanisterPrice)
         {
-            SetFeedback($"Недостатньо коштів для каністри палива (${fuelCanisterPrice}). Баланс: ${gameManager.CurrentMoney}.", new Color(1f, 0.4f, 0.35f));
+            SetFeedback($"Not enough cash for a fuel can (${fuelCanisterPrice}). Cash: ${gameManager.CurrentMoney}.", new Color(1f, 0.4f, 0.35f));
             return;
         }
 
@@ -300,20 +300,20 @@ public class BaseTerminalUI : MonoBehaviour
         if (terminal != null && terminal.IsNetworkActive && !terminal.isServer)
         {
             terminal.CmdRequestPurchaseItem(1, fuelCanisterPrice, spawnPos);
-            SetFeedback($"Куплено: Аварійна каністра (${fuelCanisterPrice}) → видано на точці видачі поруч із терміналом!", new Color(0.45f, 0.98f, 0.52f));
+            SetFeedback($"Bought: fuel can (${fuelCanisterPrice}). It is at the pickup spot next to the terminal.", new Color(0.45f, 0.98f, 0.52f));
             RefreshUI();
             return;
         }
 
         if (fuelCanisterPrefab == null)
         {
-            SetFeedback("Помилка: префаб каністри палива не призначено в BaseTerminalUI!", new Color(1f, 0.35f, 0.35f));
+            SetFeedback("Error: the fuel can prefab is not assigned in BaseTerminalUI.", new Color(1f, 0.35f, 0.35f));
             return;
         }
 
         if (!gameManager.SpendMoney(fuelCanisterPrice))
         {
-            SetFeedback($"Недостатньо коштів для каністри палива (${fuelCanisterPrice}). Баланс: ${gameManager.CurrentMoney}.", new Color(1f, 0.4f, 0.35f));
+            SetFeedback($"Not enough cash for a fuel can (${fuelCanisterPrice}). Cash: ${gameManager.CurrentMoney}.", new Color(1f, 0.4f, 0.35f));
             return;
         }
 
@@ -325,12 +325,12 @@ public class BaseTerminalUI : MonoBehaviour
 
         if (activeFuelCarrier != null && !activeFuelCarrier.HasCanister && activeFuelCarrier.TryPickUpCanister(canister))
         {
-            SetFeedback($"Куплено: Аварійна каністра (${fuelCanisterPrice}) → взято в руки!", new Color(0.45f, 0.98f, 0.52f));
+            SetFeedback($"Bought: fuel can (${fuelCanisterPrice}). It is in your hands.", new Color(0.45f, 0.98f, 0.52f));
             Debug.Log($"[BaseTerminalUI] Куплено аварійну каністру за ${fuelCanisterPrice} → передано у FuelCarrier.", this);
         }
         else
         {
-            SetFeedback($"Куплено: Аварійна каністра (${fuelCanisterPrice}) → видано поруч із терміналом!", new Color(1f, 0.85f, 0.35f));
+            SetFeedback($"Bought: fuel can (${fuelCanisterPrice}). It is next to the terminal.", new Color(1f, 0.85f, 0.35f));
             Debug.Log($"[BaseTerminalUI] Куплено аварійну каністру за ${fuelCanisterPrice} → заспавнено на точці видачі {spawnPos}.", this);
         }
 
@@ -370,8 +370,8 @@ public class BaseTerminalUI : MonoBehaviour
         if (headerBalanceText != null)
         {
             headerBalanceText.text = gameManager.IsDebtPaid
-                ? $"ТЕРМІНАЛ БАЗИ   |   БАЛАНС: ${money}   |   БОРГ СПЛАЧЕНО"
-                : $"ТЕРМІНАЛ БАЗИ   |   БАЛАНС: ${money}   |   БОРГ: ${debt}";
+                ? $"Cabin terminal   |   Cash: ${money}   |   Debt paid"
+                : $"Cabin terminal   |   Cash: ${money}   |   Debt: ${debt}";
         }
 
         // Debt button
@@ -381,8 +381,8 @@ public class BaseTerminalUI : MonoBehaviour
             if (payDebtButtonText != null)
             {
                 payDebtButtonText.text = gameManager.IsDebtPaid
-                    ? "Меню евакуації / Фінального полювання"
-                    : $"Сплатити борг одним платежем (${debt})";
+                    ? "Leave or stay for the final hunt"
+                    : $"Pay the whole debt (${debt})";
             }
         }
 
@@ -393,11 +393,11 @@ public class BaseTerminalUI : MonoBehaviour
             if (payReviveButtonText != null)
             {
                 if (gameManager.HasUnpaidDeadPlayer)
-                    payReviveButtonText.text = $"Викуп загиблого напарника (${gameManager.ReviveCost})";
+                    payReviveButtonText.text = $"Pay the ransom for a dead teammate (${gameManager.ReviveCost})";
                 else if (gameManager.HasPendingRevive)
-                    payReviveButtonText.text = "Викуп оплачено (відродження вранці)";
+                    payReviveButtonText.text = "Ransom paid (back in the morning)";
                 else
-                    payReviveButtonText.text = $"Викуп напарника (${gameManager.ReviveCost}) — усі живі";
+                    payReviveButtonText.text = $"Teammate ransom (${gameManager.ReviveCost}). Everyone is alive";
             }
         }
 

@@ -1,23 +1,67 @@
+using System;
+using DebtHunt.World;
 using Mirror;
 using UnityEngine;
 
 /// <summary>
 /// Configures local player vs remote teammate representation on PlayerNetworked.prefab in Mirror.
 /// Ensures Camera, AudioListener, HUD, and local input only run for isLocalPlayer.
+/// Carries the few things others need to draw this player: which debtor, where he looks, what he holds, where his raven is.
 /// </summary>
 public class NetworkPlayerSetup : NetworkBehaviour
 {
+    internal const byte Use = 1, Throw = 2;
+
     [Header("Local vs Remote Visuals")]
     [SerializeField] private Camera playerCamera;
     [SerializeField] private AudioListener audioListener;
     [SerializeField] private GameObject remoteBodyVisual;
 
     [SyncVar] private uint heldItemId;
+    [SyncVar] private byte person;
+    [SyncVar] private sbyte look;
+    [SyncVar] private Vector3 raven;
+    [SyncVar] private short ravenHeading;
     private PlayerInventory inventory;
     private PlayerHealth health;
+    private PlayerFlashlight torch;
     private Transform socket;
     private LootItem displayed;
-    private GameObject model;
+    private Transform model;
+    private HeldPose pose;
+    private float nextLook, refreshLook, nextGesture, serverGesture;
+    private sbyte sentLook;
+    private bool lit;
+
+    // One of the four debtors, the same on every machine. Solo has no server to choose, he is always the first.
+    internal int Person => person > 0 ? person : 1;
+    internal Vector3 Raven => raven;
+    internal float RavenHeading => ravenHeading;
+    internal event Action<byte> Gestured;
+
+    // Degrees, down is positive. A lit torch already replicates its aim finer than the slow value here.
+    internal float LookPitch
+    {
+        get
+        {
+            if (!isClient || isLocalPlayer) return playerCamera ? Pitch(playerCamera.transform.forward) : 0;
+            return torch && torch.IsOn ? Pitch(torch.LightDirection) : look;
+        }
+    }
+
+    private static float Pitch(Vector3 aim) => -Mathf.Asin(Mathf.Clamp(aim.y,-1f,1f)) * Mathf.Rad2Deg;
+
+    // What the others see in his hand. Null while the hand is empty or the loot has not spawned here yet.
+    internal Transform Model => model;
+    internal LootItem Shown => model ? displayed : null;
+    internal HeldPose Pose => pose;
+
+    private void Awake()
+    {
+        inventory = GetComponent<PlayerInventory>();
+        health = GetComponent<PlayerHealth>();
+        torch = GetComponent<PlayerFlashlight>();
+    }
 
     public static Transform EnsureItemSocket(Transform visual)
     {
@@ -32,8 +76,7 @@ public class NetworkPlayerSetup : NetworkBehaviour
     public override void OnStartServer()
     {
         base.OnStartServer();
-        inventory = GetComponent<PlayerInventory>();
-        health = GetComponent<PlayerHealth>();
+        person = FreePerson();
         inventory.OnInventoryChanged += PublishItem;
         inventory.OnSelectedSlotChanged += SelectionChanged;
         PublishItem();
@@ -49,6 +92,18 @@ public class NetworkPlayerSetup : NetworkBehaviour
         base.OnStopServer();
     }
 
+    // The lowest debtor nobody plays. He keeps him for the whole session, whoever else leaves or comes back.
+    private byte FreePerson()
+    {
+        int taken = 0;
+        foreach (var other in PlayerHealth.AllPlayers)
+            if (other && other != health && other.TryGetComponent<NetworkPlayerSetup>(out var setup))
+                taken |= 1 << setup.person;
+        for (byte i = 1; i <= 4; i++)
+            if ((taken & (1 << i)) == 0) return i;
+        return (byte)(1 + netId % 4);
+    }
+
     private void SelectionChanged(int _) => PublishItem();
 
     private void PublishItem()
@@ -60,8 +115,7 @@ public class NetworkPlayerSetup : NetworkBehaviour
     public override void OnStartClient()
     {
         base.OnStartClient();
-        health = GetComponent<PlayerHealth>();
-        if (remoteBodyVisual) socket = EnsureItemSocket(remoteBodyVisual.transform);
+        if (remoteBodyVisual && !socket) socket = EnsureItemSocket(remoteBodyVisual.transform);
         ApplyOwnershipVisuals();
     }
 
@@ -75,79 +129,108 @@ public class NetworkPlayerSetup : NetworkBehaviour
     {
         if (model)
         {
-            model.SetActive(false);
-            Destroy(model);
+            model.gameObject.SetActive(false);
+            Destroy(model.gameObject);
         }
         model = null;
         displayed = null;
     }
 
+    // A real body has a real fist. The model moves there from the belt of the old figure.
+    internal void Carry(Transform hand)
+    {
+        if (!hand || socket == hand) return;
+        socket = hand;
+        ClearModel();
+    }
+
     private void LateUpdate()
     {
-        if (!isClient || isLocalPlayer || !socket) return;
+        if (isServer && raven != Vector3.zero && !health.IsDead) raven = Vector3.zero;
+        if (isLocalPlayer) SendLook();
+        else if (isClient && socket) ShowItem();
+    }
+
+    private void ShowItem()
+    {
         if (heldItemId == 0 || health.IsDead)
         {
             if (model) ClearModel();
             return;
         }
-        if (displayed && displayed.netId == heldItemId && displayed.IsInInventory) return;
+        if (model && displayed && displayed.netId == heldItemId && displayed.IsInInventory) return;
         if (model) ClearModel();
         // A late join may receive the public ID before the corresponding loot spawn.
         if (!NetworkClient.spawned.TryGetValue(heldItemId,out var identity) || !identity ||
             !identity.TryGetComponent<LootItem>(out var item) || !item.IsInInventory) return;
         displayed = item;
-        model = BuildModel(item,socket);
+        model = HeldPose.Copy(item,socket,null,out pose);
     }
 
-    private static GameObject BuildModel(LootItem item, Transform point)
+    // The yaw travels with the transform. The head needs the pitch too, a few times per second and only when it moved.
+    private void SendLook()
     {
-        var visual = item.transform.Find("Visual");
-        if (!visual) return null;
-        var grip = new GameObject("Held geometry").transform;
-        grip.SetParent(point,false);
-        var bounds = new Bounds();
-        bool first = true;
-        // Rebuild transforms and render components only. Never instantiate the loot behaviour.
-        void Copy(Transform source, Transform parent)
+        if (!playerCamera || !torch || health.IsDead) return;
+        if (lit != torch.IsOn)
         {
-            var part = new GameObject(source.name).transform;
-            part.SetParent(parent,false);
-            part.localPosition = source.localPosition;
-            part.localRotation = source.localRotation;
-            part.localScale = source.localScale;
-            if (source.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh &&
-                source.TryGetComponent<MeshRenderer>(out var original))
-            {
-                part.gameObject.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
-                var renderer = part.gameObject.AddComponent<MeshRenderer>();
-                renderer.sharedMaterials = original.sharedMaterials;
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                var box = filter.sharedMesh.bounds;
-                var matrix = grip.worldToLocalMatrix * part.localToWorldMatrix;
-                for (int i=0;i<8;i++)
-                {
-                    var signs = new Vector3((i&1)==0?-1:1,(i&2)==0?-1:1,(i&4)==0?-1:1);
-                    var corner = matrix.MultiplyPoint3x4(box.center + Vector3.Scale(box.extents,signs));
-                    if (first) bounds = new Bounds(corner,Vector3.zero);
-                    else bounds.Encapsulate(corner);
-                    first = false;
-                }
-            }
-            foreach (Transform child in source)
-                if (child.gameObject.activeSelf) Copy(child,part);
+            lit = torch.IsOn;
+            nextLook = 0;
         }
-        Copy(visual,grip);
-        bool longWeapon = item is HuntingWeaponItem;
-        bool carried = item is MedkitItem || item is DefibrillatorItem || bounds.size.x > .3f;
-        float length = longWeapon ? 1.15f : item is FlareItem ? .28f : carried ? .34f : .17f;
-        float scale = length / Mathf.Max(.001f,bounds.size.x,bounds.size.y,bounds.size.z);
-        grip.localScale = Vector3.one * scale;
-        grip.localRotation = longWeapon ? Quaternion.Euler(-18,0,0) :
-            carried ? Quaternion.Euler(0,90,0) : Quaternion.Euler(18,0,-8);
-        var offset = longWeapon ? new Vector3(.03f,0,.22f) :
-            carried ? new Vector3(.055f,-bounds.extents.y*scale,.025f) : Vector3.zero;
-        grip.localPosition = offset - grip.localRotation * (bounds.center * scale);
-        return grip.gameObject;
+        if (Time.unscaledTime < nextLook) return;
+        nextLook = Time.unscaledTime + (lit ? .5f : .1f);
+        var pitch = (sbyte)Mathf.RoundToInt(Mathf.Clamp(Pitch(playerCamera.transform.forward),-89f,89f));
+        if (Mathf.Abs(pitch-sentLook) < 3 && Time.unscaledTime < refreshLook) return;
+        sentLook = pitch;
+        refreshLook = Time.unscaledTime + 1f;
+        if (isServer) look = pitch;
+        else CmdLook(pitch);
+    }
+
+    [Command(channel = Channels.Unreliable)]
+    private void CmdLook(sbyte pitch)
+    {
+        if (!health.IsDead) look = (sbyte)Mathf.Clamp((int)pitch,-89,89);
+    }
+
+    // Short movements of the hands that nothing else on the network tells the others about.
+    internal void Show(byte kind)
+    {
+        Gestured?.Invoke(kind);
+        if (!isLocalPlayer || Time.unscaledTime < nextGesture) return;
+        nextGesture = Time.unscaledTime + .3f;
+        if (isServer) RpcShow(kind);
+        else CmdShow(kind);
+    }
+
+    [Command]
+    private void CmdShow(byte kind)
+    {
+        if (health.IsDead || Time.unscaledTime < serverGesture) return;
+        serverGesture = Time.unscaledTime + .2f;
+        RpcShow(kind);
+    }
+
+    [ClientRpc(includeOwner = false)]
+    private void RpcShow(byte kind) => Gestured?.Invoke(kind);
+
+    // Only the dead fly. The server checks it, everyone else just draws the bird.
+    internal void Fly(Vector3 at, float heading)
+    {
+        if (!isLocalPlayer) return;
+        var turn = (short)Mathf.RoundToInt(Mathf.Repeat(heading,360f));
+        if (isServer) SetRaven(at,turn);
+        else CmdFly(at,turn);
+    }
+
+    [Command(channel = Channels.Unreliable)]
+    private void CmdFly(Vector3 at, short heading) => SetRaven(at,heading);
+
+    private void SetRaven(Vector3 at, short heading)
+    {
+        // Written so that a position that is not a number never passes.
+        if (!health.IsDead || !(Mathf.Abs(at.x) < 520f && Mathf.Abs(at.z) < 520f && Mathf.Abs(at.y) < 500f)) return;
+        raven = at;
+        ravenHeading = heading;
     }
 
     public override void OnStartLocalPlayer()

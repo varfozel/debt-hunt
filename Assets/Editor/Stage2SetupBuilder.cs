@@ -205,14 +205,14 @@ public static class Stage2SetupBuilder
         tlRect.anchoredPosition = new Vector2(24f, -24f);
         tlRect.sizeDelta = new Vector2(340f, 92f);
 
-        TextMeshProUGUI dayPhaseText = CreateText("DayPhaseText", topLeftPanel.transform, font, "ДЕНЬ 1 / 6  —  ДЕНЬ", 24, FontStyles.Bold, TextAlignmentOptions.Left);
+        TextMeshProUGUI dayPhaseText = CreateText("DayPhaseText", topLeftPanel.transform, font, "Day 1 / 6  ·  Day", 24, FontStyles.Bold, TextAlignmentOptions.Left);
         RectTransform dptRect = dayPhaseText.GetComponent<RectTransform>();
         dptRect.anchorMin = new Vector2(0f, 0.5f);
         dptRect.anchorMax = new Vector2(1f, 1f);
         dptRect.offsetMin = new Vector2(16f, 2f);
         dptRect.offsetMax = new Vector2(-12f, -10f);
 
-        TextMeshProUGUI phaseTimerText = CreateText("PhaseTimerText", topLeftPanel.transform, font, "До ночі: 03:30", 20, FontStyles.Normal, TextAlignmentOptions.Left);
+        TextMeshProUGUI phaseTimerText = CreateText("PhaseTimerText", topLeftPanel.transform, font, "Until night: 03:30", 20, FontStyles.Normal, TextAlignmentOptions.Left);
         RectTransform pttRect = phaseTimerText.GetComponent<RectTransform>();
         pttRect.anchorMin = new Vector2(0f, 0f);
         pttRect.anchorMax = new Vector2(1f, 0.5f);
@@ -228,7 +228,7 @@ public static class Stage2SetupBuilder
         genRect.anchoredPosition = new Vector2(24f, -124f);
         genRect.sizeDelta = new Vector2(340f, 52f);
 
-        TextMeshProUGUI generatorStatusText = CreateText("GeneratorStatusText", genPanel.transform, font, "ГЕНЕРАТОР: ВИМК (35%)", 15, FontStyles.Bold, TextAlignmentOptions.Left);
+        TextMeshProUGUI generatorStatusText = CreateText("GeneratorStatusText", genPanel.transform, font, "Generator: off (35%)", 15, FontStyles.Bold, TextAlignmentOptions.Left);
         RectTransform gstRect = generatorStatusText.GetComponent<RectTransform>();
         gstRect.anchorMin = new Vector2(0f, 0.45f);
         gstRect.anchorMax = new Vector2(1f, 1f);
@@ -268,7 +268,7 @@ public static class Stage2SetupBuilder
         etRect.offsetMin = new Vector2(12f, 2f);
         etRect.offsetMax = new Vector2(-16f, -10f);
 
-        TextMeshProUGUI statusText = CreateText("StatusText", topRightPanel.transform, font, "Збирайте лут і здавайте на базі", 15, FontStyles.Normal, TextAlignmentOptions.Right);
+        TextMeshProUGUI statusText = CreateText("StatusText", topRightPanel.transform, font, "Collect loot and sell it at the cabin.", 15, FontStyles.Normal, TextAlignmentOptions.Right);
         RectTransform stRect = statusText.GetComponent<RectTransform>();
         stRect.anchorMin = new Vector2(0f, 0f);
         stRect.anchorMax = new Vector2(1f, 0.45f);
@@ -343,7 +343,7 @@ public static class Stage2SetupBuilder
         }
 
         // Controls hint under hotbar
-        TextMeshProUGUI controlsHint = CreateText("ControlsHint", hudObj.transform, font, "[E] Взаєм.  |  [F] Ліхтарик  |  [Shift] Спринт  |  [Ctrl] Присід  |  [1-4] Слоти  |  [G / Shift+G] Викинути  |  [F9] Мережа", 13, FontStyles.Normal, TextAlignmentOptions.Center);
+        TextMeshProUGUI controlsHint = CreateText("ControlsHint", hudObj.transform, font, "[E] Interact  |  [F] Flashlight  |  [Shift] Sprint  |  [Ctrl] Crouch  |  [1-4] Slots  |  [G / Shift+G] Drop  |  [F9] Network", 13, FontStyles.Normal, TextAlignmentOptions.Center);
         controlsHint.color = new Color(0.8f, 0.82f, 0.86f, 0.78f);
         RectTransform chRect = controlsHint.GetComponent<RectTransform>();
         chRect.anchorMin = new Vector2(0.5f, 0f);
@@ -400,14 +400,14 @@ public static class Stage2SetupBuilder
         cardRect.pivot = new Vector2(0.5f, 0.5f);
         cardRect.sizeDelta = new Vector2(560f, 290f);
 
-        TextMeshProUGUI titleText = CreateText("Title", card.transform, font, "БОРГ СПЛАЧЕНО!", 32, FontStyles.Bold, TextAlignmentOptions.Center);
+        TextMeshProUGUI titleText = CreateText("Title", card.transform, font, "Debt paid", 32, FontStyles.Bold, TextAlignmentOptions.Center);
         RectTransform tRect = titleText.GetComponent<RectTransform>();
         tRect.anchorMin = new Vector2(0f, 0.72f);
         tRect.anchorMax = new Vector2(1f, 0.96f);
         tRect.offsetMin = new Vector2(20f, 0f);
         tRect.offsetMax = new Vector2(-20f, 0f);
 
-        TextMeshProUGUI descText = CreateText("Description", card.transform, font, "Оберіть подальшу дію:", 19, FontStyles.Normal, TextAlignmentOptions.Center);
+        TextMeshProUGUI descText = CreateText("Description", card.transform, font, "Choose what to do next:", 19, FontStyles.Normal, TextAlignmentOptions.Center);
         descText.textWrappingMode = TextWrappingModes.Normal;
         RectTransform dRect = descText.GetComponent<RectTransform>();
         dRect.anchorMin = new Vector2(0f, 0.34f);
@@ -415,14 +415,14 @@ public static class Stage2SetupBuilder
         dRect.offsetMin = new Vector2(24f, 0f);
         dRect.offsetMax = new Vector2(-24f, 0f);
 
-        Button evacuateBtn = CreateButton("Btn_Evacuate", card.transform, font, "Евакуюватися [F1]", new Color(0.18f, 0.58f, 0.28f));
+        Button evacuateBtn = CreateButton("Btn_Evacuate", card.transform, font, "Leave the forest [F1]", new Color(0.18f, 0.58f, 0.28f));
         RectTransform ebRect = evacuateBtn.GetComponent<RectTransform>();
         ebRect.anchorMin = new Vector2(0.06f, 0.08f);
         ebRect.anchorMax = new Vector2(0.47f, 0.28f);
         ebRect.offsetMin = Vector2.zero;
         ebRect.offsetMax = Vector2.zero;
 
-        Button stayBtn = CreateButton("Btn_Stay", card.transform, font, "Залишитися на полювання [F2]", new Color(0.62f, 0.40f, 0.14f));
+        Button stayBtn = CreateButton("Btn_Stay", card.transform, font, "Stay and hunt [F2]", new Color(0.62f, 0.40f, 0.14f));
         RectTransform sbRect = stayBtn.GetComponent<RectTransform>();
         sbRect.anchorMin = new Vector2(0.53f, 0.08f);
         sbRect.anchorMax = new Vector2(0.94f, 0.28f);

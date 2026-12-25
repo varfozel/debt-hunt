@@ -1,0 +1,197 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.Profiling;
+using Kind=DebtHunt.World.WorldPoi.Kind;
+
+namespace DebtHunt.World
+{
+    // Ten forests: one for every condition, the first screen's own, and codes that look unusual.
+    internal sealed partial class CampaignAutotest
+    {
+        IEnumerable<Step> World()
+        {
+            Quick();
+            yield return Must("codes",60,Codes());
+            foreach(int seed in codes.ToArray())
+            {
+                yield return Chapter("world "+seed);
+                yield return Must($"{seed}: grows",900,Enter(seed));
+                yield return Do($"{seed}: the player stands",30,Arrived(seed));
+                yield return Do($"{seed}: every thing is there",60,EverythingIsThere());
+                yield return Do($"{seed}: fence",120,Fence());
+                yield return Do($"{seed}: roads and ways",400,Ways());
+                yield return Do($"{seed}: signposts",30,Signposts());
+                yield return Do($"{seed}: every thing answers",400,AllInReach());
+                yield return Do($"{seed}: every find can be picked up",600,AllFinds());
+                yield return Do($"{seed}: leave",120,LeaveIfInside());
+                yield return Do($"{seed}: memory",60,Memory(seed));
+            }
+        }
+
+        readonly List<int> codes=new();
+        readonly List<long> memory=new();
+
+        IEnumerator Codes()
+        {
+            Need("the session is there",session);
+            var recipe=session.Grid.recipe;
+            codes.Add(report.seed);
+            foreach(WorldCondition condition in Enum.GetValues(typeof(WorldCondition)))
+            {
+                int seed=101;
+                while(seed<400 && WorldCampaign.Create(recipe,seed).Condition!=condition) seed++;
+                if(Check("some code gives: "+condition,seed<400,seed)) codes.Add(seed);
+            }
+            // The menu draws any whole number, also a negative one.
+            codes.Add(-1);
+            codes.Add(int.MinValue);
+            Note("codes: "+string.Join(" ",codes));
+            yield break;
+        }
+
+        IEnumerator Arrived(int seed)
+        {
+            yield return Wait(1.5f);
+            Check("stands on the ground",Standing(out var why),why);
+            Check("inside the fence",Flat(Feet,State.Home.transform.position)<State.Scenery.Ring,$"{Flat(Feet,State.Home.transform.position):0.0} m from the cabin");
+            var recipe=State.Grid.recipe;
+            Same("the world has its own code",recipe.seed,seed);
+            Same("and its condition",State.World,WorldCampaign.Create(recipe,seed).Condition);
+            Note($"{State.World}: {CampaignRules.Note(State.World)}");
+            Around("fuel at the start",State.TestFuel,State.World==WorldCondition.ShortFuel ? 0 : CampaignRules.StartFuel,.01);
+            Same("price of a canister",State.Price(0),CampaignRules.Shop[0].price*(State.World==WorldCondition.ShortFuel ? 2 : 1));
+            Same("due on the third day",CampaignRules.Due(Bank.TargetDebt,3,State.World),State.DueNow);
+            Need("the hunt is ready",Hunt && Hunt.Ready);
+            Navigable();
+            Measure("from the lair to the cabin",Flat(Hunt.Lair,State.Home.transform.position),"m");
+            Check("the lair is far enough",Flat(Hunt.Lair,State.Home.transform.position)>=80);
+        }
+
+        // --- fence ------------------------------------------------------------------------------------
+
+        IEnumerator Fence()
+        {
+            var home=State.Home.transform.position;
+            float ring=State.Scenery.Ring;
+            Check("there is a gate",State.Scenery.Gates.Count>0,State.Scenery.Gates.Count);
+            Warp(Doorstep());
+            yield return null;
+            // Something as wide as a wolf's shoulders tries every half a degree, low and high.
+            var agent=WerewolfAI.All[0].GetComponent<NavMeshAgent>();
+            float shoulder=Mathf.Clamp(agent.radius*agent.transform.lossyScale.x*.8f,.25f,.6f);
+            var open=new List<float>();
+            for(float a=0;a<360;a+=.5f)
+            {
+                var way=Quaternion.Euler(0,a,0)*Vector3.forward;
+                if(!State.Ground(home+way*ring,out var floor)) { open.Add(a); continue; }
+                bool Passes(float height) => !Physics.SphereCast(floor+way*1.6f+Vector3.up*height,shoulder,-way,out _,3.2f,~0,QueryTriggerInteraction.Ignore);
+                if(Passes(shoulder+.12f) && Passes(1.3f)) open.Add(a);
+            }
+            int leaks=0;
+            foreach(float a in open)
+            {
+                var p=home+Quaternion.Euler(0,a,0)*Vector3.forward*ring;
+                if(State.Scenery.Gates.Any(g=>Flat(g.position,p)<g.width*.5f+.4f)) continue;
+                leaks++;
+                if(leaks<5) Check("the fence is closed",false,FormattableString.Invariant($"a wolf fits through at {p.x:0.0} {p.z:0.0}, {a:0.0} degrees"));
+            }
+            if(leaks==0) Check("the fence is closed, except for the gates",true,$"{open.Count*.5f*Mathf.Deg2Rad*ring:0.0} m of gates");
+            foreach(var gate in State.Scenery.Gates)
+                Check("a gate is open",open.Any(a=>Flat(home+Quaternion.Euler(0,a,0)*Vector3.forward*ring,gate.position)<1),FormattableString.Invariant($"{gate.position.x:0.0} {gate.position.z:0.0}, {gate.width:0.0} m wide"));
+
+            // The same for the wolf's own map, with and without current.
+            Need("the yard is on the map",NavMesh.SamplePosition(Doorstep(),out var yard,2.5f,NavMesh.AllAreas),Doorstep());
+            foreach(bool live in new[]{false,true})
+            {
+                State.TestTank(CampaignRules.TankSize);
+                string id=State.Home.Socket("generator");
+                if(State.On(CampaignState.Power)!=live) { State.Use(id,Near(id)); }
+                yield return Frames(6);
+                Need(live ? "the current is on" : "the current is off",State.On(CampaignState.Power)==live);
+                int found=0,all=0;
+                var path=new NavMeshPath();
+                for(int a=0;a<360;a+=20)
+                {
+                    var p=home+Quaternion.Euler(0,a,0)*Vector3.forward*(ring+5);
+                    if(!State.Ground(p,out var floor) || !NavMesh.SamplePosition(floor,out var hit,2.5f,NavMesh.AllAreas) || Flat(hit.position,home)<ring+1.5f) continue;
+                    all++;
+                    if(NavMesh.CalculatePath(hit.position,yard.position,NavMesh.AllAreas,path) && path.status==NavMeshPathStatus.PathComplete) found++;
+                }
+                if(live) Same("no way in while the current is on",found,0);
+                else Check("ways in without current",all>8 && found>=all*3/4,$"{found} of {all}");
+            }
+            State.Use(State.Home.Socket("generator"),Near(State.Home.Socket("generator")));
+            yield return Frames(6);
+        }
+
+        // --- roads -------------------------------------------------------------------------------------
+
+        IEnumerator Ways()
+        {
+            foreach(var road in State.Grid.routes)
+                Check($"road {road.from} to {road.to} has a middle",road.points.Length>=3,road.points.Length);
+            var gate=State.Scenery.Gates[0];
+            Need("the gate is on the map",NavMesh.SamplePosition(gate.position+gate.rotation*Vector3.forward*3,out var start,3,NavMesh.AllAreas));
+            routes??=new HuntRoutes(State.Grid);
+            var legs=new List<Vector3>();
+            double worst=0;
+            foreach(var site in State.Grid.locations.Where(l=>l && l.kind!=Kind.Base).ToArray())
+            {
+                string name=CampaignState.PlaceName(site.kind);
+                var goals=site.entrances.Length>0 ? site.entrances : new[]{Vector3.zero};
+                int reached=0;
+                float length=0;
+                foreach(var local in goals)
+                {
+                    if(!NavMesh.SamplePosition(site.transform.TransformPoint(local),out var goal,3,NavMesh.AllAreas)) continue;
+                    double from=Real;
+                    bool way=routes.Plan(start.position,goal.position,legs);
+                    worst=Math.Max(worst,Real-from);
+                    if(!way) continue;
+                    reached++;
+                    var at=start.position;
+                    length=0;
+                    foreach(var leg in legs) { length+=Vector3.Distance(at,leg); at=leg; }
+                }
+                if(Check($"{name} can be reached on foot",reached>0,$"{reached} of {goals.Length} entrances")) Measure("way to "+name,length,"m");
+                yield return null;
+            }
+            Measure("longest search for a way",worst*1000,"ms");
+            Check("a search does not stop the game",worst<.05,$"{worst*1000:0} ms");
+        }
+
+        IEnumerator Signposts()
+        {
+            int wanted=0;
+            foreach(var road in State.Grid.routes)
+                foreach(var end in new[]{road.from,road.to})
+                    if(end is WorldGrid.Site.Base or WorldGrid.Site.Junction && road.points.Length>=3) wanted++;
+            var posts=FindObjectsByType<CapsuleCollider>(FindObjectsSortMode.None).Where(c=>c.name=="DH_WAYPOST_V01").ToArray();
+            Check("signposts where roads begin",posts.Length>0 && posts.Length<=wanted && posts.Length>=wanted-1,$"{posts.Length} posts, {wanted} beginnings");
+            foreach(var post in posts)
+            {
+                var lines=post.GetComponentsInChildren<TextMeshPro>().Select(t=>t.text).ToArray();
+                Check("a post says where",lines.Length>0 && lines.All(l=>l.Length>4 && l.Any(char.IsDigit)),string.Join(" | ",lines));
+                State.Ground(post.transform.position,out var floor);
+                Around("a post stands on the ground",post.transform.position.y-floor.y,0,.35);
+            }
+            yield break;
+        }
+
+        IEnumerator Memory(int seed)
+        {
+            yield return Done(Resources.UnloadUnusedAssets());
+            GC.Collect();
+            yield return null;
+            memory.Add(Profiler.GetTotalAllocatedMemoryLong());
+            Measure($"memory after {seed}",memory[^1]/1048576.0,"MB");
+            // The first generated world stays around as a cache, later ones must not add to it.
+            if(memory.Count>3) Check("forests do not pile up",memory[^1]<memory[1]*1.15+(64<<20),$"{memory[1]>>20} MB after the second, {memory[^1]>>20} MB now");
+        }
+    }
+}

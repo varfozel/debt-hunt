@@ -45,6 +45,7 @@ public class PlayerController : NetworkBehaviour
     private bool hasCachedCameraPos;
 
     private Vector3 velocity;
+    private Vector3 walked; // Two moves in a frame: the controller itself only remembers the second one, the fall.
     private bool isGrounded;
     private bool wasGrounded = true;
     private float environmentSpeedMultiplier = 1f;
@@ -65,7 +66,7 @@ public class PlayerController : NetworkBehaviour
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
     private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
 
-    public bool IsMoving => movementEnabled && characterController != null && new Vector2(characterController.velocity.x, characterController.velocity.z).magnitude > 0.1f;
+    public bool IsMoving => movementEnabled && new Vector2(walked.x, walked.z).magnitude > 0.1f;
     public bool IsGrounded => isGrounded;
     public bool IsCrouching => IsNetworkActive ? syncedIsCrouching : isCrouching;
     public bool IsSprinting => isSprinting;
@@ -77,7 +78,7 @@ public class PlayerController : NetworkBehaviour
     internal float NoiseScale = 1f;
     public bool IsAdrenalineActive => adrenalineTimer > 0f;
     public float SpeedMultiplier => environmentSpeedMultiplier * adrenalineSpeedMultiplier;
-    public float CurrentHorizontalSpeed => characterController != null ? new Vector2(characterController.velocity.x, characterController.velocity.z).magnitude : 0f;
+    public float CurrentHorizontalSpeed => new Vector2(walked.x, walked.z).magnitude;
     public float MaxStamina => maxStamina;
     public float CurrentStamina => currentStamina;
     public float StaminaNormalized => maxStamina > 0.01f ? Mathf.Clamp01(currentStamina / maxStamina) : 1f;
@@ -205,6 +206,7 @@ public class PlayerController : NetworkBehaviour
         float finalSpeed = baseSpeed * environmentSpeedMultiplier * adrenalineSpeedMultiplier;
 
         characterController.Move(move * finalSpeed * Time.deltaTime);
+        walked = characterController.velocity;
 
         if (!busy && !Burdened && Input.GetButtonDown("Jump") && isGrounded)
         {
@@ -423,6 +425,7 @@ public class PlayerController : NetworkBehaviour
         if (!enabled)
         {
             velocity = Vector3.zero;
+            walked = Vector3.zero;
             // Otherwise the others and the wolf see him crouching until he ducks again.
             if (isCrouching && IsNetworkActive && isLocalPlayer)
                 CmdSetCrouching(false);

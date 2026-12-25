@@ -35,18 +35,18 @@ public class BaseTerminal : NetworkBehaviour, IInteractable
     {
         GameManager gm = ResolveGameManager();
         if (gm == null)
-            return "[E] Відкрити термінал бази";
+            return "[E] Open the cabin terminal";
 
         if (gm.HasUnpaidDeadPlayer)
-            return $"[E] Термінал бази (Викуп: ${gm.ReviveCost} | Баланс: ${gm.CurrentMoney})";
+            return $"[E] Use the terminal (Ransom: ${gm.ReviveCost} | Cash: ${gm.CurrentMoney})";
 
         if (gm.IsDebtPaid)
-            return $"[E] Термінал бази (Борг сплачено | Баланс: ${gm.CurrentMoney})";
+            return $"[E] Use the terminal (Debt paid | Cash: ${gm.CurrentMoney})";
 
         if (gm.CanPayDebt)
-            return $"[E] Термінал бази — МОЖНА СПЛАТИТИ БОРГ! (${gm.CurrentMoney} / ${gm.TargetDebt})";
+            return $"[E] Use the terminal. You can pay the debt (${gm.CurrentMoney} / ${gm.TargetDebt})";
 
-        return $"[E] Термінал бази — Магазин і борг (${gm.CurrentMoney} / ${gm.TargetDebt})";
+        return $"[E] Use the terminal: shop and debt (${gm.CurrentMoney} / ${gm.TargetDebt})";
     }
 
     public void Interact(GameObject interactor)

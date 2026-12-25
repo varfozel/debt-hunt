@@ -508,29 +508,29 @@ public static class Stage6MultiplayerBuilder
         titleTxt.color = new Color(1.0f, 0.84f, 0.34f);
         SetTopAnchored(titleTxt.GetComponent<RectTransform>(), 20f, -22f, 500f, 36f);
 
-        TextMeshProUGUI subtitleTxt = CreateText("Subtitle", card.transform, font, "Борг масштабується: 1 гр. — $1000 | 2 — $1500 | 3 — $2000 | 4 — $2500", 13, FontStyles.Normal, TextAlignmentOptions.Center);
+        TextMeshProUGUI subtitleTxt = CreateText("Subtitle", card.transform, font, "Debt by team size: 1 player $1000 | 2: $1500 | 3: $2000 | 4: $2500", 13, FontStyles.Normal, TextAlignmentOptions.Center);
         subtitleTxt.color = new Color(0.76f, 0.80f, 0.86f);
         SetTopAnchored(subtitleTxt.GetComponent<RectTransform>(), 20f, -62f, 500f, 24f);
 
-        TextMeshProUGUI ipLabel = CreateText("IP_Label", card.transform, font, "IP-адреса сервера (Mirror / KCP):", 14, FontStyles.Bold, TextAlignmentOptions.Left);
+        TextMeshProUGUI ipLabel = CreateText("IP_Label", card.transform, font, "Server IP address (Mirror / KCP):", 14, FontStyles.Bold, TextAlignmentOptions.Left);
         SetTopAnchored(ipLabel.GetComponent<RectTransform>(), 30f, -104f, 310f, 22f);
 
         TMP_InputField ipInput = CreateInputField("Input_IP", card.transform, font, "localhost");
         SetTopAnchored(ipInput.GetComponent<RectTransform>(), 30f, -130f, 310f, 42f);
 
-        TextMeshProUGUI portLabel = CreateText("Port_Label", card.transform, font, "Порт:", 14, FontStyles.Bold, TextAlignmentOptions.Left);
+        TextMeshProUGUI portLabel = CreateText("Port_Label", card.transform, font, "Port:", 14, FontStyles.Bold, TextAlignmentOptions.Left);
         SetTopAnchored(portLabel.GetComponent<RectTransform>(), 356f, -104f, 154f, 22f);
 
         TMP_InputField portInput = CreateInputField("Input_Port", card.transform, font, "7777");
         SetTopAnchored(portInput.GetComponent<RectTransform>(), 356f, -130f, 154f, 42f);
 
-        Button hostBtn = CreateButton("Btn_Host", card.transform, font, "Створити гру (Host)", new Color(0.18f, 0.56f, 0.30f), 17);
+        Button hostBtn = CreateButton("Btn_Host", card.transform, font, "Host a game", new Color(0.18f, 0.56f, 0.30f), 17);
         SetTopAnchored(hostBtn.GetComponent<RectTransform>(), 30f, -196f, 232f, 54f);
 
-        Button joinBtn = CreateButton("Btn_Join", card.transform, font, "Приєднатися (Join)", new Color(0.20f, 0.46f, 0.72f), 17);
+        Button joinBtn = CreateButton("Btn_Join", card.transform, font, "Join", new Color(0.20f, 0.46f, 0.72f), 17);
         SetTopAnchored(joinBtn.GetComponent<RectTransform>(), 278f, -196f, 232f, 54f);
 
-        TextMeshProUGUI statusTxt = CreateText("StatusText", card.transform, font, "Готовий до підключення ([F9] — відкрити/сховати меню)", 15, FontStyles.Normal, TextAlignmentOptions.Center);
+        TextMeshProUGUI statusTxt = CreateText("StatusText", card.transform, font, "Ready to connect ([F9] shows or hides the menu)", 15, FontStyles.Normal, TextAlignmentOptions.Center);
         statusTxt.textWrappingMode = TextWrappingModes.Normal;
         statusTxt.color = new Color(0.84f, 0.88f, 0.94f);
         SetTopAnchored(statusTxt.GetComponent<RectTransform>(), 24f, -274f, 492f, 62f);

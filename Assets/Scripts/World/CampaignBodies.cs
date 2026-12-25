@@ -1,10 +1,1000 @@
+using System;
+using System.Collections.Generic;
+using DebtHunt.Art;
+using Mirror;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DebtHunt.World
 {
-    // Placeholder with the agreed members. The bodies replace this file.
+    // Bodies of everybody. They read only what every machine already knows: the transform, the crouch, the torch,
+    // the thing in the hand, the cart, the hearts. Nothing is sent from here.
+    // After the own hands, before PlayerFlashlight asks where the glass is.
+    [DefaultExecutionOrder(205), DisallowMultipleComponent]
     internal sealed class CampaignBodies : MonoBehaviour
     {
-        internal static void Attach(CampaignState state,PlayerController player) { }
+        CampaignState state;
+        PlayerHealth me;
+        Camera eye;
+        readonly List<Body> bodies=new();
+
+        internal static void Attach(CampaignState state,PlayerController player)
+        {
+            if(!state || !player) return;
+            if(!state.TryGetComponent<CampaignBodies>(out var all)) all=state.gameObject.AddComponent<CampaignBodies>();
+            all.state=state;
+            all.me=player.GetComponent<PlayerHealth>();
+            var hands=player.GetComponentInChildren<PrototypeHands>(true);
+            if(hands && player.TryGetComponent<NetworkPlayerSetup>(out var setup)) hands.Wear(setup.Person);
+        }
+
+        void LateUpdate()
+        {
+            if(!state || !me) return;
+            for(int i=bodies.Count-1;i>=0;i--)
+                if(!bodies[i].Alive) { bodies[i].Dispose(); bodies.RemoveAt(i); }
+            var everyone=PlayerHealth.AllPlayers;
+            for(int i=0;i<everyone.Count;i++)
+                if(everyone[i] && !Known(everyone[i])) bodies.Add(new Body(this,everyone[i]));
+            float dt=Time.deltaTime;
+            if(dt<=0) return;
+            if(!eye || !eye.isActiveAndEnabled) eye=Camera.main;
+            for(int i=0;i<bodies.Count;i++) bodies[i].Move(dt);
+        }
+
+        bool Known(PlayerHealth who)
+        {
+            for(int i=0;i<bodies.Count;i++) if(ReferenceEquals(bodies[i].health,who)) return true;
+            return false;
+        }
+
+        void OnDestroy()
+        {
+            foreach(var b in bodies) b.Dispose();
+            bodies.Clear();
+        }
+
+        // The own body is seen only by the raven above it. That is the same camera, only somewhere else.
+        bool Outside(Transform player) => eye && (eye.transform.position-player.position-Vector3.up*.6f).sqrMagnitude>1.6f;
+
+        // --- shared small things ------------------------------------------------------------------------
+
+        static readonly RaycastHit[] below=new RaycastHit[8];
+
+        // The world under a point. Loot, backpacks, wolves and other people are not ground.
+        bool Floor(Vector3 from,float reach,out RaycastHit floor)
+        {
+            floor=default;
+            int n=Physics.RaycastNonAlloc(from,Vector3.down,below,reach,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            float best=float.MaxValue;
+            for(int i=0;i<n;i++)
+            {
+                if(below[i].distance>=best) continue;
+                var c=below[i].collider;
+                if(c is not TerrainCollider)
+                {
+                    var owner=c.GetComponentInParent<NetworkIdentity>();
+                    if(owner && owner.gameObject!=gameObject) continue;
+                }
+                best=below[i].distance;
+                floor=below[i];
+            }
+            return best<float.MaxValue;
+        }
+
+        // Models come from different exporters. Whatever lies on its back or looks aside is turned to the front.
+        // Takes the way up and the way to its right hand, gives the rotation that puts it straight in its parent.
+        internal static Quaternion Upright(Transform figure,Vector3 up,Vector3 across)
+        {
+            var inside=Quaternion.Inverse(figure.rotation);
+            up=Nearest(inside*up);
+            var ahead=Nearest(Vector3.Cross(Vector3.ProjectOnPlane(inside*across,up),up));
+            return Mathf.Abs(Vector3.Dot(up,ahead))>.1f ? Quaternion.identity : Quaternion.Inverse(Quaternion.LookRotation(ahead,up));
+        }
+
+        static Vector3 Nearest(Vector3 v)
+        {
+            float x=Mathf.Abs(v.x),y=Mathf.Abs(v.y),z=Mathf.Abs(v.z);
+            return x>y && x>z ? new Vector3(Mathf.Sign(v.x),0,0) : y>z ? new Vector3(0,Mathf.Sign(v.y),0) : new Vector3(0,0,Mathf.Sign(v.z));
+        }
+
+        internal static Transform Bone(Dictionary<string,Transform> bones,string name) => bones.TryGetValue(name,out var t) ? t : null;
+
+        internal static Dictionary<string,Transform> Bones(Transform figure)
+        {
+            var all=new Dictionary<string,Transform>();
+            foreach(var t in figure.GetComponentsInChildren<Transform>(true)) if(!all.ContainsKey(t.name)) all[t.name]=t;
+            return all;
+        }
+
+        // Smallest change that brings the end of two bones to a point. The joint stays on its side.
+        static void Reach(Transform upper,Transform lower,Transform end,Vector3 target,Vector3 pole)
+        {
+            Vector3 a=upper.position,b=lower.position,c=end.position;
+            float ab=(b-a).magnitude,bc=(c-b).magnitude;
+            var way=target-a;
+            float d=Mathf.Clamp(way.magnitude,Mathf.Abs(ab-bc)+.01f,(ab+bc)*.999f);
+            way.Normalize();
+            var side=Vector3.ProjectOnPlane(b-a,way)+Vector3.ProjectOnPlane(pole,way)*.01f;
+            float along=(ab*ab+d*d-bc*bc)/(2*d);
+            var joint=a+way*along+side.normalized*Mathf.Sqrt(Mathf.Max(0,ab*ab-along*along));
+            upper.rotation=Quaternion.FromToRotation(b-a,joint-a)*upper.rotation;
+            lower.rotation=Quaternion.FromToRotation(end.position-lower.position,a+way*d-lower.position)*lower.rotation;
+        }
+
+        // --- one person ----------------------------------------------------------------------------------
+
+        // A body nobody sees is not animated, and its bones still hold what was written here last time.
+        // Bending them again would wind them up, so the pose from the clip is remembered.
+        sealed class Joint
+        {
+            internal readonly Transform at;
+            Quaternion source,written;
+            internal Joint(Transform at) { this.at=at; }
+            internal void Fresh()
+            {
+                var now=at.localRotation;
+                if(now.Equals(written)) at.localRotation=source;
+                else source=now;
+            }
+            internal void Done() => written=at.localRotation;
+        }
+
+        sealed class Body
+        {
+            static readonly int SpeedId=Animator.StringToHash("Speed"),SideId=Animator.StringToHash("Side"),
+                CrouchId=Animator.StringToHash("Crouch"),GroundedId=Animator.StringToHash("Grounded"),
+                HoldingId=Animator.StringToHash("Holding"),LightId=Animator.StringToHash("Light"),
+                CartId=Animator.StringToHash("Cart"),ClimbId=Animator.StringToHash("Climb"),DeadId=Animator.StringToHash("Dead"),
+                UseId=Animator.StringToHash("Use"),ThrowId=Animator.StringToHash("Throw"),HitId=Animator.StringToHash("Hit");
+
+            internal readonly PlayerHealth health;
+            readonly CampaignBodies all;
+            readonly PlayerController motor;
+            readonly PlayerFlashlight torch;
+            readonly NetworkPlayerSetup setup;
+            readonly Transform player,visual;
+            readonly bool mine;
+
+            // The modelled person. None while the kit has none, then the old figure stays.
+            Transform figure,old;
+            Quaternion upright=Quaternion.identity;
+            Animator animator;
+            readonly Dictionary<int,AnimatorControllerParameterType> knobs=new();
+            Renderer[] skins=Array.Empty<Renderer>();
+            readonly HashSet<Renderer> cheapest=new();
+            LODGroup lods;
+            readonly List<Joint> joints=new();
+            Joint spine,chest,ribs,neck,head,jaw,armL,foreL,palmL,armR,foreR,palmR,thighL,shinL,footL,thighR,shinR,footR;
+            Transform hips,fistL,fistR,lamp;
+            Vector3 hipsSource,hipsWritten;
+            float sole;
+            MeshRenderer glass;
+
+            // Motion, measured from the transform.
+            Vector3 last,velocity,normal=Vector3.up,ground;
+            float facing,twist,sunk=.08f,pitch,stand=1;
+            bool fresh=true,turning,grounded=true,pulls;
+
+            // Hands.
+            LootItem shown;
+            Quaternion hang=Quaternion.identity;
+            float lit,holding,kick,pull,talk;
+            bool charged=true;
+            int hearts;
+
+            // The ladder of the tower: the climber himself is teleported in the dark, the others see him climb.
+            float climb=-1,stray;
+            bool climbsUp;
+            Vector3 strayAt;
+            Quaternion strayTurn=Quaternion.identity;
+
+            // Death.
+            bool down,landed,gone,taken;
+            float since,drop,dropping,lookFor,sink;
+            int stock;
+            DeathBackpack bag;
+            bool bagSeen;
+
+            // The old figure.
+            Vector3 oldAt,oldSize;
+            Quaternion oldTurn;
+            float duck,tip;
+
+            internal bool Alive => health && health.isActiveAndEnabled;
+
+            internal Body(CampaignBodies all,PlayerHealth health)
+            {
+                this.all=all;
+                this.health=health;
+                mine=health==all.me;
+                player=health.transform;
+                visual=player.Find("Visual");
+                motor=health.GetComponent<PlayerController>();
+                torch=health.GetComponent<PlayerFlashlight>();
+                setup=health.GetComponent<NetworkPlayerSetup>();
+                last=ground=player.position;
+                facing=player.eulerAngles.y;
+                hearts=health.CurrentHearts;
+                Dress();
+                if(setup) setup.Gestured+=Gesture;
+            }
+
+            internal void Dispose()
+            {
+                if(setup) setup.Gestured-=Gesture;
+                if(torch && lamp && torch.Grip==lamp) torch.Grip=null;
+                if(figure) Destroy(figure.gameObject);
+                else if(glass) Destroy(glass.gameObject);
+                figure=null;
+            }
+
+            void Gesture(byte kind) => Set(kind==NetworkPlayerSetup.Throw ? ThrowId : UseId,1);
+
+            void Dress()
+            {
+                if(visual) old=visual.Find("Character_Model");
+                string name="Debtor_"+(setup ? setup.Person : 1);
+                if(!CampaignKit.Has(name))
+                {
+                    if(old) { oldAt=old.localPosition; oldTurn=old.localRotation; oldSize=old.localScale; }
+                    return;
+                }
+                figure=CampaignKit.Place(name,player,player.position,player.rotation);
+                foreach(var c in figure.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                if(old) foreach(var r in old.GetComponentsInChildren<Renderer>(true)) r.enabled=false;
+                skins=figure.GetComponentsInChildren<Renderer>(true);
+                lods=figure.GetComponentInChildren<LODGroup>();
+                if(lods)
+                {
+                    var levels=lods.GetLODs();
+                    if(levels.Length>0) foreach(var r in levels[levels.Length-1].renderers) if(r) cheapest.Add(r);
+                }
+                if(cheapest.Count==0) foreach(var r in skins) cheapest.Add(r);
+
+                animator=figure.GetComponentInChildren<Animator>();
+                if(animator)
+                {
+                    animator.applyRootMotion=false;
+                    animator.cullingMode=AnimatorCullingMode.CullUpdateTransforms;
+                    if(animator.runtimeAnimatorController) foreach(var p in animator.parameters) knobs[p.nameHash]=p.type;
+                }
+
+                var bones=Bones(figure);
+                Joint Take(string bone)
+                {
+                    var t=Bone(bones,bone);
+                    if(!t) return null;
+                    var joint=new Joint(t);
+                    joints.Add(joint);
+                    return joint;
+                }
+                hips=Bone(bones,"Hips");
+                fistL=Bone(bones,"Hand_L");
+                fistR=Bone(bones,"Hand_R");
+                spine=Take("Spine"); chest=Take("Chest"); ribs=Take("UpperChest"); neck=Take("Neck"); head=Take("Head"); jaw=Take("Jaw");
+                armL=Take("LeftUpperArm"); foreL=Take("LeftLowerArm"); palmL=Take("LeftHand");
+                armR=Take("RightUpperArm"); foreR=Take("RightLowerArm"); palmR=Take("RightHand");
+                thighL=Take("LeftUpperLeg"); shinL=Take("LeftLowerLeg"); footL=Take("LeftFoot");
+                thighR=Take("RightUpperLeg"); shinR=Take("RightLowerLeg"); footR=Take("RightFoot");
+                if(hips && head!=null && armL!=null && armR!=null)
+                    upright=Upright(figure,head.at.position-hips.position,armR.at.position-armL.at.position);
+                figure.localRotation=upright;
+                sole=footL!=null ? footL.at.position.y-player.position.y : .1f;
+                if(mine) { Shade(true); return; }
+                if(fistR && setup) setup.Carry(fistR);
+                if(!fistL) return;
+                lamp=Torch.Build(figure);
+                lamp.gameObject.SetActive(false);
+            }
+
+            void Set(int id,float value)
+            {
+                if(!animator || !knobs.TryGetValue(id,out var kind)) return;
+                switch(kind)
+                {
+                    case AnimatorControllerParameterType.Float: animator.SetFloat(id,value); break;
+                    case AnimatorControllerParameterType.Int: animator.SetInteger(id,Mathf.RoundToInt(value)); break;
+                    case AnimatorControllerParameterType.Bool: animator.SetBool(id,value>.5f); break;
+                    default: if(value>.5f) animator.SetTrigger(id); break;
+                }
+            }
+            void Set(int id,bool value) => Set(id,value ? 1f : 0f);
+
+            // --- every frame -------------------------------------------------------------------------
+
+            internal void Move(float dt)
+            {
+                var now=player.position;
+                var step=now-last;
+                float most=30*dt+.4f;
+                if(step.sqrMagnitude>most*most)
+                {
+                    if(!fresh) Jumped(last,now);
+                    step=velocity=Vector3.zero;
+                    facing=player.eulerAngles.y;
+                }
+                last=now;
+                pulls=!health.IsDead && all.state.CartPuller==player;
+                velocity=Vector3.Lerp(velocity,step/dt,1-Mathf.Exp(-12*dt));
+                if(health.IsDead!=down)
+                {
+                    if(down) Stand();
+                    else Fall();
+                }
+                int left=health.CurrentHearts;
+                if(left<hearts && left>0) Set(HitId,1);
+                hearts=left;
+
+                if(down) Lie(now,dt);
+                else Walk(now,dt);
+                if(!figure) Stiff(dt);
+                else
+                {
+                    Knobs();
+                    // Who joins late finds him lying, not falling.
+                    if(fresh && down && animator) for(int i=0;i<4;i++) animator.Update(2);
+                    if(mine) Shade(!(down && all.Outside(player)));
+                    if(Seen()) Pose(dt);
+                    else hang=Quaternion.LookRotation(Quaternion.Euler(0,facing,0)*Vector3.forward);
+                }
+                Lamp(dt);
+                fresh=false;
+            }
+
+            bool Seen()
+            {
+                foreach(var r in skins) if(r && r.enabled && r.isVisible) return true;
+                return false;
+            }
+
+            void Walk(Vector3 now,float dt)
+            {
+                float gap=9;
+                if(all.Floor(now+Vector3.up*.6f,1.8f,out var hit))
+                {
+                    gap=hit.distance-.6f;
+                    ground=hit.point;
+                    normal=Vector3.Slerp(normal,hit.normal,fresh ? 1 : 1-Mathf.Exp(-10*dt)).normalized;
+                }
+                grounded=gap<.35f && velocity.y<2.4f;
+                // The capsule hovers a skin's width over the ground and higher on a slope. Boots do not.
+                float want=grounded ? Mathf.Clamp(gap,-.06f,.34f) : .08f;
+                sunk=fresh ? want : Mathf.Lerp(sunk,want,1-Mathf.Exp(-16*dt));
+                stand=Mathf.MoveTowards(stand,grounded && climb<0 ? 1 : 0,dt*6);
+
+                // A look around does not turn the boots. They follow when he walks or turns far.
+                float yaw=player.eulerAngles.y;
+                float off=Mathf.DeltaAngle(facing,yaw);
+                bool walks=velocity.x*velocity.x+velocity.z*velocity.z>.16f;
+                if(walks || Mathf.Abs(off)>46) turning=true;
+                if(turning)
+                {
+                    facing=Mathf.MoveTowardsAngle(facing,yaw,dt*Mathf.Max(150,Mathf.Abs(off)*(walks ? 14 : 7)));
+                    off=Mathf.DeltaAngle(facing,yaw);
+                    if(!walks && Mathf.Abs(off)<3) turning=false;
+                }
+                twist=off;
+                pitch=Mathf.Lerp(pitch,setup ? setup.LookPitch : 0,fresh ? 1 : 1-Mathf.Exp(-13*dt));
+                if(!figure) return;
+
+                var at=now+Vector3.down*sunk;
+                var turn=Quaternion.Euler(0,facing,0);
+                Climb(dt);
+                if(climb>=0) { at=strayAt; turn=strayTurn; }
+                else if(stray>0)
+                {
+                    stray=Mathf.MoveTowards(stray,0,dt*2.6f);
+                    float w=stray*stray*(3-2*stray);
+                    at=Vector3.Lerp(at,strayAt,w);
+                    turn=Quaternion.Slerp(turn,strayTurn,w);
+                }
+                // Between the shafts he stands a little further back, where the short ones reach them too.
+                if(pull>0) at-=turn*Vector3.forward*(.1f*pull);
+                // The shadow of the own head must not fall on the hands in front of the eye.
+                if(mine) at-=turn*Vector3.forward*.3f;
+                figure.SetPositionAndRotation(at,turn*upright);
+            }
+
+            void Knobs()
+            {
+                bool climbing=climb>=0;
+                var flat=Quaternion.Inverse(Quaternion.Euler(0,facing,0))*velocity;
+                if(flat.x*flat.x+flat.z*flat.z<.006f) flat=Vector3.zero;
+                Set(SpeedId,down ? 0 : climbing ? (climbsUp ? 1.5f : -1.5f) : flat.z);
+                Set(SideId,down || climbing ? 0 : flat.x);
+                Set(CrouchId,motor.IsCrouching && !down);
+                Set(GroundedId,grounded || climbing || down);
+                Set(HoldingId,!down && !climbing && !pulls && setup && setup.Model);
+                Set(LightId,!down && !climbing && !pulls && torch.IsOn);
+                Set(CartId,pulls);
+                Set(ClimbId,climbing);
+                Set(DeadId,down);
+            }
+
+            // --- ladder ------------------------------------------------------------------------------
+
+            void Jumped(Vector3 from,Vector3 to)
+            {
+                var s=all.state.Scenery;
+                if(!figure || down || climb>=0 || !s || !s.LadderFoot || !s.LadderTop) return;
+                float rise=to.y-from.y;
+                var end=rise>0 ? s.LadderFoot.position : s.LadderTop.position;
+                if(Mathf.Abs(rise)<1 || Mathf.Abs(from.y-end.y)>2.2f || Vector3.ProjectOnPlane(from-end,Vector3.up).sqrMagnitude>12) return;
+                climb=0;
+                climbsUp=rise>0;
+            }
+
+            void Climb(float dt)
+            {
+                if(climb<0) return;
+                var foot=all.state.Scenery.LadderFoot;
+                climb+=dt/2.4f;
+                float length=Mathf.Max(1,Vector3.Dot(all.state.Scenery.LadderTop.position-foot.position,foot.up)-.9f);
+                float way=Mathf.SmoothStep(0,1,climb);
+                strayAt=foot.position+foot.up*(length*(climbsUp ? way : 1-way))-foot.forward*.34f;
+                strayTurn=foot.rotation;
+                stray=1;
+                if(climb<1) return;
+                climb=-1;
+                facing=player.eulerAngles.y;
+            }
+
+            // --- death -------------------------------------------------------------------------------
+
+            void Fall()
+            {
+                down=true;
+                landed=gone=taken=bagSeen=false;
+                since=Time.time;
+                drop=sunk;
+                dropping=sink=0;
+                lookFor=0;
+                stock=0;
+                bag=null;
+                climb=-1;
+                stray=0;
+            }
+
+            void Stand()
+            {
+                down=false;
+                facing=player.eulerAngles.y;
+                sunk=.08f;
+                normal=Vector3.up;
+                if(gone) Hide(false);
+                gone=false;
+            }
+
+            // He lies where he fell until somebody takes the backpack. At dawn he wakes up somewhere else.
+            void Lie(Vector3 now,float dt)
+            {
+                twist=pitch=0;
+                stand=0;
+                float t=Time.time-since;
+                if(!landed)
+                {
+                    // Killed in a jump or on the roof he still comes down.
+                    if(!all.Floor(now+Vector3.up*.6f,60,out var hit)) landed=t>4;
+                    else
+                    {
+                        ground=hit.point;
+                        normal=hit.normal.y>.5f ? hit.normal : Vector3.up;
+                        float gap=hit.distance-.6f;
+                        dropping+=16*dt;
+                        drop=Mathf.Min(gap,drop+dropping*dt);
+                        if(fresh) drop=gap;
+                        landed=drop>=gap-.001f;
+                        if(landed) drop=gap;
+                    }
+                }
+                Loot();
+                if(taken && !gone)
+                {
+                    // Not in front of the friend who empties the bag.
+                    bool looked=figure ? Seen() : all.eye && Vector3.Dot(all.eye.transform.forward,now-all.eye.transform.position)>0;
+                    if(!looked || Time.time-lookFor>20) sink+=dt/(looked ? 1.6f : .01f);
+                    if(sink>=1) { gone=true; Hide(true); }
+                }
+                if(!figure) return;
+                // The bag lies at the same spot. He ends beside it, not in it, and along the slope.
+                float settle=fresh ? 1 : Mathf.SmoothStep(0,1,t/1.1f);
+                var turn=Quaternion.Euler(0,facing,0);
+                var tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(Vector3.up,normal),settle);
+                var beside=tilt*(turn*Vector3.left)*(.42f*settle);
+                figure.SetPositionAndRotation(now+Vector3.down*(drop+sink*.5f)+beside,tilt*turn*upright);
+            }
+
+            void Loot()
+            {
+                if(taken) return;
+                if(bagSeen)
+                {
+                    int count=bag ? bag.StoredItemCount : 0;
+                    stock=Mathf.Max(stock,count);
+                    if(!bag || (stock>0 && count==0)) { taken=true; lookFor=Time.time; }
+                    return;
+                }
+                // Old bags of the same person may still lie elsewhere, so only one close to him counts.
+                if(Time.time<lookFor || Time.time-since>25) return;
+                lookFor=Time.time+1;
+                float best=7*7;
+                foreach(var b in FindObjectsByType<DeathBackpack>(FindObjectsSortMode.None))
+                {
+                    float d=(b.transform.position-(ground+Vector3.up*.2f)).sqrMagnitude;
+                    if(d<best && b.OwnerHealth==health) { best=d; bag=b; bagSeen=true; }
+                }
+            }
+
+            void Hide(bool away)
+            {
+                if(figure) foreach(var r in skins) { if(r) r.forceRenderingOff=away; }
+                else if(old) foreach(var r in old.GetComponentsInChildren<Renderer>(true)) r.enabled=!away;
+            }
+
+            // --- own body ----------------------------------------------------------------------------
+
+            int shade=-1;
+
+            // Alive he sees only his shadow, and none in his own torch, which starts in front of the chest.
+            void Shade(bool only)
+            {
+                int want=!only ? 2 : torch && torch.IsOn ? 0 : 1;
+                if(shade==want) return;
+                shade=want;
+                if(lods) lods.enabled=want==2;
+                foreach(var r in skins)
+                {
+                    if(!r) continue;
+                    r.enabled=want==2 || (want==1 && cheapest.Contains(r));
+                    r.shadowCastingMode=want==2 ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+                }
+            }
+
+            // --- bones -------------------------------------------------------------------------------
+
+            static void Bend(Joint b,float turn,float nod,Vector3 right)
+            {
+                if(b!=null) b.at.rotation=Quaternion.AngleAxis(turn,Vector3.up)*Quaternion.AngleAxis(nod,right)*b.at.rotation;
+            }
+
+            static void Swing(Joint arm,Vector3 from,Vector3 to,float weight)
+            {
+                if(arm==null || weight<.001f) return;
+                arm.at.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(from,to),weight)*arm.at.rotation;
+            }
+
+            void Pose(float dt)
+            {
+                for(int i=0;i<joints.Count;i++) joints[i].Fresh();
+                if(hips)
+                {
+                    if(hips.localPosition.Equals(hipsWritten)) hips.localPosition=hipsSource;
+                    else hipsSource=hips.localPosition;
+                }
+                bool busy=down || climb>=0;
+                lit=Mathf.MoveTowards(lit,torch.IsOn && !busy && !pulls ? 1 : 0,dt*5);
+                holding=Mathf.MoveTowards(holding,!busy && !pulls && setup && setup.Model ? 1 : 0,dt*5);
+                pull=Mathf.MoveTowards(pull,pulls && !busy ? 1 : 0,dt*3);
+                if(!busy)
+                {
+                    float yaw=facing+twist;
+                    var right=Quaternion.Euler(0,yaw,0)*Vector3.right;
+                    if(pulls)
+                    {
+                        // The back works on the shafts, only the head looks around.
+                        Bend(neck,twist*.4f,pitch*.35f,right);
+                        Bend(head,twist*.6f,pitch*.5f,right);
+                    }
+                    else
+                    {
+                        Bend(spine,twist*.2f,pitch*.1f,right);
+                        Bend(chest,twist*.25f,pitch*.15f,right);
+                        Bend(ribs,twist*.25f,pitch*.15f,right);
+                        Bend(neck,twist*.15f,pitch*.2f,right);
+                        Bend(head,twist*.15f,pitch*.4f,right);
+                    }
+                    if(fistL) Swing(armL,fistL.forward,torch.LightDirection,lit);
+                    Weapon(dt,Quaternion.Euler(pitch,yaw,0)*Vector3.forward,right);
+                    if(stand>0) Legs();
+                    if(pull>0) Shafts();
+                }
+                Speak(dt);
+                Thing(dt);
+                for(int i=0;i<joints.Count;i++) joints[i].Done();
+                if(hips) hipsWritten=hips.localPosition;
+            }
+
+            // The spear points where he looks and jumps when it fires. Short things are lifted into the light.
+            void Weapon(float dt,Vector3 look,Vector3 right)
+            {
+                kick*=Mathf.Exp(-9*dt);
+                var item=setup ? setup.Shown : null;
+                if(item is HuntingWeaponItem spear)
+                {
+                    if(charged && !spear.Ready) kick=1;
+                    charged=spear.Ready;
+                    if(!fistR) return;
+                    Swing(armR,fistR.forward,Quaternion.AngleAxis(-14*kick,right)*look,holding);
+                    if(armR!=null) armR.at.rotation=Quaternion.AngleAxis(-7*kick,right)*armR.at.rotation;
+                    return;
+                }
+                charged=true;
+                if(item && setup.Pose.raise>0 && foreR!=null)
+                    foreR.at.rotation=Quaternion.AngleAxis(-setup.Pose.raise*holding,right)*foreR.at.rotation;
+            }
+
+            // Boots stand on the slope: the clip knows only a flat floor, so every foot gets the height of the ground under it.
+            void Legs()
+            {
+                if(!hips || thighL==null || shinL==null || footL==null || thighR==null || shinR==null || footR==null) return;
+                if(normal.y<.62f || normal.y>.9995f || !all.eye || (all.eye.transform.position-player.position).sqrMagnitude>32*32) return;
+                float w=stand;
+                float l=Rise(footL.at.position)*w,r=Rise(footR.at.position)*w;
+                hips.position+=Vector3.up*Mathf.Min(0,Mathf.Min(l,r));
+                var forward=Quaternion.Euler(0,facing,0)*Vector3.forward;
+                var tilt=Quaternion.FromToRotation(Vector3.up,normal);
+                Step(thighL,shinL,footL,l,Mathf.Min(l,r),forward,tilt,w);
+                Step(thighR,shinR,footR,r,Mathf.Min(l,r),forward,tilt,w);
+            }
+
+            float Rise(Vector3 foot) =>
+                Mathf.Clamp(-(normal.x*(foot.x-ground.x)+normal.z*(foot.z-ground.z))/normal.y,-.32f,.32f);
+
+            void Step(Joint thigh,Joint shin,Joint foot,float rise,float lowered,Vector3 forward,Quaternion tilt,float weight)
+            {
+                var ankle=foot.at.position-Vector3.up*Mathf.Min(0,lowered);
+                var turn=foot.at.rotation;
+                float lifted=ankle.y-figure.position.y-sole;
+                Reach(thigh.at,shin.at,foot.at,ankle+Vector3.up*rise,forward);
+                foot.at.rotation=Quaternion.Slerp(Quaternion.identity,tilt,weight*(1-Mathf.Clamp01((lifted-.02f)/.16f)))*turn;
+            }
+
+            // Both fists close on the shafts of the cart wherever it stands behind him.
+            void Shafts()
+            {
+                var cart=all.state.Scenery ? all.state.Scenery.Cart : null;
+                if(!cart || !fistL || !fistR || foreL==null || foreR==null || palmL==null || palmR==null || armL==null || armR==null) return;
+                float w=Mathf.SmoothStep(0,1,pull);
+                Grab(armL,foreL,palmL,fistL,cart,-1,w);
+                Grab(armR,foreR,palmR,fistR,cart,1,w);
+            }
+
+            void Grab(Joint arm,Joint fore,Joint palm,Transform fist,Transform cart,int side,float weight)
+            {
+                // The cart is pushed backwards by its own measure: its front looks away from him, its right shaft is on his left.
+                float x=Vector3.Dot(cart.right,player.right)<0 ? -side : side;
+                var shaft=cart.TransformPoint(x*.327f,.385f,-1.26f);
+                var along=cart.forward;
+                if(Vector3.Dot(along,fist.forward)<0) along=-along;
+                var turn=Quaternion.FromToRotation(fist.forward,along)*palm.at.rotation;
+                var inside=Quaternion.Inverse(palm.at.rotation)*(fist.position-palm.at.position);
+                var wrist=Vector3.Lerp(palm.at.position,shaft-turn*inside,weight);
+                turn=Quaternion.Slerp(palm.at.rotation,turn,weight);
+                Reach(arm.at,fore.at,palm.at,wrist,Quaternion.Euler(0,facing,0)*new Vector3(side*.5f,0,-1));
+                palm.at.rotation=turn;
+            }
+
+            void Speak(float dt)
+            {
+                if(jaw==null) return;
+                bool speaks=!down && setup && setup.netId!=0 && CampaignVoice.Talking(setup.netId);
+                float open=speaks ? 2+9*Mathf.PerlinNoise(Time.time*9,facing) : 0;
+                talk=Mathf.Lerp(talk,open,1-Mathf.Exp(-22*dt));
+                if(talk>.05f) jaw.at.localRotation*=Quaternion.AngleAxis(talk,Vector3.right);
+            }
+
+            // What hangs by its handle hangs down, however the fist is turned.
+            void Thing(float dt)
+            {
+                var thing=setup ? setup.Model : null;
+                if(!thing || !fistR) { shown=null; return; }
+                bool visible=!pulls && climb<0;
+                if(thing.gameObject.activeSelf!=visible) thing.gameObject.SetActive(visible);
+                if(!visible) return;
+                var pose=setup.Pose;
+                if(pose.grip==Grip.Handle)
+                {
+                    var ahead=Vector3.ProjectOnPlane(fistR.forward,Vector3.up);
+                    var rest=Quaternion.LookRotation(ahead.sqrMagnitude>.02f ? ahead : Quaternion.Euler(0,facing,0)*Vector3.forward);
+                    hang=shown==setup.Shown ? Quaternion.Slerp(hang,rest,1-Mathf.Exp(-9*dt)) : rest;
+                    thing.rotation=hang*pose.turn;
+                }
+                else thing.localRotation=pose.turn;
+                shown=setup.Shown;
+                thing.position=fistR.position-thing.rotation*(pose.at*pose.scale);
+            }
+
+            // --- torch -------------------------------------------------------------------------------
+
+            // The light itself belongs to PlayerFlashlight. It only needs to know where the glass is.
+            void Lamp(float dt)
+            {
+                if(mine) return;
+                bool on=torch.IsOn && !down;
+                var aim=torch.LightDirection;
+                bool seen=figure && Seen();
+                if(lamp)
+                {
+                    if(lamp.gameObject.activeSelf!=on) lamp.gameObject.SetActive(on);
+                    // Out of sight the arm stands still, so the light starts at the shoulder as before.
+                    var grip=seen && !down ? lamp : null;
+                    if(torch.Grip!=grip) torch.Grip=grip;
+                    if(grip)
+                    {
+                        if(!pulls && climb<0) lamp.SetPositionAndRotation(fistL.position+fistL.forward*Torch.Reach,fistL.rotation);
+                        else
+                        {
+                            // Both hands are busy: the torch hangs on the strap of the backpack.
+                            var strap=ribs!=null ? ribs.at.position : player.position+Vector3.up*1.35f;
+                            lamp.SetPositionAndRotation(strap+figure.rotation*new Vector3(-.13f,.06f,.2f),Quaternion.LookRotation(aim));
+                        }
+                    }
+                }
+                var eye=all.eye;
+                if(!glass && on) glass=CampaignFx.Spot(figure ? figure : player,torch.LightOrigin,new Color(.87f,.95f,1,.62f),.4f).GetComponent<MeshRenderer>();
+                if(!glass) return;
+                bool lights=on && eye;
+                if(lights)
+                {
+                    var at=lamp && seen ? lamp.position : torch.LightOrigin;
+                    var to=eye.transform.position-at;
+                    float d=Mathf.Max(.01f,to.magnitude);
+                    // Nearly nothing from the side, blinding from the front.
+                    float front=Mathf.Clamp01(Vector3.Dot(aim,to)/d);
+                    front*=front;
+                    front*=front;
+                    lights=d>.7f && Vector3.Dot(aim,to)>-.2f*d;
+                    glass.transform.SetPositionAndRotation(at+to*(.03f/d),eye.transform.rotation);
+                    glass.transform.localScale=Vector3.one*((.09f+.4f*front)*Mathf.Clamp(d/28,1,4));
+                }
+                if(glass.enabled!=lights) glass.enabled=lights;
+            }
+
+            // --- old figure --------------------------------------------------------------------------
+
+            // It cannot bend a knee. It ducks and it falls over.
+            void Stiff(float dt)
+            {
+                if(!old) return;
+                if(mine)
+                {
+                    bool seen=down && all.Outside(player);
+                    if(visual.gameObject.activeSelf!=seen) visual.gameObject.SetActive(seen);
+                    if(!seen) { tip=down ? 1 : 0; return; }
+                }
+                duck=Mathf.MoveTowards(duck,motor.IsCrouching && !down ? 1 : 0,dt*5);
+                tip=fresh && down ? 1 : Mathf.MoveTowards(tip,down ? 1 : 0,dt*(down ? 1.5f : 4));
+                var fall=Quaternion.Euler(-86*tip*tip,0,0);
+                old.localScale=Vector3.Scale(oldSize,new Vector3(1,1-.26f*duck,1));
+                old.localRotation=fall*oldTurn;
+                old.localPosition=fall*oldAt+Vector3.up*(.15f*tip-(down ? drop+sink*.5f : 0));
+            }
+        }
+    }
+
+    // --- hands ------------------------------------------------------------------------------------------
+
+    internal enum Grip { Shaft, Handle, Palm }
+
+    // How a thing lies in a hand. A fist: +Z forward along the thing, +Y its top, the origin in the middle of the closed fingers.
+    // Loot has its pivot in the middle, so every kind needs the point where it is held.
+    internal struct HeldPose
+    {
+        internal Grip grip;
+        internal Vector3 at;       // held here, metres of the mesh
+        internal Quaternion turn;  // thing to fist, for a body
+        internal float scale;      // size on a body
+        internal float raise;      // degrees the forearm lifts it
+
+        // The same thing in front of the own eye. Metres and directions of the eye.
+        internal Vector3 fist;     // where the right fist is
+        internal Vector3 axis;     // where its thumb side points
+        internal Quaternion seen;  // thing to eye
+        internal float near;       // size there
+        internal float curl;       // fingers, 0 open, 1 closed
+
+        // Only what can be seen is copied. The loot keeps its network life where it is.
+        internal static Transform Copy(LootItem item,Transform parent,List<MeshRenderer> sources,out HeldPose pose)
+        {
+            var root=item.transform;
+            var visual=root.Find("Visual");
+            var thing=new GameObject("Held geometry").transform;
+            thing.SetParent(parent,false);
+            HashSet<Renderer> coarse=null;
+            var group=item.GetComponentInChildren<LODGroup>();
+            if(group)
+            {
+                coarse=new HashSet<Renderer>();
+                var levels=group.GetLODs();
+                for(int i=1;i<levels.Length;i++) coarse.UnionWith(levels[i].renderers);
+                if(levels.Length>0) coarse.ExceptWith(levels[0].renderers);
+            }
+            var box=new Bounds();
+            bool first=true;
+            Transform axe=null;
+            foreach(var source in (visual ? visual : root).GetComponentsInChildren<MeshRenderer>())
+            {
+                if(!source.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) continue;
+                sources?.Add(source);
+                if(coarse!=null && coarse.Contains(source)) continue;
+                var part=new GameObject(source.name).transform;
+                part.SetParent(thing,false);
+                part.localPosition=root.InverseTransformPoint(source.transform.position);
+                part.localRotation=Quaternion.Inverse(root.rotation)*source.transform.rotation;
+                Vector3 own=source.transform.lossyScale,whole=root.lossyScale;
+                part.localScale=new Vector3(own.x/whole.x,own.y/whole.y,own.z/whole.z);
+                part.gameObject.AddComponent<MeshFilter>().sharedMesh=filter.sharedMesh;
+                var copy=part.gameObject.AddComponent<MeshRenderer>();
+                copy.sharedMaterials=source.sharedMaterials;
+                copy.shadowCastingMode=ShadowCastingMode.Off;
+                if(!axe) axe=part;
+                var mesh=filter.sharedMesh.bounds;
+                for(int i=0;i<8;i++)
+                {
+                    var corner=new Vector3((i&1)==0 ? -1 : 1,(i&2)==0 ? -1 : 1,(i&4)==0 ? -1 : 1);
+                    var point=part.localPosition+part.localRotation*Vector3.Scale(part.localScale,mesh.center+Vector3.Scale(mesh.extents,corner));
+                    if(first) box=new Bounds(point,Vector3.zero);
+                    else box.Encapsulate(point);
+                    first=false;
+                }
+            }
+            pose=Of(item,box);
+            if(axe && item is AxeItem)
+            {
+                // The table knows the axe as it was modelled. The prefab may have laid it down.
+                pose.at=axe.localPosition+axe.localRotation*Vector3.Scale(axe.localScale,pose.at);
+                pose.turn*=Quaternion.Inverse(axe.localRotation);
+                pose.seen*=Quaternion.Inverse(axe.localRotation);
+            }
+            thing.localScale=Vector3.one*pose.scale;
+            thing.localRotation=pose.turn;
+            thing.localPosition=pose.turn*(pose.at*-pose.scale);
+            return thing;
+        }
+
+        // Axis of the shaft and the direction of its front, seen from the eye.
+        static Quaternion Along(Vector3 axis,Vector3 front) => Quaternion.LookRotation(Vector3.ProjectOnPlane(front,axis),axis);
+
+        static readonly Vector3 Across=new Vector3(-.86f,-.04f,.5f),Open=new Vector3(.84f,.05f,.54f);
+
+        internal static HeldPose Of(LootItem item,Bounds box)
+        {
+            // Carried by a handle in front of the body: the knuckles are on top, the handle runs across the view.
+            HeldPose Hung(Vector3 at,float turn,float scale,float near,float yaw) => new HeldPose {
+                grip=Grip.Handle,at=at,turn=Quaternion.Euler(0,turn,0),scale=scale,near=near,curl=.86f,
+                fist=new Vector3(.205f,-.165f,.44f),axis=Across,seen=Quaternion.Euler(0,yaw,0) };
+            // Lying on the open palm.
+            HeldPose Laid(Vector3 at,Quaternion turn,float scale,float near,float yaw) => new HeldPose {
+                grip=Grip.Palm,at=at,turn=turn,scale=scale,near=near,curl=.34f,
+                fist=new Vector3(.18f,-.215f,.44f),axis=Open,seen=Quaternion.Euler(0,yaw,0) };
+            HeldPose Shaft(Vector3 at,Quaternion turn,float scale,Vector3 fist,Vector3 axis,Quaternion seen,float raise) => new HeldPose {
+                grip=Grip.Shaft,at=at,turn=turn,scale=scale,near=scale,curl=.88f,fist=fist,axis=axis.normalized,seen=seen,raise=raise };
+
+            if(item is HuntingWeaponItem)
+            {
+                var way=new Vector3(-.06f,.05f,1);
+                return Shaft(new Vector3(0,0,-.115f),Quaternion.identity,1.2f,new Vector3(.2f,-.2f,.38f),way,Quaternion.LookRotation(way),0);
+            }
+            if(item is FlareItem)
+            {
+                var way=new Vector3(-.16f,.86f,.48f).normalized;
+                return Shaft(new Vector3(0,-.165f,0),Quaternion.Euler(90,0,0),.56f,new Vector3(.2f,-.225f,.42f),way,Along(way,Vector3.forward),42);
+            }
+            if(item is AxeItem)
+            {
+                // Mesh: the haft stands on +Y, the blade looks along +X.
+                var way=new Vector3(.1f,.84f,.54f).normalized;
+                var blade=Vector3.ProjectOnPlane(new Vector3(-.35f,-.3f,1),way).normalized;
+                return Shaft(new Vector3(-.045f,.2f,0),Quaternion.LookRotation(Vector3.left,Vector3.forward),1,
+                    new Vector3(.235f,-.25f,.42f),way,Quaternion.LookRotation(Vector3.Cross(blade,way),way),36);
+            }
+            if(item is MedkitItem) return Hung(new Vector3(0,.1f,0),90,1.1f,.8f,206);
+            // Its handle sits on the edge of the lid, so the box swings away from the leg.
+            if(item is DefibrillatorItem) return Hung(new Vector3(0,.095f,.075f),-90,.85f,.62f,204);
+            // The bars over the lid sit beside the middle, away from the cap.
+            if(item is CanisterItem) return Hung(new Vector3(box.center.x+.05f,box.max.y-.012f,box.center.z),90,.85f,.72f,198);
+            if(CampaignState.Is(item,"Loot_MilitaryCase")) return Hung(new Vector3(0,.108f,-.008f),90,.72f,.56f,202);
+            if(CampaignState.Is(item,"Loot_OldTools")) return Hung(new Vector3(0,.085f,0),90,.8f,.6f,204);
+            if(CampaignState.Is(item,"Loot_ScrapMetal")) return Hung(new Vector3(0,.11f,0),90,.85f,.66f,200);
+            if(CampaignState.Is(item,"Loot_CopperCoil"))
+            {
+                // A ring of cable hangs over the fingers by its rim.
+                var coil=Hung(new Vector3(.125f,0,0),0,.85f,.66f,0);
+                coil.turn=Quaternion.Euler(0,0,90);
+                coil.seen=Quaternion.LookRotation(new Vector3(-.88f,0,.47f),new Vector3(-.47f,0,-.88f));
+                return coil;
+            }
+            if(CampaignState.Is(item,"Loot_GoldBar"))
+                return Laid(new Vector3(0,box.min.y+.022f,0),Quaternion.Euler(0,90,0),.65f,.62f,30);
+            if(CampaignState.Is(item,"Loot_SwampArtifact"))
+                return Laid(new Vector3(0,box.min.y+.02f,0),Quaternion.Euler(0,90,0),.8f,.72f,210);
+            if(CampaignState.Is(item,"BerryCluster"))
+            {
+                // Held by the bare end of the twig.
+                var way=new Vector3(-.3f,.72f,.62f).normalized;
+                return Shaft(new Vector3(-.115f,.012f,0),Quaternion.Euler(0,-90,0),.9f,new Vector3(.19f,-.21f,.42f),way,
+                    Quaternion.LookRotation(Vector3.Cross(way,Vector3.ProjectOnPlane(new Vector3(-.4f,.3f,-1),way)),
+                        Vector3.ProjectOnPlane(new Vector3(-.4f,.3f,-1),way)),30);
+            }
+            if(item && item.name.IndexOf("Mushroom",StringComparison.Ordinal)>=0)
+                return Laid(new Vector3(0,box.min.y+.03f,0),Quaternion.identity,.55f,.46f,24);
+            float size=Mathf.Max(.01f,box.size.x,box.size.y,box.size.z);
+            return Laid(new Vector3(box.center.x,box.min.y+.02f*size/.16f,box.center.z),Quaternion.identity,.24f/size,.16f/size,24);
+        }
+    }
+
+    // The torch itself, without its light. The glass is the origin and looks along +Z.
+    internal static class Torch
+    {
+        internal const float Reach=.1f; // from the middle of the fist to the glass
+        const string Name="DH_FLASHLIGHT_BODY_V01";
+        static Mesh turned;
+
+        internal static Transform Build(Transform parent)
+        {
+            Transform torch;
+            if(CampaignKit.Has(Name))
+            {
+                torch=CampaignKit.Place(Name,parent,parent.position,parent.rotation);
+                foreach(var c in torch.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.Destroy(c);
+            }
+            else
+            {
+                torch=new GameObject("Torch").transform;
+                torch.SetParent(parent,false);
+                // Without a material there is only the place where the light comes from, not a pink stick.
+                if(!CampaignKit.Active.metal) return torch;
+                if(!turned) turned=Lathe();
+                torch.gameObject.AddComponent<MeshFilter>().sharedMesh=turned;
+                torch.gameObject.AddComponent<MeshRenderer>().sharedMaterial=CampaignKit.Active.metal;
+            }
+            foreach(var r in torch.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode=ShadowCastingMode.Off;
+            return torch;
+        }
+
+        // Turned on a lathe: a ribbed tube, a wide head, a rim around the sunken glass.
+        static Mesh Lathe()
+        {
+            var profile=new List<Vector2> {new(0,-.165f),new(.012f,-.165f),new(.016f,-.161f)};
+            for(int i=0;i<7;i++)
+            {
+                float z=-.152f+i*.0135f;
+                profile.Add(new Vector2(.0168f,z));
+                profile.Add(new Vector2(.0168f,z+.007f));
+                profile.Add(new Vector2(.0152f,z+.009f));
+                profile.Add(new Vector2(.0152f,z+.0115f));
+            }
+            profile.AddRange(new Vector2[] {new(.0175f,-.054f),new(.0265f,-.03f),new(.0275f,-.004f),new(.0268f,0),new(.0238f,-.001f),new(.022f,-.012f),new(0,-.014f)});
+            const int sides=16;
+            var v=new List<Vector3>();
+            var uv=new List<Vector2>();
+            var tri=new List<int>();
+            // Every ring twice, so that edges stay sharp.
+            for(int k=1;k<profile.Count;k++)
+            {
+                int start=v.Count;
+                for(int end=0;end<2;end++)
+                    for(int i=0;i<=sides;i++)
+                    {
+                        float a=i*2*Mathf.PI/sides;
+                        var p=profile[k-1+end];
+                        v.Add(new Vector3(Mathf.Cos(a)*p.x,Mathf.Sin(a)*p.x,p.y));
+                        uv.Add(new Vector2(i/(float)sides*.5f,p.y*4));
+                    }
+                for(int i=0;i<sides;i++)
+                {
+                    int p=start+i,q=p+sides+1;
+                    tri.AddRange(new[]{p,p+1,q,p+1,q+1,q});
+                }
+            }
+            var mesh=new Mesh {name="Torch"};
+            mesh.SetVertices(v);
+            mesh.SetUVs(0,uv);
+            mesh.SetTriangles(tri,0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            return mesh;
+        }
     }
 }

@@ -117,7 +117,7 @@ public class LobbyUI : MonoBehaviour
     private void RefreshUI()
     {
         ResolveReferences();
-        string summary = sessionManager != null ? sessionManager.GetStatusSummary() : "NetworkSessionManager відсутній";
+        string summary = sessionManager != null ? sessionManager.GetStatusSummary() : "NetworkSessionManager is missing.";
 
         if (statusText != null)
             statusText.text = summary;

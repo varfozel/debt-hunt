@@ -12,26 +12,26 @@ public class LootDropZone : MonoBehaviour, IInteractable
     {
         PlayerInventory inventory = PlayerInventory.LocalInventory;
         if (inventory == null)
-            return "[E] Здати лут на продаж";
+            return "[E] Sell your loot";
 
         if (sellAllLootInInventory)
         {
             if (inventory.HasSellableLoot)
-                return $"[E] Продати весь лут ({inventory.SellableLootCount} шт. за ${inventory.TotalLootValue})";
+                return $"[E] Sell all loot: ${inventory.TotalLootValue} (items: {inventory.SellableLootCount})";
 
-            return "Зона здачі луту (немає луту для продажу)";
+            return "Workbench. You have nothing to sell";
         }
 
         LootItem selected = inventory.SelectedItem;
         if (selected != null && selected.CanBeSold)
         {
             if (selected.StackCount > 1)
-                return $"[E] Продати {selected.ItemName} x{selected.StackCount} (${selected.TotalValue})";
+                return $"[E] Sell the {selected.ItemName.ToLowerInvariant()} x{selected.StackCount}: ${selected.TotalValue}";
 
-            return $"[E] Продати {selected.ItemName} (${selected.Value})";
+            return $"[E] Sell the {selected.ItemName.ToLowerInvariant()}: ${selected.Value}";
         }
 
-        return "Зона здачі луту (оберіть предмет для продажу)";
+        return "Workbench. Select an item to sell";
     }
 
     public void Interact(GameObject interactor)

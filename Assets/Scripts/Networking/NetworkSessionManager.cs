@@ -20,7 +20,7 @@ public class NetworkSessionManager : MonoBehaviour
     public event Action OnSessionStateChanged;
 
     private DebtHuntNetworkManager mirrorManager;
-    private string lastStatusMessage = "Готовий до підключення (Mirror)";
+    private string lastStatusMessage = "Ready to connect (Mirror)";
 
     public int MaxPlayers => maxPlayers;
     public ushort DefaultPort => defaultPort;
@@ -74,7 +74,7 @@ public class NetworkSessionManager : MonoBehaviour
         ResolveManager();
         if (mirrorManager == null)
         {
-            lastStatusMessage = "Помилка: DebtHuntNetworkManager не знайдено у сцені!";
+            lastStatusMessage = "Error: DebtHuntNetworkManager is missing from the scene.";
             Debug.LogError($"[NetworkSessionManager] {lastStatusMessage}", this);
             OnSessionStateChanged?.Invoke();
             return false;
@@ -91,7 +91,7 @@ public class NetworkSessionManager : MonoBehaviour
         DisableOfflineScenePlayerIfPresent();
         mirrorManager.StartHost();
 
-        lastStatusMessage = $"Mirror Хост запущено на порту {targetPort}. Очікування гравців...";
+        lastStatusMessage = $"Mirror host started on port {targetPort}. Waiting for players...";
         Debug.Log($"[NetworkSessionManager] {lastStatusMessage}", this);
         OnSessionStateChanged?.Invoke();
         return true;
@@ -102,7 +102,7 @@ public class NetworkSessionManager : MonoBehaviour
         ResolveManager();
         if (mirrorManager == null)
         {
-            lastStatusMessage = "Помилка: DebtHuntNetworkManager не знайдено у сцені!";
+            lastStatusMessage = "Error: DebtHuntNetworkManager is missing from the scene.";
             Debug.LogError($"[NetworkSessionManager] {lastStatusMessage}", this);
             OnSessionStateChanged?.Invoke();
             return false;
@@ -120,7 +120,7 @@ public class NetworkSessionManager : MonoBehaviour
         DisableOfflineScenePlayerIfPresent();
         mirrorManager.StartClient();
 
-        lastStatusMessage = $"Підключення (Mirror) до {cleanIp}:{targetPort}...";
+        lastStatusMessage = $"Connecting (Mirror) to {cleanIp}:{targetPort}...";
         Debug.Log($"[NetworkSessionManager] {lastStatusMessage}", this);
         OnSessionStateChanged?.Invoke();
         return true;
@@ -139,7 +139,7 @@ public class NetworkSessionManager : MonoBehaviour
         else if (NetworkServer.active)
             mirrorManager.StopServer();
 
-        lastStatusMessage = "Відключено від сесії Mirror.";
+        lastStatusMessage = "Disconnected from the Mirror session.";
         OnSessionStateChanged?.Invoke();
     }
 
@@ -149,13 +149,13 @@ public class NetworkSessionManager : MonoBehaviour
             return lastStatusMessage;
 
         GameManager gm = GameManager.Instance;
-        string debtInfo = gm != null ? $" | Цільовий борг: ${gm.TargetDebt}" : "";
+        string debtInfo = gm != null ? $" | Target debt: ${gm.TargetDebt}" : "";
 
         if (NetworkServer.active && NetworkClient.active)
-            return $"ХОСТ (Mirror) — Гравців: {ConnectedPlayerCount} / {maxPlayers}{debtInfo}";
+            return $"Host (Mirror). Players: {ConnectedPlayerCount} / {maxPlayers}{debtInfo}";
 
         if (NetworkClient.isConnected)
-            return $"КЛІЄНТ (Mirror) — Підключено (Гравців: {ConnectedPlayerCount}/{maxPlayers}{debtInfo})";
+            return $"Client (Mirror). Connected (players: {ConnectedPlayerCount}/{maxPlayers}{debtInfo})";
 
         return lastStatusMessage;
     }

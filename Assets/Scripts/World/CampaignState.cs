@@ -380,8 +380,8 @@ namespace DebtHunt.World
                 Debug.LogError("No network item "+prefab);
                 return null;
             }
-            // The marks hang a hand's breadth over ground and furniture.
-            if(Physics.Raycast(floor+Vector3.up*.12f,Vector3.down,out var under,.6f,~0,QueryTriggerInteraction.Ignore) &&
+            // The marks hang a hand's breadth over ground and furniture. The ray starts low, inside the cup that stands on some of them.
+            if(Physics.Raycast(floor+Vector3.up*.02f,Vector3.down,out var under,.3f,~0,QueryTriggerInteraction.Ignore) &&
                 !under.collider.GetComponentInParent<LootItem>()) floor=under.point;
             return Spawn(new Item {id=id,prefab=prefab,count=count,position=floor+Vector3.up*Rest(model)});
         }

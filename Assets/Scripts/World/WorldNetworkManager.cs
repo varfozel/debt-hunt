@@ -12,7 +12,7 @@ namespace DebtHunt.World
     public sealed class WorldNetworkManager : PrototypeNetworkManager
     {
         // Independent of the terrain and save versions. Advance for incompatible session rules.
-        public const int Protocol=2;
+        public const int Protocol=3;
         [Serializable]
         sealed class Offer
         {
@@ -146,12 +146,14 @@ namespace DebtHunt.World
         public override void OnStartServer()
         {
             base.OnStartServer();
+            CampaignVoice.Serve();
             NetworkServer.RegisterHandler<Proof>(Check);
         }
 
         public override void OnStartClient()
         {
             base.OnStartClient();
+            CampaignVoice.Listen();
             NetworkClient.RegisterHandler<Layout>(Generate);
             NetworkClient.RegisterHandler<Admission>(message=>
             {

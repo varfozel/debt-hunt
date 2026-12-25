@@ -1623,8 +1623,8 @@ public static class ForestPrototypeBuilder
             exclusions,
             new[]
             {
-                ("РОЗВИЛКА ЛІСУ", 0f),
-                ("БАЗА", 180f)
+                ("Forest fork", 0f),
+                ("Cabin", 180f)
             });
 
         CreateSignpost(
@@ -1636,9 +1636,9 @@ public static class ForestPrototypeBuilder
             exclusions,
             new[]
             {
-                ("БОЛОТО / ЛІСОПИЛКА", -75f),
-                ("СЕЛИЩЕ / БУНКЕР", 82f),
-                ("БАЗА", 180f)
+                ("Swamp / Sawmill", -75f),
+                ("Village / Bunker", 82f),
+                ("Cabin", 180f)
             });
 
         CreateSignpost(
@@ -1650,8 +1650,8 @@ public static class ForestPrototypeBuilder
             exclusions,
             new[]
             {
-                ("ЛІСОПИЛКА", -68f),
-                ("СТАНЦІЯ ЛІСНИКА", -15f)
+                ("Sawmill", -68f),
+                ("Ranger station", -15f)
             });
 
         CreateSignpost(
@@ -1663,8 +1663,8 @@ public static class ForestPrototypeBuilder
             exclusions,
             new[]
             {
-                ("СЕЛИЩЕ", 85f),
-                ("БУНКЕР", 28f)
+                ("Village", 85f),
+                ("Bunker", 28f)
             });
     }
 
@@ -2904,7 +2904,7 @@ public static class ForestPrototypeBuilder
         {
             EnsureLootPrefab(
                 "Loot_ScrapMetal",
-                "Металобрухт",
+                "Scrap metal",
                 50,
                 LootRarity.Common,
                 PrimitiveType.Cube,
@@ -2912,7 +2912,7 @@ public static class ForestPrototypeBuilder
                 new Color(0.55f, 0.60f, 0.64f)),
             EnsureLootPrefab(
                 "Loot_OldTools",
-                "Старі інструменти",
+                "Old tools",
                 85,
                 LootRarity.Common,
                 PrimitiveType.Cube,
@@ -2920,7 +2920,7 @@ public static class ForestPrototypeBuilder
                 new Color(0.84f, 0.45f, 0.16f)),
             EnsureLootPrefab(
                 "Loot_CopperCoil",
-                "Мідна котушка",
+                "Copper coil",
                 120,
                 LootRarity.Common,
                 PrimitiveType.Cylinder,
@@ -2938,7 +2938,7 @@ public static class ForestPrototypeBuilder
         {
             EnsureLootPrefab(
                 "Loot_SwampArtifact",
-                "Болотний артефакт",
+                "Swamp relic",
                 220,
                 LootRarity.Rare,
                 PrimitiveType.Sphere,
@@ -2947,7 +2947,7 @@ public static class ForestPrototypeBuilder
                 emissionColor: new Color(0.12f, 0.85f, 0.48f)),
             EnsureLootPrefab(
                 "Loot_MilitaryCase",
-                "Військовий кейс",
+                "Military case",
                 300,
                 LootRarity.Rare,
                 PrimitiveType.Cube,
@@ -2956,7 +2956,7 @@ public static class ForestPrototypeBuilder
                 emissionColor: new Color(0.08f, 0.35f, 0.55f)),
             EnsureLootPrefab(
                 "Loot_GoldBar",
-                "Золотий злиток",
+                "Gold bar",
                 420,
                 LootRarity.Rare,
                 PrimitiveType.Cube,
@@ -3042,7 +3042,7 @@ public static class ForestPrototypeBuilder
         forestMushroom = EnsureMushroomPrefab(
             ForestMushroomPrefabPath,
             "ForestMushroom",
-            "Лісовий гриб",
+            "Forest mushroom",
             "forest_mushroom",
             20,
             LootRarity.Common,
@@ -3054,7 +3054,7 @@ public static class ForestPrototypeBuilder
         swampMushroom = EnsureMushroomPrefab(
             SwampMushroomPrefabPath,
             "SwampMushroom",
-            "Болотний гриб",
+            "Swamp mushroom",
             "swamp_mushroom",
             50,
             LootRarity.Rare,
@@ -3145,7 +3145,7 @@ public static class ForestPrototypeBuilder
             try
             {
                 LootItem loot = contents.GetComponent<LootItem>();
-                ConfigureStackableLootItem(loot, "Лісові ягоди", "berry_cluster", 25, 20, LootRarity.Common);
+                ConfigureStackableLootItem(loot, "Forest berries", "berry_cluster", 25, 20, LootRarity.Common);
                 PrefabUtility.SaveAsPrefabAsset(contents, BerryClusterPrefabPath);
             }
             finally
@@ -3166,7 +3166,7 @@ public static class ForestPrototypeBuilder
 
         root.AddComponent<NetworkIdentity>();
         LootItem lootComp = root.AddComponent<LootItem>();
-        ConfigureStackableLootItem(lootComp, "Лісові ягоди", "berry_cluster", 25, 20, LootRarity.Common);
+        ConfigureStackableLootItem(lootComp, "Forest berries", "berry_cluster", 25, 20, LootRarity.Common);
 
         Transform visual = CreateEmpty("Visual", root.transform);
         if (importedModel != null)

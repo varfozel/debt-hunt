@@ -181,7 +181,7 @@ public static class Stage5SetupBuilder
 
         DefibrillatorItem item = root.AddComponent<DefibrillatorItem>();
         SerializedObject so = new SerializedObject(item);
-        so.FindProperty("itemName").stringValue = "Дефібрилятор";
+        so.FindProperty("itemName").stringValue = "Defibrillator";
         so.FindProperty("value").intValue = 0;
         so.FindProperty("rarity").enumValueIndex = (int)LootRarity.Rare;
         so.ApplyModifiedPropertiesWithoutUndo();
@@ -234,7 +234,7 @@ public static class Stage5SetupBuilder
 
         FlareItem item = root.AddComponent<FlareItem>();
         SerializedObject so = new SerializedObject(item);
-        so.FindProperty("itemName").stringValue = "Сигнальний фаєр";
+        so.FindProperty("itemName").stringValue = "Flare";
         so.FindProperty("value").intValue = 0;
         so.FindProperty("rarity").enumValueIndex = (int)LootRarity.Common;
         so.ApplyModifiedPropertiesWithoutUndo();
@@ -288,7 +288,7 @@ public static class Stage5SetupBuilder
 
         HuntingWeaponItem item = root.AddComponent<HuntingWeaponItem>();
         SerializedObject so = new SerializedObject(item);
-        so.FindProperty("itemName").stringValue = "Електро-спис";
+        so.FindProperty("itemName").stringValue = "Shock spear";
         so.FindProperty("value").intValue = 0;
         so.FindProperty("rarity").enumValueIndex = (int)LootRarity.Rare;
         so.ApplyModifiedPropertiesWithoutUndo();
@@ -400,14 +400,14 @@ public static class Stage5SetupBuilder
         hbRect.anchoredPosition = Vector2.zero;
         hbRect.sizeDelta = new Vector2(0f, 62f);
 
-        TextMeshProUGUI headerText = CreateText("HeaderBalanceText", headerBar.transform, font, "ТЕРМІНАЛ БАЗИ   |   БАЛАНС: $0   |   БОРГ: $1000", 21, FontStyles.Bold, TextAlignmentOptions.Left);
+        TextMeshProUGUI headerText = CreateText("HeaderBalanceText", headerBar.transform, font, "Cabin terminal   |   Cash: $0   |   Debt: $1000", 21, FontStyles.Bold, TextAlignmentOptions.Left);
         RectTransform htRect = headerText.GetComponent<RectTransform>();
         htRect.anchorMin = new Vector2(0f, 0f);
         htRect.anchorMax = new Vector2(0.78f, 1f);
         htRect.offsetMin = new Vector2(20f, 0f);
         htRect.offsetMax = Vector2.zero;
 
-        Button closeBtn = CreateButton("Btn_Close", headerBar.transform, font, "Закрити [Esc]", new Color(0.68f, 0.20f, 0.20f), 16);
+        Button closeBtn = CreateButton("Btn_Close", headerBar.transform, font, "Close [Esc]", new Color(0.68f, 0.20f, 0.20f), 16);
         RectTransform cbRect = closeBtn.GetComponent<RectTransform>();
         cbRect.anchorMin = new Vector2(0.80f, 0.16f);
         cbRect.anchorMax = new Vector2(0.98f, 0.84f);
@@ -415,26 +415,26 @@ public static class Stage5SetupBuilder
         cbRect.offsetMax = Vector2.zero;
 
         // Section 1: Debt & Revive
-        TextMeshProUGUI sec1Header = CreateText("Section1_Title", card.transform, font, "БОРГ ТА ВИКУП", 17, FontStyles.Bold, TextAlignmentOptions.Left);
+        TextMeshProUGUI sec1Header = CreateText("Section1_Title", card.transform, font, "Debt and ransom", 17, FontStyles.Bold, TextAlignmentOptions.Left);
         sec1Header.color = new Color(1.0f, 0.84f, 0.36f);
         SetTopAnchored(sec1Header.GetComponent<RectTransform>(), 22f, -76f, 736f, 26f);
 
-        Button payDebtBtn = CreateButton("Btn_PayDebt", card.transform, font, "Сплатити борг одним платежем ($1000)", new Color(0.18f, 0.56f, 0.28f), 16, out TextMeshProUGUI payDebtBtnText);
+        Button payDebtBtn = CreateButton("Btn_PayDebt", card.transform, font, "Pay the whole debt ($1000)", new Color(0.18f, 0.56f, 0.28f), 16, out TextMeshProUGUI payDebtBtnText);
         SetTopAnchored(payDebtBtn.GetComponent<RectTransform>(), 22f, -108f, 360f, 52f);
 
-        Button payReviveBtn = CreateButton("Btn_PayRevive", card.transform, font, "Викуп напарника ($150)", new Color(0.22f, 0.44f, 0.68f), 16, out TextMeshProUGUI payReviveBtnText);
+        Button payReviveBtn = CreateButton("Btn_PayRevive", card.transform, font, "Teammate ransom ($150)", new Color(0.22f, 0.44f, 0.68f), 16, out TextMeshProUGUI payReviveBtnText);
         SetTopAnchored(payReviveBtn.GetComponent<RectTransform>(), 398f, -108f, 360f, 52f);
 
         // Section 2: Equipment Shop
-        TextMeshProUGUI sec2Header = CreateText("Section2_Title", card.transform, font, "МАГАЗИН СПОРЯДЖЕННЯ", 17, FontStyles.Bold, TextAlignmentOptions.Left);
+        TextMeshProUGUI sec2Header = CreateText("Section2_Title", card.transform, font, "Gear shop", 17, FontStyles.Bold, TextAlignmentOptions.Left);
         sec2Header.color = new Color(0.45f, 0.88f, 1.0f);
         SetTopAnchored(sec2Header.GetComponent<RectTransform>(), 22f, -176f, 736f, 26f);
 
-        Button buyMedkitBtn = CreateShopRow(card.transform, font, "Row_Medkit", -210f, "Аптечка", "Відновлює 1 серце (ЛКМ в руках)", "$60");
-        Button buyFuelBtn = CreateShopRow(card.transform, font, "Row_Fuel", -278f, "Аварійна каністра палива", "Заправляє генератор бази (+40 палива)", "$80");
-        Button buyDefibBtn = CreateShopRow(card.transform, font, "Row_Defib", -346f, "Дефібрилятор", "Одноразове миттєве воскресіння в полі (1 серце, гучний розряд)", "$200");
-        Button buyFlareBtn = CreateShopRow(card.transform, font, "Row_Flare", -414f, "Сигнальний фаєр", "Осліплює та робить Вовкулаку вразливим до крит. шкоди", "$70");
-        Button buyWeaponBtn = CreateShopRow(card.transform, font, "Row_Weapon", -482f, "Мисливський електро-спис", "Зброя для фінального полювання (крит по оглушеному монстру)", "$150");
+        Button buyMedkitBtn = CreateShopRow(card.transform, font, "Row_Medkit", -210f, "Medkit", "Restores 1 heart (left button while held)", "$60");
+        Button buyFuelBtn = CreateShopRow(card.transform, font, "Row_Fuel", -278f, "Fuel can", "Refuels the cabin generator (+40 fuel)", "$80");
+        Button buyDefibBtn = CreateShopRow(card.transform, font, "Row_Defib", -346f, "Defibrillator", "One instant revive in the field (1 heart, loud shock)", "$200");
+        Button buyFlareBtn = CreateShopRow(card.transform, font, "Row_Flare", -414f, "Flare", "Blinds the wolf and opens it to critical hits", "$70");
+        Button buyWeaponBtn = CreateShopRow(card.transform, font, "Row_Weapon", -482f, "Shock spear", "Weapon for the final hunt (critical hits on a stunned wolf)", "$150");
 
         // Footer feedback line
         GameObject footerBar = CreatePanel("FooterBar", card.transform, new Color(0.05f, 0.06f, 0.09f, 1f), raycastTarget: false);
@@ -445,7 +445,7 @@ public static class Stage5SetupBuilder
         fbRect.anchoredPosition = Vector2.zero;
         fbRect.sizeDelta = new Vector2(0f, 52f);
 
-        TextMeshProUGUI feedbackText = CreateText("FeedbackText", footerBar.transform, font, "Оберіть товар або операцію.", 16, FontStyles.Normal, TextAlignmentOptions.Center);
+        TextMeshProUGUI feedbackText = CreateText("FeedbackText", footerBar.transform, font, "Choose an item or an action.", 16, FontStyles.Normal, TextAlignmentOptions.Center);
         StretchFull(feedbackText.GetComponent<RectTransform>());
 
         panelRoot.SetActive(false);
@@ -516,7 +516,7 @@ public static class Stage5SetupBuilder
         dr.offsetMin = new Vector2(14f, 4f);
         dr.offsetMax = Vector2.zero;
 
-        Button buyBtn = CreateButton("Btn_Buy", row.transform, font, $"Купити  {priceLabel}", new Color(0.18f, 0.52f, 0.62f), 15);
+        Button buyBtn = CreateButton("Btn_Buy", row.transform, font, $"Buy  {priceLabel}", new Color(0.18f, 0.52f, 0.62f), 15);
         RectTransform br = buyBtn.GetComponent<RectTransform>();
         br.anchorMin = new Vector2(0.77f, 0.14f);
         br.anchorMax = new Vector2(0.98f, 0.86f);
@@ -542,7 +542,7 @@ public static class Stage5SetupBuilder
         pRect.anchoredPosition = new Vector2(0f, -24f);
         pRect.sizeDelta = new Vector2(540f, 64f);
 
-        TextMeshProUGUI bossText = CreateText("WerewolfBossText", panel.transform, font, "ВОВКУЛАКА: 100 / 100 HP", 16, FontStyles.Bold, TextAlignmentOptions.Center);
+        TextMeshProUGUI bossText = CreateText("WerewolfBossText", panel.transform, font, "Wolf: 100 / 100 HP", 16, FontStyles.Bold, TextAlignmentOptions.Center);
         RectTransform btRect = bossText.GetComponent<RectTransform>();
         btRect.anchorMin = new Vector2(0f, 0.48f);
         btRect.anchorMax = new Vector2(1f, 1f);

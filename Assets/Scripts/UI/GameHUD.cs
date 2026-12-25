@@ -262,14 +262,14 @@ public class GameHUD : MonoBehaviour
 
         if (dayPhaseText != null)
         {
-            string phaseName = dayNightCycle.IsNight ? "НІЧ" : "ДЕНЬ";
-            dayPhaseText.text = $"ДЕНЬ {dayNightCycle.CurrentDay} / {dayNightCycle.TotalDays}  —  {phaseName}";
+            string phaseName = dayNightCycle.IsNight ? "Night" : "Day";
+            dayPhaseText.text = $"Day {dayNightCycle.CurrentDay} / {dayNightCycle.TotalDays}  ·  {phaseName}";
             dayPhaseText.color = dayNightCycle.IsNight ? nightPhaseColor : dayPhaseColor;
         }
 
         if (phaseTimerText != null)
         {
-            string label = dayNightCycle.IsNight ? "До світанку" : "До ночі";
+            string label = dayNightCycle.IsNight ? "Until dawn" : "Until night";
             phaseTimerText.text = $"{label}: {dayNightCycle.GetFormattedTimeRemaining()}";
         }
     }
@@ -283,7 +283,7 @@ public class GameHUD : MonoBehaviour
         {
             if (gameManager.IsDebtPaid)
             {
-                economyText.text = $"БОРГ СПЛАЧЕНО  |  ${gameManager.CurrentMoney}";
+                economyText.text = $"Debt paid  |  ${gameManager.CurrentMoney}";
                 economyText.color = new Color(0.35f, 0.95f, 0.45f);
             }
             else if (gameManager.CanPayDebt)
@@ -303,37 +303,37 @@ public class GameHUD : MonoBehaviour
             switch (gameManager.CurrentRunState)
             {
                 case GameManager.RunState.Extracted:
-                    statusText.text = "ЕВАКУАЦІЯ УСПІШНА";
+                    statusText.text = "You got out";
                     statusText.color = new Color(0.35f, 0.95f, 0.45f);
                     break;
                 case GameManager.RunState.EndlessHunt:
-                    statusText.text = "ФІНАЛЬНЕ ПОЛЮВАННЯ — ЗНИЩІТЬ ВОВКУЛАКУ!";
+                    statusText.text = "Final hunt. Kill the wolf.";
                     statusText.color = new Color(1.0f, 0.72f, 0.25f);
                     break;
                 case GameManager.RunState.CompleteVictory:
-                    statusText.text = "ПОВНА ПЕРЕМОГА — БОРГ СПЛАЧЕНО, МОНСТРА ЗНИЩЕНО!";
+                    statusText.text = "The debt is paid and the wolf is dead.";
                     statusText.color = new Color(1.0f, 0.88f, 0.25f);
                     break;
                 case GameManager.RunState.Defeated:
-                    statusText.text = "ПОРАЗКА — БОРГ НЕ СПЛАЧЕНО";
+                    statusText.text = "Defeat. The debt is not paid.";
                     statusText.color = new Color(1.0f, 0.30f, 0.25f);
                     break;
                 default:
                     if (gameManager.HasPendingRevive)
                     {
-                        statusText.text = "Викуп оплачено — відродження наступного ранку";
+                        statusText.text = "Ransom paid. They come back next morning.";
                         statusText.color = new Color(0.55f, 0.85f, 1.0f);
                     }
                     else if (gameManager.HasUnpaidDeadPlayer)
                     {
-                        statusText.text = $"Гравець загинув! Викуп у терміналі: ${gameManager.ReviveCost}";
+                        statusText.text = $"A player is dead. Pay the ransom at the terminal: ${gameManager.ReviveCost}";
                         statusText.color = new Color(1.0f, 0.48f, 0.32f);
                     }
                     else
                     {
                         statusText.text = gameManager.CanPayDebt
-                            ? "Достатньо коштів! Сплатіть борг у терміналі"
-                            : "Збирайте лут і здавайте на базі";
+                            ? "You have enough. Pay the debt at the terminal."
+                            : "Collect loot and sell it at the cabin.";
                         statusText.color = gameManager.CanPayDebt
                             ? new Color(0.45f, 1.0f, 0.45f)
                             : new Color(0.78f, 0.80f, 0.84f);
@@ -369,20 +369,20 @@ public class GameHUD : MonoBehaviour
         {
             bool pending = gameManager != null && gameManager.HasPendingRevive;
             healthStatusText.text = pending
-                ? "ВИКУП ОПЛАЧЕНО — ЧЕКАЙТЕ РАНКУ"
-                : "ЗАГИБЛИЙ — ПОТРІБЕН ВИКУП ($150)";
+                ? "Ransom paid. Wait for morning."
+                : "Dead. A $150 ransom is needed.";
             healthStatusText.color = pending
                 ? new Color(0.55f, 0.85f, 1.0f)
                 : new Color(1.0f, 0.32f, 0.28f);
         }
         else if (playerHealth.IsInvulnerable || playerHealth.IsAdrenalineActive)
         {
-            healthStatusText.text = $"Здоров'я: {playerHealth.CurrentHearts}/{playerHealth.MaxHearts}  [АДРЕНАЛІН!]";
+            healthStatusText.text = $"Health: {playerHealth.CurrentHearts}/{playerHealth.MaxHearts}  [Adrenaline]";
             healthStatusText.color = new Color(1.0f, 0.78f, 0.25f);
         }
         else
         {
-            healthStatusText.text = $"Здоров'я: {playerHealth.CurrentHearts} / {playerHealth.MaxHearts}";
+            healthStatusText.text = $"Health: {playerHealth.CurrentHearts} / {playerHealth.MaxHearts}";
             healthStatusText.color = Color.white;
         }
     }
@@ -394,12 +394,12 @@ public class GameHUD : MonoBehaviour
 
         if (playerFlashlight.IsOn)
         {
-            flashlightText.text = "[F] Ліхтарик: УВІМК";
+            flashlightText.text = "[F] Flashlight: on";
             flashlightText.color = new Color(1.0f, 0.90f, 0.45f);
         }
         else
         {
-            flashlightText.text = "[F] Ліхтарик: ВИМК";
+            flashlightText.text = "[F] Flashlight: off";
             flashlightText.color = new Color(0.68f, 0.72f, 0.78f);
         }
     }
@@ -423,18 +423,18 @@ public class GameHUD : MonoBehaviour
         {
             barColor = new Color(0.28f, 0.82f, 0.48f);
             stateLabel = isCrouching
-                ? $"Скритність: ПРИСІД ({effectiveNoise:F1} м)"
-                : $"Скритність: ТИХО ({effectiveNoise:F0} м)";
+                ? $"Stealth: crouching ({effectiveNoise:F1} m)"
+                : $"Stealth: quiet ({effectiveNoise:F0} m)";
         }
         else if (effectiveNoise <= 7.5f)
         {
             barColor = new Color(0.95f, 0.80f, 0.22f);
-            stateLabel = $"Шум: КРОКИ ({effectiveNoise:F0} м)";
+            stateLabel = $"Noise: footsteps ({effectiveNoise:F0} m)";
         }
         else
         {
             barColor = new Color(0.96f, 0.28f, 0.22f);
-            stateLabel = $"Шум: ГУЧНО ({effectiveNoise:F0} м)";
+            stateLabel = $"Noise: loud ({effectiveNoise:F0} m)";
         }
 
         if (noiseStatusText != null)
@@ -473,8 +473,8 @@ public class GameHUD : MonoBehaviour
         if (staminaText != null)
         {
             staminaText.text = exhausted
-                ? "Витривалість: ВИСНАЖЕННЯ"
-                : $"Витривалість: {Mathf.RoundToInt(norm * 100f)}%";
+                ? "Stamina: exhausted"
+                : $"Stamina: {Mathf.RoundToInt(norm * 100f)}%";
             staminaText.color = barCol;
         }
     }
@@ -497,22 +497,22 @@ public class GameHUD : MonoBehaviour
         {
             float pulse = 0.55f + 0.45f * Mathf.Sin(Time.time * 8f);
             col = Color.Lerp(new Color(1f, 0.35f, 0.15f), new Color(1f, 0.85f, 0.25f), pulse);
-            label = $"ГЕНЕРАТОР: МАЛО ПАЛИВА! ({pct}%)";
+            label = $"Generator: low fuel ({pct}%)";
         }
         else if (gen.IsRunning)
         {
             col = new Color(0.45f, 0.95f, 0.65f);
-            label = $"ГЕНЕРАТОР: УВІМК ({pct}%)";
+            label = $"Generator: on ({pct}%)";
         }
         else if (gen.CurrentFuel <= 0.01f)
         {
             col = new Color(0.95f, 0.34f, 0.28f);
-            label = "ГЕНЕРАТОР: ПОРОЖНІЙ (0%)";
+            label = "Generator: empty (0%)";
         }
         else
         {
             col = new Color(0.75f, 0.80f, 0.86f);
-            label = $"ГЕНЕРАТОР: ВИМК ({pct}%)";
+            label = $"Generator: off ({pct}%)";
         }
 
         if (generatorStatusText != null)
@@ -571,8 +571,8 @@ public class GameHUD : MonoBehaviour
 
         if (werewolfBossText != null)
         {
-            string vulnerability = werewolf.IsExposed ? "ВРАЗЛИВИЙ (КРИТ!)" : "ЗАХИЩЕНИЙ (ФАЄР / ПАРКАН)";
-            werewolfBossText.text = $"ВОВКУЛАКА: {Mathf.CeilToInt(werewolf.CurrentHealth)} / {Mathf.CeilToInt(werewolf.MaxHealth)} HP  —  {vulnerability}";
+            string vulnerability = werewolf.IsExposed ? "vulnerable (critical hits)" : "protected (use a flare or the fence)";
+            werewolfBossText.text = $"Wolf: {Mathf.CeilToInt(werewolf.CurrentHealth)} / {Mathf.CeilToInt(werewolf.MaxHealth)} HP  ·  {vulnerability}";
             werewolfBossText.color = werewolf.IsExposed ? new Color(1.0f, 0.86f, 0.25f) : Color.white;
         }
     }
@@ -633,15 +633,15 @@ public class GameHUD : MonoBehaviour
                 if (item == null)
                     slotValueTexts[i].text = "";
                 else if (item is MedkitItem)
-                    slotValueTexts[i].text = "ЛКМ: +1 серце";
+                    slotValueTexts[i].text = "LMB: +1 heart";
                 else if (item is DefibrillatorItem)
-                    slotValueTexts[i].text = "E/ЛКМ: оживити";
+                    slotValueTexts[i].text = "E/LMB: revive";
                 else if (item is FlareItem)
-                    slotValueTexts[i].text = "ЛКМ: фаєр";
+                    slotValueTexts[i].text = "LMB: flare";
                 else if (item is HuntingWeaponItem)
-                    slotValueTexts[i].text = "ЛКМ: постріл";
+                    slotValueTexts[i].text = "LMB: shoot";
                 else if (item.StackCount > 1)
-                    slotValueTexts[i].text = $"${item.TotalValue} (${item.Value}/шт)";
+                    slotValueTexts[i].text = $"${item.TotalValue} (${item.Value} each)";
                 else
                     slotValueTexts[i].text = $"${item.Value}";
             }

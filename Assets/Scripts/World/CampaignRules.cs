@@ -146,7 +146,7 @@ namespace DebtHunt.World
         {
             NightRule.First => "The wolf keeps close to its den. Don't make noise near it.",
             NightRule.Light => "Tonight it sees a flashlight from twice as far.",
-            NightRule.Pair => "There are two of them tonight.",
+            NightRule.Pair => "Tonight a second wolf is out there.",
             NightRule.Hearing => "Tonight it is blind to light, but it hears twice as far.",
             NightRule.Loner => "Tonight it follows whoever is farthest from the cabin.",
             _ => "Tonight they come to the cabin. The fence holds as long as there is fuel."
@@ -170,7 +170,7 @@ namespace DebtHunt.World
         {
             WorldCondition.FullMoon => "You can see at night without a flashlight, but the wolf is faster and sees farther.",
             WorldCondition.Fog => "Nothing can be seen past thirty meters. The wolf sees no more than you, but it hears better.",
-            WorldCondition.Downpour => "Rain drowns out footsteps. Campfires will not light.",
+            WorldCondition.Downpour => "Rain muffles footsteps. Campfires will not light.",
             WorldCondition.ShortFuel => "The generator is empty, and a fuel can costs twice as much.",
             WorldCondition.Pack => "Two wolves from the first night on.",
             WorldCondition.Greedy => "The first two payments are bigger.",
@@ -195,7 +195,7 @@ namespace DebtHunt.World
             Perk.SpareCanister => "You start with a fuel can.",
             Perk.Herbalist => "The brew takes only two mushrooms.",
             Perk.FirstAid => "You start with a medkit.",
-            Perk.WolfFur => "Up close, the wolf takes twice as long to notice you.",
+            Perk.WolfFur => "Up close, the wolf notices you from half as far.",
             _ => "An ordinary debtor."
         };
 

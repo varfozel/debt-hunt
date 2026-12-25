@@ -73,7 +73,7 @@ public class DebtOutcomeUI : MonoBehaviour
 
         if (titleText != null)
         {
-            titleText.text = "БОРГ СПЛАЧЕНО!";
+            titleText.text = "Debt paid";
             titleText.color = new Color(0.35f, 0.95f, 0.45f);
         }
 
@@ -81,8 +81,8 @@ public class DebtOutcomeUI : MonoBehaviour
         {
             int money = gameManager != null ? gameManager.CurrentMoney : 0;
             descriptionText.text =
-                $"Ви виплатили всю суму боргу!\nЗалишок на рахунку: ${money}\n\n" +
-                "Оберіть подальшу дію (кнопкою або F1 / F2):";
+                $"You paid the whole debt.\nCash left: ${money}\n\n" +
+                "Choose what to do next (button or F1 / F2):";
         }
 
         if (evacuateButton != null)
@@ -103,14 +103,14 @@ public class DebtOutcomeUI : MonoBehaviour
 
         if (titleText != null)
         {
-            titleText.text = "ЕВАКУАЦІЯ УСПІШНА!";
+            titleText.text = "You got out";
             titleText.color = new Color(0.35f, 0.95f, 0.45f);
         }
 
         if (descriptionText != null)
         {
             int money = gameManager != null ? gameManager.CurrentMoney : 0;
-            descriptionText.text = $"Забіг завершено перемогою.\nЗалишок команди: ${money}";
+            descriptionText.text = $"The run ends in victory.\nTeam cash left: ${money}";
         }
 
         if (evacuateButton != null)
@@ -131,7 +131,7 @@ public class DebtOutcomeUI : MonoBehaviour
 
         if (titleText != null)
         {
-            titleText.text = "ПОВНА ПЕРЕМОГА!";
+            titleText.text = "Full victory";
             titleText.color = new Color(1.0f, 0.86f, 0.25f);
         }
 
@@ -139,8 +139,8 @@ public class DebtOutcomeUI : MonoBehaviour
         {
             int money = gameManager != null ? gameManager.CurrentMoney : 0;
             descriptionText.text =
-                "Борг сплачено, монстра знищено!\n" +
-                $"Ліс очищено від Вовкулаки. Залишок команди: ${money}";
+                "The debt is paid and the wolf is dead.\n" +
+                $"The forest is clear of it. Team cash left: ${money}";
         }
 
         if (evacuateButton != null)
@@ -161,7 +161,7 @@ public class DebtOutcomeUI : MonoBehaviour
 
         if (titleText != null)
         {
-            titleText.text = "ПОРАЗКА";
+            titleText.text = "Defeat";
             titleText.color = new Color(1.0f, 0.30f, 0.25f);
         }
 
@@ -169,7 +169,7 @@ public class DebtOutcomeUI : MonoBehaviour
         {
             int money = gameManager != null ? gameManager.CurrentMoney : 0;
             int debt = gameManager != null ? gameManager.TargetDebt : 1000;
-            descriptionText.text = $"6-та ніч закінчилася, а борг не сплачено.\nЗібрано: ${money} / ${debt}";
+            descriptionText.text = $"Night 6 is over and the debt is not paid.\nCollected: ${money} / ${debt}";
         }
 
         if (evacuateButton != null)

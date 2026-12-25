@@ -196,7 +196,7 @@ public static class Stage3SetupBuilder
 
         MedkitItem medkit = root.AddComponent<MedkitItem>();
         SerializedObject so = new SerializedObject(medkit);
-        so.FindProperty("itemName").stringValue = "Аптечка";
+        so.FindProperty("itemName").stringValue = "Medkit";
         so.FindProperty("value").intValue = 0;
         so.FindProperty("rarity").enumValueIndex = (int)LootRarity.Rare;
         so.FindProperty("healAmount").intValue = 1;
@@ -340,7 +340,7 @@ public static class Stage3SetupBuilder
             StretchFull(heartGlyph.GetComponent<RectTransform>());
         }
 
-        TextMeshProUGUI healthText = CreateText("HealthStatusText", panel.transform, font, "Здоров'я: 2 / 2", 16, FontStyles.Bold, TextAlignmentOptions.Left);
+        TextMeshProUGUI healthText = CreateText("HealthStatusText", panel.transform, font, "Health: 2 / 2", 16, FontStyles.Bold, TextAlignmentOptions.Left);
         RectTransform htRect = healthText.GetComponent<RectTransform>();
         htRect.anchorMin = new Vector2(0f, 1f);
         htRect.anchorMax = new Vector2(1f, 1f);
@@ -349,7 +349,7 @@ public static class Stage3SetupBuilder
         htRect.sizeDelta = new Vector2(-96f, 26f);
 
         // Row 2: Stamina Bar
-        TextMeshProUGUI staminaText = CreateText("StaminaText", panel.transform, font, "Витривалість: 100%", 14, FontStyles.Normal, TextAlignmentOptions.Left);
+        TextMeshProUGUI staminaText = CreateText("StaminaText", panel.transform, font, "Stamina: 100%", 14, FontStyles.Normal, TextAlignmentOptions.Left);
         RectTransform stTextRect = staminaText.GetComponent<RectTransform>();
         stTextRect.anchorMin = new Vector2(0f, 1f);
         stTextRect.anchorMax = new Vector2(1f, 1f);
@@ -375,7 +375,7 @@ public static class Stage3SetupBuilder
         staminaBarFill.fillAmount = 1f;
 
         // Row 3: Flashlight Status ([F])
-        TextMeshProUGUI flashlightText = CreateText("FlashlightStatusText", panel.transform, font, "[F] Ліхтарик: ВИМК", 15, FontStyles.Bold, TextAlignmentOptions.Left);
+        TextMeshProUGUI flashlightText = CreateText("FlashlightStatusText", panel.transform, font, "[F] Flashlight: off", 15, FontStyles.Bold, TextAlignmentOptions.Left);
         RectTransform ftRect = flashlightText.GetComponent<RectTransform>();
         ftRect.anchorMin = new Vector2(0f, 1f);
         ftRect.anchorMax = new Vector2(1f, 1f);
@@ -384,7 +384,7 @@ public static class Stage3SetupBuilder
         ftRect.sizeDelta = new Vector2(-28f, 22f);
 
         // Row 4: Noise / Stealth label + fill bar
-        TextMeshProUGUI noiseText = CreateText("NoiseStatusText", panel.transform, font, "Скритність: ТИХО (0 м)", 14, FontStyles.Normal, TextAlignmentOptions.Left);
+        TextMeshProUGUI noiseText = CreateText("NoiseStatusText", panel.transform, font, "Stealth: quiet (0 m)", 14, FontStyles.Normal, TextAlignmentOptions.Left);
         RectTransform ntRect = noiseText.GetComponent<RectTransform>();
         ntRect.anchorMin = new Vector2(0f, 1f);
         ntRect.anchorMax = new Vector2(1f, 1f);

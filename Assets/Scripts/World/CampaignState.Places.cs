@@ -246,7 +246,7 @@ namespace DebtHunt.World
                 case UseType.Kitchen:
                     if(On(Key(Kind.Settlement,"cooked"))) { Tell(actor,"No rations left today."); return; }
                     var health=actor.GetComponent<PlayerHealth>();
-                    if(health.CurrentHearts>=health.MaxHearts) { Tell(actor,"You're not hurt. Leave the rations to somebody who needs them."); return; }
+                    if(health.CurrentHearts>=health.MaxHearts) { Tell(actor,"You're not hurt. Leave the rations for somebody who needs them."); return; }
                     health.Heal(1);
                     SetLevel(Key(Kind.Settlement,"cooked"),1);
                     Sound("brew",at,.9f,14);

@@ -182,21 +182,21 @@ public class BaseGenerator : NetworkBehaviour, IInteractable
     public string GetInteractionPrompt()
     {
         int fuelPercent = Mathf.RoundToInt(FuelPercent);
-        string toggleAction = IsRunning ? "[E] Вимкнути генератор" : "[E] Увімкнути генератор";
+        string toggleAction = IsRunning ? "[E] Stop the generator" : "[E] Start the generator";
 
         FuelCarrier carrier = fuelCarrierOverride != null ? fuelCarrierOverride : FuelCarrier.LocalCarrier;
         if (carrier != null && carrier.HasCanister)
         {
             if (!IsFull)
-                return $"[E] Заправити генератор ({fuelPercent}% палива)";
+                return $"[E] Refuel the generator. Tank at {fuelPercent}%";
 
-            return $"{toggleAction} ({fuelPercent}% палива — бак повний)";
+            return $"{toggleAction}. Tank is full ({fuelPercent}%)";
         }
 
         if (!IsRunning && CurrentFuel <= 0f)
-            return $"Генератор порожній ({fuelPercent}%) — потрібна каністра";
+            return $"The tank is empty ({fuelPercent}%). You need a fuel can";
 
-        return $"{toggleAction} ({fuelPercent}% палива)";
+        return $"{toggleAction}. Tank at {fuelPercent}%";
     }
 
     public void Interact(GameObject interactor)

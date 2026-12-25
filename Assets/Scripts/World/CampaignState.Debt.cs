@@ -32,7 +32,9 @@ namespace DebtHunt.World
             strikes=data.strikes;
             // A campaign that was paid in one piece under the first rules stays paid.
             if(game.IsDebtPaid) paidIn=game.TargetDebt;
-            FixDebt();
+            // What a friend adds who came during the day is due from dawn, not from the next time the game is opened.
+            crew=data.crew;
+            if(clock.CurrentDay==1 && !clock.IsNight) FixDebt();
             if(data.Finished) Recall(data.state);
             if(game.CurrentRunState==GameManager.RunState.DebtPaidDecision || data.Finished) clock.SetPaused(true);
             else if(CampaignRules.IsVisit(clock.CurrentDay) && !clock.IsNight && !data.called)

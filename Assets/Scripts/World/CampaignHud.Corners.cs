@@ -491,7 +491,7 @@ namespace DebtHunt.World
             if(!player || tag==null) return;
             bool steps=tag.StartsWith("Player",StringComparison.Ordinal);
             if(!steps && !(tag is "FlashlightClick" or "MedkitUse" or "HuntingWeapon" or "SignalFlare" or "Case" or "Bite" or "Cart" or "Door" or
-                "Swamp" or "BerryBush" or "Container" or "Repair" or "Defibrillator")) return;
+                "Swamp" or "BerryBush" or "Container" or "Repair" or "Defibrillator" or "Voice")) return;
             float reach=steps ? .8f : 3.2f;
             if((at-player.transform.position).sqrMagnitude<=reach*reach) loud=Mathf.Max(loud,Mathf.Min(radius,30));
         }

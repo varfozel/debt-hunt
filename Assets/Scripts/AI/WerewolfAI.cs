@@ -33,6 +33,7 @@ public class WerewolfAI : NetworkBehaviour
     private const int SoundRoar = 2;
     private const int SoundStun = 3;
     private const int SoundBreath = 4;
+    private const int SoundSnarl = 5;
 
     [Header("References (Auto-resolved if empty)")]
     [SerializeField] private DayNightCycle dayNightCycle;
@@ -956,13 +957,14 @@ public class WerewolfAI : NetworkBehaviour
     // Beaten off for tonight. He comes back healed with the next darkness.
     private void Flee()
     {
+        bool known = beaten; // Nobody is told twice, and not in the morning.
         beaten = true;
         resting = true;
         currentHealth = Mathf.Max(1f, maxHealth * 0.2f);
         BroadcastSound(SoundStun, 1f);
         exposedTimer = 0f;
         EnterGoingHome();
-        den.Beaten(this);
+        if (!known) den.Beaten(this);
     }
 
     private void EnterGoingHome()
@@ -1541,7 +1543,7 @@ public class WerewolfAI : NetworkBehaviour
                 return;
             }
             attackWindup = 0.26f;
-            BroadcastSound(SoundRoar, 1.0f);
+            BroadcastSound(SoundSnarl, 1.0f);
             TriggerAttackAnimation();
             return;
         }
@@ -2178,6 +2180,10 @@ public class WerewolfAI : NetworkBehaviour
 
     private void PlaySoundLocal(int soundType, float volume)
     {
+        // The campaign plays another take every time, with walls and distance.
+        if (DebtHunt.World.CampaignSound.Say(this, soundType, volume))
+            return;
+
         if (audioSource == null)
             return;
 

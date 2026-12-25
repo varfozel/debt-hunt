@@ -79,7 +79,7 @@ namespace DebtHunt.World
             {
                 inv.ServerConsume(inv.SelectedSlotIndex);
                 SetLevel(Coil,1);
-                Say("The coil is in. The generator burns half the fuel now.");
+                Say("The coil is in. The generator now needs half the fuel.");
                 Sound("repair",scenery.GeneratorPosition,.8f,16);
                 return;
             }

@@ -5,7 +5,7 @@ public class FuelCanister : NetworkBehaviour, IInteractable
 {
     [Header("Fuel")]
     [SerializeField] private float fuelAmount = 50f;
-    [SerializeField] private string canisterName = "каністру з паливом";
+    [SerializeField] private string canisterName = "the fuel can";
 
     [SyncVar(hook = nameof(OnSyncedCarriedChanged))]
     private bool syncedIsCarried;
@@ -38,9 +38,9 @@ public class FuelCanister : NetworkBehaviour, IInteractable
     {
         FuelCarrier localCarrier = FuelCarrier.LocalCarrier;
         if (localCarrier != null && localCarrier.HasCanister)
-            return "Руки зайняті (вже тримаєте каністру)";
+            return "Your hands are full. You already carry a fuel can";
 
-        return $"[E] Підібрати {canisterName} (+{Mathf.RoundToInt(FuelAmount)} палива)";
+        return $"[E] Pick up {canisterName} (+{Mathf.RoundToInt(FuelAmount)} fuel)";
     }
 
     public void Interact(GameObject interactor)

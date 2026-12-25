@@ -1,0 +1,440 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using Call=DebtHunt.World.CampaignState.Call;
+using End=GameManager.RunState;
+using Kind=DebtHunt.World.WorldPoi.Kind;
+
+namespace DebtHunt.World
+{
+    // The debt week by week and every way it can end. Each run is a fresh campaign that is played, finished, saved and opened again.
+    internal sealed partial class CampaignAutotest
+    {
+        IEnumerable<Step> Debt()
+        {
+            Quick();
+            foreach(var s in Week("paid three times, home",PaidAndHome(),End.Extracted)) yield return s;
+            foreach(var s in Week("twice with empty hands",TwiceEmpty(),End.Defeated)) yield return s;
+            foreach(var s in Week("one dollar short on the last morning",OneShort(),End.Defeated)) yield return s;
+            foreach(var s in Week("gold for the collector",Gold(),End.Extracted)) yield return s;
+            foreach(var s in Week("the truck",ByTruck(),End.Escaped)) yield return s;
+            foreach(var s in Week("stay and win",StayAndWin(),End.CompleteVictory)) yield return s;
+            foreach(var s in Week("stay early and die",StayAndDie(2),End.Defeated)) yield return s;
+            foreach(var s in Week("stay on the last morning and die",StayAndDie(7),End.Defeated)) yield return s;
+            foreach(var s in Week("everyone dead on the last morning",DeadOnTheLast(),End.Defeated)) yield return s;
+            foreach(var s in Week("the clock runs by itself, nobody pays",ByItself(false),End.Defeated)) yield return s;
+            foreach(var s in Week("the clock runs by itself, the box is full",ByItself(true),End.Extracted)) yield return s;
+        }
+
+        IEnumerable<Step> Week(string name,IEnumerator play,End end)
+        {
+            yield return Chapter(name);
+            yield return Must(name+": start",900,Enter(report.seed));
+            yield return Must(name,1500,play);
+            yield return Do(name+": the end",900,Ending(end));
+            yield return Do(name+": leave",120,LeaveIfInside());
+        }
+
+        IEnumerator LeaveIfInside() { if(session.Playing) yield return Leave(); }
+
+        IEnumerator Ending(End end)
+        {
+            yield return Soon("the end is "+end,40,()=>Bank.CurrentRunState==end,()=>$"it is {Bank.CurrentRunState}");
+            Check("nothing can be used any more",!State.Live);
+            var card=State.Summary;
+            Need("there is a card at the end",card!=null);
+            Same("the card names the end",card.state,(int)end);
+            Check("the card knows the day",card.day is >=1 and <=CampaignRules.Nights,card.day);
+            Same("the card knows the money",card.balance,Bank.CurrentMoney);
+            Check("the card knows the people",card.crew.Length==1 && card.crew[0].name.Length>0,card.crew.Length>0 ? card.crew[0].name : "nobody");
+            int day=Day.CurrentDay;
+            float at=Day.PhaseProgress;
+            yield return Wait(4);
+            Check("the clock stands",Day.CurrentDay==day && Mathf.Abs(Day.PhaseProgress-at)<.001f,$"{at:0.000} then {Day.PhaseProgress:0.000}");
+            Check("no wolf walks",!Hunt.Out.Any());
+            var file=Read(report.seed);
+            Check("the file is finished",file.Finished && file.state==end,file.state);
+            yield return Leave();
+            yield return Enter(report.seed,false);
+            Same("still finished after loading",Bank.CurrentRunState,end);
+            Check("the card is still there",State.Summary!=null && State.Summary.state==(int)end);
+            at=Day.PhaseProgress;
+            yield return Wait(4);
+            Check("the clock still stands",Mathf.Abs(Day.PhaseProgress-at)<.001f && Day.CurrentDay==day,$"day {day} {at:0.000} then day {Day.CurrentDay} {Day.PhaseProgress:0.000}");
+            Check("still no wolf",!Hunt.Out.Any());
+        }
+
+        // Night and dawn by the clock's own steps, with everything they set off.
+        IEnumerator ToDay(int day)
+        {
+            while(Day.CurrentDay<day)
+            {
+                int now=Day.CurrentDay;
+                if(!Day.IsNight)
+                {
+                    Day.ForceStartNight();
+                    yield return Wait(1);
+                    Check($"night {now}",Day.IsNight && Day.CurrentDay==now);
+                }
+                Day.ForceStartNextDay();
+                yield return Frames(3);
+                Check($"morning {now+1}",Day.CurrentDay==now+1 && !Day.IsNight,$"day {Day.CurrentDay}");
+            }
+        }
+
+        IEnumerator Collector()
+        {
+            Same("the collector is on his way",State.Collector,Call.Arriving);
+            yield return Until("he stops at the gate",16,()=>State.Collector==Call.Waiting,()=>State.Collector);
+            yield return Frames(3);
+            var truck=State.Scenery.Truck;
+            Check("his truck stands there",truck.gameObject.activeInHierarchy && Vector3.Distance(truck.position,State.Scenery.TruckStop)<3,truck.position);
+        }
+
+        IEnumerator HeLeaves()
+        {
+            yield return Until("he counts and leaves",CampaignRules.CollectorWait+4,()=>State.Collector!=Call.Waiting,()=>State.Collector);
+            if(!State.Live) yield break;
+            yield return Until("he is gone",16,()=>State.Collector==Call.None,()=>State.Collector);
+            yield return Frames(3);
+            Check("the road is empty",!State.Scenery.Truck.gameObject.activeInHierarchy);
+        }
+
+        void Money(int amount)
+        {
+            Bank.SpendMoney(Bank.CurrentMoney);
+            if(amount>0) Bank.AddMoney(amount);
+        }
+
+        IEnumerator PaidAndHome()
+        {
+            string pay=State.Home.Socket("pay"),man=State.Home.Socket("collector");
+            Money(100);
+            Use(pay);
+            yield return null;
+            Same("a bit in advance",State.PaidIn,100);
+            yield return ToDay(3);
+            yield return Collector();
+            int due=CampaignRules.Due(Bank.TargetDebt,3,State.World);
+            Same("the first sum",State.DueNow,due-100);
+            Money(500);
+            FreeHand();
+            // From every side of his truck, not only from the middle.
+            Check("the collector can be spoken to",Reach(Device(man),out _,3)>0);
+            yield return SidesOf(man);
+            Use(man);
+            yield return Frames(2);
+            Same("he takes what is due",State.PaidIn,due);
+            Same("not a dollar more",Bank.CurrentMoney,500-(due-100));
+
+            var before=Snapshot();
+            yield return Leave();
+            yield return Enter(report.seed,false);
+            var changed=Differences(before,Snapshot());
+            Check("saved in the middle of the visit",changed.Count==0,string.Join("; ",changed));
+            yield return Collector();
+            yield return HeLeaves();
+            Same("no strike",State.Strikes,0);
+            before=Snapshot();
+            yield return Leave();
+            yield return Enter(report.seed,false);
+            yield return Wait(3);
+            Same("he does not come twice",State.Collector,Call.None);
+
+            yield return ToDay(5);
+            yield return Collector();
+            due=CampaignRules.Due(Bank.TargetDebt,5,State.World);
+            Money(1000);
+            int paid=State.PaidIn;
+            yield return HeLeaves();
+            Same("he helps himself from the box",State.PaidIn,due);
+            Same("and counts right",Bank.CurrentMoney,1000-(due-paid));
+
+            yield return ToDay(7);
+            yield return Collector();
+            Same("the rest is due",State.DueNow,Bank.TargetDebt-due);
+            Check("the last morning waits for him",Day.IsPaused);
+            Money(3000);
+            Use(pay);
+            yield return Frames(3);
+            Same("free",Bank.CurrentRunState,End.DebtPaidDecision);
+            Same("all paid in",State.PaidIn,Bank.TargetDebt);
+            Check("nothing walks while you think",!Hunt.Out.Any() && Day.IsPaused);
+            before=Snapshot();
+            yield return Leave();
+            yield return Enter(report.seed,false);
+            Same("the question is still open after loading",Bank.CurrentRunState,End.DebtPaidDecision);
+            State.Decide(false);
+        }
+
+        // The prompt shows all around the truck, so E has to work all around it.
+        IEnumerator SidesOf(string id)
+        {
+            var d=Device(id);
+            var box=Shape(d);
+            int seen=0,works=0;
+            string bad="";
+            for(int a=0;a<24;a++)
+            {
+                var way=Quaternion.Euler(0,a*15,0)*Vector3.forward;
+                float edge=1/Mathf.Max(Mathf.Abs(way.x)/box.extents.x,Mathf.Abs(way.z)/box.extents.z);
+                if(!Stand(box.center+way*(edge+.8f),box,out var foot)) continue;
+                var eye=foot+Vector3.up*EyeHeight;
+                var aim=box.ClosestPoint(eye);
+                aim=Vector3.Lerp(aim,box.center,.2f);
+                if(Seen(eye,(aim-eye).normalized,Arm)!=(IInteractable)d) continue;
+                seen++;
+                Warp(foot);
+                if(State.TestNear(Me.gameObject,id)) works++; else bad+=$" {foot:0.0}";
+                yield return null;
+            }
+            Check(id+" answers from every side",seen>0 && works==seen,$"{works} of {seen} places, silent from{bad}");
+        }
+
+        IEnumerator TwiceEmpty()
+        {
+            State.TestTank(80);
+            Use(State.Home.Socket("generator"));
+            yield return ToDay(3);
+            Money(0);
+            yield return Collector();
+            yield return HeLeaves();
+            Same("one strike",State.Strikes,1);
+            Check("the generator is gone",State.On(CampaignState.Hostage) && !State.On(CampaignState.Power) && !State.Scenery.Generator.gameObject.activeInHierarchy);
+            State.Use(State.Home.Socket("generator"),Me.gameObject);
+            yield return Frames(2);
+            Check("nothing to start",!State.On(CampaignState.Power));
+            var before=Snapshot();
+            yield return Leave();
+            yield return Enter(report.seed,false);
+            var changed=Differences(before,Snapshot());
+            Check("the strike is saved",changed.Count==0 && State.Strikes==1,string.Join("; ",changed));
+            Check("the generator is still gone",!State.Scenery.Generator.gameObject.activeInHierarchy);
+            yield return ToDay(4);
+            Check("the generator is back",!State.On(CampaignState.Hostage) && State.Scenery.Generator.gameObject.activeInHierarchy);
+            Use(State.Home.Socket("generator"));
+            yield return Frames(2);
+            Check("and it runs",State.On(CampaignState.Power));
+            yield return ToDay(5);
+            Money(0);
+            yield return Collector();
+            yield return Until("the second time he takes everything",CampaignRules.CollectorWait+4,()=>Bank.CurrentRunState==End.Defeated,()=>Bank.CurrentRunState);
+        }
+
+        IEnumerator PayUpTo(int day)
+        {
+            yield return ToDay(day);
+            Money(State.DueNow);
+            yield return Collector();
+            yield return HeLeaves();
+            Same($"day {day} is paid",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,day,State.World));
+        }
+
+        // A key that bounces, or two friends at once. The second press must not carry off the money for food and fuel.
+        IEnumerator PressedTwice()
+        {
+            string pay=State.Home.Socket("pay");
+            int due=State.DueNow,paid=State.PaidIn;
+            Need("something is due",due>0,due);
+            Near(pay);
+            FreeHand();
+            State.Patience=.45f;
+            Money(due+700);
+            State.Use(pay,Me.gameObject);
+            State.Use(pay,Me.gameObject);
+            Same("two presses in one moment pay what is due once",State.PaidIn,paid+due);
+            Same("the rest stays in the box",Bank.CurrentMoney,700);
+            float since=Time.unscaledTime;
+            double from=Real;
+            while(Time.unscaledTime<since+.5f && Real<from+20) yield return null;
+            Check("half a second goes by",Time.unscaledTime>=since+.5f,Real-from);
+            State.Use(pay,Me.gameObject);
+            Same("a third press, a moment later, pays towards the rest",State.PaidIn,paid+due+700);
+            State.Patience=0;
+        }
+
+        IEnumerator OneShort()
+        {
+            yield return ToDay(3);
+            yield return PressedTwice();
+            yield return Collector();
+            yield return HeLeaves();
+            Same("nothing more is taken on the third day",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,3,State.World)+700);
+            yield return PayUpTo(5);
+            yield return ToDay(7);
+            Money(State.DueNow-1);
+            yield return Collector();
+            yield return Until("one dollar short is short",CampaignRules.CollectorWait+4,()=>Bank.CurrentRunState==End.Defeated,()=>Bank.CurrentRunState);
+        }
+
+        IEnumerator Gold()
+        {
+            string man=State.Home.Socket("collector");
+            yield return ToDay(3);
+            Money(0);
+            yield return Collector();
+            Hold("Loot_GoldBar");
+            Use(man);
+            yield return Frames(2);
+            Same("a bar counts for more here",State.PaidIn,CampaignRules.GoldCredit);
+            Same("the bar is gone",Count("Loot_GoldBar"),0);
+            for(int i=0;i<6 && Bank.CurrentRunState==End.Playing;i++)
+            {
+                if(State.Collector!=Call.Waiting) break;
+                Hold("Loot_GoldBar");
+                Use(man);
+                yield return Frames(2);
+            }
+            Same("four bars buy the freedom on the third day",Bank.CurrentRunState,End.DebtPaidDecision);
+            State.Decide(false);
+        }
+
+        IEnumerator ByTruck()
+        {
+            string truck=State.Key(Kind.Truck,"truck");
+            foreach(var prefab in new[]{"Loot_CopperCoil","Loot_OldTools","Canister"})
+            {
+                Hold(prefab);
+                Use(truck);
+                yield return Frames(2);
+            }
+            Same("nothing is missing",State.Missing(truck),"");
+            EmptyPockets();
+            Use(truck);
+            yield return Frames(2);
+            Check("the engine warms up",State.On(truck+"/run"));
+            Warp(Doorstep());
+            yield return Until("without you it does not leave",22,()=>!State.On(truck+"/run"));
+            Same("nobody left",Bank.CurrentRunState,End.Playing);
+            Use(truck);
+            yield return Frames(2);
+            Check("the engine starts again",State.On(truck+"/run"));
+            yield return Until("off into the dark",24,()=>Bank.CurrentRunState==End.Escaped,()=>Bank.CurrentRunState);
+        }
+
+        IEnumerator Stay(int day)
+        {
+            if(day>2) { yield return PayUpTo(3); yield return PayUpTo(5); }
+            yield return ToDay(day);
+            Need("there is a wolf to stay for",Hunt.Ready);
+            if(day==7) yield return Collector();
+            Money(Bank.TargetDebt+200);
+            Use(State.Home.Socket("pay"));
+            // The table asks for the next payment first, then for the rest.
+            for(int i=0;i<4 && Bank.CurrentRunState==End.Playing;i++) { yield return Frames(2); Use(State.Home.Socket("pay")); }
+            Same("free",Bank.CurrentRunState,End.DebtPaidDecision);
+            int items=State.TestItems.Values.Count(i=>i);
+            State.Decide(true);
+            yield return Frames(3);
+            Same("the last hunt",Bank.CurrentRunState,End.EndlessHunt);
+            Check("the night does not end",Day.IsPermanentNight && Day.IsNight);
+            Same("a spear and two flares",State.TestItems.Values.Count(i=>i)-items,3);
+            Check("one wolf, and he can die",Hunt.Out.Count()==1 && Hunt.Out.First().Mortal);
+        }
+
+        IEnumerator StayAndWin()
+        {
+            yield return Stay(2);
+            var before=Snapshot();
+            yield return Leave();
+            yield return Enter(report.seed,false);
+            var changed=Differences(before,Snapshot());
+            Check("the last hunt is saved",changed.Count==0,string.Join("; ",changed));
+            Same("it goes on",Bank.CurrentRunState,End.EndlessHunt);
+            Check("the wolf is back and can die",Hunt.Out.Count()==1 && Hunt.Out.First().Mortal);
+            yield return Wait(7);
+            var wolf=Hunt.Out.First();
+            float health=wolf.CurrentHealth;
+            // The fight itself belongs to the scenario of the nights. Here only its result counts.
+            for(int i=0;i<30 && !wolf.IsDead;i++)
+            {
+                wolf.ApplyFlareBlind(4,6);
+                wolf.TakeWeaponDamage(10,40,wolf.transform.position);
+                yield return Wait(.3f);
+            }
+            Check("the wolf is dead",wolf.IsDead,$"{health:0} health at first");
+            yield return Frames(3);
+            Same("written down",State.TestData.kills,1);
+        }
+
+        IEnumerator StayAndDie(int day)
+        {
+            yield return Stay(day);
+            yield return Wait(1);
+            yield return Dies();
+            yield return Until("nobody is left to hunt",12,()=>Bank.CurrentRunState==End.Defeated,()=>$"it is {Bank.CurrentRunState} on day {Day.CurrentDay}, everyone is dead");
+        }
+
+        IEnumerator Dies()
+        {
+            for(int i=0;i<4 && !Body.IsDead;i++)
+            {
+                yield return Until("the next blow counts",30,()=>!Body.IsInvulnerable);
+                Body.TakeDamage(1);
+                yield return Frames(2);
+            }
+            Need("dead",Body.IsDead);
+        }
+
+        IEnumerator DeadOnTheLast()
+        {
+            yield return PayUpTo(3);
+            yield return PayUpTo(5);
+            yield return ToDay(7);
+            Money(10);
+            yield return Collector();
+            yield return Dies();
+            yield return Until("he settles it without you",12,()=>Bank.CurrentRunState==End.Defeated,()=>Bank.CurrentRunState);
+        }
+
+        // Nobody touches the clock. The player sits in the cabin behind a shut door and a running fence.
+        IEnumerator ByItself(bool rich)
+        {
+            var home=State.Home.transform;
+            Money(rich ? Bank.TargetDebt+400 : 0);
+            State.TestTank(CampaignRules.TankSize);
+            Use(State.Home.Socket("generator"));
+            yield return Frames(2);
+            Use(State.Home.Socket("door"));
+            Warp(home.TransformPoint(0,.12f,-.6f));
+            var dawns=new List<int>();
+            var dusks=new List<int>();
+            var visits=new List<int>();
+            void Morning(int d) => dawns.Add(d);
+            void Evening(int d) => dusks.Add(d);
+            Day.OnDayStarted+=Morning;
+            Day.OnNightStarted+=Evening;
+            var last=Call.None;
+            Quick(1/30f,3);
+            float time=0;
+            while(Bank.CurrentRunState==End.Playing && time<2400)
+            {
+                time+=Time.deltaTime;
+                if(State.Collector==Call.Waiting && last!=Call.Waiting) visits.Add(Day.CurrentDay);
+                last=State.Collector;
+                if(State.TestFuel<20) State.TestTank(CampaignRules.TankSize);
+                if(!State.On(CampaignState.Power) && !State.On(CampaignState.Hostage)) State.Use(State.Home.Socket("generator"),Me.gameObject);
+                yield return null;
+            }
+            Quick();
+            Day.OnDayStarted-=Morning;
+            Day.OnNightStarted-=Evening;
+            Measure(rich ? "length of a paid week" : "length of a lost week",time,"s of play");
+            Note($"dusks {string.Join(" ",dusks)}, dawns {string.Join(" ",dawns)}, visits {string.Join(" ",visits)}");
+            if(rich)
+            {
+                Same("three visits",string.Join(" ",visits),"3 5 7");
+                Same("six nights",string.Join(" ",dusks),"1 2 3 4 5 6");
+                Same("free on the last morning",Bank.CurrentRunState,End.DebtPaidDecision);
+                State.Decide(false);
+            }
+            else
+            {
+                Same("two visits",string.Join(" ",visits),"3 5");
+                Same("lost on the fifth day",Day.CurrentDay,5);
+            }
+        }
+    }
+}

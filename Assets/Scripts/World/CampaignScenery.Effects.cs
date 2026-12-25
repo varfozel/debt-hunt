@@ -45,6 +45,7 @@ namespace DebtHunt.World
                 quad=new Mesh {name="Glow quad"};
                 quad.vertices=new[]{new Vector3(-.5f,-.5f),new Vector3(.5f,-.5f),new Vector3(-.5f,.5f),new Vector3(.5f,.5f)};
                 quad.uv=new[]{Vector2.zero,Vector2.right,Vector2.up,Vector2.one};
+                quad.colors=new[]{Color.white,Color.white,Color.white,Color.white};
                 quad.triangles=new[]{0,2,1,2,3,1};
                 quad.RecalculateBounds();
                 return quad;
@@ -307,7 +308,7 @@ namespace DebtHunt.World
                 noise.enabled=true;
                 noise.strength=.8f;
                 noise.frequency=.7f;
-                smoke=owner.Smoke(go,at+Vector3.up*.7f*size,new Color(.22f,.22f,.23f,.2f),.6f*size,7,4.2f);
+                smoke=owner.Smoke(go,at+Vector3.up*.7f*size,new Color(.22f,.22f,.23f,.2f),.95f*size,12,4.2f);
                 light=new GameObject("Firelight").AddComponent<Light>();
                 light.transform.SetParent(go,false);
                 light.transform.localPosition=Vector3.up*.75f;
@@ -360,6 +361,7 @@ namespace DebtHunt.World
                 return p;
             }
 
+            string loop; // Joined once, not every frame.
             internal void Update(CampaignScenery owner,string id,bool on,float distance)
             {
                 level=Mathf.MoveTowards(level,on ? 1 : 0,Time.deltaTime*.8f);
@@ -380,7 +382,7 @@ namespace DebtHunt.World
                     foreach(var m in embers) m.SetColor(Heat,Color.white*(heat*Mathf.Lerp(.8f,flick,level)));
                 flare.enabled=level>.01f;
                 flare.transform.localScale=Vector3.one*(2.6f*scale*(.9f+.14f*flick)*level);
-                owner.Ears.Loop("fire "+id,"fire",at,.8f*level,30,on);
+                owner.Ears.Loop(loop??="fire "+id,"fire",at,.8f*level,30,on);
             }
         }
 
@@ -473,7 +475,11 @@ namespace DebtHunt.World
                 lamp.light.enabled=lamp.level*reach>.01f;
                 lamp.light.intensity=lamp.power*lamp.level*flick*reach;
                 lamp.flare.enabled=lamp.level>.01f && d<900;
-                lamp.flare.transform.localScale=Scaled(lamp.at,lamp.size*lamp.level*(.85f+.15f*flick)*(lamp.kind is Glow.Beacon or Glow.Tower ? Mathf.Clamp(d/90,1,3.2f) : 1));
+                bool signal=lamp.kind is Glow.Beacon or Glow.Tower;
+                // Nothing is drawn behind the far plane, 500 m. The two signals of the forest come nearer and shrink by as much.
+                float pull=signal ? Mathf.Min(1,440/Mathf.Max(1,d)) : 1;
+                if(signal) lamp.flare.transform.position=view+(lamp.at.position-view)*pull;
+                lamp.flare.transform.localScale=Scaled(lamp.at,lamp.size*lamp.level*(.85f+.15f*flick)*(signal ? Mathf.Clamp(d/90,1,3.2f)*pull : 1));
             }
             // Nothing can burn in a downpour. The stove inside does.
             bool wet=state.World==WorldCondition.Downpour;

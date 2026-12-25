@@ -1,34 +1,265 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace DebtHunt.World
 {
-    // Placeholder with the agreed members. What belongs to the person, not to a campaign.
+    // What belongs to the person and not to a campaign: name, perks, read notes, settings.
+    // Others ask for these values in every frame, so PlayerPrefs is read once and written on change.
     internal static class CampaignProfile
     {
         const string Prefix="DebtHunt.";
+        internal const int NameLength=16, NotesForFilter=6;
+        internal const float FovMin=60, FovMax=95, SenseMin=.2f, SenseMax=3;
         internal static event Action Changed;
-        static float Get(string key,float fallback) => PlayerPrefs.GetFloat(Prefix+key,fallback);
-        static void Set(string key,float value) { PlayerPrefs.SetFloat(Prefix+key,value); Changed?.Invoke(); }
-        internal static string Name { get => PlayerPrefs.GetString(Prefix+"Name",""); set { PlayerPrefs.SetString(Prefix+"Name",value); Changed?.Invoke(); } }
-        internal static Perk Chosen { get => (Perk)PlayerPrefs.GetInt(Prefix+"Perk",0); set { PlayerPrefs.SetInt(Prefix+"Perk",(int)value); Changed?.Invoke(); } }
-        internal static bool Has(Perk perk) => perk==Perk.None || (PlayerPrefs.GetInt(Prefix+"Perks",0)&(1<<(int)perk))!=0;
-        internal static void Unlock(Perk perk) => PlayerPrefs.SetInt(Prefix+"Perks",PlayerPrefs.GetInt(Prefix+"Perks",0)|(1<<(int)perk));
-        internal static void NoteRead(int note) => PlayerPrefs.SetInt(Prefix+"Notes",PlayerPrefs.GetInt(Prefix+"Notes",0)|(1<<note));
-        internal static int NotesRead { get { int n=0; for(int bits=PlayerPrefs.GetInt(Prefix+"Notes",0);bits!=0;bits&=bits-1) n++; return n; } }
-        internal static float Volume { get => Get("Volume",1); set => Set("Volume",value); }
-        internal static float Music { get => Get("Music",.8f); set => Set("Music",value); }
-        internal static float VoiceVolume { get => Get("VoiceVolume",1); set => Set("VoiceVolume",value); }
-        internal static float Sensitivity { get => Get("Sensitivity",1); set => Set("Sensitivity",value); }
-        internal static float Fov { get => Get("Fov",72); set => Set("Fov",value); }
-        internal static bool HeadBob { get => Get("HeadBob",1)>.5f; set => Set("HeadBob",value ? 1 : 0); }
-        internal static bool Voice { get => Get("Voice",1)>.5f; set => Set("Voice",value ? 1 : 0); }
-        internal static int Quality { get => (int)Get("Quality",2); set => Set("Quality",value); }
-        internal static string Microphone { get => PlayerPrefs.GetString(Prefix+"Microphone",""); set { PlayerPrefs.SetString(Prefix+"Microphone",value); Changed?.Invoke(); } }
+
+        static string name,microphone;
+        static Perk chosen;
+        static int perks,notes,quality;
+        static float volume,music,voiceVolume,sensitivity,fov;
+        static bool headBob,voice,vsync;
+
+        static CampaignProfile()
+        {
+            name=Clean(PlayerPrefs.GetString(Prefix+"Name",""));
+            microphone=PlayerPrefs.GetString(Prefix+"Microphone","");
+            chosen=(Perk)PlayerPrefs.GetInt(Prefix+"Perk",0);
+            perks=PlayerPrefs.GetInt(Prefix+"Perks",0);
+            notes=PlayerPrefs.GetInt(Prefix+"Notes",0);
+            quality=Mathf.Clamp((int)Load("Quality",2,0,2),0,2);
+            volume=Load("Volume",1,0,1);
+            music=Load("Music",.8f,0,1);
+            voiceVolume=Load("VoiceVolume",1,0,1.5f);
+            sensitivity=Load("Sensitivity",1,SenseMin,SenseMax);
+            fov=Load("Fov",72,FovMin,FovMax);
+            headBob=Load("HeadBob",1,0,1)>.5f;
+            voice=Load("Voice",1,0,1)>.5f;
+            vsync=Load("Vsync",1,0,1)>.5f;
+        }
+
+        // A damaged number in the registry gives the default, not a broken picture.
+        static float Load(string key,float fallback,float min,float max)
+        {
+            float v=PlayerPrefs.GetFloat(Prefix+key,fallback);
+            return v>=min && v<=max ? v : fallback;
+        }
+
+        static void Set(ref float field,string key,float value,float min,float max)
+        {
+            value=value>=min ? Mathf.Min(value,max) : min;
+            if(field==value) return;
+            field=value;
+            PlayerPrefs.SetFloat(Prefix+key,value);
+            Touch();
+        }
+
+        static void Set(ref bool field,string key,bool value)
+        {
+            if(field==value) return;
+            field=value;
+            PlayerPrefs.SetFloat(Prefix+key,value ? 1 : 0);
+            Touch();
+        }
+
+        // The lobby has nobody who listens, so a change is applied here and not only announced.
+        static void Touch()
+        {
+            Apply();
+            Changed?.Invoke();
+        }
+
+        // --- the person -------------------------------------------------------------------------
+
+        internal static string Name
+        {
+            get => name;
+            set
+            {
+                value=Clean(value);
+                if(name==value) return;
+                name=value;
+                PlayerPrefs.SetString(Prefix+"Name",value);
+                Changed?.Invoke();
+            }
+        }
+
+        // Rich text and control characters must not reach the screens of the others.
+        static string Clean(string text)
+        {
+            var s=new StringBuilder(NameLength);
+            foreach(char c in text??"")
+            {
+                if(s.Length>=NameLength) break;
+                if(char.IsControl(c) || c=='<' || c=='>' || (s.Length==0 && char.IsWhiteSpace(c))) continue;
+                s.Append(c);
+            }
+            return s.ToString();
+        }
+
+        internal static Perk Chosen
+        {
+            get => Has(chosen) ? chosen : Perk.None;
+            set
+            {
+                if(chosen==value || !Has(value)) return;
+                chosen=value;
+                PlayerPrefs.SetInt(Prefix+"Perk",(int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        // Earned since the last campaign began. The page at the end shows them.
+        internal static readonly List<Perk> Fresh=new();
+
+        internal static bool Has(Perk perk) => perk==Perk.None || (perks&(1<<(int)perk))!=0;
+
+        internal static void Unlock(Perk perk)
+        {
+            if(Has(perk)) return;
+            perks|=1<<(int)perk;
+            PlayerPrefs.SetInt(Prefix+"Perks",perks);
+            PlayerPrefs.Save();
+            Fresh.Add(perk);
+            CampaignHud.Say($"New perk: {CampaignRules.Title(perk)}. You can choose it before a game starts.",9);
+            CampaignSound.Ui("ui_unlock");
+            Changed?.Invoke();
+        }
+
+        internal static bool Read(int note) => (notes&(1<<note))!=0;
+
+        internal static void NoteRead(int note)
+        {
+            if(note<0 || note>=CampaignNotes.All.Length) return;
+            if(!Read(note))
+            {
+                notes|=1<<note;
+                PlayerPrefs.SetInt(Prefix+"Notes",notes);
+                PlayerPrefs.Save();
+                Changed?.Invoke();
+            }
+            if(NotesRead>=NotesForFilter) Unlock(Perk.RedFilter);
+        }
+
+        internal static int NotesRead
+        {
+            get
+            {
+                int n=0;
+                for(int bits=notes;bits!=0;bits&=bits-1) n++;
+                return n;
+            }
+        }
+
+        // --- settings ---------------------------------------------------------------------------
+
+        internal static float Volume { get => volume; set => Set(ref volume,"Volume",value,0,1); }
+        internal static float Music { get => music; set => Set(ref music,"Music",value,0,1); }
+        internal static float VoiceVolume { get => voiceVolume; set => Set(ref voiceVolume,"VoiceVolume",value,0,1.5f); }
+        internal static float Sensitivity { get => sensitivity; set => Set(ref sensitivity,"Sensitivity",value,SenseMin,SenseMax); }
+        internal static float Fov { get => fov; set => Set(ref fov,"Fov",value,FovMin,FovMax); }
+        internal static bool HeadBob { get => headBob; set => Set(ref headBob,"HeadBob",value); }
+        internal static bool Voice { get => voice; set => Set(ref voice,"Voice",value); }
+        internal static bool Vsync { get => vsync; set => Set(ref vsync,"Vsync",value); }
+
+        internal static int Quality
+        {
+            get => quality;
+            set
+            {
+                value=Mathf.Clamp(value,0,2);
+                if(quality==value) return;
+                quality=value;
+                PlayerPrefs.SetFloat(Prefix+"Quality",value);
+                Touch();
+            }
+        }
+
+        // Empty means the device Windows prefers. A headset that is not plugged in keeps its place in the settings.
+        internal static string Microphone
+        {
+            get => microphone;
+            set
+            {
+                value??="";
+                if(microphone==value) return;
+                microphone=value;
+                PlayerPrefs.SetString(Prefix+"Microphone",value);
+                Changed?.Invoke();
+            }
+        }
+
+        internal static void Save() => PlayerPrefs.Save();
+
+        // Cheap enough for every step of a slider: nothing is written that already has this value.
         internal static void Apply()
         {
-            AudioListener.volume=Volume;
-            PlayerController.LookScale=Sensitivity;
+            CampaignSound.Volume=volume;
+            AudioListener.volume=volume;
+            PlayerController.LookScale=sensitivity;
+            QualitySettings.vSyncCount=vsync ? 1 : 0;
+            Eyes();
+            Picture();
         }
+
+        static void Eyes()
+        {
+            var me=PlayerHealth.LocalPlayer;
+            var eyes=me ? me.GetComponentInChildren<PlayerCamera>(true) : null;
+            if(!eyes) return;
+            eyes.EnableHeadBob=headBob;
+            if(eyes.TryGetComponent<Camera>(out var view)) view.fieldOfView=fov;
+        }
+
+        // The highest step is what the project ships. The lower ones save the graphics card and change no rule:
+        // the fog of a clear day already hides everything beyond two hundred metres.
+        static readonly float[] scale={.7f,.85f,1}, shadow={.5f,.75f,1}, detail={.5f,.75f,1}, far={.6f,.8f,1}, grass={.45f,.75f,1};
+        static UniversalRenderPipelineAsset pipeline;
+        static float ownScale,ownShadow,ownDetail;
+
+        static void Picture()
+        {
+            if(!pipeline)
+            {
+                pipeline=GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+                if(!pipeline) return;
+                ownScale=pipeline.renderScale;
+                ownShadow=pipeline.shadowDistance;
+                ownDetail=QualitySettings.lodBias;
+#if UNITY_EDITOR
+                // Play mode works on the real project settings. Leave them as they were.
+                Application.quitting+=()=> { Tune(2); QualitySettings.vSyncCount=0; };
+#endif
+            }
+            Tune(quality);
+            var campaign=CampaignState.Active;
+            if(!campaign || !campaign.session) return;
+            var recipe=campaign.Grid.recipe;
+            if(!campaign.Grid.TryGetComponent<WorldStreamingController>(out var forest)) return;
+            forest.distance=recipe.streaming*far[quality];
+            forest.lodScale=recipe.lod*detail[quality];
+            forest.vegetation=recipe.vegetation*grass[quality];
+        }
+
+        static void Tune(int step)
+        {
+            if(!pipeline) return;
+            if(pipeline.renderScale!=ownScale*scale[step]) pipeline.renderScale=ownScale*scale[step];
+            if(pipeline.shadowDistance!=ownShadow*shadow[step]) pipeline.shadowDistance=ownShadow*shadow[step];
+            if(QualitySettings.lodBias!=ownDetail*detail[step]) QualitySettings.lodBias=ownDetail*detail[step];
+        }
+
+        // Unity itself remembers the size of the window and Alt+Enter changes it too, so the screen is the only truth.
+        internal static int Window => Screen.fullScreenMode switch
+        {
+            FullScreenMode.ExclusiveFullScreen => 1, FullScreenMode.Windowed => 2, _ => 0
+        };
+
+        internal static void Show(int wide,int tall,int window) => Screen.SetResolution(wide,tall,window switch
+        {
+            1 => FullScreenMode.ExclusiveFullScreen, 2 => FullScreenMode.Windowed, _ => FullScreenMode.FullScreenWindow
+        });
     }
 }

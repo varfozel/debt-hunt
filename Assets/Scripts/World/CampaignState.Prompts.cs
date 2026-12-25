@@ -71,8 +71,8 @@ namespace DebtHunt.World
                 case UseType.Chest: return device.opened ? "Empty" : "[E] Open the crate";
 
                 case UseType.Generator:
-                    if(held is CanisterItem && (On(Power) || fuelShown<=CampaignRules.TankSize-10)) return fuelShown>CampaignRules.TankSize-10 ? $"The tank is full: {tank}%" : $"[E] Pour in the fuel can. Tank at {tank}%";
-                    if(Is(held,"Loot_CopperCoil") && !On(Coil)) return "[E] Fit the coil. It will burn half the fuel";
+                    if(held is CanisterItem && (On(Power) || fuelShown<=CampaignRules.TankSize-10)) return fuelShown>CampaignRules.TankSize-10 ? $"The tank is full: {tank}%" : $"[E] Pour in the fuel. Tank at {tank}%";
+                    if(Is(held,"Loot_CopperCoil") && !On(Coil)) return "[E] Fit the coil. The generator will need half the fuel";
                     if(On(Power)) return $"[E] Stop the generator. Tank at {tank}%";
                     return tank<=0 ? "The tank is empty. You need a fuel can" : $"[E] Start the generator. Tank at {tank}%";
 
