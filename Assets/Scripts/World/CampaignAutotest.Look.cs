@@ -154,7 +154,9 @@ namespace DebtHunt.World
         IEnumerator LookAtWolf()
         {
             yield return Hour(true,.5f);
-            yield return Until("a wolf is out",900,()=>Wolf);
+            Hunt.Night(3);                                              // the clock has just sent them home
+            yield return Until("a wolf is out",30,()=>Wolf);
+            yield return Until("the howl is over",12,()=>Hunt.Out.All(w=>w.CurrentState!=WerewolfState.Howling));
             guarded=true;
             yield return Clearing(8);
             Warp(here);

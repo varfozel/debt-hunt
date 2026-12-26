@@ -153,7 +153,9 @@ namespace DebtHunt.EditorTools
             m.SetFloat("_Surface",0);
             m.SetFloat("_AlphaClip",cut ? 1 : 0);
             m.SetFloat("_Cutoff",Cutoff);
-            m.SetFloat("_Cull",(float)(cut ? CullMode.Off : CullMode.Back));
+            // One can look into sleeves and under a coat, so the inner sides are drawn too. Only the first person arms stay as they are:
+            // the camera may come inside them.
+            m.SetFloat("_Cull",(float)(sheet=="" ? CullMode.Back : CullMode.Off));
             BaseShaderGUI.SetMaterialKeywords(m,LitGUI.SetMaterialKeywords);
             EditorUtility.SetDirty(m);
             return m;
