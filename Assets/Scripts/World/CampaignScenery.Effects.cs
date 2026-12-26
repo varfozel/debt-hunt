@@ -228,6 +228,7 @@ namespace DebtHunt.World
             fan=Part(Generator,"Fan");
             carriage=Part(state.SiteOf(Kind.Sawmill)?.transform,"Carriage");
             if(carriage) carriageRest=carriage.localPosition;
+            axles=new[]{"Axle1","Axle2"}.Select(n=>Part(carriage,n)).Where(t=>t).ToArray();
             shutter=Part(state.SiteOf(Kind.Lookout)?.transform,"DH_LOOKOUT_SHUTTER_0");
             if(shutter) (shutterRest,shutterTurn)=(shutter.localPosition,shutter.localRotation);
             exhaust=Smoke(Generator,Generator.TransformPoint(.62f,1.66f,.36f),new Color(.30f,.31f,.33f,.13f),.34f,17,2.1f);
@@ -641,14 +642,12 @@ namespace DebtHunt.World
 
         Transform collector;
         Animator boss;
-        static readonly int TakeAct=Animator.StringToHash("Take"),NodAct=Animator.StringToHash("Nod"),LeaveAct=Animator.StringToHash("Leave"),
-            WalkAct=Animator.StringToHash("Walk"),TurnAct=Animator.StringToHash("Turn"),TurnRightAct=Animator.StringToHash("TurnRight"),PaceId=Animator.StringToHash("Speed");
-        const float Pace=1.3f,Steps=1.82f; // How fast he walks, and how long until he slows down at the place where he waits.
-        const float Halt=.3f,Quarter=1.2f; // The walk fades into standing, and a quarter turn in two steps.
+        CollectorBody boots;
+        static readonly int TakeAct=Animator.StringToHash("Take"),NodAct=Animator.StringToHash("Nod");
+        const float Pace=1.3f,Steps=1.75f,Halt=.45f; // How fast he walks, how long until he slows down, and how long that takes.
         Vector3 bowFrom,bowOver,bowTo;    // His way around the corner of the bumper.
-        float turnLeft,turnAt=-9,turnBy;
-        Quaternion turnFrom;
-        bool comes,leaves,greeted,about,walks,inside;
+        float turnLeft;
+        bool comes,leaves,greeted,inside;
         int owed;
 
         void ShowCollector(bool here)
@@ -670,6 +669,7 @@ namespace DebtHunt.World
                 hand.site=state.Home;
                 hand.state=state;
                 boss=collector.GetComponentInChildren<Animator>();
+                boots=collector.gameObject.AddComponent<CollectorBody>();
             }
             if(!collector) return;
             if(collector.gameObject.activeSelf!=here)
@@ -698,36 +698,16 @@ namespace DebtHunt.World
                     comes=true;
                     (bowFrom,bowOver,bowTo)=(door,corner,at);
                     if(time<.8f) CampaignSound.At("cab_door",door+Vector3.up*1.2f,.9f,45);
-                    if(boss) boss.SetFloat(PaceId,Pace);
-                    Act(WalkAct,.34f,0); // so that his feet pass each other when he stops
                 }
-                // He slows down as fast as the walk fades.
                 float slow=Mathf.Max(0,time-Steps),u=Along(Pace*(time-slow*slow/(2*Halt)));
-                if(slow>0 && boss) boss.SetFloat(PaceId,0);
-                collector.SetPositionAndRotation(Floor(Bow(u)+Vector3.up*3),Quaternion.LookRotation(Way(u)));
+                boots.Go(Floor(Bow(u)+Vector3.up*3),Way(u));
                 return;
             }
-            if(comes)
-            {
-                comes=false;
-                if(boss) boss.SetFloat(PaceId,0);
-            }
+            comes=false;
             var me=PlayerHealth.LocalPlayer;
             float far=me ? Vector3.Distance(me.transform.position,at) : 99;
-            var look=far<14 ? me.transform.position-at : Gates[0].position-Truck.position;
-            look.y=0;
-            // He turns with his feet, a quarter in two steps, and only when the one he looks at has gone round him.
-            float off=Vector3.SignedAngle(collector.forward,look,Vector3.up);
-            bool turns=Time.time-turnAt<Quarter+.1f;
-            if(!turns && Mathf.Abs(off)>25)
-            {
-                turns=true;
-                (turnAt,turnFrom,turnBy)=(Time.time,collector.rotation,Mathf.Clamp(off,-90,90));
-                Act(off<0 ? TurnAct : TurnRightAct,0,.15f);
-            }
-            collector.SetPositionAndRotation(Floor(at+Vector3.up*3),
-                turns ? turnFrom*Quaternion.Euler(0,turnBy*Mathf.SmoothStep(0,1,(Time.time-turnAt)/Quarter),0) : collector.rotation);
-            if(!greeted && !turns && far<4.2f && time>Steps+.6f)
+            boots.Go(Floor(at+Vector3.up*3),far<14 ? me.transform.position-at : Gates[0].position-Truck.position);
+            if(!greeted && !boots.Turns && far<4.2f && time>Steps+.6f)
             {
                 greeted=true;
                 Act(NodAct);
@@ -743,46 +723,19 @@ namespace DebtHunt.World
             if(boss) boss.CrossFadeInFixedTime(what,blend,0,from);
         }
 
-        // A curt nod, about turn over his left shoulder, around the bumper and into the cab. The clip only holds his pose: his way
-        // is made here, as fast as the boots walk.
+        // A curt nod, he turns to his truck, around the bumper and into the cab.
         void GoBack(Vector3 at,Vector3 corner,Vector3 door,float time)
         {
             if(!leaves)
             {
                 leaves=true;
-                walks=false;
-                if((collector.position-at).sqrMagnitude>9) collector.SetPositionAndRotation(at,Quaternion.LookRotation(Vector3.ProjectOnPlane(-Truck.right,Vector3.up)));
-                // The turn takes him a step to his left.
-                (bowFrom,bowOver,bowTo)=(collector.position-collector.right*.29f,corner,door);
-                turnLeft=Mathf.Repeat(collector.eulerAngles.y-Quaternion.LookRotation(Way(0)).eulerAngles.y,360);
-                // That movement is made for about turn. For less he takes two steps and goes.
-                about=turnLeft>140 && turnLeft<215;
-                if(!about)
-                {
-                    bowFrom=collector.position;
-                    turnLeft=Mathf.DeltaAngle(Quaternion.LookRotation(Way(0)).eulerAngles.y,collector.eulerAngles.y);
-                }
-                if(boss) boss.SetFloat(PaceId,Pace);
-                Act(about ? LeaveAct : turnLeft>0 ? TurnAct : TurnRightAct,time);
+                (bowFrom,bowOver,bowTo)=((boots.Place-at).sqrMagnitude<9 ? boots.Place : at,corner,door);
+                turnLeft=Mathf.DeltaAngle(Quaternion.LookRotation(Way(0)).eulerAngles.y,boots.Looks);
+                Act(NodAct,time);
             }
-            if(!about)
-            {
-                if(!walks && time>=Quarter)
-                {
-                    walks=true;
-                    Act(WalkAct,.15f+time-Quarter);
-                }
-                float gone=Mathf.Max(0,time-Quarter),v=Along(Pace*(gone<.2f ? gone*gone/.4f : gone-.1f));
-                collector.SetPositionAndRotation(Floor(Bow(v)+Vector3.up*3),
-                    Quaternion.LookRotation(Way(v))*Quaternion.Euler(0,turnLeft*(1-Mathf.SmoothStep(0,1,time/Quarter)),0));
-                inside=v>=1;
-                return;
-            }
-            float turned=Mathf.SmoothStep(0,1,(time-.42f)/1.62f),first=Mathf.Clamp01((time-1.573f)/.627f);
-            float u=Along(.408f*(2*first*first*first-first*first*first*first)+Pace*Mathf.Max(0,time-2.2f));
-            var old=Quaternion.LookRotation(Way(0))*Quaternion.Euler(0,turnLeft,0);
-            collector.SetPositionAndRotation(Floor(Bow(u)+old*Vector3.right*(.29f*(1-turned))+Vector3.up*3),
-                Quaternion.LookRotation(Way(u))*Quaternion.Euler(0,turnLeft*(1-turned),0));
+            float turned=Mathf.SmoothStep(0,1,(time-.4f)/1.2f),gone=Mathf.Max(0,time-1.35f);
+            float u=Along(Pace*(gone<.5f ? gone*gone : gone-.25f));
+            boots.Go(Floor(Bow(u)+Vector3.up*3),Quaternion.Euler(0,turnLeft*(1-turned),0)*Way(u));
             inside=u>=1;
         }
 

@@ -20,9 +20,10 @@ namespace DebtHunt.World
         Vector3 generatorRest;
         Quaternion generatorTurn;
         Transform blade,fan,carriage,shutter;
+        Transform[] axles={};
         Vector3 carriageRest,shutterRest;
         Quaternion shutterTurn;
-        float runs,spin,feed,flap,flaps;
+        float runs,spin,feed=.6f,flap,flaps;        // the log stands where it lies in the prefab when feed is .6
 
         // Call it before the light is added: the glow is a mesh, too.
         void Hang(Transform lamp,bool inside=false)
@@ -76,7 +77,10 @@ namespace DebtHunt.World
             {
                 feed=(feed+dt/11)%1;
                 float way=feed<.82f ? feed/.82f : 1-Mathf.SmoothStep(0,1,(feed-.82f)/.18f);
-                carriage.localPosition=carriageRest+Vector3.right*Mathf.Lerp(.40f,-.15f,way);
+                var to=carriageRest+Vector3.right*Mathf.Lerp(.40f,-.15f,way);
+                // Wheels of 22 cm: a metre is one turn and a half.
+                foreach(var a in axles) a.localRotation*=Quaternion.Euler(518.5f*(to.x-carriage.localPosition.x),0,0);
+                carriage.localPosition=to;
             }
 
             // The shutter of the tower hangs on its two pins. In a storm the wind takes it off the wall and beats it back.
