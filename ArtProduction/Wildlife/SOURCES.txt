@@ -1,0 +1,22 @@
+DEBT HUNT, HARE AND RAVEN: WHAT THEY ARE MADE FROM
+Hare.fbx, Hare_BaseColor.png, Hare_Normal.png, Hare_Mask.png, Hare.mat, Hare.controller, Hare.prefab
+Raven.fbx, Raven_BaseColor.png, Raven_Normal.png, Raven_Mask.png, Raven.mat, Raven.controller, Raven.prefab
+
+Licence: own work. Bought: nothing. Downloaded: nothing. No model, texture, photograph, scan or motion capture by other people is in these files,
+so there is no link and no licence of others to name.
+
+SHAPES
+- The hare is a distance field written by hand (Hare/shape.py), its measures are those of a European hare. The raven is a body tube, bill, legs and
+  single feathers made by code (Raven/body.py, parts.py, wing.py, cards.py), its measures are those of a common raven.
+
+PICTURES (base colour, normal, metal and gloss and shade)
+- Painted by formulas (Hare/paint.py, Raven/paint.py): hair and feathers are streaks of a calculated noise. No photographs.
+
+MOVEMENTS
+- Written as functions of time (Hare/clips.py, Raven/clips.py), legs by inverse kinematics on fixed prints, free fall between the jumps. No recordings.
+
+CODE
+- CampaignHare.cs, CampaignRaven.cs, HareImport.cs, RavenImport.cs and all scripts in this folder: own work.
+
+TOOLS (none of them is in the game)
+- Blender (GPL; what is made with it is ours), Python with NumPy, SciPy and OpenCV.

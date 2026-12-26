@@ -45,16 +45,31 @@ Shader "DebtHunt/Overcast"
                 return lerp(lerp(hash21(c),hash21(c+float2(1,0)),f.x),
                     lerp(hash21(c+float2(0,1)),hash21(c+1),f.x),f.y);
             }
-            // Every octave is turned against the one before. In one direction their lattices add up to streaks like combed hair.
-            // Two octaves are folded: folded noise has round lumps with narrow gaps, which is how a layer of cloud breaks up.
-            float Billow(float2 p)
+            // Large masses decide where a cloud stands, round lumps of four sizes give it a body. Smooth noise alone was drawn out into threads
+            // towards the corners of the picture, where the view is widest: nothing small was left in it there.
+            static const float2x2 Turn=float2x2(.8,.6,-.6,.8);
+            // One lump per square of the lattice, never wider than .7 of it, so the four nearest squares are enough. The higher one stands in front.
+            float Lumps(float2 p)
             {
-                const float2x2 turn=float2x2(.8,.6,-.6,.8);
-                float sum=valueNoise(p)*.44;
-                p=mul(turn,p)*2.03+3.1; sum+=(.18+abs(valueNoise(p)*2-1)*.95)*.27;
-                p=mul(turn,p)*2.11+7.7; sum+=(.18+abs(valueNoise(p)*2-1)*.95)*.16;
-                p=mul(turn,p)*2.05+1.3; sum+=valueNoise(p)*.09;
-                p=mul(turn,p)*2.09;     return sum+valueNoise(p)*.04;
+                float2 c=floor(p-.5),f=p-c;
+                float best=0;
+                [unroll] for(int i=0;i<4;i++)
+                {
+                    float2 o=float2(i%2,i/2);
+                    float h=hash21(c+o);
+                    float2 r=o+.2+.6*float2(h,frac(h*61.7))-f;
+                    best=max(best,1-dot(r,r)*(2.35-.6*frac(h*17.3)));
+                }
+                return best;
+            }
+            float Mass(float2 p) { return valueNoise(p*.55+5.3)*.6+valueNoise(mul(Turn,p)*1.17+2.1)*.4; }
+            // About .5 in the middle and as widely spread as the noise before it, so the share of the sky that an hour asks for stays the same.
+            float Thick(float2 p,bool fine)
+            {
+                float2 q=p+(float2(valueNoise(p*1.3+11.7),valueNoise(p*1.3+31.1))-.5)*.3,a=mul(Turn,q);
+                float t=Mass(p)*.62+Lumps(q*1.35)*.17+Lumps(a*2.7+4.4)*.13;
+                t+=fine ? Lumps(mul(Turn,a)*5.6+8.8)*.07+Lumps(q*11.3+3.3)*.035 : .052;
+                return (t-.543)*1.12+.5;
             }
 
             half4 Prototype(float3 d)
@@ -80,14 +95,20 @@ Shader "DebtHunt/Overcast"
                 color+=_DhBand.rgb*exp(-y/max(_DhBand.w,.01))*towards*towards*towards;
                 float sun=saturate(dot(d,_DhSunDir.xyz));
 
-                // Clouds are lit from the side of the light: compare the thickness here with the thickness a step closer to it.
+                // Clouds are lit from the side of the light: compare the thickness here with the thickness a step closer to it, once for the lumps and
+                // once for the whole mass. Where they are thickest they are grey from below. When they close up to a storm all of them are, but their
+                // lumps have to stay visible: a flat grey would look like the empty sky behind them.
                 // Clouds are as high as they are wide. A flat ceiling (a small number here) would draw them out into threads above the forest.
                 float2 uv=d.xz*float2(2.5,2.9)/(y+.46)+_DhShade.w*float2(1,.35);
                 float3 light=_DhMoonDir.w>0 ? _DhMoonDir.xyz : _DhSunDir.xyz;
-                float thick=Billow(uv),near=Billow(uv+light.xz*.17);
+                float2 to=light.xz/max(.35,length(light.xz));
+                float thick=Thick(uv,true);
                 float edge=1-_DhCloud.w;
-                float cover=smoothstep(edge-.16,edge+.2,thick);
-                float relief=saturate(.5+(thick-near)*3.2);
+                // A clear edge with a little haze around it.
+                float cover=lerp(smoothstep(edge-.05,edge+.1,thick),smoothstep(edge-.17,edge+.22,thick),.18);
+                float storm=saturate(_DhCloud.w*3-1.8);
+                float relief=saturate(.82-.32*storm+(thick-Thick(uv+to*.12,false))*7+(Mass(uv)-Mass(uv+to*.55))*1.8
+                    -saturate((thick-max(edge,.36)-.02)*2.2)*(.95-.62*storm));
                 float glow=pow(sun,_DhGlow.w);
 
                 float moonAngle=acos(clamp(dot(d,_DhMoonDir.xyz),-1,1)),size=max(_DhMoonDir.w,1e-4);

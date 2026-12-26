@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1519195e759f09119e9b96917ab71d3d, type: 3}
+  m_Name: Ferns
+  m_EditorClassIdentifier: 
+  material: {fileID: 2100000, guid: 590e14727628bb8f5cf01f0c39eb2ac2, type: 2}
+  meshes:
+  - {fileID: 4300000, guid: 8343a775f66589c732801875293965df, type: 2}
+  - {fileID: 4300002, guid: 8343a775f66589c732801875293965df, type: 2}
+  - {fileID: 4300004, guid: 8343a775f66589c732801875293965df, type: 2}
+  places: 03000000040000000f000000
