@@ -274,6 +274,8 @@ public static class WolfImport
             }
             lod.SetLODs(set); lod.size = LodSize; lod.localReferencePoint = new Vector3(0, 1.15f, 0); lod.fadeMode = LODFadeMode.CrossFade; lod.animateCrossFading = true;
 
+            if (go.GetComponent<WolfLids>() == null) go.AddComponent<WolfLids>();          // the light of the eyes goes out behind closed lids
+
             // fixed points for lights, sounds and hits
             void Anchor(string n, string bone, Vector3 at) { var o = new GameObject(n).transform; o.SetParent(B(bone), false); o.position = at; o.rotation = go.transform.rotation; }
             Anchor("Anchor_Eye_L", "Eye_L", B("Eye_L").position + go.transform.forward * .04f); Anchor("Anchor_Eye_R", "Eye_R", B("Eye_R").position + go.transform.forward * .04f);

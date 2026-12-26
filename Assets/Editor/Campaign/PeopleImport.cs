@@ -181,6 +181,8 @@ namespace DebtHunt.EditorTools
             Settle(m,()=>
             {
                 Rigged(m);
+                m.importBlendShapes=sheets.Length>1;                        // the lids of a face, nothing on the arms
+                m.importBlendShapeNormals=ModelImporterNormals.Import;
                 m.importNormals=ModelImporterNormals.Import;
                 m.importTangents=ModelImporterTangents.CalculateMikk;       // the normal maps are baked in this space
                 m.meshCompression=ModelImporterMeshCompression.Off;
