@@ -172,7 +172,7 @@ namespace DebtHunt.World
             searched.Clear();
             refused.Clear();
             tried.Clear();
-            ordered=default;
+            orders.Clear();
             leaf=null;
             trod=Feet;
             hadHearts=Body.CurrentHearts;
@@ -279,8 +279,8 @@ namespace DebtHunt.World
         // What he would sell now. The gold waits for the collector, who gives more for it.
         bool ForSale(LootItem item) => item && !Named(item,"ForestMushroom") && !Named(item,"Loot_GoldBar") && State.Worth(item)>0;
         int Wares() => Enumerable.Range(0,PlayerInventory.SlotCount).Sum(i=>ForSale(Bag.GetSlot(i)) ? State.Worth(Bag.GetSlot(i)) : 0);
-        // One thing in the hand, or an empty hand for everything at once. With gold in the pocket that would sell the gold, too.
-        void OfferUp() { if(HasGold() || !FreeHand()) for(int k=0;k<PlayerInventory.SlotCount;k++) if(ForSale(Bag.GetSlot(k))) { Bag.SelectSlot(k); break; } }
+        // An empty hand sells everything but the gold at once. With four full pockets he starts with one thing.
+        void OfferUp() { if(!FreeHand()) for(int k=0;k<PlayerInventory.SlotCount;k++) if(ForSale(Bag.GetSlot(k))) { Bag.SelectSlot(k); break; } }
 
         // How far he can make out a thing on the ground, and only where nothing stands before it.
         bool Visible(Vector3 at,float far)
@@ -357,10 +357,9 @@ namespace DebtHunt.World
         {
             WerewolfAI worst=null;
             float near=float.PositiveInfinity;
-            // Behind the wire he waits instead of running out.
-            if(State.On(CampaignState.Power) && AtHome) return null;
             foreach(var w in Hunt.Out)
             {
+                if(Beyond(w)) continue;
                 float d=Vector3.Distance(w.transform.position,Feet);
                 bool hot=w.IsChasingPlayer && d<60 || w.CurrentState==WerewolfState.Breaking && d<12 ||
                     d<14 && w.CurrentState is not (WerewolfState.Stalking or WerewolfState.Stunned or WerewolfState.RetreatAfterHit or WerewolfState.GoingHome or WerewolfState.Asleep);
@@ -371,12 +370,14 @@ namespace DebtHunt.World
             return worst;
         }
 
+        // The live wire is between them. There he waits instead of running out.
+        bool Beyond(WerewolfAI w) => State.On(CampaignState.Power) && AtHome && !Inner(w.transform.position);
+
         // The edge of the screen tells him on which side something goes round him.
         WerewolfAI Circler()
         {
-            if(State.On(CampaignState.Power) && AtHome) return null;
             foreach(var w in Hunt.Out)
-                if(w.CurrentState==WerewolfState.Stalking && Flat(w.transform.position,Feet)<26 && Visible(w.transform.position+Vector3.up*1.4f,28)) return w;
+                if(w.CurrentState==WerewolfState.Stalking && !Beyond(w) && Flat(w.transform.position,Feet)<26 && Visible(w.transform.position+Vector3.up*1.4f,28)) return w;
             return null;
         }
 
@@ -671,13 +672,14 @@ namespace DebtHunt.World
             else if(Day.CurrentDay>2)
                 foreach(int i in bold ? new[]{3,0} : new[]{0,2})
                     if(!State.On(CampaignRules.Fittings[i].id) && spare>=CampaignRules.Fittings[i].price+150) { ware=CampaignRules.Shop.Length+i; break; }
-            return ware>=0 && (ware>=CampaignRules.Shop.Length || State.Sold(ware) && !Full) && ordered!=(Day.CurrentDay,Day.IsNight,ware);
+            return ware>=0 && (ware>=CampaignRules.Shop.Length || State.Sold(ware) && !Full) && (orders.TryGetValue((Day.CurrentDay,Day.IsNight,ware),out int before) ? before : 0)<(ware==0 ? 3 : 1);
         }
-        (int,bool,int) ordered;
+        readonly Dictionary<(int day,bool night,int ware),int> orders=new(); // fuel can run short more than once in a long night
 
         IEnumerator Order(int ware)
         {
-            ordered=(Day.CurrentDay,Day.IsNight,ware);
+            var now=(Day.CurrentDay,Day.IsNight,ware);
+            orders[now]=(orders.TryGetValue(now,out int before) ? before : 0)+1;
             int money=Bank.CurrentMoney;
             int fitting=ware-CampaignRules.Shop.Length;
             string name=fitting<0 ? CampaignRules.Shop[ware].name : CampaignRules.Fittings[fitting].name;

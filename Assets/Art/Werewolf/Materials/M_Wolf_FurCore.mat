@@ -38,35 +38,38 @@ Material:
     m_Ints: []
     m_Floats:
     - _Ambient: 1
-    - _Back: 0.35
+    - _Back: 1.8
     - _Band: 0.3
+    - _Bright: 1
     - _Clump: 0.2
     - _Cull: 0
     - _Frost: 0.12
     - _Gloss: 60
     - _Gloss2: 11
-    - _Knee: 0.4
+    - _Knee: 1.2
     - _Lift: 0.14
     - _LockBright: 1
     - _LockShade: 0.75
     - _Locks: 0
     - _Relief: 0.8
     - _RootDark: 0.28
+    - _SkyRim: 1.4
     - _Soft: 0.05
-    - _Spec: 0.046
+    - _Spec: 0.03
     - _Spec2: 0.01
     - _Streak: 0.26
     - _Tone: 0.8
     - _Wet: 0
     - _Wind: 0.002
     - _WindSpeed: 1
+    - _Wrap: 0.4
     m_Colors:
-    - _FrostColor: {r: 0.22658297, g: 0.22658297, b: 0.23479497, a: 1}
+    - _FrostColor: {r: 0.297485, g: 0.295437, b: 0.299517, a: 1}
     - _FurForce: {r: 0, g: 0, b: 0, a: 0}
-    - _PaleRoot: {r: 0.21655697, g: 0.19576296, b: 0.17778397, a: 1}
-    - _PaleTip: {r: 0.15926096, g: 0.15256196, b: 0.14953497, a: 1}
-    - _RootColor: {r: 0.16994298, g: 0.15510896, b: 0.14554697, a: 1}
-    - _SheenColor: {r: 0.880825, g: 0.906332, b: 0.95468694, a: 1}
-    - _TipColor: {r: 0.13236696, g: 0.12784398, b: 0.12784398, a: 1}
+    - _PaleRoot: {r: 0.240094, g: 0.219474, b: 0.202851, a: 1}
+    - _PaleTip: {r: 0.229357, g: 0.220341, b: 0.214489, a: 1}
+    - _RootColor: {r: 0.186315, g: 0.172598, b: 0.164098, a: 1}
+    - _SheenColor: {r: 0.880825, g: 0.906332, b: 0.954687, a: 1}
+    - _TipColor: {r: 0.205984, g: 0.199019, b: 0.195763, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

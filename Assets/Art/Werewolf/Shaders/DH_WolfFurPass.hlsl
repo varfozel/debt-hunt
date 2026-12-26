@@ -6,7 +6,7 @@
 TEXTURE2D(_StrandMap); SAMPLER(sampler_StrandMap); TEXTURE2D(_FlowMap); SAMPLER(sampler_FlowMap); TEXTURE2D(_LockMap); SAMPLER(sampler_LockMap);
 CBUFFER_START(UnityPerMaterial)
 float4 _RootColor, _TipColor, _PaleRoot, _PaleTip, _FrostColor, _SheenColor, _FurForce;
-float _Frost, _Tone, _Streak, _Clump, _RootDark, _Lift, _Spec, _Spec2, _Gloss, _Gloss2, _Back, _Wind, _WindSpeed, _Soft, _Wet, _LockBright, _Knee, _Ambient, _Relief, _Band, _LockShade, _FurPad0, _FurPad1, _FurPad2;
+float _Frost, _Tone, _Streak, _Clump, _RootDark, _Lift, _Spec, _Spec2, _Gloss, _Gloss2, _Back, _Wind, _WindSpeed, _Soft, _Wet, _LockBright, _Knee, _Ambient, _Relief, _Band, _LockShade, _Bright, _Wrap, _SkyRim;
 CBUFFER_END
 struct FurV { float4 positionCS : SV_POSITION; float4 uv : TEXCOORD0; float4 c : TEXCOORD1; float4 nw : TEXCOORD2; float4 tw : TEXCOORD3; float3 bw : TEXCOORD4; float4 pw : TEXCOORD5; UNITY_VERTEX_OUTPUT_STEREO };
 // wind and body motion bend the outer hair only; _FurForce (world space, metres) may be fed by a script from the speed of the beast
@@ -40,26 +40,27 @@ Fur FurSurface(FurV i)
     o.ao = lerp(.72, 1, h);          // a lock lies on top of the coat, its root is not in the dark
 #endif
     o.ao *= lerp(1, lerp(.50, 1.12, f.r), _LockShade * amp);
-    c *= (1 - _Tone + _Tone * tone) * (1 - _Streak * .5 + _Streak * f.g) * shade; o.albedo = c * (1 - .35 * _Wet);
+    c *= (1 - _Tone + _Tone * tone) * (1 - _Streak * .5 + _Streak * f.g) * shade; o.albedo = c * _Bright * (1 - .35 * _Wet);
     float3 N = normalize(i.nw.xyz), B = normalize(i.bw), X = normalize(i.tw.xyz); o.N = normalize(N + .30 * slope * X + B * ((f.r - .5) * _Lift * amp - (f.a - .5) * 3 * _Relief)); o.T = normalize(B + X * slope * .8); o.tip = rel; o.shift = (tone - 1) * .5 + (f.g - .5) * .35; o.glint = .22 + 2.1 * smoothstep(1.0, 1.55, tone) * (.4 + 1.2 * f.g); return o;
 }
 half3 FurLight(Fur s, float3 V, float3 L, half3 rad)          // two highlights across the hair, wrapped body light, glow through the outer hair against the light
 {
-    rad /= 1 + _Knee * max(rad.r, max(rad.g, rad.b));         // a lamp held close must not bleach a black coat
-    float NL = dot(s.N, L); float TL = dot(s.T, L); half wrap = saturate((NL + .28) / 1.28); half3 col = s.albedo * wrap * lerp(1, sqrt(saturate(1 - TL * TL)), .45) * s.ao;
+    rad = DH_Knee(rad, _Knee);
+    float NL = dot(s.N, L); float TL = dot(s.T, L); half wrap = saturate((NL + _Wrap) / (1 + _Wrap)); half3 col = s.albedo * wrap * lerp(1, sqrt(saturate(1 - TL * TL)), .45) * s.ao;
     float3 H = SafeNormalize(L + V); float3 T1 = normalize(s.T + s.N * (.06 + s.shift * .22)), T2 = normalize(s.T + s.N * (-.10 + s.shift * .30)); float a = dot(T1, H), b = dot(T2, H);
     half e1 = pow(saturate(sqrt(saturate(1 - a * a))), _Gloss), e2 = pow(saturate(sqrt(saturate(1 - b * b))), _Gloss2); half vis = saturate(NL * 1.35 + .18) * s.ao * smoothstep(.0, .75, s.tip);
     half fr = .55 + .9 * pow(1 - saturate(dot(V, H)), 4); col += (_SheenColor.rgb * _Spec * s.glint * (1 + _Wet * 2.2) * e1 * fr + sqrt(max(s.albedo, 0)) * _Spec2 * e2) * vis;
-    half back = pow(saturate(dot(V, -L)), 5) * smoothstep(.35, 1, s.tip) * saturate(1 - abs(dot(s.N, V)) * 1.25); col += (s.albedo * 1.6 + _SheenColor.rgb * .05) * back * _Back; return col * rad;
+    col += DH_BackRim(s.N, V, L, s.albedo, _SheenColor.rgb) * smoothstep(.3, 1, s.tip) * _Back; return col * rad;
 }
 half3 FurShade(FurV i, Fur s)
 {
     float3 P = i.pw.xyz, V = GetWorldSpaceNormalizeViewDir(P); float2 suv = GetNormalizedScreenSpaceUV(i.positionCS); half3 c = 0; half ssao = 1;
-    float3 Ps = P + s.N * .012 + s.T * (s.shift * .055); float4 sc = TransformWorldToShadowCoord(Ps);          // edges of shadows run ragged along the hair
+    float3 Ps = P + s.N * .012 + s.T * (s.shift * .055); float4 sc = TransformWorldToShadowCoord(Ps + DH_SUN * .022);          // edges of shadows run ragged along the hair
 #if defined(_SCREEN_SPACE_OCCLUSION)
-    AmbientOcclusionFactor ao_ = GetScreenSpaceAmbientOcclusion(suv); ssao = lerp(1, ao_.indirectAmbientOcclusion, .7);
+    AmbientOcclusionFactor ao_ = GetScreenSpaceAmbientOcclusion(suv); ssao = lerp(1, ao_.indirectAmbientOcclusion, .5);
 #endif
-    float3 E = normalize(V - s.T * dot(V, s.T) + s.N * .6); c += _Ambient * (SampleSH(s.N) * s.albedo + SampleSH(E) * _SheenColor.rgb * _Spec * .95 * smoothstep(.2, 1, s.tip)) * s.ao * ssao;       // light of the sky
+    float3 E = normalize(V - s.T * dot(V, s.T) + s.N * .6); c += _Ambient * (SampleSH(s.N) * s.albedo + SampleSH(E) * _SheenColor.rgb * .044 * smoothstep(.2, 1, s.tip)) * s.ao * ssao;       // light of the sky
+    c += _SkyRim * smoothstep(.2, 1, s.tip) * ssao * DH_SkyRim(s.N, V, s.albedo, _SheenColor.rgb);
     uint layers = GetMeshRenderingLayer(); Light m = GetMainLight(sc, P, half4(1, 1, 1, 1));
 #ifdef _LIGHT_LAYERS
     if (IsMatchingLightLayer(m.layerMask, layers))

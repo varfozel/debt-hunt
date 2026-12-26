@@ -6,7 +6,7 @@
 TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 CBUFFER_START(UnityPerMaterial)
 float4 _BaseColor, _SubColor;
-float _BumpScale, _SmoothMul, _Occlusion, _Sub, _EnvSpec, _Knee, _Painted, _SkinPad1;
+float _BumpScale, _SmoothMul, _Occlusion, _Sub, _EnvSpec, _Knee, _Painted, _Bright, _Wrap, _SkyRim, _Back, _SkinPad0;
 CBUFFER_END
 struct SkinV { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 nw : TEXCOORD1; float3 tw : TEXCOORD2; float3 bw : TEXCOORD3; float4 pw : TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
 SkinV SkinVert(Attributes v)
@@ -17,15 +17,15 @@ SkinV SkinVert(Attributes v)
 struct Skin { half3 albedo; half rough, ao, sub, bare; float3 N, G; };          // bare: 0 where short hair is painted on the skin, it mirrors nothing
 void SkinLight(Skin s, float3 V, float3 L, half3 rad, inout half3 c)
 {
-    rad /= 1 + _Knee * max(rad.r, max(rad.g, rad.b));
+    rad = DH_Knee(rad, _Knee);
     float nl = dot(s.N, L), NL = saturate(nl); float3 H = SafeNormalize(L + V); float nh = saturate(dot(s.N, H)), lh = saturate(dot(L, H)); float a = max(s.rough * s.rough, .0020), a2 = a * a, d = nh * nh * (a2 - 1) + 1.00001;
-    float sp = min(.04 * a2 / (d * d * max(.1, lh * lh) * (a * 4 + 2)), 40); c += (s.albedo * .96 * lerp(saturate((nl + .28) / 1.28), NL, s.bare) + sp * s.bare * lerp(.25, 1, s.ao) * NL) * rad;          // painted hair catches light from the side like the coat beside it
-    half w = saturate((nl + .45) / 1.45) - NL; half through = pow(saturate(dot(V, -normalize(L + s.G * .45))), 3); c += _SubColor.rgb * (sqrt(s.albedo) * .35 * w + through * .25) * s.sub * _Sub * rad * lerp(.4, 1, s.ao);
+    float sp = min(.04 * a2 / (d * d * max(.1, lh * lh) * (a * 4 + 2)), 40); c += (s.albedo * .96 * lerp(saturate((nl + _Wrap) / (1 + _Wrap)), NL, s.bare) + sp * s.bare * lerp(.25, 1, s.ao) * NL) * rad;          // painted hair catches light from the side like the coat beside it
+    half w = saturate((nl + .45) / 1.45) - NL; half through = pow(saturate(dot(V, -normalize(L + s.G * .45))), 3); c += _SubColor.rgb * (sqrt(s.albedo) * .35 * w + through * .25) * s.sub * _Sub * rad * lerp(.4, 1, s.ao); c += DH_BackRim(s.N, V, L, s.albedo, half3(.75, .80, .90)) * _Back * (1 - s.bare) * s.ao * rad;
 }
 half4 SkinFrag(SkinV i) : SV_Target
 {
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); DH_LODFADE(i.positionCS); float3 P = i.pw.xyz, V = GetWorldSpaceNormalizeViewDir(P), G = normalize(i.nw); half4 m = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv); Skin s; float3 t = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale);
-    s.N = normalize(t.x * normalize(i.tw) + t.y * normalize(i.bw) + max(t.z, .05) * G); s.G = G; s.albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb; s.rough = 1 - saturate(m.a * _SmoothMul); s.ao = lerp(1, m.g, _Occlusion); s.sub = m.b; s.bare = smoothstep(.10, .28, 1 - s.rough); s.albedo *= lerp(_Painted, 1, s.bare);
+    s.N = normalize(t.x * normalize(i.tw) + t.y * normalize(i.bw) + max(t.z, .05) * G); s.G = G; s.albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb; s.rough = 1 - saturate(m.a * _SmoothMul); s.ao = lerp(1, m.g, _Occlusion); s.sub = m.b; s.bare = smoothstep(.10, .28, 1 - s.rough); s.albedo *= lerp(_Painted * _Bright, 1, s.bare);
     float2 suv = GetNormalizedScreenSpaceUV(i.positionCS);
 #if defined(_SCREEN_SPACE_OCCLUSION)
     s.ao = min(s.ao, GetScreenSpaceAmbientOcclusion(suv).indirectAmbientOcclusion);
@@ -33,6 +33,7 @@ half4 SkinFrag(SkinV i) : SV_Target
     float nv = saturate(dot(s.N, V)); float3 R = reflect(-V, s.N); half so = saturate(pow(max(nv + s.ao, 1e-4), exp2(-10 * s.rough - 1)) - 1 + s.ao); so *= so; half hz = saturate(1 + 1.4 * dot(R, G)); hz *= hz;      // reflections die out in folds and in the mouth
     half3 c = SampleSH(s.N) * s.albedo * s.ao * (1 + .8 * saturate(s.sub * 3));          // tongue and gums: they see the jaws, not the sky, and light wanders through the flesh
     c += GlossyEnvironmentReflection(R, s.rough, 1) * so * hz * s.bare * lerp(1, .12, saturate(s.sub * 3)) * (.04 + (max(1 - s.rough, .04) - .04) * pow(1 - nv, 5)) / (s.rough * s.rough * s.rough * s.rough + 1) * _EnvSpec;
+    c += _SkyRim * (1 - s.bare) * s.ao * DH_SkyRim(s.N, V, s.albedo, half3(.75, .80, .90));
     float4 sc = TransformWorldToShadowCoord(P + G * .004); uint layers = GetMeshRenderingLayer(); Light a = GetMainLight(sc, P, half4(1, 1, 1, 1));
 #ifdef _LIGHT_LAYERS
     if (IsMatchingLightLayer(a.layerMask, layers))

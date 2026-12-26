@@ -37,15 +37,19 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Back: 1.8
+    - _Bright: 1
     - _BumpScale: 1
     - _EnvSpec: 1
-    - _Knee: 0.4
+    - _Knee: 1.2
     - _Occlusion: 1
-    - _Painted: 1.55
+    - _Painted: 1.9
+    - _SkyRim: 1.4
     - _SmoothMul: 1
     - _Sub: 0.8
+    - _Wrap: 0.4
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _SubColor: {r: 1, g: 0.43662697, b: 0.29337198, a: 1}
+    - _SubColor: {r: 1, g: 0.436627, b: 0.293372, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

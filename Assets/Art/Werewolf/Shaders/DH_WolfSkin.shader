@@ -14,8 +14,12 @@ Shader "DebtHunt/Wolf/Skin"
         _Occlusion ("Occlusion", Range(0, 1)) = 1
         _Sub ("Light through thin parts", Range(0, 2)) = 0.8
         _EnvSpec ("Reflections", Range(0, 2)) = 1
-        _Knee ("Soft limit for lamps held close", Range(0, 1)) = 0.4
-        _Painted ("Brightness of the short hair painted on the skin", Range(0.3, 3)) = 1.55
+        _Knee ("LIMIT for strong light: higher = darker in sun and lamp", Range(0, 3)) = 1.2
+        _Painted ("Short hair painted on the skin against the coat", Range(0.3, 4)) = 1.9
+        _Bright ("BRIGHTNESS of the coat", Range(0.3, 3)) = 1
+        _Wrap ("How far light reaches round the body", Range(0, 1)) = 0.4
+        _SkyRim ("LIGHT OF THE SKY on the edges, by day and in the shade", Range(0, 4)) = 1.4
+        _Back ("Light from behind through the outer hair", Range(0, 3)) = 1.8
     }
     SubShader
     {
