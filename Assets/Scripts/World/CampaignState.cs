@@ -48,7 +48,11 @@ namespace DebtHunt.World
         internal bool Live => game && game.CurrentRunState is GameManager.RunState.Playing or GameManager.RunState.EndlessHunt;
 
         void Awake() => Active=this;
-        void OnDestroy() { if(Active==this) Active=null; }
+        void OnDestroy()
+        {
+            NoiseSystem.OnNoiseEmitted-=Overheard;
+            if(Active==this) Active=null;
+        }
 
         internal float Level(string id) => levels.TryGetValue(id,out float v) ? v : 0;
         internal bool On(string id) => Level(id)>.5f;
@@ -83,7 +87,11 @@ namespace DebtHunt.World
             Announce(id,value);
         }
 
-        public override void OnStartServer() => Initialize();
+        public override void OnStartServer()
+        {
+            Initialize();
+            NoiseSystem.OnNoiseEmitted+=Overheard;
+        }
         public override void OnStopServer() => ownsCampaign=false; // One more frame follows, and nothing can be written any more.
         public override void OnStartClient()
         {
@@ -142,7 +150,7 @@ namespace DebtHunt.World
             if(On(CampaignRules.Atlas)) Stock(); // The file does not know what the ranger's map said this morning.
             if(clock.CurrentDay==1 && !clock.IsNight && clock.PhaseProgress<.1f)
             {
-                OfferWork(48);
+                OfferWork(HudLook.WorkFirst);
                 if(CampaignRules.Raise(CampaignRules.Tier) is >0 and var more)
                     Soon(30,$"The lender remembers you, and he asks for more. This debt is {more}% bigger.",8);
             }
@@ -251,6 +259,17 @@ namespace DebtHunt.World
             else if(!Networked) CampaignHud.Say(text,seconds);
         }
         [TargetRpc] void TargetSay(NetworkConnectionToClient client,string text,float seconds) => CampaignHud.Say(text,seconds);
+
+        // Doors, voices, whistles and shots are loud on this machine only. A guest is told about those around him, for the sign on his screen.
+        // His steps he knows himself.
+        void Overheard(Vector3 at,float radius,string tag)
+        {
+            if(tag.StartsWith("Player",StringComparison.Ordinal)) return;
+            foreach(var p in players.Values)
+                if(p && !p.isLocalPlayer && p.connectionToClient!=null && (p.transform.position-at).sqrMagnitude<14*14)
+                    TargetNoise(p.connectionToClient,at,radius,tag);
+        }
+        [TargetRpc] void TargetNoise(NetworkConnectionToClient client,Vector3 at,float radius,string tag) => CampaignHud.Noise(at,radius,tag);
 
         internal void Sound(string clip,Vector3 position,float volume=1,float range=40)
         {

@@ -50,7 +50,7 @@ namespace DebtHunt.World
             marking-=dt;
             if((markBeat-=dt)>0) return;
             markBeat=2.5f;
-            foreach(var wolf in hunt.Out) MarkAll(wolf.transform.position+Vector3.up*1.6f,"Wolf");
+            foreach(var wolf in hunt.Out) MarkAll(wolf.transform.position+Vector3.up*1.6f,HudWords.Beast);
         }
 
         void Heard()
@@ -107,12 +107,12 @@ namespace DebtHunt.World
             var wolf=hunt.Out.FirstOrDefault();
             if(wolf && Vector3.Distance(wolf.transform.position,actor.transform.position)<450)
             {
-                MarkAll(wolf.transform.position+Vector3.up*1.6f,"Wolf");
+                MarkAll(wolf.transform.position+Vector3.up*1.6f,HudWords.Beast);
                 text+=" Two eyes, over there.";
             }
             else if(!clock.IsNight) text+=" The wolf is asleep in its den.";
             foreach(string id in new[]{Crate,Pack})
-                if((int)Level(id)==Closed) MarkAll(PoseOf(id).position+Vector3.up*.6f,id==Crate ? "Crate" : "Crows");
+                if((int)Level(id)==Closed) MarkAll(PoseOf(id).position+Vector3.up*.6f,id==Crate ? HudWords.Crate : HudWords.Crows);
             Tell(actor,text,10);
         }
 

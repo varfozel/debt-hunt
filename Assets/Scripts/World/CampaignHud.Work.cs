@@ -196,7 +196,7 @@ namespace DebtHunt.World
                 workDark=night;
                 if(night && errands[1].stage==Stage.Open) Renew(errands[1]);
             }
-            // The journal opens with the same key and hides all this. It is seen by whoever closes the journal and keeps the key down.
+            // A tap opens the journal. Whoever holds the key down sees everything that has gone to rest.
             bool tab=!wasCovered && Input.GetKey(KeyCode.Tab);
             asking=tab || (mapped && !wasCovered);
             if(tab) WakeAll(.3f);

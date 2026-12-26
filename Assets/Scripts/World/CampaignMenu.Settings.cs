@@ -212,7 +212,7 @@ namespace DebtHunt.World
                 (new[]{"Q"},"Whistle. The wolf hears it, too"),
                 (new[]{"V"},"Talk to those nearby"),
                 (new[]{"B"},"Radio, once the mast works"),
-                (new[]{"Tab"},"Journal: jobs, debt, notes"),
+                (new[]{"Tab"},"Journal. Hold: cash, fuel, jobs"),
                 (new[]{"E"},"Take, open, read"),
                 (new[]{Left},"Use what you hold, or throw it"),
                 (new[]{Middle},"Show friends a place"),

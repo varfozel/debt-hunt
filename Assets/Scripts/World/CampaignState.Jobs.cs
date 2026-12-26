@@ -110,7 +110,7 @@ namespace DebtHunt.World
                 SetLevel(WorkId(night),0);
                 SetLevel(WorkId(night)+Over,0);
             }
-            OfferWork(CampaignRules.IsVisit(day) ? 20 : 13);
+            OfferWork(CampaignRules.IsVisit(day) ? HudLook.WorkPayday : HudLook.WorkDawn);
         }
 
         void OfferWork(float delay)

@@ -652,7 +652,7 @@ namespace DebtHunt.World
             }
             // Hung in front of the camera for a moment. Colours pass through the lens then, the places are right.
             var hung=FindObjectsByType<Canvas>(FindObjectsSortMode.None).Where(c=>c.isRootCanvas && c.renderMode==RenderMode.ScreenSpaceOverlay).ToArray();
-            foreach(var c in hung) { c.renderMode=RenderMode.ScreenSpaceCamera; c.worldCamera=Eye; c.planeDistance=.36f; }
+            foreach(var c in hung) { c.renderMode=RenderMode.ScreenSpaceCamera; c.worldCamera=Eye; c.planeDistance=Eye.nearClipPlane+.01f; }
             for(int i=0;i<4;i++) { Canvas.ForceUpdateCanvases(); Expose(); yield return null; }
             Canvas.ForceUpdateCanvases();
             Expose();

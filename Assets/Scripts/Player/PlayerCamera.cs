@@ -42,7 +42,7 @@ public class PlayerCamera : MonoBehaviour
 
     internal float Tilt; // The body rolls over a rail.
     internal Vector3? Glass; // The binoculars he looks through. The eyes go there, and the view becomes narrow.
-    private const float GlassView = 12f;
+    private const float GlassView = DebtHunt.World.HudLook.GlassView;
     internal Pose? Bed; // He lies on the bunk: the eyes sink onto the pillow, and only the head still turns.
     private Pose bed;
     private float lies, heading;

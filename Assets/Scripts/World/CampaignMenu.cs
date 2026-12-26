@@ -156,6 +156,7 @@ namespace DebtHunt.World
 
         // --- every frame ------------------------------------------------------------------------
 
+        float tabbed=-9;
         void Update()
         {
             if(!state || !state.Game || !state.Clock || !player) return;
@@ -167,7 +168,9 @@ namespace DebtHunt.World
                 if(changed==Time.frameCount || !Ready) return;
                 if(standing!=Page.None) Go(standing,Page.None,"ui_open");
                 else if(Input.GetKeyDown(KeyCode.Escape)) Go(Page.Pause,Page.None,"ui_open");
-                else if(Input.GetKeyDown(KeyCode.Tab)) Go(Page.Journal,Page.None,"paper");
+                // A tap opens the journal. Whoever holds the key looks at the overview of the HUD.
+                else if(Input.GetKeyDown(KeyCode.Tab)) tabbed=Time.unscaledTime;
+                else if(Input.GetKeyUp(KeyCode.Tab) && Time.unscaledTime<tabbed+.25f) { tabbed=-9; Go(Page.Journal,Page.None,"paper"); }
                 return;
             }
             // Dawn may lift the player from the ground and hand him his mouse back while he reads.

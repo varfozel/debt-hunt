@@ -65,7 +65,7 @@ namespace DebtHunt.World
             name=new string((name??"").Where(c=>!char.IsControl(c) && c!='<' && c!='>').Take(16).ToArray()).Trim();
             if(name.Length==0) name=players.Count<2 ? "Debtor" : "Debtor "+players.Count;
             // The game itself marks things under these names, see CampaignHud.Pin.
-            else if(name is "Wolf" or "Crate" or "Crows") name+=" "+Mathf.Max(1,players.Count);
+            else if(name is HudWords.Beast or HudWords.Crate or HudWords.Crows) name+=" "+Mathf.Max(1,players.Count);
             SetWord("name/"+p.netId,name);
         }
 
