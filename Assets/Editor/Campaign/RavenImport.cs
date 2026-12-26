@@ -163,14 +163,16 @@ namespace DebtHunt.EditorTools
             Texture2D Map(string kind) => AssetDatabase.LoadAssetAtPath<Texture2D>(Home+"Raven_"+kind+".png")
                 ?? throw new InvalidDataException("Raven_"+kind+".png is no 2D texture");
             m.SetTexture("_BaseMap",Map("BaseColor"));
-            m.SetColor("_BaseColor",Color.white);
+            m.SetColor("_BaseColor",new Color(.906f,.931f,1));
             m.SetTexture("_BumpMap",Map("Normal"));
             m.SetFloat("_BumpScale",1);
             m.SetTexture("_MetallicGlossMap",Map("Mask"));      // R metal: tints the sheen; A smoothness
             m.SetTexture("_OcclusionMap",Map("Mask"));          // G
             m.SetFloat("_WorkflowMode",1);
             m.SetFloat("_Metallic",1);
-            m.SetFloat("_Smoothness",1);
+            // Black in every light: with full gloss the wings mirrored the sun and turned silver, at flat angles the sky made them grey.
+            // The other half of the cure is in the mask: more metal (tints the sheen instead of a white one), less light from the sky.
+            m.SetFloat("_Smoothness",.6f);
             m.SetFloat("_SmoothnessTextureChannel",0);
             m.SetFloat("_OcclusionStrength",1);
             m.SetFloat("_Surface",0);
