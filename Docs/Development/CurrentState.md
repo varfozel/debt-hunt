@@ -32,7 +32,7 @@ Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. All text in the gam
 - **Voices.** `V` carries as far as a voice does, `B` over the radio while the mast works. From the second night on the forest may say a few words of a friend to somebody who is alone outside, from where a wolf stands. The pieces live in memory only, each is used once, and *The forest may repeat voices* in the settings switches it off for both sides.
 - **Bites and death.** A bite lets the player feel where the wolf is, and makes him growl until the brew heals it. The dead come back at dawn for $150 each, taken from the cash box or added to the debt. A defibrillator brings a friend back at once. When all are dead the night ends early.
 - **Endings.** Pay and go home (`Extracted`). Pay, stay for the last hunt and kill the wolf (`CompleteVictory`). Escape in the truck (`Escaped`). Miss the payments or die in the last hunt (`Defeated`).
-- **Friends.** Up to four players over UDP 7777. Games in the same network are found through UDP 47771. Friends elsewhere type a code. The host has to allow that, and his router has to support UPnP. The network protocol is 5: name and perk travel with the join request, older builds cannot join.
+- **Friends.** Up to four players over UDP 7777. Games in the same network are found through UDP 47771. Friends elsewhere type a code. The host has to allow that, and his router has to support UPnP. The network protocol is 6: name and perk travel with the join request, older builds cannot join.
 - **Saves.** Still one `world-v2-<seed>.json` per world, format 1.
 
 ### Where the code is
@@ -47,6 +47,9 @@ Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. All text in the gam
 ### How things move
 
 - **Arms of the player.** `PrototypeHands.cs` takes every thing by its handle. `HeldPose` in `CampaignBodies.cs` says where the fist is, which way the thing points and how heavy it is. The arms follow the view like weights on a spring. Steps, breath, a landing and a run come from the movement of the player, blows and throws follow a short path of keys. The spear and the blow of the axe take both hands.
+- **People.** The Animator plays a clip, then `CampaignSteps.cs` corrects the pose. A boot that carries stays where it came down, who turns or stops takes real steps, the body leans into every change of speed and gives in the knees. `CampaignArms.cs` moves the arms, `CampaignEyes.cs` the eyes, `CollectorBody.cs` gives the collector the same steps.
+- **Wolf.** `WolfMotion.cs` does the same for the wolf: paws stay on the ground and follow the slope, the stride fits the speed, the body leans into a curve and goes back on its haunches when it stops. `WerewolfAI.cs` decides where it goes and how fast it may turn.
+- **Ravens.** `CampaignRaven.cs` flies all of them: the flocks beside the roads, three over the Den by day and the bird a dead player turns into. They take off against the way of whoever comes, circle, come back and land.
 - **Things.** `CampaignScenery.Sway.cs` swings the lamps on their hooks, in the wind and when a door is rammed. It also shakes the generator and turns the saw blade. Doors swing and shudder in `WorldDevice.cs`.
 - All of it is worked out on every machine from positions and states that are sent anyway, so nothing here needs the network.
 - Every one of these must stand a frame that takes no time. The pause menu of a solo game stops the clock, and one division by zero never leaves a spring again.
