@@ -8,6 +8,8 @@ namespace DebtHunt.World
         // What the game marks in the world by itself, see CampaignState.MarkAll. Every other name is a friend.
         internal const string Beast="Wolf",Crate="Crate",Crows="Crows";
         internal const string Cash="CASH",Machine="GENERATOR",Wolf="WOLF",Double="x2",You="You";
+        // What the clock counts to. The number alone reads as an hour of the morning.
+        internal const string UntilDark="until dark",UntilDawn="until dawn",UntilSale="until dark, starts with your first sale";
         internal const string Paid="Debt paid",MyPack="Your backpack";
         internal const string Exposed="It can't see a thing. Strike now",Snare="The trap has your boot",Glass="E: put them down",
             Bunk="E: get up",Others="Waiting for the others. {0} of {1} lying down";

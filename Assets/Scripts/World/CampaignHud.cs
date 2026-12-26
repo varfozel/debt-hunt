@@ -187,7 +187,7 @@ namespace DebtHunt.World
             internal CanvasGroup group;
             internal TextMeshProUGUI text;
             internal string said;
-            internal float left,alpha,y,tall;
+            internal float left,read,alpha,y,tall;      // read: how long one still needs to read it
         }
 
         Block say;
@@ -217,15 +217,24 @@ namespace DebtHunt.World
             // The corner under the clock already says what this night is like, and says it for just as long. A raven has no corners.
             if(state.Clock && !health.IsDead && text==CampaignRules.Dusk(state.Clock.CurrentDay)) return;
             // Nobody reads faster than about eighteen letters a second.
-            seconds=Mathf.Max(seconds,1.6f+text.Length/18f);
+            float read=1.6f+text.Length/18f,wait=0;
+            seconds=Mathf.Max(seconds,read);
             // The same answer again only stays longer.
             foreach(var old in lines)
                 if(old.left>0 && old.said==text) { old.left=Mathf.Max(old.left,seconds); return; }
+            // What has been read makes room, for it speaks of what was in front of him a moment ago. What has not stays until it is, and
+            // only then the eyes come to the new one.
+            foreach(var old in lines)
+            {
+                old.left=Mathf.Min(old.left,old.read);
+                wait=Mathf.Max(0,old.left);
+            }
             Line l;
             if(free.Count>0) { l=free[free.Count-1]; free.RemoveAt(free.Count-1); }
             else { l=lines[0]; lines.RemoveAt(0); }
             l.said=l.text.text=text;
-            l.left=seconds;
+            l.read=wait+read;
+            l.left=Mathf.Max(seconds,l.read);
             l.alpha=0;
             l.y=-HudLook.SaySlide;
             float wide=Mathf.Min(HudLook.SayWide,Mathf.Ceil(l.text.preferredWidth)+1);
@@ -251,9 +260,10 @@ namespace DebtHunt.World
             {
                 var l=lines[i];
                 l.left-=dt;
+                l.read-=dt;
                 if(age>=HudLook.SayAge.Length || (age>0 && y+l.tall>room)) l.left=Mathf.Min(l.left,0);
                 float goal=l.left>0 ? HudLook.SayAge[Mathf.Min(age,HudLook.SayAge.Length-1)] : 0;
-                l.alpha=Mathf.MoveTowards(l.alpha,goal,dt/(goal>l.alpha ? .3f : .8f));
+                l.alpha=Mathf.MoveTowards(l.alpha,goal,dt/(goal>l.alpha ? .3f : age>0 ? HudLook.SayPush : .8f));
                 if(l.left<=0 && l.alpha<=0)
                 {
                     l.group.alpha=0;

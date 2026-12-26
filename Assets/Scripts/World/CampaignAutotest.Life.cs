@@ -29,7 +29,7 @@ namespace DebtHunt.World
             public bool all;                                             // everything is fixed up before it is sold
             public int relics=-1;                                        // how many he fetches in a night, below zero as many as he can
             public bool cart=true,heals;                                 // follows the line to the handcart; buys a medkit after a bite
-            public bool creeps,distant;                                  // ducks without a light while the wolf is near; goes for the farthest relic
+            public bool creeps,yields,distant;                           // ducks without a light while the wolf is near; leaves his line first; goes for the farthest relic
         }
         static readonly Nature[] natures=
         {
@@ -43,9 +43,10 @@ namespace DebtHunt.World
             new() {name="fetches",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=1,heals=true},
             new() {name="both",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=1,bench=true,all=true,heals=true},
             new() {name="hunted",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=2,cart=false},
-            new() {name="ducks",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=2,cart=false,creeps=true},
+            new() {name="ducks",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=2,cart=false,creeps=true,yields=true},
+            new() {name="crawls",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=2,cart=false,creeps=true},
             new() {name="distant",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=1,cart=false,distant=true},
-            new() {name="creeper",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=1,cart=false,distant=true,creeps=true}
+            new() {name="creeper",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=1,cart=false,distant=true,creeps=true,yields=true}
         };
         Nature self=natures[0];
         bool bold => self.nights;
@@ -1064,7 +1065,7 @@ namespace DebtHunt.World
                     }
                     if(State.On(CampaignState.Power) && Inner(Feet)!=Inner(goal))
                     {
-                        yield return ThroughGate(goal);
+                        yield return ThroughGate(goal,halt);
                         if(halted!="") break;
                         clock+=3;
                         mark=Feet;
@@ -1105,10 +1106,25 @@ namespace DebtHunt.World
                 float breath=Me.CurrentStamina/Mathf.Max(1,Me.MaxStamina);
                 run=run ? breath>.04f : breath>.55f;
                 int low=Low();
+                if(low>0 && hideAt!=default)
+                {
+                    // Off the line on which he comes, and there he stays until it is quiet again.
+                    CampaignKeys.Hold(KeyCode.LeftShift,false);
+                    CampaignKeys.Hold(KeyCode.LeftControl);
+                    Lamp(false);
+                    if(Flat(Feet,hideAt)>.8f && low<2) { Head(hideAt); CampaignKeys.Stick=Vector2.up; } else CampaignKeys.Stick=Vector2.zero;
+                    yield return null;
+                    clock+=Time.deltaTime;
+                    if(trip!=null) trip.ducked+=Time.deltaTime;
+                    mark=Feet;
+                    still=beat=0;
+                    continue;
+                }
                 CampaignKeys.Hold(KeyCode.LeftControl,low>0);
-                CampaignKeys.Hold(KeyCode.LeftShift,low==0 && run && Hurries && AtARun && !closely && Flat(Feet,goal)>within+1.2f && !State.Scenery.Climbing);
+                bool softly=Softly();
+                CampaignKeys.Hold(KeyCode.LeftShift,low==0 && !softly && run && Hurries && AtARun && !closely && Flat(Feet,goal)>within+1.2f && !State.Scenery.Climbing);
                 CampaignKeys.Stick=low>1 ? Vector2.zero : Vector2.up*self.pace;
-                Lamp(Day.IsNight && low==0);
+                Lamp(Day.IsNight && low==0 && !softly);
                 yield return null;
                 float dt=Time.deltaTime;
                 clock+=dt;
@@ -1143,13 +1159,13 @@ namespace DebtHunt.World
             if(crept) CampaignKeys.Hold(KeyCode.LeftControl);
         }
 
-        // A tool, no test: "-dhways -217.4,174.6>-180.2,226.7;x,z>x,z" sets him down on the first point and lets him go to the second one.
+        // A tool, no test: "-dhways -217.4,174.6:-180.2,226.7/x,z:x,z" sets him down on the first point and lets him go to the second one.
         IEnumerable<Step> Retrace()
         {
             Quick();
             yield return Must("the keys are ours",5,Fingers());
             yield return Must("start",900,Enter(report.seed));
-            foreach(string pair in (Argument("-dhways") ?? "").Split(';')) yield return Do(pair,400,Retraced(pair));
+            foreach(string pair in (Argument("-dhways") ?? "").Split('/')) yield return Do(pair,400,Retraced(pair));
             yield return Do("leave",120,LeaveIfInside());
         }
         IEnumerator Retraced(string pair)
@@ -1159,7 +1175,7 @@ namespace DebtHunt.World
                 var v=s.Split(',').Select(n=>float.Parse(n,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
                 return State.Ground(new Vector3(v[0],0,v[1]),out var floor) ? floor : new Vector3(v[0],30,v[1]);
             }
-            var ends=pair.Split('>');
+            var ends=pair.Split(':');
             Vector3 from=Of(ends[0]),to=Of(ends[1]);
             guarded=true;
             Warp(from);
@@ -1181,27 +1197,87 @@ namespace DebtHunt.World
             yield return March(to,1.5f,null,120);
             CampaignKeys.On=false;
             Check(pair,halted=="",$"{halted}, he stands at {Spot3(Feet)}");
+            // As somebody does it who only looks at the lamp of his cabin: W and nothing else, then Space wherever he hangs.
+            foreach(bool jumps in new[]{false,true})
+            {
+                Warp(from);
+                yield return Wait(.5f);
+                CampaignKeys.On=true;
+                float hung=0,walked=0,longest=0,sprung=0;
+                var mark=Feet;
+                var held=new HashSet<string>();
+                for(float t=0;t<24 && Flat(Feet,to)>2;t+=Time.deltaTime)
+                {
+                    Head(to);
+                    CampaignKeys.Stick=Vector2.up;
+                    if(jumps && hung>.35f && t-sprung>.9f) { CampaignKeys.Strike(KeyCode.Space); sprung=t; }
+                    yield return null;
+                    float step=Flat(Feet,mark);
+                    walked+=step;
+                    mark=Feet;
+                    hung=step<1.2f*Time.deltaTime ? hung+Time.deltaTime : 0;
+                    longest=Mathf.Max(longest,hung);
+                    if(hung>.3f && InTheWay(to-Feet,out _) is Collider c && c) held.Add(Whole(c));
+                }
+                CampaignKeys.Rest();
+                CampaignKeys.On=false;
+                Physics.Raycast(Feet+Vector3.up,Vector3.down,out var under,3,~0,QueryTriggerInteraction.Ignore);
+                int n=Physics.OverlapSphereNonAlloc(Feet+Vector3.up*.6f,2,crowd,~0,QueryTriggerInteraction.Ignore);
+                string near=string.Join("; ",Enumerable.Range(0,n).Select(i=>crowd[i]).Where(c=>!Mine(c)).Select(Whole).Distinct());
+                Note($"W only{(jumps ? ", with Space where he hangs" : "")}: {walked:0} m in 24 s, {Flat(Feet,to):0} m left, he hung for {longest:0.0} s at most, held by: {string.Join("; ",held)}. "+
+                    $"He ends at {Spot3(Feet)}, slope {Vector3.Angle(under.normal,Vector3.up):0} degrees, within 2 m: {near}");
+            }
         }
 
         // The careful way through the night. 0: upright. 1: close to the ground and without a light, for he is near. 2: still as a stone, for he
         // stands beside him. Once he is after him and has him in sight, only legs help.
         int Low()
         {
-            if(!self.creeps || !Day.IsNight || AtHome) { crept=false; return 0; }
-            int how=0;
+            if(!self.creeps || !Day.IsNight || AtHome) { crept=false; hideAt=default; return 0; }
+            float near=999;
+            WerewolfAI him=null;
             foreach(var w in Hunt.Out)
             {
                 float d=Flat(w.transform.position,Feet);
-                if(d>(crept ? 75 : 60)) continue;
-                if(w.IsChasingPlayer && Visible(w.transform.position+Vector3.up*1.4f,60)) { crept=false; return 0; }
-                how=Mathf.Max(how,d<12 ? 2 : 1);
+                if(w.IsChasingPlayer && d<60 && Visible(w.transform.position+Vector3.up*1.4f,60)) { crept=false; hideAt=default; return 0; }
+                if(d<near) { near=d; him=w; }
             }
-            crept=how>0;
-            stoneFor=how>1 ? stoneFor+Time.deltaTime : Mathf.Max(0,stoneFor-Time.deltaTime);
-            return how>1 && stoneFor>15 ? 1 : how;
+            float now=told;
+            // By ear: louder from second to second, or fading.
+            if(now>=earAt) { nears=now-earAt<1 ? Mathf.Lerp(nears,(earNear-near)/Mathf.Max(.02f,now-earAt+.25f),.5f) : 0; earAt=now+.25f; earNear=near; }
+            if(!crept)
+            {
+                if(near>60 || now<quietUntil || self.yields && nears<1 && near>12) return 0;
+                crept=true;
+                downAt=now;
+                duckedAt=Feet;
+                passed=0;
+                hideAt=self.yields ? Aside(him.transform.position) : default;
+            }
+            // He has gone past and his steps fade. That is the moment for which he has lain there.
+            passed=near>18 && nears<-.6f ? passed+Time.deltaTime : 0;
+            if(self.yields && now-downAt>4 && passed>1.2f) { crept=false; hideAt=default; quietUntil=now+2; return 0; }
+            // It is quiet when he is far again. After half a minute on the ground he creeps on, whatever stands there.
+            if(near>70 || near>45 && now-downAt>12) { crept=false; hideAt=default; quietUntil=now+4; return 0; }
+            if(now-downAt>32) hideAt=default;
+            return near<9 && now-downAt<40 ? 2 : 1;
+        }
+        // He has just let him pass. Until he is out of earshot he does not run, and the lamp stays off.
+        bool Softly() => self.yields && Day.IsNight && !AtHome && Hunt.Out.Any(w=>!w.IsChasingPlayer && w.CurrentState is not (WerewolfState.Asleep or WerewolfState.GoingHome or WerewolfState.Stunned) && Flat(w.transform.position,Feet)<(w.CurrentState==WerewolfState.Stalking ? 75 : Day.CurrentDay==4 ? 45 : 32));
+        // Fifteen metres to the side of the line between him and the wolf, on the side of the way home.
+        Vector3 Aside(Vector3 wolf)
+        {
+            var side=Vector3.Cross(Vector3.up,Vector3.ProjectOnPlane(Feet-wolf,Vector3.up).normalized);
+            var home=State.Home.transform.position;
+            foreach(float far in new[]{16f,12,8})
+                foreach(var way in new[]{side,-side}.OrderBy(v=>Flat(Feet+v*far,home)))
+                    if(UnityEngine.AI.NavMesh.SamplePosition(Feet,out var from,1.5f,UnityEngine.AI.NavMesh.AllAreas) && UnityEngine.AI.NavMesh.SamplePosition(Feet+way*far,out var to,3,UnityEngine.AI.NavMesh.AllAreas) &&
+                        !UnityEngine.AI.NavMesh.Raycast(from.position,to.position,out _,UnityEngine.AI.NavMesh.AllAreas)) return to.position;
+            return default;
         }
         bool crept;
-        float stoneFor;
+        float downAt,quietUntil,earAt,earNear,nears,passed;
+        Vector3 hideAt,duckedAt;
 
         // The paths are the wolf's. They know nothing of an open door, and they pass a corner closer than shoulders allow. Where he hangs he
         // looks for room, as everybody does with his eyes: over the floor around him, step by step, as far along the path as he can get.
@@ -1345,7 +1421,7 @@ namespace DebtHunt.World
             if(State.Scenery.OnTower(Feet)) Note($"still on the tower at {Spot3(Feet)}, {why}: {Why(hatch)}");
         }
 
-        IEnumerator ThroughGate(Vector3 goal)
+        IEnumerator ThroughGate(Vector3 goal,Func<string> halt=null)
         {
             var home=State.Home.transform.position;
             bool inward=Inner(goal);
@@ -1354,6 +1430,12 @@ namespace DebtHunt.World
             Vector3 a=gate.position+away*(inward ? 3.2f : -3.2f),b=gate.position+away*(inward ? -3.2f : 3.2f);
             if(State.Ground(a,out var floor)) a=floor;
             if(State.Ground(b,out floor)) b=floor;
+            if(Flat(Feet,a)>8)
+            {
+                // The way to it is a way like any other, with all he knows about trunks and banks.
+                yield return March(a,1.2f,halt);
+                if(halted!="") yield break;
+            }
             var line=new List<Vector3>();
             if(Flat(Feet,a)>1.5f)
             {

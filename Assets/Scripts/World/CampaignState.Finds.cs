@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using Kind=DebtHunt.World.WorldPoi.Kind;
@@ -78,10 +79,22 @@ namespace DebtHunt.World
             var pose=PoseOf(id);
             var way=Vector3.ProjectOnPlane(actor.transform.position-pose.position,Vector3.up).normalized;
             if(way==Vector3.zero) way=Vector3.forward;
+            var taken=new List<Vector3>();
+            // Side by side before the one who opens it. What would lie in a trunk or a rock goes round to the next free place.
             Vector3 Spot(int i,int of)
             {
-                var p=pose.position+way*.95f+Vector3.Cross(Vector3.up,way)*((i-(of-1)*.5f)*.6f);
-                return Ground(p,out var floor) ? floor : p;
+                var best=pose.position+way*.95f;
+                for(int turn=0;turn<12;turn++)
+                {
+                    var there=Quaternion.Euler(0,(turn+1)/2*30*(turn%2==0 ? -1 : 1),0)*way;
+                    if(!Ground(pose.position+there*.95f+Vector3.Cross(Vector3.up,there)*((i-(of-1)*.5f)*.6f),out var floor)) continue;
+                    if(turn==0) best=floor;
+                    if(!Free(floor) || taken.Any(t=>(t-floor).sqrMagnitude<.4f*.4f)) continue;
+                    best=floor;
+                    break;
+                }
+                taken.Add(best);
+                return best;
             }
             string supply=supplies[rng.Next(supplies.Length)];
             if(!prefabs.ContainsKey(supply)) supply="Flare";

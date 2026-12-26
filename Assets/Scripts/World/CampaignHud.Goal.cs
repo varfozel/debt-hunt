@@ -166,9 +166,10 @@ namespace DebtHunt.World
                 goalTone=tone;
                 goalText.canvasRenderer.SetColor(tone);
             }
-            // The arrival is a wave that runs out. What stands there for minutes only has a faint light behind it.
-            Dim(goalGlow,Mathf.Max(HudLook.GoalShine*Ease(goalWarm),HudLook.GoalHeat*(goalHot-breath))*(night || last ? HudLook.GoalShineNight : 1));
-            float wide=1+Mathf.Lerp(1.1f,-.1f,goalHot)*(1-goalWarm),pop=1+.42f*Mathf.Exp(-age*7)*(goes is Goes.Here or Goes.Done ? 1 : 0);
+            // The arrival is a wave that runs out, never further than to the edge of the screen. What stands there for minutes only has a
+            // faint light behind it.
+            Dim(goalGlow,Mathf.Max(HudLook.GoalShine*Ease(goalWarm),HudLook.GoalHeat*(goalHot-breath))*(night || last ? HudLook.GoalShineNight : 1)*Mathf.Max(0,2*here-1));
+            float wide=1+Mathf.Lerp(HudLook.GoalWave,-.1f,goalHot)*(1-goalWarm),pop=1+.42f*Mathf.Exp(-age*7)*(goes is Goes.Here or Goes.Done ? 1 : 0);
             goalGlow.rectTransform.localScale=new Vector3(wide,wide,1);
             goalIcon.rectTransform.localScale=new Vector3(pop,pop,1);
             goalStrike.localScale=new Vector3(Ease(goalCut),1,1);
@@ -298,7 +299,8 @@ namespace DebtHunt.World
                 goalSign.lift=Mathf.Lerp(HudLook.MarkLift,0,Mathf.InverseLerp(6,60,far));
                 goalSign.size=HudLook.GoalMark*(1-.07f*Breath());
                 // Within reach of the hand the prompt says the rest.
-                shows=Told() ? 0 : Mathf.Lerp(1,Mathf.InverseLerp(HudLook.GoalPrompt*.5f,HudLook.GoalPrompt,far),prompt.Shown)*(1-bench.Shown);
+                goalSign.hasty=Told();
+                shows=goalSign.hasty ? 0 : Mathf.Lerp(1,Mathf.InverseLerp(HudLook.GoalPrompt*.5f,HudLook.GoalPrompt,far),prompt.Shown)*(1-bench.Shown);
             }
             bool named=same && away>HudLook.HomeFrom;
             if(named!=goalHome)

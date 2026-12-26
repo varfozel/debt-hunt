@@ -63,8 +63,13 @@ Shader "DebtHunt/Moving Needles"
             world.xz+=DhLean(origin.xz,world.y-origin.y);
             return world;
         }
-        void Cut(float2 uv,float4 clip_)
+        // Who walks through a young fir has needles right before his eyes, and a single spray would lie over the whole picture as a smeared
+        // sheet. They dissolve between 90 and 35 centimetres. In the shadow pass the sun is one metre away from everything and keeps its
+        // shadows, only the lamp in his hand shines through what he pushes aside.
+        void Part(float away,float2 pixel) { clip(smoothstep(.35,.9,away)-frac(52.9829189*frac(dot(pixel,float2(.06711056,.00583715))))-.001); }
+        void Cut(float2 uv,float4 clip_,float away)
         {
+            Part(away,clip_.xy);
             clip(SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,uv).a*_BaseColor.a-_Cutoff);
             #if defined(LOD_FADE_CROSSFADE)
                 LODFadeCrossFade(clip_);
@@ -113,6 +118,7 @@ Shader "DebtHunt/Moving Needles"
             half4 Shade(Seen i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
+                Part(distance(i.world.xyz,_WorldSpaceCameraPos),i.clip.xy);
                 half4 map=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv);
                 clip(map.a*_BaseColor.a-_Cutoff);
                 #if defined(LOD_FADE_CROSSFADE)
@@ -165,7 +171,7 @@ Shader "DebtHunt/Moving Needles"
             half4 Hole(Seen i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                Cut(i.uv,i.clip);
+                Cut(i.uv,i.clip,i.clip.w);
                 return 0;
             }
             ENDHLSL
@@ -184,7 +190,7 @@ Shader "DebtHunt/Moving Needles"
             half Depth(Seen i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                Cut(i.uv,i.clip);
+                Cut(i.uv,i.clip,distance(i.world.xyz,_WorldSpaceCameraPos));
                 return i.clip.z;
             }
             ENDHLSL
@@ -202,7 +208,7 @@ Shader "DebtHunt/Moving Needles"
             half4 Normal(Seen i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                Cut(i.uv,i.clip);
+                Cut(i.uv,i.clip,distance(i.world.xyz,_WorldSpaceCameraPos));
                 float3 p=i.world.xyz;
                 half3 n=normalize(cross(ddy(p),ddx(p)));
                 n*=dot(n,_WorldSpaceCameraPos-p)<0 ? -1 : 1;

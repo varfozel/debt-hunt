@@ -89,11 +89,12 @@ namespace DebtHunt.World
         {
             var s=spots[who];
             bool inside=s.rim==Rim.None;
-            // Along the rim it still says the same. In the picture it stays above the thing or below it rather than beside it.
-            float dear=s.rim==Rim.Level ? 1 : 1.5f,tall=s.rim==Rim.Level ? 1.5f : 1,offX=s.aside,offY=s.lift;
+            // Along the rim it still says the same. What lies behind him goes beside the pockets and the sentences there, not above them:
+            // that is where he looks. In the picture it stays above the thing or below it rather than beside it.
+            float dear=s.rim==Rim.Level ? 1 : 1.5f,tall=s.rim==Rim.Level ? 3.2f : 1,offX=s.aside,offY=s.lift;
             float right=halfWide-s.half,top=halfTall-s.rise,low=s.drop-halfTall;
             s.aside=s.lift=0;
-            for(float reach=150;reach<700;reach*=2)
+            for(float reach=s.rim==Rim.Level ? 300 : 150;reach<700;reach*=2)
             {
                 nearCount=0;
                 for(int i=0;i<count;i++) Mind(s,words[i],reach);

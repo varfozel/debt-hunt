@@ -20,6 +20,7 @@ namespace DebtHunt.World
         internal const float Ring=54,RingShare=.052f,RingIcon=25,RingGap=14,RingBack=.17f;
         internal const float Caps=13,CapsSpacing=7,Number=27,LineSize=15.5f,TitleSize=19,LetterShade=.85f;
         internal const float CapsDrop=5,NumberDrop=19;              // from the top of the ring
+        internal const float UntilGap=9;                            // from the time to the words that say what it counts to
         internal const float RingWords=90;                          // room for the words beside it, at least
         internal const float ShadeWide=700,ShadeTall=360,Shade=.96f;
 
@@ -30,7 +31,7 @@ namespace DebtHunt.World
 
         // What to do next: the line below the clock that never goes out. Its icon stands under the ring, its words under the hours.
         internal const float GoalDrop=18,GoalIcon=33,GoalSize=23.5f,GoalTall=30,GoalWide=590,GoalMoreTall=20,GoalBarDrop=11,GoalBarWide=190,
-            GoalBarTall=4,GoalUnder=16,GoalSlide=36,GoalStrike=2.2f,GoalGlow=128,GoalShine=.40f,GoalHeat=.20f,GoalShineNight=.55f,GoalShade=.74f,
+            GoalBarTall=4,GoalUnder=16,GoalSlide=36,GoalStrike=2.2f,GoalGlow=96,GoalWave=.5f,GoalShine=.36f,GoalHeat=.20f,GoalShineNight=.55f,GoalShade=.74f,
             GoalShadeNight=.50f;
         // The shade that is as wide as the words themselves: whom you owe how much must be readable in front of a white cloud, too
         internal const float PatchDay=.70f,PatchNight=.22f,PatchSide=60,PatchOver=27,PatchCorner=.74f;
@@ -54,7 +55,8 @@ namespace DebtHunt.World
 
         // Messages, newest at the bottom
         internal const float SayRise=166,SayWide=700,SaySize=19.5f,SayGap=0,SayPadX=30,SayPadY=10,SayPlate=.62f,SaySlide=16,CloudCorner=2.4f;
-        internal static readonly float[] SayAge={1,.74f,.56f,.42f};
+        internal static readonly float[] SayAge={1,.74f};            // two sentences at once, how bright they are
+        internal const float SayPush=.25f;                          // how fast an older one goes out, the last one takes its time
 
         // Middle of the screen
         internal const float DotSmall=5,DotLarge=9.5f,DotAlpha=.55f,DotRoom=12;
@@ -119,7 +121,7 @@ namespace DebtHunt.World
             RestEmpty=.20f,RestBite=.70f,DayLift=.74f,NightDim=.90f;
 
         // Seconds
-        internal const float WakeStart=9,WakeShort=4,WakeLong=6,RuleTime=10,WorldTime=12,UseTime=6,MarkTime=6,GlassTime=10,GainTime=2.6f,
+        internal const float WakeStart=9,WakeShort=4,WakeLong=6,RuleTime=10,WorldTime=12,UseTime=6,UseRest=1.8f,MarkTime=6,GlassTime=10,GainTime=2.6f,
             LastSeconds=30,AllFallenTime=7;                         // the last one as in CampaignState.Wiped
         internal const float LidLie=.4f,LidDoze=.9f,LidRise=.35f,LidStart=.12f;
         internal const float WorkFresh=8,WorkDone=6,WorkFailed=4;

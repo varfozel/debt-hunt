@@ -23,7 +23,7 @@ namespace DebtHunt.World
         readonly float corner,density,tall;
         readonly int size;
         readonly List<Place> places=new(),later=new();     // the ones that are drawn, and the ones that still wait for it
-        List<Place> now;
+        Place now;
         readonly Mesh[] meshes=new Mesh[Meshes];
         readonly Plane[] planes=new Plane[6];
         readonly MaterialPropertyBlock grass=new(),weed=new();
@@ -34,8 +34,9 @@ namespace DebtHunt.World
         byte[] bytes;
         Texture2D texture;
         Camera eye;
-        int asked,fresh=400;
-        bool grown,hidden;
+        int asked,shown,fresh=400;
+        bool stale;
+        bool grown;
         Vector3 last;
         readonly System.Diagnostics.Stopwatch since=new();
 
@@ -65,11 +66,11 @@ namespace DebtHunt.World
             Shader.SetGlobalTexture(Map,Texture2D.blackTexture);
         }
 
-        // Once per frame. The first frames ask the physics what stands where, then another thread draws paths and grass. After that the
-        // grass is put on the ground square by square, as the viewer comes nearer.
-        // Behind the loading screen nobody sees a long frame, and what is not ready when it opens grows before the eyes of the player. On a
-        // busy machine that was twenty seconds after the start. So the clearing around him is finished there, and waited for. All the
-        // others follow while he plays: until he gets to them they are long done.
+        // Once per frame. The first frames ask the physics what stands where, then another thread draws paths and grass, one clearing
+        // after the other and the nearest first. After that the grass is put on the ground square by square, as the viewer comes nearer.
+        // Whatever is not ready when a picture opens grows before the eyes of the player, on a busy machine twenty seconds after the
+        // start. So behind the loading screen, and when the eye jumps to another place, which happens in the dark, what he will see there
+        // is waited for. Nobody sees a long frame then.
         internal void Tick(Camera camera,bool ground,bool behind)
         {
             eye=camera;
@@ -82,49 +83,74 @@ namespace DebtHunt.World
             found=null;
             if(!eye) return;
             var at=eye.transform.position;
-            if(work==null && later.Count>0)
-            {
-                now=later.FindAll(p=>Reaches(p,at));
-                hidden=now.Count==0;
-                if(hidden) now.AddRange(later);
-                later.RemoveAll(now.Contains);
-                bytes??=Blank(size);
-                since.Restart();
-                work=Task.Run(()=>Work(now,bytes,size,corner,density,tall));
-            }
-            if(work!=null)
-            {
-                if(behind && !hidden) ((IAsyncResult)work).AsyncWaitHandle.WaitOne(20000);
-                if(ground && work.IsCompleted) Show();
-            }
-            if(!grown || !stream || stream.vegetation<=0) return;
-            // Whoever wakes up somewhere else opens his eyes in high grass, too.
-            if((at-last).sqrMagnitude>400) behind=true;
+            bool opens=behind || (at-last).sqrMagnitude>400;
             last=at;
+            while(work!=null || later.Count>0)
+            {
+                if(work==null) Next(at);
+                if(opens && (Reaches(now,at) || Waits(at))) ((IAsyncResult)work).AsyncWaitHandle.WaitOne(20000);
+                if(!ground || !work.IsCompleted) break;
+                Take();
+                if(!opens || !Waits(at)) break;
+            }
+            if(!stream || stream.vegetation<=0) { Show(at); return; }
+            Show(at);
             // At the start there is much to do and nothing to see yet, later a few squares per frame are enough for a runner.
-            for(int budget=behind ? int.MaxValue : fresh>0 ? 14 : 3,i=0;i<places.Count && budget>0;i++)
+            int before=fresh;
+            since.Restart();
+            for(int budget=opens ? int.MaxValue : fresh>0 ? 14 : 3,i=0;i<places.Count && budget>0;i++)
             {
                 var p=places[i];
                 if(!Reaches(p,at)) continue;
                 foreach(var s in p.squares)
                     if(!s.planted && Away(s,at)<View+4) { Plant(s); fresh--; if(--budget==0) break; }
             }
+            if(opens && before>fresh) Debug.Log($"{before-fresh} squares of grass at once within {since.ElapsedMilliseconds} ms");
         }
 
-        void Show()
+        bool Waits(Vector3 at)
         {
-            var done=work;
+            foreach(var p in later) if(Reaches(p,at)) return true;
+            return false;
+        }
+
+        void Next(Vector3 at)
+        {
+            int best=0;
+            float Far(Place p) => (new Vector2(at.x,at.z)-p.middle).magnitude-p.radius;
+            for(int i=1;i<later.Count;i++) if(Far(later[i])<Far(later[best])) best=i;
+            now=later[best];
+            later.RemoveAt(best);
+            bytes??=Blank(size);
+            var place=now;
+            var into=bytes;
+            work=Task.Run(()=>Work(place,into,size,corner,density,tall));
+        }
+
+        void Take()
+        {
+            if(work.IsFaulted) Debug.LogException(work.Exception);
+            else { places.Add(now); stale=true; }
             work=null;
-            if(done.IsFaulted) { Debug.LogException(done.Exception); return; }
-            places.AddRange(now);
+        }
+
+        // The whole map goes to the card at once, that is not for every frame: when somebody can see a clearing that is not in it yet, and
+        // when all of them are.
+        void Show(Vector3 at)
+        {
+            if(!stale) return;
+            bool all=work==null && later.Count==0,need=all;
+            for(int i=shown;i<places.Count && !need;i++) need=Reaches(places[i],at);
+            if(!need) return;
+            stale=false;
+            shown=places.Count;
             if(!texture) texture=new Texture2D(size,size,TextureFormat.RG16,false,true) {name="Forest yards",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
             texture.SetPixelData(bytes,0);
-            texture.Apply(false,later.Count==0);
-            if(later.Count==0) bytes=null;
+            texture.Apply(false,all);
+            if(all) bytes=null;
             Shader.SetGlobalTexture(Map,texture);
             Shader.SetGlobalVector(World,new Vector4(corner,corner,1f/grid.size,2));
             grown=true;
-            Debug.Log($"{now.Count} clearings drawn within {since.ElapsedMilliseconds} ms, {later.Count} to come");
         }
 
         static bool Reaches(Place p,Vector3 at)

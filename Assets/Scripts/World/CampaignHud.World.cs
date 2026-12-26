@@ -195,6 +195,7 @@ namespace DebtHunt.World
             internal bool own;                      // marked by the game itself, not by a friend
             internal bool counts=true,plain;        // tells how far it is; is only words, without a picture
             internal bool leads;                    // shows the way when the thing is not in the picture
+            internal bool hasty;                    // something else says the same now: it goes at once
             internal bool shy,hides;                // where words are it goes out instead of aside; and does so just now
             internal bool here;
             internal int place=-1;                  // of the small places
@@ -324,7 +325,7 @@ namespace DebtHunt.World
                 s.hides=crowd.Says(p.x-wide,p.y-tall,p.x+wide,p.y+tall);
                 if(s.hides) goal=0;
             }
-            s.alpha=Mathf.MoveTowards(s.alpha,goal,dt*(goal>s.alpha ? 7 : 2.5f));
+            s.alpha=Mathf.MoveTowards(s.alpha,goal,dt*(goal>s.alpha || s.hasty ? 7 : 2.5f));
             if(s.group.alpha!=s.alpha) s.group.alpha=s.alpha;
             if(s.alpha<=0) return false;
             spot.leaves=goal<=0;
@@ -416,7 +417,7 @@ namespace DebtHunt.World
 
             // Four corners: a ring with a number beside it, and the lines that belong to it.
             float ring=HudLook.Side+HudLook.Ring+HudLook.RingGap,under=HudLook.Top+HudLook.Ring;
-            crowd.Keep(-x,y-under,-x+ring+Mathf.Max(HudLook.RingWords,sun.caps.preferredWidth),y);
+            crowd.Keep(-x,y-under,-x+ring+Mathf.Max(HudLook.RingWords,ClockWide),y);
             if(goal.Shown>.02f)
             {
                 float left=-x+ring;

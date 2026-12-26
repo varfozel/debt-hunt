@@ -21,7 +21,7 @@ namespace DebtHunt.EditorTools
 
         [Serializable] sealed class Book { public Spot[] spots; }
         [Serializable] sealed class Spot { public string name; public float[] reach; public float rule; public Put[] put; public Solid[] solid; public float[] use,loot; }
-        [Serializable] sealed class Put { public string model,name,mat,child,without; public float[] at,turn,scale; public int side,last; public Cut[] cuts; }
+        [Serializable] sealed class Put { public string model,name,mat,child,without,dress; public float[] at,turn,scale; public int side,last; public Cut[] cuts; }
         [Serializable] sealed class Cut { public float[] lo,hi,pivot,at,turn,scale; public bool drop,only,flip; public float big,small; }
         [Serializable] sealed class Solid { public float[] at,turn,size; public bool round; public int side; }
         // one mesh of a model in one tier, seen from the root of the model
@@ -72,7 +72,12 @@ namespace DebtHunt.EditorTools
                                 l.mesh=Shaped(l.mesh,l.at,p.cuts,$"{s.name} {name} {t}{(i>0 ? " "+i : "")}");
                                 l.at=Matrix4x4.identity;
                                 if(!l.mesh) { if(t==0) Debug.LogWarning($"[Spots] {s.name}: nothing is left of {name}"); continue; }
-                                if(t==0) own.Add(l.mesh);
+                                if(t==0)
+                                {
+                                    // The same model twice, once before and once after: each shape needs a name of its own.
+                                    if(own.Exists(m=>m.name==l.mesh.name)) l.mesh.name+=" side "+p.side;
+                                    own.Add(l.mesh);
+                                }
                             }
                             if(t>0) { far[t][p.side].Add((l,at)); continue; }
                             near.Add(Show(side[p.side],name+(looks[0].Count>1 && i>0 ? "_"+i : ""),l.mesh,l.mats,at*l.at));
@@ -147,13 +152,15 @@ namespace DebtHunt.EditorTools
             var prefab=Models.Select(d=>AssetDatabase.LoadAssetAtPath<GameObject>(d+p.model+".prefab")).FirstOrDefault(x=>x);
             if(!prefab) return null;
             var root=prefab.transform.worldToLocalMatrix;
+            // Where a cover was taken off, the picture of a model has a black patch: such a thing is shown with a material that knows nothing of shade.
+            var dress=string.IsNullOrEmpty(p.dress) ? null : AssetDatabase.LoadAssetAtPath<Material>(Materials[0]+p.dress+".mat");
             bool Under(Transform t,string name) { for(;t && t!=prefab.transform;t=t.parent) if(t.name==name) return true; return false; }
             void Add(int t,Renderer r)
             {
                 if(r is not MeshRenderer || !r.enabled || !r.TryGetComponent<MeshFilter>(out var f) || !f.sharedMesh) return;
                 if(p.child!="" && !Under(r.transform,p.child) || p.without!="" && Under(r.transform,p.without)) return;
                 for(var q=r.transform;q && q!=prefab.transform;q=q.parent) if(!q.gameObject.activeSelf) return;
-                o[t].Add(new Look {mesh=f.sharedMesh,mats=r.sharedMaterials,at=root*r.transform.localToWorldMatrix});
+                o[t].Add(new Look {mesh=f.sharedMesh,mats=dress ? r.sharedMaterials.Select(_=>dress).ToArray() : r.sharedMaterials,at=root*r.transform.localToWorldMatrix});
             }
             var seen=new HashSet<Renderer>();
             foreach(var g in prefab.GetComponentsInChildren<LODGroup>(true))
@@ -275,8 +282,10 @@ namespace DebtHunt.EditorTools
         {
             if(own.Count==0) return;
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            var old=AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().ToDictionary(m=>m.name);
-            string main=old.Count>0 ? AssetDatabase.LoadMainAssetAtPath(path).name : null;
+            string main=File.Exists(path) ? AssetDatabase.LoadMainAssetAtPath(path).name : null;
+            var old=new Dictionary<string,Mesh>();
+            foreach(var m in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().ToArray())
+                if(!old.TryAdd(m.name,m) && !AssetDatabase.IsMainAsset(m)) UnityEngine.Object.DestroyImmediate(m,true);     // an earlier version wrote two shapes under one name
             var to=new Dictionary<Mesh,Mesh>();
             foreach(var m in own)
             {

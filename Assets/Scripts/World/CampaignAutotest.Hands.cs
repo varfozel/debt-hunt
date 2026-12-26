@@ -320,7 +320,7 @@ namespace DebtHunt.World
         }
 
         // Places where somebody can stand, look and get the prompt. Zero means that the thing cannot be used by a player at all.
-        int Reach(Component target,out Stance spot,int enough=1)
+        int Reach(Component target,out Stance spot,int enough=1,List<Stance> all=null)
         {
             spot=default;
             var thing=target.GetComponentInParent<IInteractable>(true);
@@ -349,6 +349,7 @@ namespace DebtHunt.World
                             var ray=aim-eye;
                             if(ray.sqrMagnitude<.0001f || Seen(eye,ray.normalized,arm)!=thing) continue;
                             if(found++==0) spot=new Stance {foot=foot,aim=aim};
+                            all?.Add(new Stance {foot=foot,aim=aim});
                             break;
                         }
                         if(found>=enough) return found;

@@ -126,10 +126,17 @@ def build(p):
 
 
 def skin(t):
-    k = iron(t, tone=("#24221F", "#403F3C"), rust=.80, soil=0, forged=1.5, shine=.36, edge=1.35, reach=.02)
-    k["color"] = t.mix(t.step(t.noise(t.pos, 9, 4), .46, .60) * .75, k["color"], t.mix(t.noise(t.loc, 70, 4), hx("#3B2418"), hx("#8A4A24")), )
-    n = t.noise(t.loc, 38, 4); tip = t.step(t.aux + (n - .5) * .5, .42, .80); k["color"] = t.mix(tip * .85, k["color"], hx("#A3A9A6")); k["metal"] = t.lerp(tip * .9, k["metal"], 1.0); k["rough"] = t.lerp(tip * .9, k["rough"], .27)
-    return dirt(t, k, .56, .34, 0.0, .024)
+    """dark forged iron: brown rust where water stands (corners, joints, pits), bright where it rubs (hinge) and bites (teeth)"""
+    P, L = t.pos, t.loc; big, mid, fine, grain = t.noise(P, 13, 4), t.noise(L, 52, 5), t.noise(L, 210, 4), t.noise(L, 620, 2); cav, ed = t.cavity(.018), t.edge(.0042); pock = t.cells(L, 240)
+    c = t.mix(mid, hx("#302F2D"), hx("#4E4C48")); c = t.mix(t.step(fine, .50, .70) * .45, c, hx("#625F59"))
+    pits = t.step(pock, .26, .08) * t.step(big * .8 + mid * .6, .60, .78); r = (t.step(cav * .80 + mid * .62 + big * .52 + fine * .16, .67, .84) + pits * .9).sat()
+    rc = t.mix(t.step(fine * .6 + mid * .5, .44, .68), hx("#38231A"), hx("#66412C")); rc = t.mix(t.step(grain * .5 + fine * .6, .54, .68) * .55, rc, hx("#855C41"))
+    c = t.mix(t.step(big * .7 + mid * .5, .50, .76) * .45, c, hx("#4E3A2C")); c = t.mix(r * .94, c, rc)
+    x, y, z = t.xyz(P); dx = x.abs() - .200; dz = z - HINGE; hinge = t.step((dx * dx + y * y + dz * dz) ** .5, .022, .040, 1.0, 0.0)
+    rub = t.step(ed + mid * .45 + hinge * .42, .42, .74) * t.lerp(hinge, .40, .95); tip = t.step(t.aux + (mid - .5) * .5, .26, .66); w = (rub * t.step(cav, .75, .30)).hi(tip * .95)
+    c = t.mix(w, c, t.mix(grain, hx("#9A9C98"), hx("#CDCFCA"))); metal = t.lerp(w, t.lerp(r, .80, .06), 1.0); rough = t.lerp(w, t.lerp(r, t.lerp(mid, .42, .62), .88), .27)
+    k = Skin(color=c, metal=metal, rough=rough, h=t.cells(L, 60, "SMOOTH_F1") * .0016 + mid * .0004 - pits * .0005 + r * fine * .0005, bev=.0016)
+    return dirt(t, k, .44, .08, 0.0, .020)
 
 
 p = Prop("DH_BEAR_TRAP_V01"); p.mats = dict(steel=skin, soil=soil_skin, grass=grass_skin, litter=plain("#8A6A34", 0, .7, .4, .0006, .0006, 60)); p.ground = 0

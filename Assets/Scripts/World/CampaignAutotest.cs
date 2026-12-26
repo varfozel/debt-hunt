@@ -157,6 +157,7 @@ namespace DebtHunt.World
                     if(m.text.StartsWith("Hunt bake") || m.text.StartsWith("World seed")) Write("log   "+m.text);
                     continue;
                 }
+                if(m.text.StartsWith("[WerewolfAI]")) Roused(m.text);
                 // Swapped code in an older build asks for sounds and models the build does not have yet.
                 bool early=swapped && m.text.Contains("CampaignKit has no");
                 bool wrong=!early && (m.type!=LogType.Warning || grave.Any(m.text.Contains));

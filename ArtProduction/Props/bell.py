@@ -146,10 +146,16 @@ def knot(t):
     c = t.mix(n * .6 + f * .4, hx("#8A7853"), hx("#54472F")); c = t.mix(t.step(s, .4, 0.0) * .8, c, hx("#33291B")); return Skin(color=c, metal=0.0, rough=.93, h=s * .0022 + f * .0006, bev=.001)
 
 
+def rag(t):
+    """was red once: bleached by the weather, dirty in patches. No t.edge here: cloth this thin is edge all over"""
+    k = cloth(t, "#4D271E", "#5F3C30", "#2A1C14", .3, .0026, (.5, .9))
+    k["color"] = t.mix(t.step(t.noise(t.pos, 24, 4), .50, .66) * .7, k["color"], hx("#322619")); return k
+
+
 p = Prop("DH_BELL_V01"); p.ground = 0
 p.mats = {"post": lambda t: wood(t, "#7E6448", "#46372B", "#77756D", .62, (-.05, .85), .40, .9, wet=.8), "wood": lambda t: wood(t, "#836A4C", "#49392C", "#75726A", .56, None, .22, .8),
           "shingle": lambda t: wood(t, "#74624B", "#3E342A", "#7D7B73", .72, None, .56, .55, stain=.2), "iron": lambda t: iron(t, ("#25292A", "#444A4B"), .66, 0, 1.2, .44), "bronze": bronze, "stone": rock, "sign": board,
-          "rope": lambda t: rope(t, pitch=.034, r=.0112), "rope knot": knot, "rope end": plain("#7E6E4E", 0, .95, .35, .0006), "rag": lambda t: cloth(t, "#7C2B21", "#A06A58", "#30140F", .3, .0026, (.5, .9))}
+          "rope": lambda t: rope(t, pitch=.034, r=.0112), "rope knot": knot, "rope end": plain("#7E6E4E", 0, .95, .35, .0006), "rag": rag}
 SHOTS = {"whole day": dict(eye=(1.25, -3.3, 1.62), at=(.18, 0, 1.36), fov=48), "near day": dict(eye=(.85, -1.15, 1.70), at=(.33, 0, 2.20), fov=46), "sign day": dict(eye=(.22, -1.25, 1.62), at=(.12, 0, 1.50), fov=44),
          "near torch": dict(eye=(.60, -1.7, 1.62), at=(.22, 0, 1.95), fov=52, light="torch"), "5m torch": dict(eye=(1.4, -4.8, 1.62), at=(.18, 0, 1.35), fov=36, light="torch"), "5m day": dict(eye=(1.4, -4.8, 1.62), at=(.18, 0, 1.35), fov=36),
          "foot day": dict(eye=(.7, -1.1, .9), at=(.02, 0, .12), fov=40), "back day": dict(eye=(-1.6, 2.4, 1.9), at=(.18, 0, 1.6), fov=50), "swing day": dict(eye=(1.6, -1.0, 1.6), at=(.36, 0, 2.15), fov=42, pose={"Bell": (28, 0, 0), "Clapper": (-18, 0, 0)}),

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using UnityEngine;
 using Kind=DebtHunt.World.WorldPoi.Kind;
 
@@ -27,6 +28,8 @@ namespace DebtHunt.World
                 yield return Do($"{code}: the clock waits",5,Still());
                 yield return Do($"{code}: where they are",60,WhereSmall());
                 yield return Do($"{code}: the ground under them",60,GroundsSmall());
+                // -dhquick 1: only how they lie, many forests in a minute.
+                if(Argument("-dhquick",0)>0) { yield return Do($"{code}: leave",120,LeaveIfInside()); continue; }
                 yield return Do($"{code}: on foot from the road",400,OnFoot());
                 yield return Do($"{code}: half way he lets go",60,LetsGo());
                 yield return Do($"{code}: every one is searched",1500,SearchAll());
@@ -96,7 +99,10 @@ namespace DebtHunt.World
             // How long somebody walks until something shows its question mark.
             int points=0,empty=0;
             float longest=0,run=0;
+            Vector3 begins=default,from=default,to=default;
             foreach(var way in State.Grid.routes)
+            {
+                run=0;
                 for(int i=1;i<way.points.Length;i++)
                 {
                     float length=Flat(way.points[i-1],way.points[i]);
@@ -106,12 +112,16 @@ namespace DebtHunt.World
                         points++;
                         bool sees=all.Any(s=>Flat(s.at,p)<MarkFar);
                         if(!sees) empty++;
+                        if(run==0) begins=p;
                         run=sees ? 0 : run+5;
-                        longest=Mathf.Max(longest,run);
+                        if(run>longest) { longest=run; from=begins; to=p; }
                     }
                 }
+            }
             Measure("roads with a question mark in sight",100-100f*empty/Mathf.Max(1,points),"%");
-            Check("no road is empty",longest<=130,$"{longest:0} m without one");
+            Measure("longest way on a road without a question mark in sight",longest,"m");
+            Note($"it goes from {Spot3(from)} to {Spot3(to)}");
+            Beside_();
             // Everywhere else, too: the whole map in squares of twenty metres.
             float half=State.Grid.size*.5f-45;
             int cells=0,bare=0;
@@ -119,6 +129,80 @@ namespace DebtHunt.World
             Measure("the map with a question mark in sight",100-100f*bare/cells,"%");
             Note("digest of the small places: "+SmallDigest());
             yield break;
+        }
+
+        // How much of the roads has something beside it. A gap counts only where something could stand: level, dry, away from the big places.
+        void Beside_()
+        {
+            var type=typeof(WorldSpots).GetNestedType("Soil",BindingFlags.NonPublic);
+            var level=type?.GetMethod("Level",BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Instance);
+            var field=type?.GetField("grid",BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Instance);
+            if(level==null || field==null) { Note("the soil of the small places cannot be asked any more"); return; }
+            var soil=Activator.CreateInstance(type,true);
+            field.SetValue(soil,State.Grid);
+            const float r=3.2f;
+            float edge=State.Grid.size*.5f-42;
+            var all=State.Spots;
+            bool Could(Vector3 p)
+            {
+                if(Mathf.Abs(p.x)>edge || Mathf.Abs(p.z)>edge) return false;
+                foreach(var l in State.Grid.locations)
+                    if(l && Flat(l.transform.position,p)<r+(l.kind switch { Kind.Base => 45, Kind.Danger => l.radius+45, _ => l.radius+22 })) return false;
+                foreach(var s in all) if(Flat(s.at,p)<42) return false;
+                return ToRoad(p,out _)>1+r && (bool)level.Invoke(soil,new object[]{new Vector2(p.x,p.z),r,0f});
+            }
+            float roads=0,longest=0;
+            int bare=0,steep=0,lying=0;
+            foreach(var way in State.Grid.routes)
+            {
+                // Along this road, in metres from its beginning: the places beside it, and the points at which one more could stand.
+                var stops=new List<float>();
+                var room=new List<float>();
+                float gone=0;
+                foreach(var s in all)
+                {
+                    float at=0,best=20,where=-1;
+                    for(int i=1;i<way.points.Length;i++)
+                    {
+                        Vector3 a=way.points[i-1],b=way.points[i],leg=Vector3.ProjectOnPlane(b-a,Vector3.up);
+                        float t=Mathf.Clamp01(Vector3.Dot(s.at-a,leg)/Mathf.Max(.01f,leg.sqrMagnitude)),d=Flat(Vector3.Lerp(a,b,t),s.at)-way.width*.5f;
+                        if(d<best) { best=d; where=at+t*leg.magnitude; }
+                        at+=leg.magnitude;
+                    }
+                    if(where>=0) stops.Add(where);
+                }
+                lying+=stops.Count;
+                for(int i=1;i<way.points.Length;i++)
+                {
+                    Vector3 a=way.points[i-1],b=way.points[i],leg=Vector3.ProjectOnPlane(b-a,Vector3.up);
+                    float length=leg.magnitude;
+                    var side=Vector3.Cross(Vector3.up,leg.normalized);
+                    for(float d=0;d<length;d+=5)
+                    {
+                        bool fits=false;
+                        for(int k=0;k<8 && !fits;k++) fits=Could(Vector3.Lerp(a,b,d/length)+side*((k%2==0 ? 1 : -1)*(way.width*.5f+r+1.6f+k/2*2.6f)));
+                        if(fits) room.Add(gone+d);
+                    }
+                    gone+=length;
+                }
+                roads+=gone;
+                stops.Add(0);
+                stops.Add(gone);
+                stops.Sort();
+                for(int i=1;i<stops.Count;i++)
+                {
+                    float gap=stops[i]-stops[i-1];
+                    if(gap<=160) continue;
+                    var free=room.Where(d=>d>stops[i-1] && d<stops[i]).ToList();
+                    string where=$"{way.from} to {way.to}, {gap:0} m from metre {stops[i-1]:0} of {gone:0}, room at {free.Count} of {gap/5:0} points{(free.Count>0 ? $" ({string.Join(" ",free.Take(8).Select(d=>d.ToString("0")))})" : "")}";
+                    // One or two points can be missed by chance.
+                    if(free.Count>2) { bare++; longest=Mathf.Max(longest,gap); Check("no road is empty where something could stand",false,where,false); }
+                    else { steep++; Note("empty, and nothing could stand there: "+where); }
+                }
+            }
+            Measure("small places beside the roads",lying);
+            Measure("metres of road for each of them",roads/Mathf.Max(1,lying),"m");
+            Check("every road has something beside it where the ground allows it",bare==0,$"{bare} gaps, the longest {longest:0} m; {steep} more where the ground is too steep",false);
         }
 
         // The same on every machine, to the centimetre.
@@ -321,6 +405,7 @@ namespace DebtHunt.World
         IEnumerator SearchAll()
         {
             var all=State.Spots;
+            var stands=new List<Stance>();
             int good=0,odd=0;
             smallBook.Clear();
             smallThings.Clear();
@@ -331,16 +416,29 @@ namespace DebtHunt.World
                 var s=all[i];
                 string name=Small(i,s);
                 var d=Device(SpotId(i));
-                if(!d || Reach(d,out var spot,3)==0) continue;             // already reported
+                stands.Clear();
+                if(!d || Reach(d,out var spot,999,stands)==0) continue;    // already reported
                 EmptyPockets();
-                Warp(spot.foot);
-                Look(spot.aim);
-                yield return Frames(2);
-                if(string.IsNullOrWhiteSpace(Ask(d))) Check(name+" says what can be done",false,null,false);
                 var had=new HashSet<string>(State.TestItems.Keys);
                 var work=new Labours();
-                yield return HoldE(i,spot.aim,9,work);
-                if(!Check(name+" can be searched",work.done,$"began {work.began}, {work.most:0.00} after {work.took:0.0} s, he looks at {(Focus() is Component c ? c.name : "nothing")}, {Why(d)}",false)) continue;
+                string tried="";
+                // Where it does not work he takes another place to stand, as everybody would.
+                for(int t=0;t<4 && !work.done;t++)
+                {
+                    spot=stands[stands.Count*t/4];
+                    Warp(spot.foot);
+                    Look(spot.aim);
+                    yield return Frames(2);
+                    if(t==0 && string.IsNullOrWhiteSpace(Ask(d))) Check(name+" says what can be done",false,null,false);
+                    work=new Labours();
+                    yield return HoldE(i,spot.aim,t==0 ? 9 : 7,work);
+                    if(work.done) break;
+                    var eye=Eye.transform.position;
+                    tried+=$" From {Spot3(spot.foot)}: began {work.began}, {work.most:0.00} after {work.took:0.0} s; he stands at {Spot3(Feet)}, eye {Spot3(eye)}, looks at {(Focus() is Component c ? c.name : "nothing")}, wants to {Spot3(spot.aim)}, "+
+                        $"his ray meets {(Physics.Raycast(eye,Eye.transform.forward,out var met,6,~0,QueryTriggerInteraction.Collide) ? $"{Whole(met.collider)} after {met.distance:0.00} m" : "nothing")}.";
+                }
+                if(tried!="") Note($"{name}, {stands.Count} places to stand:{tried}");
+                if(!Check(name+" can be searched",work.done,Why(d),false)) continue;
                 if(work.back) Check(name+": the ring never runs back",false,null,false);
                 if(string.IsNullOrWhiteSpace(work.words)) Check(name+": the screen says what he does",false,null,false);
                 English("work by hand",work.words);

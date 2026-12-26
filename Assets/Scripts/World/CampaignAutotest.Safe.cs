@@ -227,12 +227,14 @@ namespace DebtHunt.World
             Need("he stands there",Vector3.Distance(Feet,r.foot)<.8f,$"{Spot3(Feet)} instead of {Spot3(r.foot)}");
             Need("the wolf is near",Bring(wolf,r.near));
             int hits=State.TestData.hits;
-            float t=0,least=999,below=0;
+            float t=0,least=999,below=0,call=3;
             var states=new Dictionary<WerewolfState,float>();
             while(t<120 && State.TestData.hits==hits)
             {
                 Lamp(true);
                 t+=Time.deltaTime;
+                // Whoever is not seen has only hidden well. So he whistles, and now the wolf knows where he is.
+                if(t>call) { call+=6; NoiseSystem.EmitNoise(Feet,60,"Whistle"); }
                 float far=Vector3.Distance(wolf.transform.position,Feet);
                 least=Mathf.Min(least,far);
                 if(far<5) below+=Time.deltaTime;

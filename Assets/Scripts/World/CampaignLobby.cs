@@ -20,7 +20,7 @@ namespace DebtHunt.World
             internal int seed;
             internal DateTime date;
             internal WorldCondition world;
-            internal bool finished,broken,friends;
+            internal bool finished,broken,friends,dated;
             internal float part;
             internal string day,money,paid,when,stamp,code,owes="",raised="";
         }
@@ -66,7 +66,7 @@ namespace DebtHunt.World
                     string stem=Path.GetFileNameWithoutExtension(path);
                     if(int.TryParse(stem.Substring(prefix.Length),out int id) && stem==prefix+id) slips.Add(Read(id,File.GetLastWriteTime(path)));
                 }
-                slips.Sort((a,b)=>a.finished!=b.finished ? a.finished ? 1 : -1 : b.date.CompareTo(a.date));
+                slips.Sort((a,b)=>a.finished!=b.finished ? a.finished ? 1 : -1 : a.dated!=b.dated ? a.dated ? 1 : -1 : b.date.CompareTo(a.date));
             }
             catch(IOException) { trouble="The folder with your saved games can't be read."; }
             catch(UnauthorizedAccessException) { trouble="No access to your saved games. Check the permissions of the folder."; }
@@ -107,6 +107,13 @@ namespace DebtHunt.World
                     GameManager.RunState.Extracted => "PAID", GameManager.RunState.CompleteVictory => "WOLF KILLED",
                     GameManager.RunState.Escaped => "ESCAPED", GameManager.RunState.Defeated => "LOST", _ => null
                 };
+                // A world from before the debts grew. It can be played on, but nobody should land in it by pressing the first button.
+                slip.dated=slip.stamp==null && data.debt>0 && data.debt<CampaignRules.Debt(1,tier);
+                if(slip.dated)
+                {
+                    slip.stamp="OLD VERSION";
+                    slip.owes+=". Begun in an older version of the game";
+                }
             }
             catch(Exception)
             {
@@ -262,7 +269,7 @@ namespace DebtHunt.World
 
             float pitch=Mathf.Lerp(64,56,t);
             y=Mathf.Lerp(y+size*1.42f+104,226,t);
-            var last=slips.Count>0 && !slips[0].finished && !slips[0].broken ? slips[0] : null;
+            var last=slips.Count>0 && !slips[0].finished && !slips[0].broken && !slips[0].dated ? slips[0] : null;
             if(last!=null)
             {
                 if(Nav(1,new Rect(x,y,440,pitch),"Continue")) Continue(session,last);

@@ -465,8 +465,9 @@ namespace DebtHunt.World
             puller=player.netId;
             pulled=true;
             yard=default;
-            Tell(actor,"The cart squeaks, and it likes the road. E to let go, R to take a thing off.",6);
+            if(told.Add(player.netId)) Tell(actor,"The cart squeaks, and it likes the road. E to let go, R to take a thing off.",6);
         }
+        readonly HashSet<uint> told=new(); // who has heard what the cart is like. Once is enough
 
         void LetGo(PlayerController player)
         {

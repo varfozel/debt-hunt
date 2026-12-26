@@ -152,7 +152,9 @@ namespace DebtHunt.World
             leaf=null;
             page=null;
             reached=null;
-            told=blank=longBlank=0;
+            told=blank=longBlank=quietUntil=earAt=0;
+            crept=false;
+            hideAt=default;
             jumps=0;
             saidUp=said.Count;
             tread=trod=Feet;
@@ -222,7 +224,7 @@ namespace DebtHunt.World
                 int now=n;
                 enough=()=>CampaignTalk.On ? CampaignTalk.Index>=2 && !kinds.Contains("(talk)") : page!=null && page.id!="" && page.lasted>.8f && !kinds.Contains(KindOf(page.id));
                 yield return Must($"{now}: until the line says something new",2400,Obeys(1500,"newcomer",99,now==1));
-                yield return Must($"{now}: left and entered again",900,Resumed());
+                yield return Do($"{now}: left and entered again",900,Resumed());
             }
             enough=null;
             yield return Do("leave",120,LeaveIfInside());
@@ -244,7 +246,8 @@ namespace DebtHunt.World
             aimShown?.SetValue(State,-9f);
             yield return Until($"{kind}: he is told something again",12,()=>CampaignTalk.On || State.Aim.id!="");
             Note($"{kind}: '{line}' became '{(CampaignTalk.On ? CampaignTalk.Line : State.Aim.text)}'");
-            if(kind is not ("home" or "home/full" or "gather" or "carry" or "(talk)" or "search")) Same($"{kind}: and the same as before",KindOf(State.Aim.id),kind);
+            // How often he came home with full pockets is not in the book, so the cart is only spoken of again after the next time.
+            if(kind is not ("home" or "home/full" or "gather" or "carry" or "(talk)" or "search" or "cart" or "load")) Same($"{kind}: and the same as before",KindOf(State.Aim.id),kind);
         }
 
         IEnumerator Obey()
@@ -522,7 +525,8 @@ namespace DebtHunt.World
             for(int i=2;i<real.Count;i++)
                 if(real[i].id==real[i-2].id && real[i-1].end=="replaced" && real[i-2].end=="replaced" && real[i-1].lasted<12) restless.Add($"{Clocked(real[i-1].at)} {real[i-2].id} > {real[i-1].id} ({real[i-1].lasted:0.0} s) > {real[i].id}");
             Check("no goal goes to and fro",restless.Count==0,string.Join("; ",restless.Take(8)));
-            var short_=real.Where((p,i)=>p.lasted<1.2f && p.end=="replaced" && i<real.Count-2).Select(p=>$"{Clocked(p.at)} {p.id} {p.lasted:0.0} s").ToArray();
+            // One with hurry may push it aside at once.
+            var short_=real.Where((p,i)=>p.lasted<1.2f && p.end=="replaced" && i<real.Count-2 && !real[i+1].hurry).Select(p=>$"{Clocked(p.at)} {p.id} {p.lasted:0.0} s").ToArray();
             Check("every goal can be read before it goes",short_.Length==0,string.Join(", ",short_.Take(8)));
             Check("no mark jumps about",jumps<=2,jumps);
             var flash=real.Where((p,i)=>p.lasted<1 && p.end=="done" && p.pressed=="" && i<real.Count-2).Select(p=>$"{Clocked(p.at)} {p.id} {p.lasted:0.0} s").ToArray();

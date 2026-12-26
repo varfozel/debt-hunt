@@ -149,7 +149,7 @@ namespace DebtHunt.World
         TextMeshProUGUI useText;
         string useOf="";
         bool useHealthy;
-        float useWide;
+        float useWide,useLeft;      // useLeft: how long the hint still has to be read
 
         void Use(bool changed,float dt)
         {
@@ -170,11 +170,15 @@ namespace DebtHunt.World
             }
             useOf=held.prefab;
             useHealthy=healthy;
-            bool other=bench.Shown>0 || hush>0;     // something else has his attention
-            if(useOf.Length==0 || lies || other) use.Rest();
-            else if(changed) use.Wake(HudLook.UseTime);
+            if(useOf.Length==0) useLeft=0;
+            else if(changed) useLeft=HudLook.UseTime;
+            // It waits while something else has his attention: the workbench, somebody who speaks, a sentence that stands above it.
+            bool other=bench.Shown>0 || hush>0,reads=lines.Count>0,now=useLeft>0 && !lies && !other && !reads;
+            if(now) useLeft-=dt;
+            else if(useLeft<HudLook.UseRest) useLeft=0;     // as good as read, it does not come back for a blink
             // A wound and the cure for it in the hand: this is the moment to be told.
-            use.Step(useOf=="Medkit" && !healthy && !lies && !other ? 1 : 0,dt,.25f,lies ? HudLook.LidLie : other ? .25f : .9f);
+            now|=useOf=="Medkit" && !healthy && !lies && !other;
+            use.Step(now ? 1 : 0,dt,.25f,lies ? HudLook.LidLie : other || reads ? .25f : .9f);
         }
 
         // --- middle of the screen ---------------------------------------------------------------

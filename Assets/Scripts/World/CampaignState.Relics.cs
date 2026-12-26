@@ -103,9 +103,12 @@ namespace DebtHunt.World
                 int count=0;
                 var inv=p.GetComponent<PlayerInventory>();
                 for(int i=0;i<PlayerInventory.SlotCount;i++) if(Is(inv.GetSlot(i),Relics)) count++;
-                if(count==0) continue;
-                float reach=(clock.CurrentDay<=1 ? 90 : 150)+55*count;
-                hunt.Call(p.transform.position,reach);
+                // Whoever ducks without a light keeps the scent close to the ground, and it reaches nobody.
+                if(count==0 || p.IsCrouching && !(p.TryGetComponent(out PlayerFlashlight lamp) && lamp.IsOn)) continue;
+                // A scent drifts between the trees. The wolf runs a few steps beside his way, and whoever ducks in time is passed by.
+                var drift=Quaternion.Euler(0,UnityEngine.Random.value*360,0)*Vector3.forward*UnityEngine.Random.Range(5f,9f);
+                float reach=(clock.CurrentDay<=1 ? 90 : clock.CurrentDay<=3 ? 120 : 150)+55*count;
+                hunt.Call(p.transform.position+drift,reach);
             }
         }
     }

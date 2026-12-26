@@ -9,7 +9,7 @@ namespace DebtHunt.World
     // Worked out from the seed and the finished ground, so every machine finds the same ones and nothing of them is saved or sent.
     internal static class WorldSpots
     {
-        const int Most=80,Woods=32;
+        const int Most=96,Woods=32;
         const float Near=58,NearTo=138,Second=88,SecondTo=178;     // metres from the cabin
         static readonly SpotKind[] beside={SpotKind.Trailer,SpotKind.Freight,SpotKind.Pole,SpotKind.Shrine,SpotKind.Table,SpotKind.Cart,SpotKind.Fuel,SpotKind.Pack};
         static readonly SpotKind[] inside={SpotKind.Tent,SpotKind.Grave,SpotKind.Hollow,SpotKind.Hide,SpotKind.Woodpile,SpotKind.Rock,SpotKind.Cabinet,SpotKind.Well};
@@ -140,19 +140,24 @@ namespace DebtHunt.World
                 {
                     Vector2 a=Flat(route.points[i-1]),b=Flat(route.points[i]);
                     float leg=Vector2.Distance(a,b);
-                    for(;next<gone+leg && list.Count<Most-Woods+8;next+=50+Any()*16)
+                    // Where the ground is too steep beside the road he goes on a few steps and tries again.
+                    bool put=false;
+                    for(;next<gone+leg && list.Count<Most-Woods+8;next+=put ? 50+Any()*16 : 6)
                     {
+                        put=false;
                         var on=Vector2.Lerp(a,b,(next-gone)/leg);
                         var way=(b-a)/leg;
-                        for(int tries=0;tries<8;tries++)
+                        for(int tries=0;tries<14;tries++)
                         {
-                            int card=Draw(deck,beside,on);
+                            // The best card may be too big for the few flat metres here. Then one of the others.
+                            int card=tries<6 ? Draw(deck,beside,on) : tries%3;
                             float r=Radius(deck[card]);
-                            var p=on+new Vector2(way.y,-way.x)*(side*(route.width*.5f+r+1.4f+Any()*(3+tries)));
+                            var p=on+new Vector2(way.y,-way.x)*(side*(route.width*.5f+r+1.4f+Any()*(3+tries%8)));
                             side=-side;
                             if(!Fits(p,r,42,1,out float y)) continue;
                             Add(deck[card],p,y,on,30);
                             deck.RemoveAt(card);
+                            put=true;
                             break;
                         }
                     }

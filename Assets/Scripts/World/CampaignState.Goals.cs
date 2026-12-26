@@ -24,6 +24,7 @@ namespace DebtHunt.World
         internal event Action<string> Reached;
         Goal aim=new("","",HudIcon.Mark);
         float aimAt,shownAt;
+        int shownCash;              // in the cash box when this goal came, or less if something was bought since
         int target=-1,stuffed;      // stuffed: how often he came home with full pockets
         bool crammed,loading;
         float cartSince=-1,cartWay;
@@ -33,6 +34,7 @@ namespace DebtHunt.World
         {
             if(Time.unscaledTime<aimAt) return;
             aimAt=Time.unscaledTime+.25f;
+            shownCash=Mathf.Min(shownCash,game.CurrentMoney);
             var me=PlayerHealth.LocalPlayer;
             var next=me && !me.IsDead && Live && session.Playing && !Dozing ? Choose(me) : new Goal("","",HudIcon.Mark);
             if(next.id!=aim.id)
@@ -44,6 +46,7 @@ namespace DebtHunt.World
                     else if(!next.hurry && Time.unscaledTime-shownAt<2.4f) return;
                 }
                 shownAt=Time.unscaledTime;
+                shownCash=game.CurrentMoney;
             }
             aim=next;
         }
@@ -58,7 +61,7 @@ namespace DebtHunt.World
             {
                 "talk" => !Meeting,
                 "take" => worth>0,
-                "sell" => worth==0,
+                "sell" => worth==0 && game.CurrentMoney>shownCash,
                 "search" => int.TryParse(id.Substring(slash+1),out int i) && i<Spots.Count && Searched(i),
                 "gather" => !found || found.IsInInventory,
                 "mend" => mending && mending.mended!=0,
@@ -322,7 +325,7 @@ namespace DebtHunt.World
 
         Goal Dark(PlayerHealth me,Vector3 here,bool home,int worth,int free,int cash,bool relic,bool fuelCan,Vector3 bench,Vector3 door,bool canPay,Vector3 table,int due)
         {
-            if(relic && !home) return new("carry","Bring the relic home. The wolf can hear it",HudIcon.Artifact,door,"Crouch (Ctrl) with your light off, and it loses the trail",0,0,true);
+            if(relic && !home) return new("carry","Bring the relic home. The wolf can smell it",HudIcon.Artifact,door,"Does it come? Step aside, crouch (Ctrl), light off, and let it pass",0,0,true);
             if(relic) return new("sell/relic","Sell the relic before dawn",HudIcon.Artifact,bench,"By dawn it is dust",0,0,true);
             bool power=On(Power) || On(Hostage);
             if(home && !power && (Level(Fuel)>0 || fuelCan || On(Choke) || Can() || cash>=Price(canWare) && clock.PhaseTimeRemaining>40)) return Engine(fuelCan,free,cash,door,true);

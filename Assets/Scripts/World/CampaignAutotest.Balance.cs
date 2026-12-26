@@ -18,33 +18,56 @@ namespace DebtHunt.World
         sealed class Outing
         {
             public int code,day,hits,wolves,nth;                         // nth: which way of this night it is
-            public string who="",end="still out";
+            public string who="",end="still out",why="",pose="";         // why he ran at him, and what the player did at that moment
             // Seconds since he left the yard: the relic in his hand, the wolf comes to look, goes round him, runs at him. Metres: how far the
             // relic lay from the cabin, the wolf at that moment, the nearest he came, and where he was when the gate was reached.
-            public float start,lasted,ducked,got=-1,heard=-1,circled=-1,saw=-1,way=-1,atGot=-1,near=999,atHome=-1;
-            public bool behind;                                          // still after him at the gate
+            public float start,lasted,ducked,low,upright,got=-1,heard=-1,circled=-1,saw=-1,way=-1,atGot=-1,near=999,atHome=-1;
+            public bool behind,shown;                                    // still after him at the gate
         }
         readonly List<Outing> trips=new();
         Outing trip;
         int tripHearts,tripCode;
+
+        // What the wolf himself gives as the reason of a chase.
+        string roused="";
+        void Roused(string text)
+        {
+            int a=text.IndexOf("ТЕЛЕГРАФ (",StringComparison.Ordinal);
+            if(a<0) return;
+            a+=10;
+            int b=text.IndexOf(") —",a,StringComparison.Ordinal);
+            string why=b>a ? text.Substring(a,b-a) : text.Substring(a);
+            roused=why.Replace("побіг","he ran while it circled").Replace("близька дистанція","close by").Replace("світло ліхтарика","the lamp").Replace("гучний звук","a noise").Replace(" м)"," m)");
+        }
+
+        float gaitPace,trackAt;
+        Vector3 gaitAt;
+        readonly Queue<string> track=new();                             // twice a second: what the nearest wolf does, how far he is, and how far from the place where he ducked
+        string Gait() => (Me.IsCrouching ? "creeps" : gaitPace>5.3f ? "runs" : gaitPace>.8f ? "walks" : "stands")+(Me.TryGetComponent(out PlayerFlashlight lamp) && lamp.IsOn ? " with the lamp on" : "")+
+            (Count(CampaignState.Relics)>0 ? " with a relic" : "")+(crept ? $" {told-downAt:0} s after he ducked" : quietUntil>0 && told-quietUntil+4<20 ? $" {told-quietUntil+4:0} s after he got up" : "");
 
         int Fetched() => trips.Count(t=>t.code==tripCode && t.who==self.name && t.day==Day.CurrentDay && t.got>=0);
 
         void Shadow()
         {
             bool night=Day.IsNight;
+            gaitPace=Mathf.Lerp(gaitPace,Mathf.Min(12,Flat(Feet,gaitAt)/Mathf.Max(.001f,Time.deltaTime)),.25f);
+            gaitAt=Feet;
             // The week has to go on after everything is paid.
             if(lender && State.VisitDay>=CampaignRules.LastMorning && Bank.TargetDebt<50000) Bank.SetDebt(Bank.TargetDebt+50000);
             if(trip==null)
             {
                 if(!night || AtHome || Body.IsDead || State.Aim.id is not ("relic" or "carry")) return;
                 trip=new Outing {code=tripCode,who=self.name,day=Day.CurrentDay,start=told,wolves=Hunt.Out.Count()};
+                track.Clear();
+                trackAt=0;
                 trip.nth=1+trips.Count(t=>t.code==trip.code && t.who==trip.who && t.day==trip.day);
                 trips.Add(trip);
                 tripHearts=Body.CurrentHearts;
             }
             float t=told-trip.start;
             trip.lasted=t;
+            if(crept) { trip.low+=Time.deltaTime; if(!Me.IsCrouching) trip.upright+=Time.deltaTime; }
             if(Body.CurrentHearts<tripHearts) trip.hits+=tripHearts-Body.CurrentHearts;
             tripHearts=Body.CurrentHearts;
             float near=999;
@@ -55,11 +78,20 @@ namespace DebtHunt.World
                 var s=w.CurrentState;
                 if(trip.heard<0 && s is WerewolfState.Lured or WerewolfState.Investigate) trip.heard=t;
                 if(trip.circled<0 && s==WerewolfState.Stalking) trip.circled=t;
+                if(trip.saw<0 && s==WerewolfState.Alert && trip.pose=="") trip.pose=$"{Flat(w.transform.position,Feet):0} m away, he {Gait()}";
                 if(!w.IsChasingPlayer) continue;
                 hot=true;
-                if(trip.saw<0) trip.saw=t;
+                if(trip.saw<0) { trip.saw=t; trip.why=roused; if(trip.pose=="") trip.pose=$"{Flat(w.transform.position,Feet):0} m away, he {Gait()}"; }
             }
             trip.near=Mathf.Min(trip.near,near);
+            if(told>=trackAt)
+            {
+                trackAt=told+.5f;
+                var w=Hunt.Out.OrderBy(x=>Flat(x.transform.position,Feet)).FirstOrDefault();
+                if(w) track.Enqueue($"{w.CurrentState.ToString().Substring(0,2)}{Flat(w.transform.position,Feet):0}{(crept ? $"/{Flat(w.transform.position,duckedAt):0}/{Flat(Feet,duckedAt):0}" : "")}{(Me.IsCrouching ? "" : gaitPace>5.3f ? "R" : "u")}");
+                while(track.Count>70) track.Dequeue();
+            }
+            if(trip.saw>=0 && !trip.shown) { trip.shown=true; Note("track (state, metres to him / from the wolf to the place where he ducked / from him to that place, u upright, R running): "+string.Join(" ",track)); }
             int glow=Count(CampaignState.Relics);
             if(glow>0 && trip.got<0) { trip.got=t; trip.way=Flat(Feet,State.Home.transform.position); trip.atGot=near; }
             if(Body.IsDead) trip.end="dead";
@@ -74,7 +106,7 @@ namespace DebtHunt.World
         {
             string At(float s) => s<0 ? "   -" : FormattableString.Invariant($"{s,4:0}");
             return FormattableString.Invariant($"{t.code,6} {t.who,-8} night {t.day}: {t.wolves} out, relic {At(t.way)} m from the cabin after {At(t.got)} s with the wolf {At(t.atGot)} m away, ")+
-                FormattableString.Invariant($"he comes to look {At(t.heard)} s, circles {At(t.circled)} s, runs at him {At(t.saw)} s, nearest {At(t.near)} m, at the gate {At(t.atHome)} m{(t.behind ? " BEHIND HIM" : "")}, {t.lasted,3:0} s{(t.ducked>0 ? $" ({t.ducked:0} s ducked)" : "")}, {t.hits} bites, {t.end}");
+                FormattableString.Invariant($"he comes to look {At(t.heard)} s, circles {At(t.circled)} s, runs at him {At(t.saw)} s, nearest {At(t.near)} m, at the gate {At(t.atHome)} m{(t.behind ? " BEHIND HIM" : "")}, {t.lasted,3:0} s{(t.ducked>0 ? $" ({t.ducked:0} s ducked)" : "")}, {t.hits} bites, {t.end}{(t.saw>=0 ? $" | {t.why}: {t.pose}" : "")}");
         }
 
         // Nobody walks out of the gate into the arms of a wolf that stands before it. He hears him and waits until he has gone.
@@ -132,6 +164,7 @@ namespace DebtHunt.World
             EmptyPockets();
             Inside();
             Body.RestoreHearts(Body.MaxHearts);
+            State.TestLevel(CampaignState.BiteId(Me),0);                  // or his own growl gives him away in every night after the first bite
             State.TestTank(CampaignRules.TankSize);
             Day.ForceStartNight();
             yield return Frames(3);

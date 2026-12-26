@@ -57,6 +57,8 @@ namespace DebtHunt.World
             mirror.boxProjection=false;
             mirror.blendDistance=0;
             mirror.size=Vector3.one*6000;
+            RenderPipelineManager.beginCameraRendering+=Pale;
+            RenderPipelineManager.endCameraRendering+=Blue;
         }
 
         // dark 0 by day and 1 at night, home is true inside the cabin, haste asks for a new mirror soon because the sky changes quickly.
@@ -77,12 +79,46 @@ namespace DebtHunt.World
             Set(grain.intensity,look.grain*(1+.6f*dark));
 
             if(!mirror) return;
+            day=1-dark;
             // A new brightness makes the pipeline copy the mirror again, so it changes in steps.
             int now=Mathf.RoundToInt(hour.mirror*40);
             if(now!=step) mirror.intensity=(step=now)/40f;
             if(Time.unscaledTime<nextMirror) return;
             nextMirror=Time.unscaledTime+(haste ? 2.5f : 11);
             mirror.RenderProbe();
+        }
+
+        // As blue as the sky stands above the forest, the puddles on a brown road looked like spilled paint. Real ones lie in a thin film of
+        // mud. So by day the mirror, and nobody else, sees a sky with hardly any colour left. At night everything is blue, and stays so.
+        const float Grey=.88f,Light=1.12f;
+        static readonly int[] Colours={Shader.PropertyToID("_DhZenith"),Shader.PropertyToID("_DhHorizon"),Shader.PropertyToID("_DhCloud"),
+            Shader.PropertyToID("_DhShade"),Shader.PropertyToID("_DhGlow"),Shader.PropertyToID("_DhBand")};
+        readonly Vector4[] blue=new Vector4[Colours.Length];
+        Color haze;
+        float day;
+        bool pale;
+
+        Vector4 Pale(Vector4 c)
+        {
+            float g=(c.x*.21f+c.y*.72f+c.z*.07f)*Light,k=Grey*day;
+            return new Vector4(Mathf.Lerp(c.x,g*1.05f,k),Mathf.Lerp(c.y,g,k),Mathf.Lerp(c.z,g*.92f,k),c.w);
+        }
+
+        void Pale(ScriptableRenderContext context,Camera camera)
+        {
+            if(pale || camera.cameraType!=CameraType.Reflection) return;
+            pale=true;
+            for(int i=0;i<Colours.Length;i++) Shader.SetGlobalVector(Colours[i],Pale(blue[i]=Shader.GetGlobalVector(Colours[i])));
+            haze=RenderSettings.fogColor;
+            RenderSettings.fogColor=((Color)Pale(haze.linear)).gamma;
+        }
+
+        void Blue(ScriptableRenderContext context,Camera camera)
+        {
+            if(!pale || camera.cameraType!=CameraType.Reflection) return;
+            pale=false;
+            for(int i=0;i<Colours.Length;i++) Shader.SetGlobalVector(Colours[i],blue[i]);
+            RenderSettings.fogColor=haze;
         }
 
         // Boards at arm's length would be a white hole, the path ahead needs all the light there is. The eye closes a little and
@@ -178,6 +214,8 @@ namespace DebtHunt.World
 
         internal void Forget()
         {
+            RenderPipelineManager.beginCameraRendering-=Pale;
+            RenderPipelineManager.endCameraRendering-=Blue;
             if(beam && beam.intensity==given) beam.intensity=full;
             foreach(var r in spared) if(r) r.renderingLayerMask=1;
             foreach(var part in profile.components) CoreUtils.Destroy(part);

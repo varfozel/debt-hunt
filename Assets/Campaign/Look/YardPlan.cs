@@ -60,38 +60,35 @@ namespace DebtHunt.World
             return bytes;
         }
 
-        internal static void Work(List<Place> some,byte[] bytes,int size,float corner,float density,float tall)
+        internal static void Work(Place p,byte[] bytes,int size,float corner,float density,float tall)
         {
-            foreach(var p in some)
-            {
-                float reach=p.radius+Rim+2;
-                int n=p.side=(int)(reach*2/Step);
-                p.x=(int)((p.middle.x-corner-reach)/Step);
-                p.z=(int)((p.middle.y-corner-reach)/Step);
-                p.near=new float[n*n];
-                p.worn=new float[n*n];
-                p.shut=new bool[n*n];
-                Array.Fill(p.near,Far);
-                foreach(var b in p.blocks) Stand(p,corner,b);
-                Walk(p,corner);
-                foreach(var c in p.bare) Tread(p,corner,c,c,c.z,1);
-                for(int j=0;j<n;j++)
-                    for(int i=0;i<n;i++)
-                    {
-                        int k=j*n+i;
-                        // Where many people work there is little grass left anywhere, least of all in the middle.
-                        float away=(Point(p,corner,i,j)-p.middle).magnitude/p.radius;
-                        p.worn[k]=Max(p.worn[k],p.traffic*(1-Fade(.45f,1.05f,away)));
-                        int x=p.x+i,z=p.z+j;
-                        if(x<0 || z<0 || x>=size || z>=size) continue;
-                        int at=(z*size+x)*2;
-                        bytes[at]=Math.Min(bytes[at],Byte(p.near[k]/Far));
-                        bytes[at+1]=Math.Max(bytes[at+1],Byte(p.worn[k]));
-                    }
-                Sow(p,corner,density,tall);
-                p.near=p.worn=null;
-                p.shut=null;
-            }
+            float reach=p.radius+Rim+2;
+            int n=p.side=(int)(reach*2/Step);
+            p.x=(int)((p.middle.x-corner-reach)/Step);
+            p.z=(int)((p.middle.y-corner-reach)/Step);
+            p.near=new float[n*n];
+            p.worn=new float[n*n];
+            p.shut=new bool[n*n];
+            Array.Fill(p.near,Far);
+            foreach(var b in p.blocks) Stand(p,corner,b);
+            Walk(p,corner);
+            foreach(var c in p.bare) Tread(p,corner,c,c,c.z,1);
+            for(int j=0;j<n;j++)
+                for(int i=0;i<n;i++)
+                {
+                    int k=j*n+i;
+                    // Where many people work there is little grass left anywhere, least of all in the middle.
+                    float away=(Point(p,corner,i,j)-p.middle).magnitude/p.radius;
+                    p.worn[k]=Max(p.worn[k],p.traffic*(1-Fade(.45f,1.05f,away)));
+                    int x=p.x+i,z=p.z+j;
+                    if(x<0 || z<0 || x>=size || z>=size) continue;
+                    int at=(z*size+x)*2;
+                    bytes[at]=Math.Min(bytes[at],Byte(p.near[k]/Far));
+                    bytes[at+1]=Math.Max(bytes[at+1],Byte(p.worn[k]));
+                }
+            Sow(p,corner,density,tall);
+            p.near=p.worn=null;
+            p.shut=null;
         }
 
         static byte Byte(float v) => (byte)(Clamp01(v)*255+.5f);

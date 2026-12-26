@@ -1453,7 +1453,8 @@ public class WerewolfAI : NetworkBehaviour
 
         bool faced = Watched(out bool lit);
         heldByLight = lit;
-        if (goes > Running && !hidden)
+        // From far off nobody can tell that he is being circled, so running provokes only a wolf that is near.
+        if (goes > Running && !hidden && distance < 30f)
         {
             Pounce("побіг");
             return;
@@ -1649,6 +1650,8 @@ public class WerewolfAI : NetworkBehaviour
 
     private void EnterInvestigate(Vector3 worldPos, string reason)
     {
+        if (reason != "relic")
+            scent = 0f;
         Vector3 target = SampleNavMeshPoint(worldPos, 8f, worldPos);
         investigateTarget = target;
         lastKnownPlayerPos = target; // For the door in between.
@@ -1956,7 +1959,15 @@ public class WerewolfAI : NetworkBehaviour
 
             // Steps behind a shut door bring him to the door.
             if (stateTimer <= 0f && !TryBreakIn())
+            {
+                // The trail ends here. Whoever has let him pass gets a while before he picks it up again.
+                if (scent > 0f)
+                {
+                    scent = 0f;
+                    scentless = Time.time + 25f;
+                }
                 EnterPatrol();
+            }
         }
     }
 
@@ -2045,18 +2056,19 @@ public class WerewolfAI : NetworkBehaviour
         bool flashlightOn = targetFlashlight != null && targetFlashlight.IsOn;
         bool isCrouching = targetPlayerController != null && targetPlayerController.IsCrouching;
         float touch = blind > 0.25f && isCrouching && !flashlightOn ? 1.6f : closeDetectionRadius;
+        bool snaps = Snaps(playerTr, Mathf.Min(attackRange, touch));
         if (attackWindup > 0f)
         {
             // The swing is already on its way. Only a tree or a sharp turn saves the runner.
             attackWindup -= Time.deltaTime;
             RotateTowardsPosition(playerPos, 11f);
             SetDestinationSafe(playerPos, true);
-            if (attackWindup <= 0f && distToPlayer <= attackRange + 0.9f && hasDirectLOS && !targetPlayerHealth.IsInvulnerable)
+            if (attackWindup <= 0f && (distToPlayer <= attackRange + 0.9f && hasDirectLOS || snaps) && !targetPlayerHealth.IsInvulnerable)
                 PerformAttack();
             return;
         }
 
-        if (distToPlayer <= Mathf.Min(attackRange, touch) && hasDirectLOS && !targetPlayerHealth.IsInvulnerable)
+        if ((distToPlayer <= Mathf.Min(attackRange, touch) && hasDirectLOS || snaps) && !targetPlayerHealth.IsInvulnerable)
         {
             if (den == null)
             {
@@ -2100,6 +2112,31 @@ public class WerewolfAI : NetworkBehaviour
         }
     }
 
+    private float cornered; // how long he has had somebody within reach whom he does not quite get at
+
+    // Somebody stands on a rock, or has squeezed himself between posts. After a moment the wolf rears up, or finds the gap for its muzzle.
+    // The corner behind a machine takes it longer. The cabin is left alone, and so is a room with its door shut: there it breaks the door.
+    private bool Snaps(Transform playerTr, float reach)
+    {
+        Vector3 way = playerTr.position - transform.position;
+        float up = way.y;
+        way.y = 0f;
+        if (den == null || way.magnitude > reach || up > 2.4f || up < -1.6f || den.Housed(playerTr.position))
+        {
+            cornered = Mathf.Max(0f, cornered - Time.deltaTime);
+            return false;
+        }
+        // So near he has him in his nose. He does not lose him.
+        loseTargetTimer = 0f;
+        if ((cornered += Time.deltaTime) < 1.5f)
+            return false;
+        for (int from = 0; from < 3; from++)
+            for (int to = 0; to < 4; to++)
+                if (IsRayUnobstructed(transform.position + Vector3.up * (0.6f + 0.7f * from), playerTr.position + Vector3.up * (0.25f + 0.45f * to), playerTr))
+                    return true;
+        return cornered > 6f && agent.velocity.sqrMagnitude < 0.4f && !den.Shut(playerTr.position);
+    }
+
     private void UpdateRetreatAfterHit()
     {
         stateTimer -= Time.deltaTime;
@@ -2131,6 +2168,7 @@ public class WerewolfAI : NetworkBehaviour
             BroadcastSound(SoundRoar, 1.0f);
             TriggerAttackAnimation();
         }
+        cornered = 0f;
         targetPlayerHealth.TakeDamage(1);
         if (den != null)
             den.Bitten(targetPlayerHealth);
@@ -3044,7 +3082,7 @@ public class WerewolfAI : NetworkBehaviour
                 continue;
 
             DebtHunt.World.Perk perk = den != null ? den.PerkOf(candidate) : DebtHunt.World.Perk.None;
-            float touch = closeDetectionRadius * (perk == DebtHunt.World.Perk.WolfFur ? 0.5f : 1f);
+            float touch = (den != null && Ducks(candidate) ? 2f : closeDetectionRadius) * (perk == DebtHunt.World.Perk.WolfFur ? 0.5f : 1f);
             PlayerController mover = candidate.GetComponent<PlayerController>();
             bool upright = mover == null || !mover.IsCrouching;
             if (den != null && resting)
@@ -3428,7 +3466,4 @@ public class WerewolfAI : NetworkBehaviour
         Gizmos.color = new Color(1f, 0.2f, 0.2f, 0.35f);
         Gizmos.DrawWireSphere(transform.position, closeDetectionRadius);
 
-        Gizmos.color = new Color(1f, 0.8f, 0.1f, 0.25f);
-        Gizmos.DrawWireSphere(transform.position, attackRange);
-    }
-}
+        Gizmos.color = new Color(1

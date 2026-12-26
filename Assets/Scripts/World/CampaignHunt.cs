@@ -219,6 +219,9 @@ namespace DebtHunt.World
         // Behind the live wire. He neither goes there nor waits in front of it, and in the light of the yard he keeps still farther away.
         internal bool Barred(Vector3 p) => powered && Flat(p)<ring+(state.Flooded ? CampaignRules.FloodReach : 2);
 
+        internal bool Housed(Vector3 p) => state.Indoors(p);
+        internal bool Shut(Vector3 p) => state.ShutDoorNear(p,14);
+
         internal bool OnWire(Vector3 p) => powered && Mathf.Abs(Flat(p)-ring)<2.1f;
 
         internal void Spark(Vector3 at)

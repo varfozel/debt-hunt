@@ -20,6 +20,9 @@ namespace DebtHunt.World
             Picture(shade,HudArt.Corner,Of(HudLook.Shadow,HudLook.NoteShade));
             sun=new Gauge(Make("Clock",living.transform),upperLeft,HudIcon.Sun,false);
             sun.block.rect.pivot=upperLeft; // it grows out of its corner
+            sun.number.richText=true;       // for the words behind the time
+            clockPatch=Backing(sun.block.rect,upperLeft,HudLook.Side+HudLook.Ring+HudLook.RingGap-HudLook.PatchSide,HudLook.Top+HudLook.CapsDrop-HudLook.PatchOver);
+            clockPatch.transform.SetAsFirstSibling();
             BuildGoal();
             BuildNote();
             BuildWork();
@@ -59,13 +62,29 @@ namespace DebtHunt.World
         // --- clock ------------------------------------------------------------------------
 
         int day=-1,seconds=-1;
-        bool night,last,timed;
+        bool night,last,timed,stands;
+        string until=HudWords.Time;
+        Image clockPatch;
+
+        float ClockWide => Mathf.Max(sun.caps.preferredWidth,timed ? sun.number.preferredWidth : 0);
+
+        // The words share the line of the number, small as the label above it, and at a fixed place: they must not move with its digits.
+        // By day they reach into the bright sky.
+        string Until(string words)
+        {
+            float from=sun.number.GetPreferredValues("0:00").x+HudLook.UntilGap;
+            string tint=ColorUtility.ToHtmlStringRGB(Of(night ? HudLook.Muted : HudLook.Clear));
+            return FormattableString.Invariant($"{HudWords.Time} <pos={from:0}><size={HudLook.LineSize}><color=#{tint}>{words}");
+        }
 
         void Clock(float dt)
         {
             var clock=state.Clock;
             bool hunt=clock.IsPermanentNight || state.Game.CurrentRunState==GameManager.RunState.EndlessHunt;
-            if(clock.CurrentDay!=day || clock.IsNight!=night || hunt!=last)
+            // On the first morning it stands until something has been sold. Only the host knows that, a guest sees that it has not moved.
+            bool waits=clock.CurrentDay==1 && !clock.IsNight && !hunt && !state.On(CampaignState.FirstSale) && (clock.IsPaused || clock.PhaseProgress<.004f),
+                turns=clock.CurrentDay!=day || clock.IsNight!=night || hunt!=last;
+            if(turns)
             {
                 bool first=day<0;
                 day=clock.CurrentDay;
@@ -84,17 +103,24 @@ namespace DebtHunt.World
                 Tell(first && state.World!=default ? Topic.World : night && !last ? Topic.Rule : Topic.None);
                 Herald();
             }
+            if(turns || waits!=stands)
+            {
+                stands=waits;
+                until=Until(stands ? HudWords.UntilSale : night ? HudWords.UntilDawn : HudWords.UntilDark);
+                seconds=-1;
+            }
             float left=clock.PhaseTimeRemaining;
             int now=timed ? Mathf.CeilToInt(left) : 0;
             if(now!=seconds)
             {
                 seconds=now;
-                if(timed) sun.number.SetText(HudWords.Time,now/60,now%60);
+                if(timed) sun.number.SetText(until,now/60,now%60);
                 // Dusk is a threat, dawn is a promise.
                 sun.arc.color=Of(!night && timed && now<=10 ? HudLook.Alarm : night && now>HudLook.LastSeconds ? HudLook.Light : HudLook.Amber);
             }
             if(timed && now<=HudLook.LastSeconds) sun.block.Wake(.5f);
             sun.Fill(timed ? 1-clock.PhaseProgress : 1);
+            Back(clockPatch,ClockWide,HudLook.Ring-HudLook.CapsDrop,dt);
             sun.block.Step(Quiet(HudLook.RestClock),dt);
         }
 
@@ -170,7 +196,8 @@ namespace DebtHunt.World
             if(topic==Topic.World && age>HudLook.WorldTime && wanted==Topic.World) Tell(night && !last ? Topic.Rule : Topic.None);
             // The old words go out before the new ones come, and those do not say the same while the title still says it.
             bool heralded=title.Shown>0 || Time.time<titleSince+HudLook.StampWait+HudLook.StampTime;
-            if(wanted!=topic && note.Shown<=0 && (wanted==Topic.None || !heralded))
+            // As long as the first morning stands there is one thing to learn at a time, and it is not what the moon does.
+            if(wanted!=topic && note.Shown<=0 && (wanted==Topic.None || !heralded && !stands))
             {
                 topic=wanted;
                 noteSince=Time.time;
