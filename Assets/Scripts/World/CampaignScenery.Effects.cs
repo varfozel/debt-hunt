@@ -898,8 +898,9 @@ namespace DebtHunt.World
         // --- crows ------------------------------------------------------------------------------------------
 
         internal readonly List<Vector3> Flocks=new();
-        sealed class Bird { public Transform body,left,right; public Vector3 home,velocity; public float phase,air; public int flock; public Animator anim; }
-        readonly List<Bird> birds=new();
+        sealed class Bird { public Transform body,left,right; public Vector3 home,velocity; public float phase,air; public int flock; public CampaignRaven raven; }
+        readonly List<Bird> birds=new(),watchers=new();
+        Vector3 den;
         readonly Dictionary<int,float> away=new();
 
         // They feed near the roads. A flock on the ground is a warning to walk.
@@ -925,6 +926,16 @@ namespace DebtHunt.World
                     birds.Add(Crow(at,Quaternion.Euler(0,rng.Next(360),0),flock,(float)rng.NextDouble()*6));
                 }
             }
+            // By day three of them circle over the place where the wolf eats. One sees from far away where not to go.
+            var lair=state.Grid.locations[(int)WorldGrid.Site.DeepForest];
+            if(!lair || !CampaignKit.Has("Raven")) return;
+            den=Floor(lair.transform.position+Vector3.up*3);
+            for(int i=0;i<3;i++)
+            {
+                watchers.Add(Crow(nowhere,Quaternion.identity,-1,i*1.9f+.7f));
+                watchers[i].raven.Sit(nowhere);
+                watchers[i].air=Quiet; // At the first light they are already there.
+            }
         }
 
         Bird Crow(Vector3 at,Quaternion facing,int flock,float phase)
@@ -934,14 +945,9 @@ namespace DebtHunt.World
             {
                 b.body=CampaignKit.Place("Raven",root,at,facing);
                 foreach(var c in b.body.GetComponentsInChildren<Collider>()) Destroy(c);
-                b.anim=b.body.GetComponentInChildren<Animator>();
-                if(b.anim)
-                {
-                    b.anim.cullingMode=AnimatorCullingMode.CullCompletely;
-                    // Each begins at another place of its 22 s on the ground and lives a little faster or slower, or the flock pecks in step.
-                    b.anim.SetFloat("Seed",phase/6);
-                    b.anim.SetFloat("Pace",.92f+.16f*Mathf.Repeat(phase*1.7f,1));
-                }
+                var anim=b.body.GetComponentInChildren<Animator>();
+                if(anim) anim.cullingMode=AnimatorCullingMode.CullCompletely;
+                b.raven=new CampaignRaven(state,b.body,anim,phase/6);
                 return b;
             }
             b.body=new GameObject("Crow").transform;
@@ -975,9 +981,16 @@ namespace DebtHunt.World
         {
             if(flock<0 || flock>=Flocks.Count) return;
             away[flock]=0;
+            // Who sits next to him goes up first. They all take the same way out, and it does not lead over his head.
+            var place=Flocks[flock];
+            var him=PlayerHealth.AllPlayers.Where(p=>p && !p.IsDead).Select(p=>p.transform.position).DefaultIfEmpty(place+Vector3.forward)
+                .OrderBy(p=>(p-place).sqrMagnitude).First();
+            var ravens=birds.Where(b=>b.flock==flock && b.raven!=null).OrderBy(b=>(b.home-him).sqrMagnitude).ToArray();
+            float bearing=ravens.Length>0 ? ravens[0].raven.Escape(place,him) : 0;
+            for(int i=0;i<ravens.Length;i++) ravens[i].raven.Startle(.04f+i*.09f+Random.value*.12f,bearing,place,14+i*.8f);
             foreach(var b in birds)
             {
-                if(b.flock!=flock) continue;
+                if(b.flock!=flock || b.raven!=null) continue;
                 b.air=.01f+Random.value*.5f;
                 var a=Random.value*6.28f;
                 b.velocity=new Vector3(Mathf.Sin(a)*3.4f,Random.Range(3.4f,5.4f),Mathf.Cos(a)*3.4f);
@@ -991,19 +1004,30 @@ namespace DebtHunt.World
                 away[id]+=Time.deltaTime;
                 // They come back when it has been quiet for a while and nobody looks.
                 if(away[id]<80 || (Flocks[id]-view).sqrMagnitude<60*60) continue;
+                var back=birds.Where(b=>b.flock==id).ToArray();
+                // The last ones are still over the forest.
+                if(back.Any(b=>b.raven is {Away:false})) { away[id]=79; continue; }
                 away.Remove(id);
-                foreach(var b in birds)
-                    if(b.flock==id) { b.air=0; b.body.position=b.home; b.body.rotation=Quaternion.Euler(0,b.body.eulerAngles.y,0); b.body.gameObject.SetActive(true); }
+                foreach(var b in back)
+                    if(b.raven!=null) b.raven.Return(view,back[0].raven.Escape(b.home,view,.1f));
+                    else { b.air=0; b.body.position=b.home; b.body.rotation=Quaternion.Euler(0,b.body.eulerAngles.y,0); b.body.gameObject.SetActive(true); }
             }
+            OverTheDen(view);
             bool dark=state.Clock.IsNight;
             foreach(var b in birds)
             {
+                if(b.raven!=null)
+                {
+                    // Somewhere else, or the campaign has begun again while they were gone. Whoever is in the air does not vanish there.
+                    if(!b.raven.Aloft && (b.raven.Home!=b.home || b.raven.Away && b.home!=nowhere && !away.ContainsKey(b.flock))) b.raven.Sit(b.home);
+                    b.raven.Step(Time.deltaTime,view);
+                    continue;
+                }
                 if(b.air<=0)
                 {
                     bool seen=(b.home-view).sqrMagnitude<75*75;
                     if(b.body.gameObject.activeSelf!=seen) b.body.gameObject.SetActive(seen);
                     if(!seen) continue;
-                    if(b.anim) { b.anim.SetBool(Flying,false); continue; }
                     float t=Time.time*.9f+b.phase*7;
                     float peck=dark ? 0 : Mathf.Max(0,Mathf.Sin(t*2.3f))*Mathf.Max(0,Mathf.Sin(t*.31f));
                     b.body.localRotation=Quaternion.Euler(peck*42,b.body.localEulerAngles.y+(Mathf.PerlinNoise(t*.4f,b.phase)-.5f)*.6f,0);
@@ -1013,21 +1037,6 @@ namespace DebtHunt.World
                 }
                 if(!b.body.gameObject.activeSelf) continue;
                 b.air+=Time.deltaTime;
-                if(b.anim)
-                {
-                    // One after the other. The crouch and the leap take 0.2 s on the spot, then the wings carry it off.
-                    if(b.air<.5f) continue;
-                    b.anim.SetBool(Flying,true);
-                    float go=Mathf.SmoothStep(0,1,(b.air-.7f)/.6f);
-                    var pull=new Vector3(Mathf.Sin(b.phase*3)*1.7f,-.35f,Mathf.Cos(b.phase*3)*1.7f);
-                    b.velocity+=pull*(Time.deltaTime*go);
-                    b.body.position+=b.velocity*(Time.deltaTime*1.35f*go);
-                    var way=new Vector3(b.velocity.x,b.velocity.y*.35f,b.velocity.z);
-                    b.body.rotation=Quaternion.RotateTowards(b.body.rotation,Quaternion.LookRotation(way),(60+260*go)*Time.deltaTime);
-                    b.anim.SetFloat(Lean,Mathf.Clamp(Vector3.Dot(b.body.right,pull)*.35f,-1,1)*go);
-                    if(b.air>11) b.body.gameObject.SetActive(false);
-                    continue;
-                }
                 if(b.air<.6f && b.air*2<b.phase*.1f) continue;
                 b.velocity+=new Vector3(Mathf.Sin(b.phase*3)*1.7f,-.35f,Mathf.Cos(b.phase*3)*1.7f)*Time.deltaTime;
                 b.body.position+=b.velocity*Time.deltaTime*1.35f;
@@ -1038,7 +1047,35 @@ namespace DebtHunt.World
                 if(b.air>11) b.body.gameObject.SetActive(false);
             }
         }
-        static readonly int Flying=Animator.StringToHash("Fly"),Lean=Animator.StringToHash("Bank");
+
+        // They fly off when somebody comes near, as the others do, and home before it gets dark.
+        const float Quiet=60;
+        void OverTheDen(Vector3 view)
+        {
+            bool late=state.Clock.IsNight || state.Clock.PhaseTimeRemaining<30;
+            var him=view;
+            float near=float.MaxValue,far=(den-view).sqrMagnitude;
+            foreach(var p in PlayerHealth.AllPlayers)
+            {
+                if(!p || p.IsDead) continue;
+                float gap=(p.transform.position-den).sqrMagnitude;
+                if(gap<near) (near,him)=(gap,p.transform.position);
+            }
+            foreach(var b in watchers)
+            {
+                if(b.raven.Away)
+                {
+                    // Whoever has seen it go does not see it come again at once.
+                    b.air+=Time.deltaTime;
+                    if(b.air>Quiet && !late && near>60*60 && far<250*250) { b.air=0; b.raven.Watch(den,view); }
+                    continue;
+                }
+                if(near<35*35) b.raven.Dismiss(him,true);
+                else if(late) b.raven.Dismiss(view,false);
+                b.raven.Step(Time.deltaTime,view);
+                if(far>270*270) b.raven.Leave();
+            }
+        }
 
         // --- the false friend -----------------------------------------------------------------------------------
 

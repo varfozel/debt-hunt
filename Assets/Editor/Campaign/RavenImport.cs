@@ -17,15 +17,19 @@ namespace DebtHunt.EditorTools
     // Repeatable. Exit code 0 done, 1 failed. Afterwards tools/kit.py puts the prefab into the CampaignKit.
     //
     // What the game can tell the animator:
-    //   Fly    bool     off: walks about, pecks, preens. On: takes off, then beats its wings and glides in turns. Off again: lands.
-    //   Bank   float    -1 left, 0 straight, 1 right. The movement leans the body by 30 to 36 degrees itself.
+    //   Fly    bool     off: looks about, pecks, preens. On: takes off, then beats its wings. Off again: lands.
+    //   Glide  bool     on: holds its wings still after the next beat. Off: beats them again.
+    //   Beat   float    how quick the wings beat, 1 is three beats a second
+    //   Power  float    0 the shallow beat of level flight, 1 the hard one of a climb
+    //   Bank   float    -1 left, 0 straight, 1 right. The movement leans the body by 30 degrees itself, 36 in a glide, none in a hard climb.
     //   Caw    trigger  one call, on the ground with the whole body, in the air with neck and head only
     //   Perch  bool     sits on a branch or a post instead of feeding
     //   Seed   float    0 to 1, where in the 22 s on the ground this bird begins. Without it a flock pecks in step.
     //   Pace   float    1 is normal. A few percent more or less and a flock never beats its wings in step.
     // The states Walk and Hop are not connected, play them by name while something moves the bird: Walk with 0.31 m/s,
     // Hop by about 20 cm in 0.6 s, 16 of them while it is in the air, from 0.18 to 0.42 s.
-    // In flight the body hangs 17 cm above the pivot, on the ground the pivot lies between the feet.
+    // TakeOff takes 1.06 s with five beats, the feet leave the ground at 0.2 s. Land takes 1.2 s, the feet stand at 0.72 s.
+    // In flight the body hangs 17 cm above the pivot, on the ground the pivot lies between the feet. CampaignRaven.cs plays all of this.
     public static class RavenImport
     {
         // Outside Assets/Art/Production: what ProductionSource sets there is meant for props, not for something with bones.
@@ -36,10 +40,10 @@ namespace DebtHunt.EditorTools
 
         static readonly (string name,int frames,bool loop)[] clips=
         {
-            ("IdleGround",180,true),("Peck",90,true),("Preen",120,true),("Hop",18,true),("Walk",22,true),("Caw",36,false),("TakeOff",33,false),
-            ("Fly",10,true),("Glide",60,true),("BankLeft",60,true),("BankRight",60,true),("Land",36,false),("PerchIdle",180,true),
+            ("IdleGround",180,true),("Peck",90,true),("Preen",120,true),("Hop",18,true),("Walk",22,true),("Caw",36,false),("TakeOff",51,false),
+            ("Fly",10,true),("Glide",60,true),("BankLeft",60,true),("BankRight",60,true),("Land",54,false),("PerchIdle",180,true),
             // Beyond the list of the task: beating wings in a curve, a call in flight, and everything done on the ground in one piece.
-            ("FlyLeft",10,true),("FlyRight",10,true),("CawFly",36,false),("GroundLoop",660,true),
+            ("FlyLeft",10,true),("FlyRight",10,true),("Climb",10,true),("CawFly",36,false),("GroundLoop",660,true),
         };
         // Share of the screen height at which the next level takes over; the last one ends the bird. With the PC's bias of 2
         // and 60 degrees of view: 6, 18, 45 and 200 m.
@@ -200,6 +204,9 @@ namespace DebtHunt.EditorTools
             Parameter("Perch",AnimatorControllerParameterType.Bool);
             Parameter("Seed",AnimatorControllerParameterType.Float);
             Parameter("Pace",AnimatorControllerParameterType.Float,1);
+            Parameter("Glide",AnimatorControllerParameterType.Bool);
+            Parameter("Beat",AnimatorControllerParameterType.Float,1.15f);
+            Parameter("Power",AnimatorControllerParameterType.Float,.3f);
 
             AnimatorState State(string name,Motion motion,float x,float y,bool seeded=false)
             {
@@ -220,6 +227,15 @@ namespace DebtHunt.EditorTools
                 t.AddChild(clip[right],1);
                 return t;
             }
+            // Between the easy beat, which can lean into a curve, and the hard one. All of them last as long, so they never fall out of step.
+            BlendTree Strength(Motion easy,Motion hard)
+            {
+                var t=new BlendTree {name="Strength",blendType=BlendTreeType.Simple1D,blendParameter="Power",useAutomaticThresholds=false,hideFlags=HideFlags.HideInHierarchy};
+                AssetDatabase.AddObjectToAsset(t,c);
+                t.AddChild(easy,0);
+                t.AddChild(hard,1);
+                return t;
+            }
             static AnimatorStateTransition Go(AnimatorState from,AnimatorState to,float seconds,string when=null,bool on=true,float after=-1)
             {
                 var t=from.AddTransition(to);
@@ -235,9 +251,13 @@ namespace DebtHunt.EditorTools
             var perch=State("Perch",clip["PerchIdle"],300,120,true);
             var caw=State("Caw",clip["Caw"],60,60);
             var takeoff=State("TakeOff",clip["TakeOff"],560,0);
-            var flap=State("Flap",Curve("Flap","FlyLeft","Fly","FlyRight"),820,0);
+            // Written slower than they are played, thirty pictures a second would not hold five beats.
+            takeoff.speed=1.6f;
+            var flap=State("Flap",Strength(Curve("Flap","FlyLeft","Fly","FlyRight"),clip["Climb"]),820,0);
+            flap.speedParameter="Beat";
             var glide=State("Glide",Curve("Glide","BankLeft","Glide","BankRight"),820,120);
             var land=State("Land",clip["Land"],560,120);
+            land.speed=1.5f;
             var walk=State("Walk",clip["Walk"],60,180);
             var hop=State("Hop",clip["Hop"],60,240);
             body.defaultState=ground;
@@ -253,10 +273,11 @@ namespace DebtHunt.EditorTools
             Go(caw,ground,.2f,null,true,.85f);
             // The last beat of the take-off runs into the first one of the flight.
             Go(takeoff,flap,.05f,null,true,.96f);
-            Go(flap,land,.15f,"Fly",false);
-            Go(glide,land,.15f,"Fly",false);
-            Go(flap,glide,.35f,null,true,11);                   // after eleven beats, under four seconds
-            Go(glide,flap,.25f,null,true,.9f);
+            Go(flap,land,.12f,"Fly",false);
+            Go(glide,land,.12f,"Fly",false);
+            // The last beat ends below, then the wings come up and stay. Out of a glide they first go up.
+            Go(flap,glide,.24f,"Glide",true,.5f);
+            Go(glide,flap,.16f,"Glide",false).offset=.76f;
             Go(land,takeoff,.1f,"Fly");
             Go(land,perch,.2f,"Perch",true,.9f);
             Go(land,ground,.2f,null,true,.9f);
