@@ -30,12 +30,14 @@ namespace DebtHunt.World
             public int relics=-1;                                        // how many he fetches in a night, below zero as many as he can
             public bool cart=true,heals;                                 // follows the line to the handcart; buys a medkit after a bite
             public bool creeps,yields,distant;                           // ducks without a light while the wolf is near; leaves his line first; goes for the farthest relic
+            public bool plans,greedy;                                    // does not follow the goal line but has a plan of his own; the one of somebody who knows the game and wants money
         }
         static readonly Nature[] natures=
         {
-            new() {name="careful",jobs=true,bench=true},
-            new() {name="bold",nights=true,jobs=true,bench=true},
-            new() {name="lazy",walks=true,wit=3,reach=190},
+            new() {name="careful",jobs=true,bench=true,plans=true},
+            new() {name="bold",nights=true,jobs=true,bench=true,plans=true},
+            new() {name="lazy",walks=true,wit=3,reach=190,plans=true},
+            new() {name="strong",nights=true,jobs=true,bench=true,plans=true,greedy=true,wit=.1f,hand=.95f},
             new() {name="newcomer",wit=1.2f,hand=.55f},
             new() {name="stays",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=0,heals=true},
             new() {name="carries",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=0,cart=false,heals=true},
@@ -83,6 +85,14 @@ namespace DebtHunt.World
             public int shots,spots,relics,mended,gain,lent,fuel,tank,tankLeft;
             public float dark,choked;                                    // seconds of the night without current, and how many of them for the fuel line
             public string job="",silent="";
+            public int doubled;                                          // what was sold on its day of double price, half of it because of that
+            public readonly Dictionary<string,int> from=new();           // where the money of these hours came from
+            public readonly Dictionary<string,float> spent=new();        // and what the seconds went into
+            // The wolf at the house: how often he came, how long he stood there and what he did; how long he was behind the fence and in the
+            // cabin; how long somebody inside had nothing between himself and him, and how long a shut door kept him off.
+            public int came,broke,hurtIn,hurtYard,barsHome;
+            public float stood,yard,within,danger,held,burnt;
+            public readonly Dictionary<string,float> acts=new();
         }
         readonly List<Leaf> diary=new();
         Leaf leaf;
@@ -115,7 +125,9 @@ namespace DebtHunt.World
             leaf.paid=State.PaidIn-leaf.paid;
             leaf.rest=Body.CurrentHearts;
             leaf.tankLeft=Mathf.RoundToInt(State.TestFuel);
+            leaf.barsHome=goldAtHome.Count(b=>b && !b.IsInInventory)+Count("Loot_GoldBar");
             Note("diary: "+Told(leaf));
+            PhaseLine(leaf);
             leaf=null;
         }
 
@@ -136,8 +148,11 @@ namespace DebtHunt.World
         {
             if(!session || !session.Playing || !State || !Me) return;
             if(leaf==null || leaf.day!=Day.CurrentDay || leaf.night!=Day.IsNight) NewLeaf();
+            Origins();
             float dt=Time.deltaTime;
             leaf.seconds+=dt;
+            Hours(dt);
+            AtTheHouse(dt);
             var at=Feet;
             if(Flat(trod,at)<1.2f) leaf.walked+=Flat(trod,at);
             trod=at;
@@ -145,6 +160,8 @@ namespace DebtHunt.World
             if(hearts<hadHearts)
             {
                 leaf.hits++;
+                if(Indoors(at)) leaf.hurtIn++;
+                else if(Inner(at)) leaf.hurtYard++;
                 if(Body.IsDead) { leaf.deaths++; Note($"he dies {Where()}, {doing}"); }
             }
             hadHearts=hearts;
@@ -205,7 +222,7 @@ namespace DebtHunt.World
         // --- day after day --------------------------------------------------------------------------------------------
 
         // Kept: whatever is missing when the collector counts is put into the box, and written down. So every week has its seven mornings.
-        IEnumerator Live(string who,bool kept=false)
+        IEnumerator Live(string who,bool kept=false,int dawn=99)
         {
             self=natures.First(n=>n.name==who);
             lender=kept;
@@ -218,10 +235,12 @@ namespace DebtHunt.World
             refused.Clear();
             tried.Clear();
             orders.Clear();
+            story.Clear();
             leaf=null;
             trod=Feet;
             hadHearts=Body.CurrentHearts;
             hadThings=0;
+            Unpacked();
             living=true;
             Cursor.lockState=CursorLockMode.Locked;
             CampaignKeys.On=true;
@@ -230,11 +249,11 @@ namespace DebtHunt.World
             {
                 yield return null;
                 int turns=0,idle=0;
-                while(Bank.CurrentRunState==End.Playing && turns++<4000)
+                while(Bank.CurrentRunState==End.Playing && Day.CurrentDay<dawn && turns++<9000)
                 {
                     var at=Feet;
                     float clock=Time.time;
-                    yield return Deed();
+                    yield return self.greedy ? Strives() : Deed();
                     CampaignKeys.Stick=Vector2.zero;
                     yield return null;
                     string bad=Wrong();
@@ -246,11 +265,12 @@ namespace DebtHunt.World
                     Note($"nothing to do at {Spot3(Feet)}: {doing}");
                     yield return Pause(4,"without a plan");
                 }
-                yield return Wait(3);
+                if(Day.CurrentDay<dawn) yield return Wait(3);
                 var end=Bank.CurrentRunState;
                 Note($"{who}: {end} on day {Day.CurrentDay}, {State.PaidIn} of {Bank.TargetDebt} paid, {Bank.CurrentMoney} left, earned {State.TestData.earned}");
                 EndLeaf();
                 living=false;
+                if(end==End.Playing && Day.CurrentDay>=dawn) yield break;
                 if(end==End.DebtPaidDecision) { State.Decide(false); yield return Frames(5); }
                 Check("the campaign has an end",Bank.CurrentRunState is End.Extracted or End.Escaped or End.Defeated,Bank.CurrentRunState);
                 Check("and the end has its card",State.Summary!=null);
@@ -390,7 +410,7 @@ namespace DebtHunt.World
             price=float.PositiveInfinity;
             for(int i=0;i<PlayerInventory.SlotCount;i++)
             {
-                float p=Bag.GetSlot(i) ? Price(Bag.GetSlot(i)) : 0;
+                float p=Bag.GetSlot(i) ? self.greedy ? NetOf(Bag.GetSlot(i)) : Price(Bag.GetSlot(i)) : 0;
                 if(p<price) { price=p; best=i; }
             }
             return best;
@@ -855,7 +875,8 @@ namespace DebtHunt.World
 
         IEnumerator Fetch(LootItem item,string why)
         {
-            doing="picks up "+item.name;
+            doing="picks up "+Plain(item);
+            reachFor=item;
             if(!Fits(item) && Cheapest(out _) is int slot and >=0)
             {
                 // Something better lies there. The worst thing goes out of the pocket first.

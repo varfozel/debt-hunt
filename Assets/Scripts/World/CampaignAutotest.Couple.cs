@@ -306,5 +306,57 @@ namespace DebtHunt.World
             Same("nothing glows any more in the forest",AllRelics().Length,0);
             Flag("dust-seen");
         }
+
+        // --- the open door --------------------------------------------------------------------------------------------------------
+
+        IEnumerator HostHolds()
+        {
+            friendGuarded=guarded=true;
+            if(!Day.IsNight) { Day.SetPaused(false); Day.ForceStartNight(); Day.SetPaused(true); yield return Rest(1); }
+            Money(0);
+            // As long as a relic glows out there, the night has something better to offer than a door.
+            crumbles?.Invoke(State,null);
+            yield return PowerOn();
+            var door=Device(State.Home.Socket("door"));
+            yield return Meet("in-the-yard",60);
+            if(!door.opened)
+            {
+                yield return Rest(.7f);                                  // it has only just been shut
+                Warp(door.ClosedAt+door.Inward*1.3f);
+                State.Use(door.id,Me.gameObject);
+                yield return Rest(.5f);
+            }
+            Need("the door stands open",door.opened);
+            yield return Soon("he holds the door for his friend",10,()=>State.Aim.id=="hold",()=>State.Aim.id);
+            Check("and is told for whom",State.Aim.text.Contains(State.NameOf(Friend.gameObject)),State.Aim.text);
+            Flag("held");
+            yield return Meet("came-in",60);
+            yield return Soon("everybody is in, now shut it",10,()=>State.Aim.id=="door",()=>State.Aim.id);
+            Flag("to-shut");
+            yield return Meet("far-away",60);
+            yield return Rest(3);
+            Same("nobody waits at the open door for one who is far away",State.Aim.id,"door");
+            Inside();
+            yield return Soon("nothing more to do than to wait",10,()=>State.Aim.id=="wait",()=>State.Aim.id);
+            Flag("shut-again");
+            Unbitten();
+            friendGuarded=guarded=false;
+        }
+
+        IEnumerator GuestLate()
+        {
+            Yard(14);
+            Flag("in-the-yard");
+            yield return Meet("held",60);
+            yield return Rest(1);
+            Check("the one outside is sent in",State.Aim.id is "door" or "home" or "inside",State.Aim.id);
+            Warp(State.Home.transform.TransformPoint(.7f,.12f,-.6f));
+            Flag("came-in");
+            yield return Meet("to-shut",60);
+            Yard(70);
+            Flag("far-away");
+            yield return Meet("shut-again",60);
+            Yard();
+        }
     }
 }

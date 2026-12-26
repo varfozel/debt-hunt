@@ -345,7 +345,7 @@ namespace DebtHunt.World
                 night ? "The radio is in the cabin. The can lies by the crate then" : "The radio is in the cabin. Without power the fence is dead",0,0,hurry);
         }
 
-        // The nearest relic that he can still bring home and sell before dawn: round the trees and the rocks he makes three and a half metres
+        // The nearest relic that he can still bring home and sell before dawn: round the trees and the rocks he makes a good three metres
         // of the straight way in a second. Whoever is on his way is not called back because of a detour.
         LootItem Glow(Vector3 here,Vector3 door)
         {
@@ -356,7 +356,7 @@ namespace DebtHunt.World
                 if(!item || item.IsInInventory || !item.isActiveAndEnabled || !Is(item,Relics)) continue;
                 var at=item.transform.position;
                 float way=Vector3.Distance(here,at);
-                if(way<near && way+Vector3.Distance(at,door)<(item==glowing ? 5.2f*(left-2) : 3.5f*(left-12))) { near=way; best=item; }
+                if(way<near && way+Vector3.Distance(at,door)<(item==glowing && !AtHome(here) ? 5.2f*(left-2) : 3.2f*(left-12))) { near=way; best=item; }
             }
             return glowing=best;
         }

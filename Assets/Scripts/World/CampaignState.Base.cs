@@ -82,7 +82,7 @@ namespace DebtHunt.World
             }
             var inv=actor.GetComponent<PlayerInventory>();
             // Whoever has a can in his pocket wants to fill up, he need not take it into his hand first. With a full tank it keeps nobody from the switch.
-            if(inv.SelectedItem is CanisterItem && On(Power) && fuel>CampaignRules.TankSize-10) { Tell(actor,"The tank is already full."); return; }
+            if(inv.SelectedItem is CanisterItem && On(Power) && fuel>CampaignRules.TankSize-10) { Tell(actor,"The tank is full."); return; }
             int can=CanSlot(inv);
             if(can>=0 && fuel<=CampaignRules.TankSize-10)
             {

@@ -46,6 +46,7 @@ namespace DebtHunt.World
             yield return Pair("dark",500,HostInTheDark());
             yield return Pair("choke",300,HostChokes());
             yield return Pair("relics",400,HostRelics());
+            yield return Pair("hold",240,HostHolds());
             yield return Pair("dawn",240,HostDawn());
             yield return Pair("crate",300,HostSeesFind(CampaignState.Crate));
             yield return Pair("bunk",240,HostLiesDown());
@@ -89,6 +90,7 @@ namespace DebtHunt.World
             yield return Pair("dark",500,GuestInTheDark());
             yield return Pair("choke",300,GuestClears());
             yield return Pair("relics",400,GuestRelics());
+            yield return Pair("hold",240,GuestLate());
             yield return Pair("dawn",240,GuestDawn());
             yield return Pair("crate",300,GuestFinds(CampaignState.Crate,3));
             yield return Pair("bunk",240,GuestLiesDown());

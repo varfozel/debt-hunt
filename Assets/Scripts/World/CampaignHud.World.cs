@@ -405,14 +405,16 @@ namespace DebtHunt.World
         // Everything that has to be read right now. No sign may stand on it.
         void Reserve()
         {
-            float x=size.x*.5f,y=size.y*.5f,wide=0,tall=0;
+            float x=size.x*.5f,y=size.y*.5f,first=0,end=0,tall=0;
             foreach(var l in lines)
                 if(l.left>0 || l.alpha>.04f)        // what is just going out can still be read
                 {
-                    wide=Mathf.Max(wide,l.rect.sizeDelta.x*.5f-HudLook.SayPadX);
+                    float half=l.rect.sizeDelta.x*.5f-HudLook.SayPadX;
+                    first=Mathf.Min(first,l.x-half);
+                    end=Mathf.Max(end,l.x+half);
                     tall=Mathf.Max(tall,l.y+l.tall-HudLook.SayPadY);
                 }
-            if(wide>0) crowd.Keep(-wide,HudLook.SayRise-y,wide,HudLook.SayRise+tall-y);
+            if(end>first) crowd.Keep(first,HudLook.SayRise-y,end,HudLook.SayRise+tall-y);
             if(peers) return;
 
             // Four corners: a ring with a number beside it, and the lines that belong to it.
@@ -462,7 +464,7 @@ namespace DebtHunt.World
             if(snare.Shown>.02f) crowd.Keep(-snareWide*.5f,-HudLook.PromptDrop-HudLook.KeySize*.5f,snareWide*.5f,HudLook.SnareRing*.5f);
             float row=(HudLook.SlotWide+HudLook.SlotGap)*slot.Length*.5f;
             if(slots.Shown>.02f) crowd.Keep(-row,-y,row,-y+HudLook.SlotRise+HudLook.SlotTall);
-            if(use.Shown>.02f) crowd.Keep(-useWide*.5f,-y,useWide*.5f,-y+HudLook.UseRise+HudLook.UseIcon);
+            if(use.Shown>.02f) crowd.Keep(-HudLook.HeldAside-useWide*.5f,-y,-HudLook.HeldAside+useWide*.5f,-y+HudLook.UseRise+useTall);
             if(title.Shown>.02f)
             {
                 // It grows while it stands there. The signs beside it keep the room it will need at the end.

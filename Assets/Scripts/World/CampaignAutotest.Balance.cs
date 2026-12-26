@@ -37,7 +37,7 @@ namespace DebtHunt.World
             a+=10;
             int b=text.IndexOf(") —",a,StringComparison.Ordinal);
             string why=b>a ? text.Substring(a,b-a) : text.Substring(a);
-            roused=why.Replace("побіг","he ran while it circled").Replace("близька дистанція","close by").Replace("світло ліхтарика","the lamp").Replace("гучний звук","a noise").Replace(" м)"," m)");
+            roused=why.Replace("побіг","he ran while it circled").Replace("терпець урвався","it had circled long enough").Replace("близька дистанція","close by").Replace("світло ліхтарика","the lamp").Replace("гучний звук","a noise").Replace(" м)"," m)");
         }
 
         float gaitPace,trackAt;
@@ -159,6 +159,8 @@ namespace DebtHunt.World
                 CampaignKeys.On=false;
                 Check("a step gets him up",!State.Lies(Me));
             }
+            // Whoever has slept until dawn needs a moment until his eyes are over his feet again.
+            yield return Wait(1.5f);
             Day.SetPaused(false);
             if(State.VisitDay-day<=1 && State.DueNow>0 && State.VisitDay<CampaignRules.LastMorning) yield return PayAhead();
             EmptyPockets();
@@ -202,10 +204,11 @@ namespace DebtHunt.World
                     Note(FormattableString.Invariant($"{code}: the cart stands {(State.Scenery.Cart ? Flat(State.Scenery.Cart.position,home) : -1):0} m from the cabin"));
                     Note(FormattableString.Invariant($"{code}: {away.Length} small places, the nearest {string.Join(" ",away.Take(8).Select(d=>d.ToString("0")))} m, within 60 m {away.Count(d=>d<60)}, 100 m {away.Count(d=>d<100)}, 150 m {away.Count(d=>d<150)}, 220 m {away.Count(d=>d<220)}, ")+
                         FormattableString.Invariant($"to the nearest neighbour {State.Spots.Select(s=>State.Spots.Where(o=>o.at!=s.at).Min(o=>Flat(o.at,s.at))).OrderBy(d=>d).ElementAt(away.Length/2):0} m in the middle"));
-                    yield return Do($"{code} {who}: six days and nights",7200,Obeys(99999,who,dawn));
+                    yield return Do($"{code} {who}: six days and nights",7200,natures.First(n=>n.name==who).plans ? Live(who,true,dawn) : Obeys(99999,who,dawn));
                     yield return Do($"{code} {who}: the book",30,Kept_(code,who));
                     yield return Do($"{code} {who}: leave",120,LeaveIfInside());
                 }
+            yield return Do("every day and every night",30,Phases());
             yield return Do("what the debt may be",30,PriceOfIt());
             yield return Do("the ways at night",30,Trails());
         }
@@ -219,6 +222,7 @@ namespace DebtHunt.World
             int spent=State.TestData.earned+diary.Sum(l=>l.lent)-Bank.CurrentMoney-State.PaidIn;
             Note(FormattableString.Invariant($"{code} {who}: earned {State.TestData.earned}, in the box {Bank.CurrentMoney}, paid in {State.PaidIn}, spent {spent}, {story.Count(p=>p.id.StartsWith("search/") && p.end=="done")} small places, ")+
                 FormattableString.Invariant($"{diary.Sum(l=>l.mended)} things fixed up for {diary.Sum(l=>l.gain)} in {diary.Sum(l=>l.bench):0} s, {diary.Sum(l=>l.walked)/1000:0.0} km, {diary.Sum(l=>l.deaths)} deaths"));
+            Note($"{code} {who}: the money came from "+Whence(diary));
             Note(FormattableString.Invariant($"{code} {who}: {diary.Sum(l=>l.fuel)} for fuel ({string.Join(" ",diary.GroupBy(l=>l.day).Select(g=>g.Sum(l=>l.fuel)))}), without current ")+
                 string.Join(", ",diary.Where(l=>l.night).Select(l=>FormattableString.Invariant($"night {l.day} {l.dark:0} of {l.seconds:0} s{(l.choked>0 ? $" ({l.choked:0} choked)" : "")}{(l.deaths>0 ? " DEAD" : "")}"))));
         }
@@ -250,6 +254,20 @@ namespace DebtHunt.World
                 foreach(int debt in new[]{2400,2600,2800,3000,3200,3600})
                     text.Append(FormattableString.Invariant($"{group.Key,-10} a debt of {debt} could be paid by the dawn of day {string.Join(", ",group.Select(w=>Enumerable.Range(2,6).FirstOrDefault(d=>Cash(w,d)>=debt) is >0 and var on ? on.ToString() : "never"))}\n"));
             }
+            // Where it came from, on the average and with the one who had least.
+            var parts=new StringBuilder("who;forest;dawn;earned;"+string.Join(";",sources.Select(k=>k.Replace(' ','_')))+"\n");
+            foreach(var group in weeks.GroupBy(w=>w.who))
+                for(int d=2;d<=CampaignRules.LastMorning;d++)
+                {
+                    int dawn=d;
+                    IEnumerable<Leaf> Till(Purse w) => w.leaves.Where(l=>l.day<dawn);
+                    foreach(var w in group) parts.Append($"{w.who};{w.code};{d};{By(w,d)};{string.Join(";",sources.Select(k=>From(Till(w),k)))}\n");
+                    var least=group.OrderBy(w=>By(w,dawn)).First();
+                    text.Append(FormattableString.Invariant($"{group.Key} by the dawn of day {d}: mean {group.Average(w=>By(w,dawn)):0} ("))
+                        .Append(string.Join(", ",sources.Select(k=>FormattableString.Invariant($"{k} {group.Average(w=>From(Till(w),k)):0}"))))
+                        .Append($"); the weakest {least.code} with {By(least,d)}: {Whence(Till(least))}\n");
+                }
+            File.WriteAllText(Path.Combine(folder,"sources.csv"),parts.ToString());
             foreach(string line in text.ToString().Split('\n')) if(line.Length>0) Note(line);
             File.WriteAllText(Path.Combine(folder,"balance.txt"),text.ToString());
             File.WriteAllText(Path.Combine(folder,"balance.csv"),csv.ToString());

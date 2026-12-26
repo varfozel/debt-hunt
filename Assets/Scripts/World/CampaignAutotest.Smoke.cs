@@ -319,18 +319,38 @@ namespace DebtHunt.World
 
         struct Census
         {
-            public int objects,meshes,textures,materials,clips,ears,wolves,players,settings; public long memory,managed;
+            public int objects,meshes,textures,materials,clips,ears,wolves,players,settings; public long memory,managed; public Dictionary<string,(int n,long bytes)> kinds;
             public override string ToString() => $"{objects} objects, {meshes} meshes, {textures} textures, {materials} materials, {clips} clips, "+
                 $"{ears} noise listeners, {wolves} wolves, {players} players, {settings} settings listeners, {memory>>20} MB native, {managed>>20} MB managed";
         }
 
-// The screen and the sound listen to noises, too, so ask who it is.
+        // The screen and the sound listen to noises, too, so ask who it is.
         static int Ears(Type owner) =>
             ((Delegate)typeof(NoiseSystem).GetField("OnNoiseEmitted",BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Static)?.GetValue(null))?
                 .GetInvocationList().Count(d=>owner.IsInstanceOfType(d.Target)) ?? 0;
 
         static int Listeners(Type type,string field) =>
             (type.GetField(field,BindingFlags.NonPublic|BindingFlags.Static)?.GetValue(null) as Delegate)?.GetInvocationList().Length ?? 0;
+
+        // Everything Unity keeps, by its kind: how many of them, and how much they hold as far as Unity knows it.
+        static Dictionary<string,(int n,long bytes)> Kinds()
+        {
+            var all=new Dictionary<string,(int n,long bytes)>();
+            foreach(var o in Resources.FindObjectsOfTypeAll<UnityEngine.Object>())
+            {
+                if(!o) continue;
+                string kind=o.GetType().Name;
+                all.TryGetValue(kind,out var sum);
+                all[kind]=(sum.n+1,sum.bytes+Profiler.GetRuntimeMemorySizeLong(o));
+            }
+            return all;
+        }
+        static string Grown(Dictionary<string,(int n,long bytes)> a,Dictionary<string,(int n,long bytes)> b)
+        {
+            var more=b.Select(p=>{ a.TryGetValue(p.Key,out var was); return (kind:p.Key,n:p.Value.n-was.n,bytes:p.Value.bytes-was.bytes); }).Where(g=>g.n!=0 || g.bytes!=0).ToArray();
+            return more.Length==0 ? "nothing" : string.Join(", ",more.OrderByDescending(g=>g.bytes).ThenByDescending(g=>g.n).Take(8)
+                .Select(g=>FormattableString.Invariant($"{g.n:+0;-0;0} {g.kind} ({g.bytes/1048576.0:+0.0;-0.0;0} MB)")));
+        }
 
         IEnumerator TakeCensus(Action<Census> result)
         {
@@ -341,6 +361,7 @@ namespace DebtHunt.World
             yield return null;
             result(new Census
             {
+                kinds=Kinds(),
                 objects=FindObjectsByType<GameObject>(FindObjectsInactive.Include,FindObjectsSortMode.None).Length,
                 meshes=Resources.FindObjectsOfTypeAll<Mesh>().Length,textures=Resources.FindObjectsOfTypeAll<Texture>().Length,
                 materials=Resources.FindObjectsOfTypeAll<Material>().Length,clips=Resources.FindObjectsOfTypeAll<AudioClip>().Length,
@@ -350,6 +371,8 @@ namespace DebtHunt.World
             });
         }
         static IEnumerator Done(AsyncOperation work) { while(!work.isDone) yield return null; }
+
+        static double Most(Census before) => before.memory*1.03+(8<<20);
 
         IEnumerator Rounds(int count)
         {
@@ -374,6 +397,15 @@ namespace DebtHunt.World
             }
             var a=rounds[^2];
             var b=rounds[^1];
+            // What piles up is more after every round. A block that is kept for a while comes and goes.
+            var full=rounds.Take(rounds.Count-1).OrderBy(r=>r.memory).Last();
+            // What was still learning a forest when he turned back lets go of it in its own time, on a busy machine after seconds.
+            for(int again=0;again<6 && b.memory>Most(full);again++)
+            {
+                yield return Rest(1);
+                yield return TakeCensus(x=>b=x);
+                Note($"counted again: {b}");
+            }
             Same("no wolf in the menu",b.wolves,0);
             Same("no player in the menu",b.players,0);
             Same("nobody listens in the menu",b.ears,0);
@@ -383,7 +415,10 @@ namespace DebtHunt.World
             Check("no materials pile up",b.materials<=a.materials+4,$"{a.materials} then {b.materials}");
             Check("no sounds pile up",b.clips<=a.clips+2,$"{a.clips} then {b.clips}");
             Check("no settings listeners pile up",b.settings<=a.settings,$"{a.settings} then {b.settings}");
-            Check("memory stays level",b.memory<=a.memory*1.03+(8<<20),$"{a.memory>>20} MB then {b.memory>>20} MB");
+            Check("memory stays level",b.memory<=Most(full),$"{string.Join(", ",rounds.Select(r=>r.memory>>20))} MB, at last {b.memory>>20} MB");
+            var least=rounds.OrderBy(r=>r.memory).First();
+            if(rounds.Any(r=>r.memory>Most(least)))
+                Note($"more after round {rounds.IndexOf(full)+1} than after round {rounds.IndexOf(least)+1}: {Grown(least.kinds,full.kinds)}. Now: {Grown(least.kinds,b.kinds)}");
             Measure("memory in the menu",b.memory/1048576.0,"MB");
         }
     }

@@ -37,6 +37,7 @@ namespace DebtHunt.World
             if(game.IsDebtPaid) paidIn=game.TargetDebt;
             // What a friend adds who came during the day is due from dawn, not from the next time the game is opened.
             crew=data.crew;
+            CountRescues();
             if(clock.CurrentDay==1 && !clock.IsNight) FixDebt();
             if(data.Finished) Recall(data.state);
             if(game.CurrentRunState==GameManager.RunState.DebtPaidDecision || data.Finished) clock.SetPaused(true);
@@ -63,6 +64,7 @@ namespace DebtHunt.World
                 if(!fresh && more>0 && game.CurrentRunState==GameManager.RunState.Playing)
                     Say($"One more debtor, and the debt grows. From dawn it is ${CampaignRules.Debt(data.crew)+data.extra}.",9);
             }
+            CountRescues();
             crew=data.crew; // For the shop. The debt itself waits for dawn.
             if(fresh) FixDebt();
         }

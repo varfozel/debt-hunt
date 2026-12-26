@@ -291,6 +291,7 @@ namespace DebtHunt.World
             "resume" => Resumes(),
             "balance" => Balance(),
             "hunted" => Hunted(),
+            "riches" => Riches(),
             "retrace" => Retrace(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)
         };
@@ -493,11 +494,22 @@ namespace DebtHunt.World
         bool paused;
         void Quick(float seconds=1/30f,float scale=1) { slice=seconds; speed=scale; }
         void Slow() { slice=0; speed=1; }
+        // For what a player has to wait for, on the card. "-dhpace 1": the pictures come as they do for him. "-dhpace 2": the same, but the
+        // loading screen waits for the screen, too, as it did until build new5.
+        int? itsPace;
         void Clock()
         {
             // The pause page owns the time scale while it is open.
             if(!paused && Time.timeScale!=speed) Time.timeScale=speed;
             if(Time.captureDeltaTime!=slice) Time.captureDeltaTime=slice;
+            itsPace??=Argument("-dhpace",0);
+            if(itsPace==1) return;
+            if(itsPace==2)
+            {
+                if(QualitySettings.vSyncCount!=CampaignProfile.Beat) QualitySettings.vSyncCount=CampaignProfile.Beat;
+                if(Application.targetFrameRate!=-1) Application.targetFrameRate=-1;
+                return;
+            }
             // The player's own frame limit would only make the test longer. In real time sixty frames are enough.
             int limit=slice>0 || scenario is "perf" or "brawl" or "woods" ? -1 : 60;
             if(Application.targetFrameRate!=limit) Application.targetFrameRate=limit;

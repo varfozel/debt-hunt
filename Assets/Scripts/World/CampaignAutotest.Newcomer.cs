@@ -160,6 +160,7 @@ namespace DebtHunt.World
             tread=trod=Feet;
             hadHearts=Body.CurrentHearts;
             hadThings=0;
+            Unpacked();
             living=reading=true;
             Cursor.lockState=CursorLockMode.Locked;
             CampaignKeys.On=true;

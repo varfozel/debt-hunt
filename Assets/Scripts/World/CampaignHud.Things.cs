@@ -405,7 +405,7 @@ namespace DebtHunt.World
                 s.name.fontSize=HudLook.PlaceSize;
                 s.away.fontSize=HudLook.PlaceSize-1.5f;
                 s.name.color=Of(HudLook.Light,.95f);
-                s.away.color=Of(HudLook.Muted);
+                s.away.color=Of(HudLook.Light,.8f);     // in the fog, where these are read, the muted tone is the fog's own
                 Move(s.name.rectTransform,0,8);
                 Move(s.away.rectTransform,0,-8);
                 Label(s,CampaignState.PlaceName(l.kind));

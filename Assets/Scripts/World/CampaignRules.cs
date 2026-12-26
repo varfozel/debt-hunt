@@ -9,8 +9,8 @@ namespace DebtHunt.World
     // Small places between the big ones. The order belongs to the saved games: add new ones at the end.
     public enum SpotKind { Tent, Well, Grave, Trailer, Freight, Hollow, Hide, Table, Woodpile, Pole, Shrine, Fuel, Cart, Rock, Cabinet, Pack }
 
-    // Numbers and decisions of a campaign. No engine types: a console test runs this file as it is.
-    public static class CampaignRules
+    // Numbers and decisions of a campaign. No engine types, in the parts CampaignRules.*.cs neither: a console test runs them as they are.
+    public static partial class CampaignRules
     {
         public const int Nights=6, LastMorning=Nights+1;
         // Seconds. A day has room for three or four ways into the forest and back, a night for one or two.
@@ -26,7 +26,7 @@ namespace DebtHunt.World
         public const float CollectorWait=75, DoorHold=20, TowerHold=40;
         // Nobody falls asleep in the first half of a night: that one belongs to the wolf.
         public const float Midnight=.5f;
-        // The last morning leaves time to sell and to pay.
+        // The last morning leaves time to sell first and then to pay.
         public static float Wait(int day) => day>=LastMorning ? 120 : CollectorWait;
         // Hearts of the wolf in the last hunt, for every player.
         public const float LastHealth=240;

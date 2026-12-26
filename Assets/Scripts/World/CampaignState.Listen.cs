@@ -122,7 +122,7 @@ namespace DebtHunt.World
         const float BellRest=240;
         void Ring(WorldDevice bell,GameObject actor)
         {
-            if(On(bell.id)) { Tell(actor,"It is still swinging. Give it a rest.",3); return; }
+            if(On(bell.id)) { Tell(actor,"The bell is still swinging. Give it a rest.",3); return; }
             Run(bell.id,BellRest);
             var at=bell.transform.position;
             Sound("bell",at+Vector3.up*2.2f,1,900);

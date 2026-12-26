@@ -103,12 +103,13 @@ namespace DebtHunt.World
             foreach(var way in State.Grid.routes)
             {
                 run=0;
+                float gone=0,next=0;                                    // a look every five metres, however short the legs of a winding road are
                 for(int i=1;i<way.points.Length;i++)
                 {
                     float length=Flat(way.points[i-1],way.points[i]);
-                    for(float d=0;d<length;d+=5)
+                    for(gone+=length;next<gone;next+=5)
                     {
-                        var p=Vector3.Lerp(way.points[i-1],way.points[i],d/length);
+                        var p=Vector3.Lerp(way.points[i],way.points[i-1],(gone-next)/length);
                         points++;
                         bool sees=all.Any(s=>Flat(s.at,p)<MarkFar);
                         if(!sees) empty++;

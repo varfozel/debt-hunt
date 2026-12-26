@@ -67,6 +67,7 @@ namespace DebtHunt.World
         readonly Matrix4x4[] batch=new Matrix4x4[500];
         readonly Dictionary<int,List<Matrix4x4>> visible=new();
         MaterialPropertyBlock properties;
+        Ferns ferns;        // painted plants that stand in for some entries of cover
         Vector3 rays;
         float shadows;
 
@@ -107,6 +108,7 @@ namespace DebtHunt.World
             var grid=GetComponent<WorldGrid>();
             properties=new MaterialPropertyBlock();
             properties.SetFloat("_CoverDistance",28);
+            ferns=Ferns.Active;
             int size=grid.chunkSize;
             glade=new Glade(grid);
             foreach(var tile in grid.chunks)
@@ -511,10 +513,11 @@ namespace DebtHunt.World
                 bool ground=key<0, unseen=key>=Shade;
                 if(unseen) key-=Shade;
                 var model=ground ? default : models[key/3];
-                var mesh=ground ? cover[~key] : model.tiers[key%3];
+                var painted=ground && ferns ? ferns.At(~key) : null;
+                var mesh=painted ? painted : ground ? cover[~key] : model.tiers[key%3];
                 for(int sub=0;sub<mesh.subMeshCount;sub++)
                 {
-                    var rp=new RenderParams(ground ? litter : model.materials[sub]) {
+                    var rp=new RenderParams(painted ? ferns.material : ground ? litter : model.materials[sub]) {
                         camera=cam,layer=gameObject.layer,receiveShadows=true, lightProbeUsage=LightProbeUsage.Off,
                         matProps=ground ? properties : null,
                         shadowCastingMode=ground || key%3==2 ? ShadowCastingMode.Off :

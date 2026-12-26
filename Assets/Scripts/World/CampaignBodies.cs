@@ -282,7 +282,8 @@ namespace DebtHunt.World
             // The ladder of the tower: the climber himself is teleported in the dark, the others see him climb.
             float climb=-1,stray;
             bool climbsUp;
-            Vector3 strayAt;
+            float grips; // so much of him is on the ladder already
+            Vector3 strayAt,began;
             Quaternion strayTurn=Quaternion.identity;
 
             // Over a rail: the root goes over it. He has a movement of his own for that, or he stays low, knees up, both hands on it.
@@ -568,7 +569,13 @@ namespace DebtHunt.World
 
                 var turn=Quaternion.Euler(0,facing,0);
                 Climb(dt);
-                if(climb>=0) { at=strayAt; turn=strayTurn; }
+                if(climb>=0)
+                {
+                    // He steps over to it, he is not there at once. Hands and boots take hold when he is there.
+                    float w=Mathf.SmoothStep(0,1,grips*2);
+                    at=Vector3.Lerp(began,strayAt,w);
+                    turn=Quaternion.Slerp(turn,strayTurn,w);
+                }
                 else if(stray>0)
                 {
                     stray=Mathf.MoveTowards(stray,0,dt*2.6f);
@@ -695,7 +702,8 @@ namespace DebtHunt.World
                 float rise=to.y-from.y;
                 var end=rise>0 ? s.LadderFoot.position : s.LadderTop.position;
                 if(Mathf.Abs(rise)<1 || Mathf.Abs(from.y-end.y)>2.2f || Vector3.ProjectOnPlane(from-end,Vector3.up).sqrMagnitude>12) return;
-                climb=0;
+                climb=grips=0;
+                began=figure.position;
                 climbsUp=rise>0;
             }
 
@@ -705,7 +713,8 @@ namespace DebtHunt.World
                 var foot=all.state.Scenery.LadderFoot;
                 float length=Mathf.Max(1,Vector3.Dot(all.state.Scenery.LadderTop.position-foot.position,foot.up)-.9f);
                 climb+=dt*Rungs/length;
-                strayAt=foot.position+foot.up*(length*Mathf.Clamp01(climbsUp ? climb : 1-climb))-foot.forward*.34f;
+                grips=Mathf.MoveTowards(grips,1,dt*3);
+                strayAt=foot.position+foot.up*(length*Mathf.Clamp01(climbsUp ? climb : 1-climb))-foot.forward*.42f;
                 strayTurn=foot.rotation;
                 stray=1;
                 if(climb<1) return;
@@ -920,7 +929,9 @@ namespace DebtHunt.World
                     if(pull>0) Shafts();
                     if(rest>0) Doze();
                 }
-                if(steps!=null && held>0) steps.Cloth(held,dt);
+                if(climb>=0) Rung();
+                // The steps have nothing to say on the ladder, but there the coat lies on the thighs, too.
+                if(steps!=null && (held>0 || climb>=0)) steps.Cloth(climb>=0 ? 1 : held,dt);
                 // Only a blow or a throw is faster than this.
                 float loose=Acts() || down ? 2 : 1;
                 for(int i=0;i<keepers.Count;i++)
@@ -1064,6 +1075,60 @@ namespace DebtHunt.World
                 }
                 if(item && setup.Pose.raise>0 && foreR!=null)
                     foreR.at.rotation=Quaternion.AngleAxis(-setup.Pose.raise*holding,right)*foreR.at.rotation;
+            }
+
+            // On the ladder a hand and the boot of the other side hold their rungs until these two go on together, two rungs at a time.
+            // The clip only knows about how he hangs there.
+            void Rung()
+            {
+                var ladder=all.state.Scenery.LadderFoot;
+                if(!ladder || !fistL || !fistR || footL==null || footR==null || footL.at.childCount==0 || footR.at.childCount==0) return;
+                const float Gap=.31f,First=.32f; // from rung to rung, and the lowest, as in CampaignScenery.LadderMesh
+                Vector3 up=ladder.up,right=ladder.right,ahead=ladder.forward,level=Vector3.ProjectOnPlane(ahead,Vector3.up).normalized;
+                Vector3 On(float x,float y,float z) => ladder.position+right*x+up*y+ahead*z;
+                float high=Vector3.Dot(strayAt-ladder.position,up),w=Mathf.SmoothStep(0,1,grips*2-1);
+                if(w<=0) return;
+                float reach=First+.025f+Gap*Mathf.Round((tall-.365f)/Gap);
+                float last=First+Gap*Mathf.Floor((ladder.GetComponent<MeshFilter>().sharedMesh.bounds.max.y-.1f-First)/Gap);
+                for(int i=0;i<2;i++)
+                {
+                    int side=i==0 ? -1 : 1;
+                    // Half of the time they are on their way.
+                    float through=Mathf.Repeat((high+.025f)/(2*Gap)+i*.5f,1),goes=Mathf.Clamp01((through-.5f)/.5f);
+                    float from=high+2*Gap*(goes*goes*(3-2*goes)-through),loose=Mathf.Sin(goes*Mathf.PI);
+
+                    Joint thigh=i==0 ? thighL : thighR,shin=i==0 ? shinL : shinR,foot=i==0 ? footL : footR;
+                    if(thigh!=null && shin!=null)
+                    {
+                        // The ball of the foot stands on the rung, the heel a little lower. On his way he goes round the rung between.
+                        var toes=foot.at.GetChild(0);
+                        var sole01=toes.position-foot.at.position;
+                        var way=Quaternion.AngleAxis(12+22*loose,right)*level;
+                        var turn=Quaternion.Slerp(foot.at.rotation,Quaternion.FromToRotation(sole01,way)*foot.at.rotation,w);
+                        var ball=On(side*.12f,Mathf.Max(.02f,from+First+.05f),-.035f-.13f*loose)+Vector3.up*.056f;
+                        Reach(thigh.at,shin.at,foot.at,Vector3.Lerp(foot.at.position,ball-way*sole01.magnitude,w),(level*.7f+right*(side*.5f))*(150*w));
+                        foot.at.rotation=turn;
+                    }
+                    // The other hand. At the top there is nothing left to hold, he is through the hatch.
+                    float to=Mathf.Min(last,from+reach);
+                    float holds=w*Mathf.Clamp01((to-high-.75f)/.25f);
+                    if(holds<=0) continue;
+                    Joint arm=i==0 ? armR : armL,fore=i==0 ? foreR : foreL,palm=i==0 ? palmR : palmL;
+                    if(arm==null || fore==null || palm==null) continue;
+                    var fist=i==0 ? fistR : fistL;
+                    // Thumb inward, the back of the hand up.
+                    var closed=Quaternion.LookRotation(right*side,-(ahead*.75f+up*.65f))*Quaternion.Inverse(fist.rotation)*palm.at.rotation;
+                    var inside=Quaternion.Inverse(palm.at.rotation)*(fist.position-palm.at.position);
+                    var wrist=On(-side*.15f,to,-.02f-.08f*loose)-closed*inside;
+                    closed=Quaternion.Slerp(palm.at.rotation,closed,holds);
+                    Reach(arm.at,fore.at,palm.at,Vector3.Lerp(palm.at.position,wrist,holds),(right*(-side*.5f)-up)*(150*holds));
+                    // The forearm takes half of the turn, or the wrist would look wrung.
+                    var axis=(palm.at.position-fore.at.position).normalized;
+                    var twist=closed*Quaternion.Inverse(palm.at.rotation);
+                    float half=Mathf.Atan2(Vector3.Dot(new Vector3(twist.x,twist.y,twist.z),axis),twist.w)*Mathf.Rad2Deg;
+                    fore.at.rotation=Quaternion.AngleAxis(Mathf.DeltaAngle(0,2*half)*.5f,axis)*fore.at.rotation;
+                    palm.at.rotation=closed;
+                }
             }
 
             // The boots stay at the height of the root, which goes over the rail, while he himself is lower.

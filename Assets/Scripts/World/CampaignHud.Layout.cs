@@ -36,7 +36,7 @@ namespace DebtHunt.World
         // The shade that is as wide as the words themselves: whom you owe how much must be readable in front of a white cloud, too
         internal const float PatchDay=.70f,PatchNight=.22f,PatchSide=60,PatchOver=27,PatchCorner=.74f;
         // Its mark in the world and the way home: how large, how bright, from where on, and when both are the same place
-        internal const float GoalMark=1.26f,GoalAway=15.5f,GoalPrompt=3.4f,HomeMark=1.06f,HomeTone=.80f,HomeFrom=35,HomeSame=22,HomeTall=4.5f;
+        internal const float GoalMark=1.26f,GoalAway=15.5f,GoalPrompt=3.4f,HomeMark=1.06f,HomeDay=.96f,HomeTone=.80f,HomeFrom=35,HomeSame=22,HomeTall=4.5f;
 
         // Work from the radio, below the words under the clock: a line for the day, a line for the dark
         internal const float WorkDrop=11,WorkStep=25,WorkTall=22,WorkIcon=18,WorkIndent=24,WorkSpace=13,WorkStrike=1.6f,WorkSlide=14,
@@ -53,6 +53,10 @@ namespace DebtHunt.World
         internal const float SlotLineWide=30,SlotLineTall=2.5f,SlotPlate=.55f,SlotCloud=.62f,SlotTwice=39,SlotCount=1;
         internal const float UseRise=124,UseIcon=21,UseGap=9;
 
+        // The thing in the right hand comes up from the lower edge and begins 60 to the right of the middle. What he reads while he holds
+        // it stands left of it, in shorter lines: how far its middle is moved, how wide it may be.
+        internal const float HeldAside=130,HeldWide=380;
+
         // Messages, newest at the bottom
         internal const float SayRise=166,SayWide=700,SaySize=19.5f,SayGap=0,SayPadX=30,SayPadY=10,SayPlate=.62f,SaySlide=16,CloudCorner=2.4f;
         internal static readonly float[] SayAge={1,.74f};            // two sentences at once, how bright they are
@@ -61,6 +65,8 @@ namespace DebtHunt.World
         // Middle of the screen
         internal const float DotSmall=5,DotLarge=9.5f,DotAlpha=.55f,DotRoom=12;
         internal const float PromptDrop=66,PromptSize=18.5f,PromptWide=640,PromptStep=9,KeySize=29,KeyText=15.5f,KeyGap=11;
+        // He asks for what can't be had: the words under the crosshair shake their head once. How far, how long, and how old the key may be.
+        internal const float NodFar=8,NodTime=.26f,NodKey=1;
         internal const float SnareRing=50,SnareBack=.22f;
 
         // Work of the hands: a ring around the point that fills while the key is held, and the needle over the workbench
@@ -96,7 +102,7 @@ namespace DebtHunt.World
             WareLarge=1.22f,WareLittle=.84f,WareMostLift=170,PipSize=5,PipStep=8;
         // Small places nobody has searched, and the names of the big ones: metres, brightness, size
         internal const float AskFar=70,AskName=25,AskSame=3.5f,AskDone=2,AskTall=2.2f,AskTone=.92f,AskNight=.60f,AskLarge=1.08f,AskSmall=.86f,AskGlass=2.2f;
-        internal const float PlaceFar=250,PlaceTall=7,PlaceSize=14.5f,PlaceTone=.70f,PlaceNight=.44f,PlaceRoom=17,RelicFar=120;
+        internal const float PlaceFar=250,PlaceTall=7,PlaceSize=14.5f,PlaceTone=.82f,PlaceNight=.44f,PlaceRoom=17,RelicFar=120;
 
         // Binoculars: radius of the two openings against half of the screen, distance of their middles from the middle of the screen
         // against the radius, the angle the eyes see (as in PlayerCamera) for the scale, how much of the light on the glass is left at night
@@ -126,7 +132,7 @@ namespace DebtHunt.World
             LastSeconds=30,AllFallenTime=7;                         // the last one as in CampaignState.Wiped
         internal const float LidLie=.4f,LidDoze=.9f,LidRise=.35f,LidStart=.12f;
         internal const float WorkFresh=8,WorkDone=6,WorkFailed=4;
-        internal const float GoalIn=.6f,GoalDone=1.3f,GoalOut=.32f,GoalCool=2.4f,GoalBreath=2.8f,GoalKnown=25,GoalQuiet=5,GoalHeard=1.6f;
+        internal const float GoalIn=.6f,GoalDone=1.3f,GoalOut=.32f,GoalCool=2.4f,GoalBreath=2.8f,GoalKnown=25,GoalQuiet=5,GoalHeard=1.6f,ToilStale=.5f;
         internal const float WorkFirst=26,WorkDawn=13,WorkPayday=20;    // when the radio speaks: after the first sale, after a dawn
 
         // Metres

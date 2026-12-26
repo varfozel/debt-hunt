@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -189,7 +190,7 @@ namespace DebtHunt.World
             internal CanvasGroup group;
             internal TextMeshProUGUI text;
             internal string said;
-            internal float left,read,alpha,y,tall;      // read: how long one still needs to read it
+            internal float left,read,alpha,x,y,tall;    // read: how long one still needs to read it
         }
 
         Block say;
@@ -215,6 +216,14 @@ namespace DebtHunt.World
 
         void Receive(string text,float seconds)
         {
+            // What the words under the crosshair say already is not said again. They show that they have heard him, and only the rest is told.
+            if(promptOn)
+            {
+                string rest=Beyond(text,asked);
+                if(rest.Length<text.Length) Nod();
+                if(rest.Length==0) return;
+                text=rest;
+            }
             spoken=Time.time;
             // The corner under the clock already says what this night is like, and says it for just as long. A raven has no corners.
             if(state.Clock && !health.IsDead && text==CampaignRules.Dusk(state.Clock.CurrentDay)) return;
@@ -239,16 +248,63 @@ namespace DebtHunt.World
             l.left=Mathf.Max(seconds,l.read);
             l.alpha=0;
             l.y=-HudLook.SaySlide;
-            float wide=Mathf.Min(HudLook.SayWide,Mathf.Ceil(l.text.preferredWidth)+1);
-            l.tall=l.text.GetPreferredValues(wide,0).y;
-            // Two lines of about the same length instead of one long line and a lonely word.
-            if(wide>=HudLook.SayWide)
-                for(float step=wide*.25f;step>4;step*=.5f)
-                    if(l.text.GetPreferredValues(wide-step,0).y<l.tall+1) wide-=step;
+            // It keeps its place, even if he takes something or puts it away while he reads.
+            bool beside=Holds;
+            l.x=beside ? -HudLook.HeldAside : 0;
+            float wide=Even(l.text,beside ? HudLook.HeldWide : HudLook.SayWide,out l.tall);
             l.tall+=HudLook.SayPadY*2;
             l.rect.sizeDelta=new Vector2(wide+HudLook.SayPadX*2,l.tall);
-            Move(l.rect,0,HudLook.SayRise+l.y);
+            Move(l.rect,l.x,HudLook.SayRise+l.y);
             lines.Add(l);
+        }
+
+        // What is left of a text without the sentences of the prompt. Numbers do not count, a clock runs on between the two.
+        static string Beyond(string text,string prompt)
+        {
+            string rest="";
+            for(int from=0,next;from<text.Length;from=next)
+            {
+                int end=text.IndexOf(". ",from,StringComparison.Ordinal);
+                next=end<0 ? text.Length : end+2;
+                string one=text.Substring(from,next-from);
+                if(!Stands(Letters(one),prompt)) rest+=one;
+            }
+            return rest.TrimEnd();
+        }
+
+        static bool Stands(string words,string prompt)
+        {
+            foreach(string row in prompt.Split('\n'))
+            {
+                if(row.StartsWith("[",StringComparison.Ordinal)) continue;      // an offer, not an answer
+                foreach(string one in row.Split(new[] {". "},StringSplitOptions.None))
+                {
+                    // "A brew takes 3 mushrooms" stands in "A brew takes 3 mushrooms, you have 1".
+                    string said=Letters(one);
+                    if(said==words || words.Length>=10 && said.StartsWith(words,StringComparison.Ordinal)) return true;
+                }
+            }
+            return false;
+        }
+
+        static string Letters(string text)
+        {
+            var s=new StringBuilder(text.Length);
+            foreach(char c in text) if(char.IsLetter(c)) s.Append(char.ToLowerInvariant(c));
+            return s.ToString();
+        }
+
+        bool Holds => selected>=0 && slot[selected].prefab.Length>0 && !lies && !health.IsDead;
+
+        // As wide as it has to be, at most so much. Lines of about the same length instead of long ones and a lonely word.
+        static float Even(TextMeshProUGUI text,float most,out float tall)
+        {
+            float wide=Mathf.Min(most,Mathf.Ceil(text.preferredWidth)+1);
+            tall=text.GetPreferredValues(wide,0).y;
+            if(wide<most) return wide;
+            for(float step=wide*.25f;step>4;step*=.5f)
+                if(text.GetPreferredValues(wide-step,0).y<tall+1) wide-=step;
+            return wide;
         }
 
         // Not called behind the menu: a line waits there until somebody can read it. It waits, too, while somebody speaks.
@@ -274,7 +330,7 @@ namespace DebtHunt.World
                     continue;
                 }
                 l.y=Mathf.Lerp(l.y,y,1-Mathf.Exp(-9*dt));
-                Move(l.rect,0,HudLook.SayRise+l.y);
+                Move(l.rect,l.x,HudLook.SayRise+l.y);
                 l.group.alpha=Ease(l.alpha);
                 y+=l.tall+HudLook.SayGap;
                 age++;

@@ -221,6 +221,9 @@ namespace DebtHunt.World
                 sun.transform.rotation=turn;
                 sun.color=tint;
                 sun.intensity=power;
+                // By moonlight the shade of a trunk was a black bar on the ground. Haze and an eye that is used to the dark light it a little.
+                // The change happens while neither of them shines. Lightning cuts as hard as the sun.
+                sun.shadowStrength=night && flash<=.01f ? .78f : 1;
                 // A light that is off costs no shadows, and the forest does not look for casters behind the viewer.
                 sun.enabled=power>.004f;
             }

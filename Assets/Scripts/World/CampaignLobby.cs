@@ -265,7 +265,7 @@ namespace DebtHunt.World
             // Dark behind the words, whatever the forest does there.
             Glow(x+260,y+330,760,620,new Color(0,0,0,.36f));
             Spaced(x+size*.02f,y,"DEBT HUNT",Face.Title,size,size*.04f,Pale);
-            if(t<1) Write(new Rect(x+5,y+size*1.42f,900,40),"Six nights, one debt, and a forest that stays awake",Face.Text,26,Fade(Muted,1-t));
+            if(t<1) Write(new Rect(x+5,y+size*1.42f,900,40),"Six nights, one debt, and a forest that stays awake",Face.Text,26,Fade(Color.Lerp(Muted,Pale,.6f),1-t));
 
             float pitch=Mathf.Lerp(64,56,t);
             y=Mathf.Lerp(y+size*1.42f+104,226,t);

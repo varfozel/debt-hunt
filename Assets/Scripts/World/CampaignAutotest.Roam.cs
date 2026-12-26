@@ -132,7 +132,7 @@ namespace DebtHunt.World
         {
             slot=-1;
             if(!self.bench || State.CollectorHere && Bank.CurrentMoney<State.DueNow) return false;
-            int best=self.all ? 1 : Day.IsNight ? 25 : 55;
+            int best=self.greedy ? BenchFrom : self.all ? 1 : Day.IsNight ? 25 : 55;
             for(int i=0;i<PlayerInventory.SlotCount;i++)
             {
                 var item=Bag.GetSlot(i);

@@ -1059,7 +1059,7 @@ internal sealed class WolfMotion
                 fingers[k].localRotation = Quaternion.Slerp(fingers[k].localRotation, fingerStand[k], much * grip);
     }
 
-    private float rears, lifts, leans, restless;
+    private float rears, lifts, leans, restless, pant;
 
     // The head goes first, breast and hips follow. In the lean of a curve he keeps his eyes level.
     // "bow": how far he has let himself down on his hands.
@@ -1070,7 +1070,9 @@ internal sealed class WolfMotion
         bend.Go(Mathf.Clamp(turning * 0.15f + swing * 0.012f, -40f, 40f), 3.4f, 0.8f, dt);
         float t = Time.time, wild = Mathf.Lerp(1f, 0.5f, fours) * (1f - quiet);
         float idleYaw = (Mathf.PerlinNoise(t * 0.33f, seed + 7f) - 0.5f) * 7f * wild, idlePitch = (Mathf.PerlinNoise(seed + 3f, t * 0.41f) - 0.5f) * 5f * wild;
-        float breath = Mathf.Sin(t * Mathf.Lerp(3.6f, 12.5f, spent)) * spent * Mathf.Lerp(2.6f, 0.6f, Mathf.Clamp01(Speed / 5f)) * (1f - quiet);
+        // His own clock: time multiplied by a changing speed would run wild in a long game.
+        pant = Mathf.Repeat(pant + dt * Mathf.Lerp(3.6f, 12.5f, spent), 2f * Mathf.PI);
+        float breath = Mathf.Sin(pant) * spent * Mathf.Lerp(2.6f, 0.6f, Mathf.Clamp01(Speed / 5f)) * (1f - quiet);
         idleYaw += (Mathf.PerlinNoise(t * 1.1f, seed + 21f) - 0.5f) * 30f * restless;
         idlePitch += (Mathf.PerlinNoise(seed + 17f, t * 0.95f) - 0.5f) * 26f * restless;
         float yaw = bend.at + twistJolt.at * 0.5f;

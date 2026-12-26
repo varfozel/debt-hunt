@@ -310,7 +310,8 @@ namespace DebtHunt.World
             }
             bool any=Show(goalSign,goalSign.at,shows,true,dt);
             homeSign.at=home+Vector3.up*HudLook.HomeTall;
-            float house=same || HudMarks.Level==HudMarks.None ? 0 : HudLook.HomeTone*Mathf.InverseLerp(HudLook.HomeFrom,HudLook.HomeFrom+8,away);
+            // By day it stands on bright grass.
+            float house=same || HudMarks.Level==HudMarks.None ? 0 : (night || last ? HudLook.HomeTone : HudLook.HomeDay)*Mathf.InverseLerp(HudLook.HomeFrom,HudLook.HomeFrom+8,away);
             return Show(homeSign,homeSign.at,house,true,dt) | any;
         }
     }

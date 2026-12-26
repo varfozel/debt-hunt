@@ -57,6 +57,15 @@ namespace DebtHunt.World
             Wipe(seed);
             Winner(wins);
             bake="";
+            if(itsPace>0) yield return Rest(2);
+            int shows=Time.frameCount;
+            double clicked=Real;
+            if(itsPace>0)
+            {
+                yield return Rest(2);
+                Note(FormattableString.Invariant($"the menu: {(Time.frameCount-shows)/(Real-clicked):0} pictures a second, vsync {QualitySettings.vSyncCount}, screen {CampaignProfile.Refresh} Hz"));
+            }
+            clicked=Real;
             session.Launch("solo",seed,"127.0.0.1",(ushort)Port);
             double last=Real,grows=0,begins=0,lives=0,ends=0,since=0,until=0;
             int pictures=0;
@@ -84,6 +93,7 @@ namespace DebtHunt.World
                 else ends=Math.Max(ends,gap);
             }
             Need("no failure on the way in",!session.Failed,session.Message);
+            Measure("from the click to the first step",Real-clicked,"s");
             State.Patience=0;
             eyes=0;
             routes=null;

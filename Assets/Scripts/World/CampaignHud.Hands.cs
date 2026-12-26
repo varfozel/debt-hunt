@@ -61,7 +61,8 @@ namespace DebtHunt.World
             useMouse=Icon(use.rect,lowerMiddle,0,HudLook.UseRise,HudLook.UseIcon,HudIcon.Mouse,Of(HudLook.Light));
             useButton=Icon(useMouse.transform,lowerLeft,0,0,HudLook.UseIcon,HudIcon.MouseLeft,Of(HudLook.Amber));
             useKey=Key(use.rect,lowerMiddle,HudLook.UseIcon,HudLook.SlotSmall+1);
-            useText=Text(Box(use.rect,"Words",lowerMiddle,0,HudLook.UseRise,600,HudLook.UseIcon),HudLook.LineSize,Of(HudLook.Light),TextAlignmentOptions.Capline);
+            useText=Text(Box(use.rect,"Words",lowerMiddle,0,HudLook.UseRise,600,HudLook.UseIcon),HudLook.LineSize,Of(HudLook.Light),TextAlignmentOptions.CaplineLeft);
+            useText.textWrappingMode=TextWrappingModes.Normal;
         }
 
         // Reads the slots every frame. The events of the inventory come before the things themselves on a slow line.
@@ -149,7 +150,7 @@ namespace DebtHunt.World
         TextMeshProUGUI useText;
         string useOf="";
         bool useHealthy;
-        float useWide,useLeft;      // useLeft: how long the hint still has to be read
+        float useWide,useTall,useLeft;      // useLeft: how long the hint still has to be read
 
         void Use(bool changed,float dt)
         {
@@ -161,11 +162,16 @@ namespace DebtHunt.World
                 useText.text=text;
                 useMouse.gameObject.SetActive(mouse);
                 useKey.gameObject.SetActive(!mouse);
-                float wide=useText.preferredWidth,all=useWide=HudLook.UseIcon+HudLook.UseGap+wide;
-                float left=-all*.5f+HudLook.UseIcon*.5f;
-                Move(useMouse.rectTransform,left,HudLook.UseRise);
-                Move(useKey,left,HudLook.UseRise);
-                Move(useText.rectTransform,all*.5f-wide*.5f,HudLook.UseRise);
+                // The button, and beside it one line or two.
+                float before=HudLook.UseIcon+HudLook.UseGap,wide=Even(useText,HudLook.HeldWide-before,out float tall);
+                useWide=before+wide;
+                useTall=Mathf.Max(HudLook.UseIcon,tall);
+                useText.alignment=tall>HudLook.UseIcon ? TextAlignmentOptions.Left : TextAlignmentOptions.CaplineLeft;
+                useText.rectTransform.sizeDelta=new Vector2(wide,useTall);
+                float left=-HudLook.HeldAside-useWide*.5f,up=HudLook.UseRise+(useTall-HudLook.UseIcon)*.5f;
+                Move(useMouse.rectTransform,left+HudLook.UseIcon*.5f,up);
+                Move(useKey,left+HudLook.UseIcon*.5f,up);
+                Move(useText.rectTransform,left+before+wide*.5f,HudLook.UseRise);
                 changed=true;
             }
             useOf=held.prefab;
@@ -198,8 +204,8 @@ namespace DebtHunt.World
         Image askCloud;
         readonly Offer[] offers=new Offer[3];
         string asked="";
-        bool usable,facesMap;
-        float dotSize,snareWide,askTop;
+        bool usable,facesMap,promptOn;      // promptOn: the words "asked" stand under the crosshair now
+        float dotSize,snareWide,askTop,keyAt=-9,nodAt=-9;
         Vector2 askSize;
 
         // A key as it looks on the keyboard. Its width follows the letters.
@@ -276,7 +282,9 @@ namespace DebtHunt.World
             // Nobody opens a door with his boot in the iron, or with his hands in the earth.
             bool busy=Held(dead,dt)|Toils(dead,dt);
             string words=!dead && !busy && !lies && source.gameObject.activeSelf ? source.text : "";
-            bool has=!string.IsNullOrEmpty(words);
+            // What he has just finished is offered for a moment longer, until the campaign has heard of it.
+            if(toilPart>=1 && Time.time<toilDone+HudLook.ToilStale && words==asked) words="";
+            bool has=promptOn=!string.IsNullOrEmpty(words);
             if(has && words!=asked)
             {
                 Ask(words);
@@ -284,6 +292,9 @@ namespace DebtHunt.World
             }
             mapped=has && facesMap;
             prompt.Step(has ? 1 : 0,dt,.1f,.16f);
+            if(Input.anyKeyDown) keyAt=Time.time;
+            float t=(Time.time-nodAt)/HudLook.NodTime,aside=t<1 ? HudLook.NodFar*Mathf.Sin(t*2*Mathf.PI)*(1-t) : 0;
+            if(prompt.rect.anchoredPosition.x!=aside) prompt.rect.anchoredPosition=new Vector2(aside,0);
             // Bigger over something that answers to a key, not over every closed box.
             dotSize=Mathf.MoveTowards(dotSize,has && usable ? 1 : 0,dt*9);
             float s=Mathf.Lerp(HudLook.DotSmall/HudLook.DotLarge,1,Ease(dotSize));
@@ -292,9 +303,17 @@ namespace DebtHunt.World
             point.Step(lies || bench.Shown>.3f ? 0 : Mathf.Lerp(HudLook.DotAlpha,1,dotSize),dt,.25f,lies ? HudLook.LidLie : bench.Shown>.3f ? .2f : 1.2f);
         }
 
+        // Only for a key he has pressed. The answer of a host is a moment on its way.
+        void Nod()
+        {
+            if((Input.anyKeyDown || Time.time<keyAt+HudLook.NodKey) && Time.time>=nodAt+HudLook.NodTime) nodAt=Time.time;
+        }
+
         // "[E] Open", "[E / LMB] Bring back" or a plain hint without a key. Every line of it is a row with a key of its own.
         void Ask(string words)
         {
+            // It takes over from a sentence that says the same.
+            foreach(var l in lines) if(l.left>0 && Beyond(l.said,words).Length==0) l.left=0;
             asked=words;
             usable=false;
             int from=0,rows=0;
@@ -341,6 +360,8 @@ namespace DebtHunt.World
         void Fill(Offer o,string line)
         {
             bool any=line.Length>0;
+            // The campaign says some of them as a sentence, too. Here they have no stop.
+            if(any && line[line.Length-1]=='.') line=line.Substring(0,line.Length-1);
             string key="";
             int end=any && line[0]=='[' ? line.IndexOf(']') : -1;
             if(end>0)

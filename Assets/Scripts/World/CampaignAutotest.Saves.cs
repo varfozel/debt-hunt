@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
@@ -51,6 +52,7 @@ namespace DebtHunt.World
             yield return Do("night 3: the generator has choked",300,ChokeKept());
             yield return Do("night 3: the engine of the truck",300,EngineLeft());
             yield return Do("night 3: dead",400,DeadKept());
+            yield return Do("a world of an older build",1200,OldWorlds());
         }
 
         // Out in the middle of it, and in again. The player begins at home, whatever he was doing.
@@ -649,6 +651,97 @@ namespace DebtHunt.World
             Check("the rangers have brought him back",!Body.IsDead && Me.IsMovementEnabled && Standing(out _),$"{Body.CurrentHearts} hearts");
             Same("for their price",Bank.CurrentMoney,500-CampaignRules.ReviveCost);
             Same("he died once",State.TestData.deaths,deaths);
+        }
+
+        // --- a world of an older build --------------------------------------------------------------------------------------------
+
+        // Since it was saved the small places of its forest have been put elsewhere. One is made here: what this build writes, without the
+        // word that says how its places were drawn up. "-dhold a.json,b.json" names real ones.
+        const string PlanMark="spots/plan",Anew="/again";
+        IEnumerator OldWorlds()
+        {
+            yield return Enter(report.seed);
+            guarded=true;
+            Day.SetPaused(true);
+            foreach(int i in Enumerable.Range(0,State.Spots.Count).Where(i=>Reach(Device(SpotId(i)),out _,3)>=3).Take(4).ToArray()) yield return Empties(i,null);
+            Warp(Doorstep());
+            var made=Snapshot();
+            yield return Leave();
+            made.marks.RemoveAll(m=>m.id==PlanMark);
+            yield return OldWorld("made here",made.Save());
+            foreach(var file in Argument("-dhold","").Split(',',StringSplitOptions.RemoveEmptyEntries))
+                if(Check("there is "+file,File.Exists(file),null,false)) yield return OldWorld(Path.GetFileNameWithoutExtension(file),File.ReadAllText(file));
+        }
+
+        IEnumerator OldWorld(string name,string json)
+        {
+            var old=WorldCampaign.Load(json);
+            int seed=old.recipe.seed;
+            static bool Small_(WorldCampaign.Mark m) => m.id==PlanMark || m.id.StartsWith(CampaignState.SpotKey,StringComparison.Ordinal);
+            var robbed=old.marks.Where(m=>m.value>0 && Small_(m) && m.id!=PlanMark && !m.id.EndsWith(Anew,StringComparison.Ordinal))
+                .Select(m=>int.Parse(m.id.Substring(CampaignState.SpotKey.Length))).ToArray();
+            Need(name+": it is an old one",old.marks.All(m=>m.id!=PlanMark) && robbed.Length>0,$"{robbed.Length} places searched");
+            if(session.Playing || session.Failed) yield return Leave();
+            Slot(seed);
+            Wipe(seed);
+            File.WriteAllText(WorldCampaign.PathFor(seed),json);
+            yield return Enter(seed,false);
+            guarded=true;
+            Day.SetPaused(true);
+            yield return Wait(1.5f);
+            Write($"      {name}: forest {seed}, day {old.day}, {robbed.Length} places searched, {old.dropped.Count} things on the ground, {old.load.Count} on the cart");
+            Same(name+": no small place counts as searched",Enumerable.Range(0,State.Spots.Count).Count(State.Searched),0);
+            Same(name+": it knows how the places are drawn up now",(int)State.Level(PlanMark),WorldSpots.Edition);
+            // All the rest is as it was written down.
+            var now=Snapshot();
+            foreach(var one in new[]{old,now}) one.marks.RemoveAll(Small_);
+            var changed=Differences(old,now);
+            Check(name+": nothing else has changed",changed.Count==0,string.Join("; ",changed));
+            // What had fallen out of the old places lies where it lay, not inside a new one, and he can still take it.
+            foreach(var item in old.dropped)
+            {
+                string thing=$"{name}: {item.prefab} ({item.id})";
+                if(!State.TestItems.TryGetValue(item.id,out var it) || !it) { Check(thing+" still lies there",false,null,false); continue; }
+                if(Lies(it)!="") Check(thing+" lies well",false,Lies(it),false);
+                if(Reach(it,out _)==0) Check(thing+" can be picked up",false,Why(it),false);
+            }
+            int again=robbed.Where(i=>i<State.Spots.Count && Reach(Device(SpotId(i)),out _,3)>=3).DefaultIfEmpty(-1).First();
+            Need(name+": one of the same number can be reached",again>=0);
+            LootItem[] found=null;
+            yield return Empties(again,x=>found=x);
+            Check($"{name}: {Small(again,State.Spots[again])} can be searched, and something falls out",State.Searched(again) && found.Length is >=1 and <=4,
+                $"searched {State.Searched(again)}, {found.Length} things");
+            var ids=State.TestItems.Where(p=>found.Contains(p.Value)).Select(p=>p.Key).ToArray();
+            Check(name+": with names of their own",!ids.Any(old.collected.Contains),string.Join(", ",ids));
+            Warp(Doorstep());
+            var saved=Snapshot();
+            yield return Leave();
+            yield return Enter(seed,false);
+            guarded=true;
+            Day.SetPaused(true);
+            var kept=Differences(saved,Snapshot());
+            Check(name+": saved and loaded once more it stays as it is",kept.Count==0,string.Join("; ",kept));
+            Same(name+": this place is searched, and no other",string.Join(" ",Enumerable.Range(0,State.Spots.Count).Where(State.Searched)),again.ToString());
+        }
+
+        // Goes there and searches it. Where it does not work he takes another place to stand.
+        IEnumerator Empties(int i,Action<LootItem[]> told)
+        {
+            var stands=new List<Stance>();
+            var had=new HashSet<string>(State.TestItems.Keys);
+            Reach(Device(SpotId(i)),out _,999,stands);
+            EmptyPockets();
+            for(int t=0;t<4 && stands.Count>0 && !State.Searched(i);t++)
+            {
+                var spot=stands[stands.Count*t/4];
+                Warp(spot.foot);
+                Look(spot.aim);
+                yield return Frames(2);
+                yield return HoldE(i,spot.aim,9,new Labours());
+            }
+            CampaignKeys.On=false;
+            yield return Wait(.9f);
+            told?.Invoke(Contents(i,had));
         }
     }
 }
