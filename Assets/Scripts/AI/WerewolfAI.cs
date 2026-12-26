@@ -3466,4 +3466,7 @@ public class WerewolfAI : NetworkBehaviour
         Gizmos.color = new Color(1f, 0.2f, 0.2f, 0.35f);
         Gizmos.DrawWireSphere(transform.position, closeDetectionRadius);
 
-        Gizmos.color = new Color(1
+        Gizmos.color = new Color(1f, 0.8f, 0.1f, 0.25f);
+        Gizmos.DrawWireSphere(transform.position, attackRange);
+    }
+}
