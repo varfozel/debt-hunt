@@ -29,6 +29,7 @@ namespace DebtHunt.World
             yield return Do("night 1: thrown junk calls him",600,Thrown());
             yield return Must("dawn 2",300,Daybreak());
             yield return Must("night 2",60,Evening());
+            foreach(var step in Stalking()) yield return step;
             yield return Do("night 2: he sees the lamp from afar, bites, lets go",600,LightNight());
             Hunt.Calm();                                                 // he would find whoever stays in the cabin for so long
             yield return Do("night 2: the bite growls",300,Growls());
@@ -40,6 +41,7 @@ namespace DebtHunt.World
             yield return Must("night 3",60,Evening());
             yield return Do("night 3: a walk with a lamp while two hunt",1500,NightWalk(240));
             yield return Do("night 3: the axe",200,AxeNight());
+            yield return Do("night 3: the light of the yard",400,YardLit());
             yield return Do("night 3: whoever stays in the cabin is found",900,FoundInside());
             yield return Must("dawn 4: he is close when it gets light",400,Daybreak(true));
             yield return Do("day 4: the next visit is paid",30,PayAhead());
@@ -69,7 +71,7 @@ namespace DebtHunt.World
         sealed class Track
         {
             public Vector3 anchor,last;
-            public float still,top;
+            public float still,top,circles,opens;
             public bool stuck,under;
             public WerewolfState state;
             public int chases;
@@ -78,8 +80,8 @@ namespace DebtHunt.World
         readonly Dictionary<WerewolfAI,Track> tracks=new();
         readonly Dictionary<string,int> noises=new();
         float sample,watched;
-        int seconds,chases,stuckWolves,sunkWolves;
-        float topSpeed;
+        int seconds,chases,stalks,stuckWolves,sunkWolves;
+        float topSpeed,longStalk;
         bool guarded;                                                    // hearts come back at once, so a long test is not over after two bites
 
         void OpenTrack()
@@ -108,6 +110,7 @@ namespace DebtHunt.World
         {
             if(!session || !session.Playing || !State || !State.Owner || !Hunt) return;
             if(guarded && Body && !Body.IsDead && Body.CurrentHearts<2) Body.Heal(1);
+            if(friendGuarded && Friend is PlayerHealth friend && !friend.IsDead && friend.CurrentHearts<2) friend.Heal(1);
             if(wolves==null) return;
             foreach(var wolf in WerewolfAI.All)
             {
@@ -116,8 +119,11 @@ namespace DebtHunt.World
                 if(wolf.CurrentState!=t.state)
                 {
                     if(wolf.CurrentState==WerewolfState.Chase) { t.chases++; chases++; }
+                    if(wolf.CurrentState==WerewolfState.Stalking) stalks++;
                     t.state=wolf.CurrentState;
                 }
+                t.circles=t.state==WerewolfState.Stalking ? t.circles+Time.deltaTime : 0;
+                longStalk=Mathf.Max(longStalk,t.circles);
             }
             watched+=Time.deltaTime;
             if((sample+=Time.deltaTime)<1) return;
@@ -167,10 +173,14 @@ namespace DebtHunt.World
         {
             Measure("seconds watched",seconds,"s");
             Measure("chases",chases);
+            Measure("times he circled somebody",stalks);
+            Measure("the longest of them",longStalk,"s");
             Measure("fastest chase",topSpeed,"m/s");
             Same("no wolf stood still for half a minute",stuckWolves,0);
             Same("no wolf fell through the world",sunkWolves,0);
             Check("somebody was chased at all",chases>3,chases);
+            Check("he circles before he comes",stalks>3,stalks);
+            Check("and makes up his mind in the end",longStalk<42,$"{longStalk:0} s");
             Around("a chase is as fast as it is meant to be",topSpeed,8.3,1.2);
             yield break;
         }
@@ -178,7 +188,7 @@ namespace DebtHunt.World
         // --- setting a scene ------------------------------------------------------------------------------
 
         WerewolfAI Wolf => Hunt.Out.FirstOrDefault();
-        static bool Notices(WerewolfAI w) => w.CurrentState is WerewolfState.Alert or WerewolfState.Chase;
+        static bool Notices(WerewolfAI w) => w.CurrentState is WerewolfState.Alert or WerewolfState.Chase or WerewolfState.Stalking;
         string How(WerewolfAI w) => w ? FormattableString.Invariant($"{w.CurrentState}, {Flat(w.transform.position,Feet):0} m away, ")+Navigation(w) : "no wolf";
         void Lamp(bool on) { if(Me.GetComponent<PlayerFlashlight>().IsOn!=on) Me.GetComponent<PlayerFlashlight>().SetOn(on,false); }
 
@@ -410,9 +420,11 @@ namespace DebtHunt.World
         IEnumerator LightNight()
         {
             var wolf=Wolf;
+            yield return Peace(wolf);
             yield return Clearing(40);
             yield return Unhurt();
             guarded=false;
+            notYet?.SetValue(wolf,0f);
             Bring(wolf,there);
             Look(here+(here-there)+Vector3.up*1.6f);
             Lamp(true);
@@ -912,6 +924,7 @@ namespace DebtHunt.World
             var home=State.Home.transform.position;
             float ring=State.Scenery.Ring,closest=float.PositiveInfinity,fuel=State.TestFuel,t=0;
             var seen=new HashSet<WerewolfAI>();
+            var open=new List<float>();
             int sparks=Noise("ElectricFenceRepel"),hits=State.TestData.hits;
             while(t<420 && (seen.Count<2 || Noise("ElectricFenceRepel")<sparks+3))
             {
@@ -920,6 +933,10 @@ namespace DebtHunt.World
                     float d=Flat(wolf.transform.position,home)-ring;
                     closest=Mathf.Min(closest,d);
                     if(d<7) seen.Add(wolf);
+                    // Nobody has a flare here, so whatever opens him is the wire.
+                    var track=tracks[wolf];
+                    if(wolf.IsExposed) track.opens+=Time.deltaTime;
+                    else if(track.opens>0) { open.Add(track.opens); track.opens=0; }
                 }
                 t+=Time.deltaTime;
                 yield return null;
@@ -927,6 +944,7 @@ namespace DebtHunt.World
             Same("both come to the cabin",seen.Count,2);
             Check("the wire throws them back",Noise("ElectricFenceRepel")>=sparks+3,$"{Noise("ElectricFenceRepel")-sparks} times in {t:0} s");
             Check("nobody gets through",closest>-1.5f,$"{closest:0.0} m from the wire at the nearest");
+            Check("the wire opens him for one shot, not for three",open.Count>0 && open.All(o=>o<1.2f),string.Join(", ",open.Select(o=>o.ToString("0.0",CultureInfo.InvariantCulture)))+" s");
             float used=fuel-State.TestFuel,alone=CampaignRules.FuelPerSecond*t*(State.On(CampaignState.Coil) ? .5f : 1);
             Check("every one of them costs fuel",used>alone*1.05f,$"{used:0.0} instead of {alone:0.0}");
             Same("nobody is hurt behind it",State.TestData.hits,hits);

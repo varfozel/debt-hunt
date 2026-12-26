@@ -17,7 +17,7 @@ namespace DebtHunt.World
         // What every world has to offer, whatever variant of a place was drawn.
         static readonly (Kind kind,string keys)[] offers=
         {
-            (Kind.Base,"sale pay door generator radio stove map collector note/0 note/1 note/2 note/3 note/4 note/5 note/6 note/7 note/8 note/9 note/10 note/11 safe"),
+            (Kind.Base,"sale pay door generator radio stove map collector note/0 note/1 note/2 note/3 note/4 note/5 note/6 note/7 note/8 note/9 note/10 note/11 safe bunk"),
             (Kind.Sawmill,"saw crate/0 crate/1"), (Kind.Radio,"mast"), (Kind.Settlement,"kitchen cart crate/0 crate/1 crate/2 door/0 door/1 door/2 door/3 door/4 door/5 bell"),
             (Kind.Storage,"freight/0 freight/1 freight/2 crate/0 crate/1 crate/2 crate/3 crate/4 crate/5"), (Kind.Danger,"crate/0"),
             (Kind.Lookout,"ladder hatch lamp glass"), (Kind.Camp,"fire"), (Kind.Shelter,"buyer"), (Kind.Truck,"truck"), (Kind.Shed,"axe")

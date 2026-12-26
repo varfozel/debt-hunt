@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEngine;
 using Call=DebtHunt.World.CampaignState.Call;
@@ -27,6 +28,10 @@ namespace DebtHunt.World
             foreach(var s in Week("everyone dead on the last morning",DeadOnTheLast(),End.Defeated)) yield return s;
             foreach(var s in Week("the clock runs by itself, nobody pays",ByItself(false),End.Defeated)) yield return s;
             foreach(var s in Week("the clock runs by itself, the box is full",ByItself(true),End.Extracted)) yield return s;
+            yield return Chapter("the debt grows with every win");
+            yield return Do("the sums",10,Sums());
+            yield return Do("a debtor who has won before",1500,Experienced());
+            yield return Do("the debtor leaves",120,LeaveIfInside());
         }
 
         IEnumerable<Step> Week(string name,IEnumerator play,End end)
@@ -39,6 +44,50 @@ namespace DebtHunt.World
         }
 
         IEnumerator LeaveIfInside() { if(session.Playing) yield return Leave(); }
+
+        // --- a debtor who has paid before -----------------------------------------------------------------
+
+        IEnumerator Sums()
+        {
+            int[] fewer=null;
+            for(int n=1;n<=4;n++)
+            {
+                var row=Enumerable.Range(0,CampaignRules.TopTier+3).Select(t=>CampaignRules.Debt(n,t)).ToArray();
+                Note($"{n} on the list: {string.Join(" ",row.Take(CampaignRules.TopTier+1))}");
+                Check($"for {n} it grows with every win and stops at the top",Enumerable.Range(1,CampaignRules.TopTier).All(t=>row[t]>row[t-1]) && row.Skip(CampaignRules.TopTier).Distinct().Count()==1,string.Join(" ",row));
+                if(fewer!=null) Check($"{n} owe more than {n-1}, but not {n} times as much",row.Zip(fewer,(a,b)=>a>b).All(x=>x) && row.All(d=>d<n*CampaignRules.Debt(1,CampaignRules.TopTier)));
+                fewer=row;
+            }
+            yield break;
+        }
+
+        // The campaign keeps what it began with, whatever is won elsewhere in the meantime.
+        IEnumerator Experienced()
+        {
+            try
+            {
+                Winner(2);
+                yield return Enter(report.seed);
+                int debt=CampaignRules.Debt(1,2),since=said.Count;
+                Same("two wins, a bigger debt",Bank.TargetDebt,debt);
+                yield return Wait(34);
+                Spoke("he is told why",since,CampaignRules.Raise(2)+"%");
+                Winner(4);
+                yield return Leave();
+                yield return Enter(report.seed,false);
+                Same("a win elsewhere does not change this campaign",Bank.TargetDebt,debt);
+                yield return ToDay(2);
+                Same("and neither does the next dawn",Bank.TargetDebt,debt);
+                yield return Leave();
+                var old=Read(report.seed);
+                old.tier=0;
+                File.WriteAllText(WorldCampaign.PathFor(report.seed),old.Save());
+                yield return Enter(report.seed,false);
+                Same("a file from before this was counted has the ordinary debt",CampaignRules.Tier,1);
+                Same("and its own sum",Bank.TargetDebt,debt);
+            }
+            finally { wins=0; }
+        }
 
         IEnumerator Ending(End end)
         {
@@ -54,12 +103,15 @@ namespace DebtHunt.World
             float at=Day.PhaseProgress;
             yield return Wait(4);
             Check("the clock stands",Day.CurrentDay==day && Mathf.Abs(Day.PhaseProgress-at)<.001f,$"{at:0.000} then {Day.PhaseProgress:0.000}");
+            Same("a campaign that was won counts, and only once",CampaignProfile.Wins,wins+(end==End.Defeated ? 0 : 1));
             Check("no wolf walks",!Hunt.Out.Any());
             var file=Read(report.seed);
             Check("the file is finished",file.Finished && file.state==end,file.state);
             yield return Leave();
             yield return Enter(report.seed,false);
             Same("still finished after loading",Bank.CurrentRunState,end);
+            yield return Wait(1);
+            Same("a win that is looked at again is not a second one",CampaignProfile.Wins,wins+(end==End.Defeated ? 0 : 1));
             Check("the card is still there",State.Summary!=null && State.Summary.state==(int)end);
             at=Day.PhaseProgress;
             yield return Wait(4);
@@ -121,7 +173,7 @@ namespace DebtHunt.World
             yield return Collector();
             int due=CampaignRules.Due(Bank.TargetDebt,3,State.World);
             Same("the first sum",State.DueNow,due-100);
-            Money(500);
+            Money(due+300);
             FreeHand();
             // From every side of his truck, not only from the middle.
             Check("the collector can be spoken to",Reach(Device(man),out _,3)>0);
@@ -129,7 +181,7 @@ namespace DebtHunt.World
             Use(man);
             yield return Frames(2);
             Same("he takes what is due",State.PaidIn,due);
-            Same("not a dollar more",Bank.CurrentMoney,500-(due-100));
+            Same("not a dollar more",Bank.CurrentMoney,400);
 
             var before=Snapshot();
             yield return Leave();
@@ -148,17 +200,17 @@ namespace DebtHunt.World
             yield return ToDay(5);
             yield return Collector();
             due=CampaignRules.Due(Bank.TargetDebt,5,State.World);
-            Money(1000);
             int paid=State.PaidIn;
+            Money(due-paid+270);
             yield return HeLeaves();
             Same("he helps himself from the box",State.PaidIn,due);
-            Same("and counts right",Bank.CurrentMoney,1000-(due-paid));
+            Same("and counts right",Bank.CurrentMoney,270);
 
             yield return ToDay(7);
             yield return Collector();
             Same("the rest is due",State.DueNow,Bank.TargetDebt-due);
             Check("the last morning waits for him",Day.IsPaused);
-            Money(3000);
+            Money(State.DueNow+600);
             Use(pay);
             yield return Frames(3);
             Same("free",Bank.CurrentRunState,End.DebtPaidDecision);
@@ -337,7 +389,7 @@ namespace DebtHunt.World
                 Use(man);
                 yield return Frames(2);
             }
-            Same("four bars buy the freedom on the third day",Bank.CurrentRunState,End.DebtPaidDecision);
+            Same("gold buys the freedom on the third day",Bank.CurrentRunState,End.DebtPaidDecision);
             State.Decide(false);
         }
 

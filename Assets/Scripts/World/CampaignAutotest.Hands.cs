@@ -71,8 +71,21 @@ namespace DebtHunt.World
             File.Delete(Ledger);
         }
 
+        // Whoever has won before owes more. The test says how often, and at the end his own number is there again.
+        // The menu counts one win on one code in ten minutes. A test plays several weeks on one code in that time.
+        static readonly FieldInfo lastWin=typeof(CampaignMenu).GetField("wonAt",BindingFlags.NonPublic|BindingFlags.Static);
+        int wins,ownWins=-1;
+        void Winner(int times)
+        {
+            if(ownWins<0) ownWins=CampaignProfile.Wins;
+            CampaignProfile.Wins=wins=times;
+            lastWin?.SetValue(null,-1e6f);
+        }
+
         void PutBack()
         {
+            if(ownWins>=0) CampaignProfile.Wins=ownWins;
+            ownWins=-1;
             if(only==null) return;
             try { Restore(); }
             catch(Exception e) { Write("slots not restored: "+e.Message); }
@@ -88,7 +101,7 @@ namespace DebtHunt.World
         {
             Slot(seed);
             if(session.Playing || session.Failed) yield return Leave();
-            if(fresh && mode!="join") Wipe(seed);
+            if(fresh && mode!="join") { Wipe(seed); Winner(wins); }
             Need("the menu is ready",session && !session.Playing && !session.Failed);
             bake="";
             double from=Real;
@@ -106,7 +119,7 @@ namespace DebtHunt.World
         IEnumerator Leave()
         {
             int before=menus;
-            paused=guarded=false;
+            paused=guarded=friendGuarded=false;
             session.ReturnToMenu();
             yield return Soon("back in the menu",90,()=>menus>before && session && !session.Playing);
             yield return Frames(3);

@@ -44,22 +44,30 @@ namespace DebtHunt.World
             for(int day=2;day<=5;day++)
             {
                 yield return Must($"dawn {day}",300,Tomorrow());
+                if(day==2) yield return Do("day 2: an hour on the bunk",120,SleptByDay());
+                if(day==3) yield return Do("day 3: nobody sleeps while the collector is here",60,TooExciting("the collector is here",()=>State.CollectorHere));
                 yield return Do($"day {day}: what lies about",300,Finds());
                 yield return Do($"day {day}: the work of the day",900,TodaysWork(false));
                 if(day==3) yield return Do("day 3: nobody frees the log",200,SawDies());
                 if(day==4) yield return Do("day 4: a running saw is saved",600,SawSaved());
                 if(day==4) yield return Do("day 4: two relics in his bed",120,LayRelics());
-                yield return Must($"night {day}",60,Evening());
+                if(day==5) yield return Must("day 5: asleep until dusk",300,AsleepUntilDusk());
+                else yield return Must($"night {day}",60,Evening());
                 if(day==2) yield return Do("night 2: every kind of work after dark",3000,EveryWork(true));
+                if(day==2) yield return Do("night 2: watching him through the wire is no work",120,ThroughTheWire());
                 if(day==3) yield return Do("night 3: the generator chokes",120,Choked());
                 if(day==3) yield return Do("night 3: the radio talks",120,RadioTalks());
                 if(day==4) yield return Do("night 4: he stays at home",300,FedAndHome());
+                if(day==4) yield return Do("night 4: what gets a sleeper up",200,SleptByNight());
                 if(day==5) yield return Do("night 5: mushrooms on a stick",300,Roasted());
                 yield return Do($"night {day}: the work of the night",900,TodaysWork(true));
                 yield return Do($"night {day}: saved and loaded",900,SameAgain());
             }
-            yield return Must("dawn 6",300,Tomorrow());
-            yield return Must("night 6",60,Evening(FenceOn));
+            yield return Must("dawn 6: asleep until the morning",600,AsleepUntilDawn());
+            yield return Do("day 6: two relics in his bed",120,LayRelics());
+            yield return Must("night 6",60,SiegeOfOne());
+            yield return Do("night 6: nobody sleeps in the siege",60,TooExciting("in the siege",()=>CampaignRules.Rule(Day.CurrentDay)==NightRule.Siege));
+            yield return Do("the siege is not paid to the dead",900,SiegeUnpaid());
             yield return Do("the siege is paid in the morning",900,SiegePaid());
         }
 
@@ -81,6 +89,8 @@ namespace DebtHunt.World
             Day.ForceStartNextDay();
             yield return Frames(3);
             Same("a new day",Day.CurrentDay,day+1);
+            // The collector takes his share by himself while the test is busy elsewhere.
+            if(CampaignRules.IsVisit(Day.CurrentDay)) Money(State.DueNow+600);
             Day.SetPaused(true);
             EmptyPockets();
             Unbitten();
@@ -240,7 +250,7 @@ namespace DebtHunt.World
                     break;
                 case Job.Saw:
                     Hold("Canister");
-                    yield return Paid(name,night,w.pay,()=>Once(State.Key(Kind.Sawmill,"saw")));
+                    yield return Paid(name,night,w.pay,()=>Shift(night),true);
                     break;
                 case Job.Bell:
                     yield return Paid(name,night,w.pay,()=>Once(State.Key(Kind.Settlement,"bell")));
@@ -267,6 +277,31 @@ namespace DebtHunt.World
         }
 
         IEnumerator Once(string id) { Use(id); yield return Frames(2); }
+
+        // Beside the saw until everything is sawn. The radio pays for all three parts or for nothing.
+        IEnumerator Shift(bool night)
+        {
+            string saw=State.Key(Kind.Sawmill,"saw");
+            Use(saw);
+            yield return Frames(2);
+            Need("the saw runs",State.On(saw));
+            bool early=false;
+            int freed=0;
+            for(float t=0;t<130 && State.On(saw);t+=Time.deltaTime)
+            {
+                early|=State.WorkDone(night);
+                if(State.On(State.Jam))
+                {
+                    yield return Wait(1);
+                    Use(saw);
+                    yield return Frames(2);
+                    if(!State.On(State.Jam)) freed++;
+                }
+                yield return null;
+            }
+            Check("the radio waits for the last part",!early);
+            Check("the saw has run to its end",!State.On(saw) && freed==1,$"freed {freed} times, still running {State.On(saw)}");
+        }
 
         IEnumerator CartHome()
         {
@@ -805,6 +840,7 @@ namespace DebtHunt.World
             State.TestTank(60);
             if(!State.On("base/on")) { Use(power); yield return Frames(2); }
             Need("the generator runs",State.On("base/on"));
+            Check("tonight the fuel line will clog",!float.IsInfinity((float)choking.GetValue(State)),choking.GetValue(State));
             choking.SetValue(State,0f);
             yield return Frames(3);
             Check("it coughs and stops",!State.On("base/on") && State.On(CampaignState.Choke));
@@ -931,6 +967,296 @@ namespace DebtHunt.World
             Day.SetPaused(true);
             guarded=true;
             yield return Until("the howl is over",12,()=>Hunt.Out.All(w=>w.CurrentState!=WerewolfState.Howling));
+        }
+
+        // --- the bunk --------------------------------------------------------------------------------------------------------------------------------
+
+        string Bunk => State.Home.Socket("bunk");
+        float Gone => Day.PhaseProgress*Day.CurrentPhaseDuration;
+        static readonly FieldInfo atTheDoor=Secret("atDoor"),knocking=Secret("knock");
+
+        // How fast the hours run, and what the generator takes for each of them.
+        IEnumerator Tempo(float seconds,Action<float,float> told)
+        {
+            float from=Gone,fuel=State.TestFuel,time=0;
+            while(time<seconds) { yield return null; time+=Time.deltaTime; }
+            float ran=Gone-from;
+            told(ran/time,ran>0 ? (fuel-State.TestFuel)/ran : 0);
+        }
+
+        IEnumerator LiesDown(string what="he lies down")
+        {
+            EmptyPockets();
+            Use(Bunk);
+            yield return Frames(3);
+            Need(what,State.Lies(Me) && State.Dozing,$"lies {State.Lies(Me)}, dozing {State.Dozing}, last words: {(said.Count>0 ? said[^1] : "none")}");
+        }
+
+        bool Up => !State.Lies(Me) && !State.Dozing && Mathf.Abs(Day.Haste-1)<.001f;
+
+        IEnumerator SleptByDay()
+        {
+            guarded=true;
+            EmptyPockets();
+            Use(Bunk);
+            yield return Frames(3);
+            Check("while the clock stands nobody lies down",Up);
+            FenceOn();
+            Day.SetPaused(false);
+            float awake=0,burns=0,runs=0,burnt=0;
+            yield return Tempo(4,(a,b)=>{ awake=a; burns=b; });
+            Around("awake the hours walk",awake,1,.08);
+            yield return LiesDown();
+            Note("prompt: "+Ask(Bunk));
+            yield return Tempo(2,(a,b)=>{ runs=a; burnt=b; });
+            Measure("the hours run",runs,"times as fast");
+            Around("asleep they run",runs,9,.7);
+            Around("an hour costs as much fuel as ever",burnt,burns,Mathf.Max(.03f,burns*.15f));
+            // His eyes are on the boards of the roof, so E counts wherever he looks, and nothing else answers to it.
+            var door=Device(State.Home.Socket("door"));
+            bool open=door.opened;
+            State.Use(door.id,Me.gameObject);
+            yield return Frames(3);
+            Check("E gets him up, whatever he looks at",Up && door.opened==open);
+            yield return Tempo(2,(a,b)=>awake=a);
+            Around("and the hours walk again",awake,1,.1);
+            yield return LiesDown("he lies down once more");
+            var floor=State.Home.transform.TransformPoint(0,.12f,-.6f);
+            Warp(Flat(floor,Feet)>.8f ? floor : Doorstep());
+            yield return Frames(3);
+            Check("a step gets him up",Up);
+            yield return LiesDown("and a third time");
+            Body.TakeDamage(1);
+            yield return Frames(3);
+            Note(State.Lies(Me) ? "a blow alone does not wake him" : "a blow wakes him");
+            if(State.Lies(Me) && CampaignKeys.Listened)
+            {
+                Look(Feet+Vector3.up*9);
+                CampaignKeys.On=true;
+                CampaignKeys.Strike(KeyCode.E);
+                yield return Frames(3);
+                CampaignKeys.Rest();
+                CampaignKeys.On=false;
+                Check("the key does it with nothing before his eyes",Up);
+            }
+            if(State.Lies(Me)) State.Use(Bunk,Me.gameObject);
+            yield return Frames(3);
+            Check("he can walk away from it",Up && Me.IsMovementEnabled);
+            Day.SetPaused(true);
+            State.Use(State.Home.Socket("generator"),Near(State.Home.Socket("generator")));
+        }
+
+        IEnumerator TooExciting(string why,Func<bool> now)
+        {
+            bool still=Day.IsPaused;
+            Need(why,now());
+            FenceOn();
+            Day.SetPaused(false);
+            EmptyPockets();
+            int since=said.Count;
+            Use(Bunk);
+            yield return Frames(3);
+            Check("nobody lies down "+why,Up);
+            Spoke("he is told why",since);
+            Day.SetPaused(still);
+        }
+
+        IEnumerator SleptByNight()
+        {
+            guarded=true;
+            string power=State.Home.Socket("generator");
+            FenceOn();
+            State.Use(power,Near(power));
+            Inside();
+            Day.SetPaused(false);
+            try
+            {
+                Need("the fence is dead",!State.On(CampaignState.Power));
+                // Nothing of its own accord, or nobody knows what has woken him.
+                knocking?.SetValue(State,float.PositiveInfinity);
+                choking.SetValue(State,float.PositiveInfinity);
+                EmptyPockets();
+                int since=said.Count;
+                Use(Bunk);
+                yield return Frames(3);
+                Check("nobody sleeps while the fence is dead",Up);
+                Spoke("he is told why",since);
+                FenceOn();
+                yield return Wait(.5f);
+                float quiet=Hunt.Out.Any() ? Hunt.Out.Min(w=>Flat(w.transform.position,State.Home.transform.position)) : 999;
+                Need("nothing is near",quiet>State.Scenery.Ring+8,$"{quiet:0} m");
+                yield return LiesDown();
+                State.Zapped(State.Scenery.Gates[0].position);
+                yield return Frames(3);
+                Check("a touch on the wire gets him up",Up);
+                Use(Bunk);
+                yield return Frames(3);
+                Check("not again right after it",Up);
+                yield return Wait(6.3f);
+                yield return LiesDown("a while later he can");
+                atTheDoor?.SetValue(State,2f);
+                yield return Frames(3);
+                Check("a knock gets him up",atTheDoor!=null && Up);
+                yield return Wait(2.3f);
+                yield return LiesDown("when it is quiet he can");
+                State.TestTank(.01f);
+                yield return Frames(12);
+                Check("a generator that dies gets him up",Up && !State.On(CampaignState.Power));
+            }
+            finally { Day.SetPaused(true); }
+        }
+
+        // Somebody who wants nothing but the next change of light. He gets up only for the generator.
+        IEnumerator SleepThrough(bool night,float most,Action<float,int> told)
+        {
+            float time=0;
+            int downs=0;
+            while(Day.IsNight==night && time<most)
+            {
+                if(State.Lies(Me)) { time+=Time.deltaTime; yield return null; continue; }
+                if(night && !State.On(CampaignState.Power))
+                {
+                    if(State.TestFuel<5) State.TestTank(60);
+                    Use(State.Home.Socket("generator"));
+                }
+                else
+                {
+                    if(!State.CollectorHere) { Use(Bunk); downs++; }
+                }
+                for(float t=0;t<1 && Day.IsNight==night && !State.Lies(Me);t+=Time.deltaTime) { time+=Time.deltaTime; yield return null; }
+            }
+            told(time,downs);
+        }
+
+        IEnumerator AsleepUntilDusk()
+        {
+            EmptyPockets();
+            int day=Day.CurrentDay;
+            float left=Day.PhaseTimeRemaining,slept=0;
+            Inside();
+            Day.SetPaused(false);
+            yield return SleepThrough(false,400,(t,n)=>slept=t);
+            yield return Frames(3);
+            Need("it is dusk",Day.IsNight && Day.CurrentDay==day,$"day {Day.CurrentDay}, night {Day.IsNight}");
+            Check("dusk wakes him",Up);
+            Check("the hours ran",slept<left*.5f+90,$"{left:0} s of daylight took {slept:0} s");
+            Check("the night has only begun",Gone<9,$"{Gone:0.0} s are gone");
+            Same("wolves tonight",Hunt.Out.Count(),CampaignRules.Wolves(day,State.World));
+            Day.SetPaused(true);
+            yield return Until("the howl is over",12,()=>Hunt.Out.All(w=>w.CurrentState!=WerewolfState.Howling));
+        }
+
+        IEnumerator AsleepUntilDawn()
+        {
+            guarded=true;
+            Inside();
+            int day=Day.CurrentDay,downs=0;
+            FenceOn();
+            float left=Day.PhaseTimeRemaining,slept=0;
+            int deaths=State.TestData.deaths;
+            Day.SetPaused(false);
+            yield return SleepThrough(true,600,(t,n)=>{ slept=t; downs=n; });
+            yield return Frames(3);
+            Need("it is morning",!Day.IsNight && Day.CurrentDay==day+1,$"day {Day.CurrentDay}, night {Day.IsNight}");
+            Check("dawn wakes him",Up);
+            Check("nobody died of it",State.TestData.deaths==deaths && !Body.IsDead);
+            Measure("a night on the bunk",slept,"s");
+            Note($"{left:0} s of night took {slept:0} s, he lay down {downs} times");
+            Check("the hours ran",slept<left,$"{left:0} s of night took {slept:0} s");
+            Day.SetPaused(true);
+            EmptyPockets();
+            Unbitten();
+            foreach(string id in new[]{DayWork,NightWork}) Same(id+" starts over",State.Level(id)+State.Level(id+"/done"),0f);
+        }
+
+        // --- the wire between him and the wolf ---------------------------------------------------------------------------------------------------
+
+        // Twenty seconds beside him are worth a lot of money. Not from behind the live fence.
+        IEnumerator ThroughTheWire()
+        {
+            var wolf=Wolf;
+            Need("a wolf is out",wolf);
+            State.Work(true);
+            var kept=byNight.GetValue(State);
+            byNight.SetValue(State,new Task {job=Job.Watch,need=20,pay=240});
+            State.TestLevel(NightWork,0);
+            State.TestLevel(NightWork+"/done",0);
+            try
+            {
+                FenceOn();
+                var home=State.Home.transform.position;
+                var gate=State.Scenery.Gates[0].position;
+                var way=Vector3.ProjectOnPlane(gate-home,Vector3.up).normalized;
+                Need("there is ground on both sides of the gate",State.Ground(home+way*(State.Scenery.Ring-3),out var yard) & State.Ground(home+way*(State.Scenery.Ring+9),out var road));
+                Warp(yard);
+                float beside=0;
+                for(float t=0;t<6;t+=Time.deltaTime)
+                {
+                    if(Flat(wolf.transform.position,road)>4) Bring(wolf,road);
+                    if(Vector3.Distance(wolf.transform.position,Feet)<24) beside+=Time.deltaTime;
+                    yield return null;
+                }
+                Check("he stood close to the wolf, the live wire between them",beside>3,$"{beside:0.0} s, {How(wolf)}");
+                Same("that is no work",State.WorkHave(true),0);
+            }
+            finally
+            {
+                byNight.SetValue(State,kept);
+                State.TestLevel(NightWork,0);
+                State.TestLevel(NightWork+"/done",0);
+                string power=State.Home.Socket("generator");
+                if(State.On(CampaignState.Power)) State.Use(power,Near(power));
+                Inside();
+            }
+        }
+
+        // --- the siege -------------------------------------------------------------------------------------------------------------------------------
+
+        // One of the two has found the relics and stays where they were.
+        IEnumerator SiegeOfOne()
+        {
+            guarded=true;
+            Day.SetPaused(false);
+            EmptyPockets();
+            FenceOn();
+            int day=Day.CurrentDay;
+            Day.ForceStartNight();
+            yield return Frames(3);
+            Need("night 6",Day.IsNight && Day.CurrentDay==day && CampaignRules.Rule(day)==NightRule.Siege,$"day {Day.CurrentDay}, night {Day.IsNight}");
+            Check("the den was fed",State.FedTonight && Relics==0,$"fed {State.FedTonight}, {Relics} relics left");
+            Same("one of them stays there",Hunt.Out.Count(),1);
+            Day.SetPaused(true);
+            yield return Until("the howl is over",12,()=>Hunt.Out.All(w=>w.CurrentState!=WerewolfState.Howling));
+        }
+
+        // A night that nobody saw the end of. The same evening is played again afterwards.
+        IEnumerator SiegeUnpaid()
+        {
+            var evening=Snapshot();
+            var w=State.Work(true);
+            State.TestTank(200);
+            Need("the generator runs",State.On("base/on"));
+            guarded=false;
+            Day.SetPaused(false);
+            int day=Day.CurrentDay;
+            Money(500);
+            for(int i=0;i<4 && !Body.IsDead;i++)
+            {
+                yield return Until("the next blow counts",30,()=>!Body.IsInvulnerable);
+                Body.TakeDamage(1);
+                yield return Frames(2);
+            }
+            Need("nobody is alive",Body.IsDead);
+            yield return Until("dawn does not wait",14,()=>Day.CurrentDay==day+1 && !Day.IsNight,()=>$"day {Day.CurrentDay}");
+            yield return Wait(3);
+            Check("nobody is paid for a night he did not see",Bank.CurrentMoney==500-CampaignRules.ReviveCost,$"${Bank.CurrentMoney}, the job was worth ${w.pay}");
+            yield return Leave();
+            System.IO.File.WriteAllText(WorldCampaign.PathFor(report.seed),evening.Save());
+            yield return Enter(report.seed,false);
+            guarded=true;
+            Day.SetPaused(true);
+            Need("the same evening once more",Day.IsNight && Day.CurrentDay==day,$"day {Day.CurrentDay}, night {Day.IsNight}");
+            yield return Until("the howl is over",12,()=>Hunt.Out.All(x=>x.CurrentState!=WerewolfState.Howling));
         }
 
         IEnumerator SiegePaid()

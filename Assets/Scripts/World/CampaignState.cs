@@ -255,10 +255,16 @@ namespace DebtHunt.World
         internal void Sound(string clip,Vector3 position,float volume=1,float range=40)
         {
             if(isServer) RpcSound(clip,position,volume,range);
-            else CampaignSound.At(clip,position,volume,range);
+            else SoundHere(clip,position,volume,range);
         }
-        [ClientRpc] void RpcSound(string clip,Vector3 position,float volume,float range) =>
+        [ClientRpc] void RpcSound(string clip,Vector3 position,float volume,float range) => SoundHere(clip,position,volume,range);
+
+        // Some of what is heard can also be seen.
+        void SoundHere(string clip,Vector3 position,float volume,float range)
+        {
             CampaignSound.At(clip,position,volume,range);
+            if(clip=="tins" && scenery) scenery.Rattle(position);
+        }
 
         void Bind()
         {

@@ -836,6 +836,8 @@ public class WerewolfAI : NetworkBehaviour
             }
         }
 
+        if (sourceTag == "Thrown")
+            aside = Time.time + 4f;
         EnterInvestigate(noisePos, $"{sourceTag} ({radius:F0} м)");
     }
 
@@ -1298,7 +1300,7 @@ public class WerewolfAI : NetworkBehaviour
     // --- stalking: he keeps to the edge of the light and waits for a back or for a runner ---
 
     private const float Running = 5.3f;
-    private float patience, patient, unseen, nextStalk, nextStep, stare;
+    private float patience, patient, unseen, nextStalk, nextStep, stare, aside;
     private bool heldByLight, yielding;
 
     private void EnterStalking(PlayerHealth who, string reason)
@@ -1772,7 +1774,9 @@ public class WerewolfAI : NetworkBehaviour
 
     private void UpdateInvestigate()
     {
-        if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason))
+        // What crashed down there has all of its attention for some seconds, even with a lamp on it. Nobody should stand in its way.
+        if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason) &&
+            (Time.time > aside || Vector3.Distance(detected.transform.position, transform.position) < closeDetectionRadius))
         {
             Notice(detected, detectReason);
             return;

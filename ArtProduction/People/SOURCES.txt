@@ -1,0 +1,34 @@
+DEBT HUNT, THE PEOPLE: WHAT THEY ARE MADE FROM
+Debtor_1 to Debtor_4, Arms_1 to Arms_4, Collector and their movements. The raven, the werewolf and everything else in the game are not covered here.
+
+Bought: nothing. Downloaded for this: nothing, all of it was in E:/library already. Everything from other people is CC0 1.0, without exception. Everything else is own work, calculated by the scripts in E:/bratgame/people.
+
+BODIES, HEADS, HANDS
+- Shape of the body, head and hands, the skin weights and the joints: MakeHuman base mesh, its shape targets and its default rig, taken from the add-on MPFB 2.0.18.
+  Authors: the MakeHuman team. https://github.com/makehumancommunity/mpfb2 and http://www.makehumancommunity.org
+  Licence of these data: CC0 1.0 (LICENSE.ASSETS.md in the add-on). The program code of the add-on is GPLv3; it was only run, none of it is in the game, and the licence says that exported characters are free.
+- Changed for every person: height, build, age, the shape of the face, finger spread, thickness of gloves. The skeleton in the game has other bones and names than MakeHuman's (65 bones, own script).
+- Eyes, hair, beards, brows: own geometry. Skin, stubble, wrinkles, veins, nails, irises: painted by own scripts, no photographs of people and no scans.
+- No face is made after a real person.
+
+CLOTHES, HATS, BAGS, LEDGER
+- All own work: own sewing patterns, draped over the body by an own cloth simulation. No garment from a library. No brands, no lettering.
+
+FABRICS (photographed textures, tinted and mixed with own painting; only weave, roughness and brightness are taken from most of them)
+- Fabric 068 (ambientCG), https://ambientcg.com/view?id=Fabric068, CC0. Used for: Arms_1, Arms_2, Arms_4, Debtor_1, Debtor_2, Debtor_3, Debtor_4
+- Book Pattern (Poly Haven), https://polyhaven.com/a/book_pattern, CC0. Used for: Arms_1, Debtor_1
+- Brown Leather (Poly Haven), https://polyhaven.com/a/brown_leather, CC0. Used for: Collector, Debtor_1, Debtor_3, Debtor_4
+- Caban (Poly Haven), https://polyhaven.com/a/caban, CC0. Used for: Collector
+- Curly Teddy Natural (Poly Haven), https://polyhaven.com/a/curly_teddy_natural, CC0. Used for: Debtor_4
+- Denim Fabric 04 (Poly Haven), https://polyhaven.com/a/denim_fabric_04, CC0. Used for: Arms_4, Debtor_2, Debtor_4
+- Fabric Leather 01 (Poly Haven), https://polyhaven.com/a/fabric_leather_01, CC0. Used for: Debtor_3
+- Knitted Fleece (Poly Haven), https://polyhaven.com/a/knitted_fleece, CC0. Used for: Debtor_1
+- Poly Wool Herringbone (Poly Haven), https://polyhaven.com/a/poly_wool_herringbone, CC0. Used for: Collector
+- Ribbed Corduroy (Poly Haven), https://polyhaven.com/a/ribbed_corduroy, CC0. Used for: Debtor_1, Debtor_3
+- Rough Linen (Poly Haven), https://polyhaven.com/a/rough_linen, CC0. Used for: Arms_1, Arms_2, Arms_3, Arms_4, Collector, Debtor_1, Debtor_2, Debtor_3, Debtor_4
+- Stretch Poplin (Poly Haven), https://polyhaven.com/a/stretch_poplin, CC0. Used for: Arms_2, Arms_3, Debtor_2, Debtor_3
+- Rubber, buttons, zips, stitches, knitting, dirt and wetness: own scripts.
+
+MOVEMENTS
+- Own work (scripts in E:/bratgame/people/clips): every movement is calculated. No motion capture, no bought or downloaded clips.
+  Starting values for the joint angles of walking and running, and the share of each limb in the body weight (after D. A. Winter, Biomechanics and Motor Control of Human Movement), are general textbook knowledge and were typed in by hand. The falls come from an own simulation.

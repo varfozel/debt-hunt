@@ -1,0 +1,488 @@
+{
+ "horn": [
+  "Assets/Audio/Campaign/horn_1.wav",
+  "Assets/Audio/Campaign/horn_2.wav"
+ ],
+ "engine": [
+  "Assets/Audio/Campaign/engine.wav"
+ ],
+ "engine_start": [
+  "Assets/Audio/Campaign/engine_start.wav"
+ ],
+ "generator": [
+  "Assets/Audio/Campaign/generator.wav"
+ ],
+ "generator_start": [
+  "Assets/Audio/Campaign/generator_start.wav"
+ ],
+ "generator_stop": [
+  "Assets/Audio/Campaign/generator_stop.wav"
+ ],
+ "crackle_short": [
+  "Assets/Audio/Campaign/crackle_short_1.wav",
+  "Assets/Audio/Campaign/crackle_short_2.wav",
+  "Assets/Audio/Campaign/crackle_short_3.wav",
+  "Assets/Audio/Campaign/crackle_short_4.wav",
+  "Assets/Audio/Campaign/crackle_short_5.wav"
+ ],
+ "zap": [
+  "Assets/Audio/Campaign/zap_1.wav",
+  "Assets/Audio/Campaign/zap_2.wav",
+  "Assets/Audio/Campaign/zap_3.wav"
+ ],
+ "saw": [
+  "Assets/Audio/Campaign/saw.wav"
+ ],
+ "pour": [
+  "Assets/Audio/Campaign/pour.wav"
+ ],
+ "repair": [
+  "Assets/Audio/Campaign/repair.wav"
+ ],
+ "brew": [
+  "Assets/Audio/Campaign/brew.wav"
+ ],
+ "prop": [
+  "Assets/Audio/Campaign/prop.wav"
+ ],
+ "crate": [
+  "Assets/Audio/Campaign/crate_1.wav",
+  "Assets/Audio/Campaign/crate_2.wav",
+  "Assets/Audio/Campaign/crate_3.wav"
+ ],
+ "container": [
+  "Assets/Audio/Campaign/container.wav"
+ ],
+ "door": [
+  "Assets/Audio/Campaign/door_1.wav",
+  "Assets/Audio/Campaign/door_2.wav",
+  "Assets/Audio/Campaign/door_3.wav",
+  "Assets/Audio/Campaign/door_4.wav"
+ ],
+ "door_hit": [
+  "Assets/Audio/Campaign/door_hit_1.wav",
+  "Assets/Audio/Campaign/door_hit_2.wav",
+  "Assets/Audio/Campaign/door_hit_3.wav",
+  "Assets/Audio/Campaign/door_hit_4.wav"
+ ],
+ "door_break": [
+  "Assets/Audio/Campaign/door_break_1.wav",
+  "Assets/Audio/Campaign/door_break_2.wav"
+ ],
+ "climb": [
+  "Assets/Audio/Campaign/climb_1.wav",
+  "Assets/Audio/Campaign/climb_2.wav",
+  "Assets/Audio/Campaign/climb_3.wav",
+  "Assets/Audio/Campaign/climb_4.wav",
+  "Assets/Audio/Campaign/climb_5.wav"
+ ],
+ "coins": [
+  "Assets/Audio/Campaign/coins_1.wav",
+  "Assets/Audio/Campaign/coins_2.wav",
+  "Assets/Audio/Campaign/coins_3.wav"
+ ],
+ "radio": [
+  "Assets/Audio/Campaign/radio.wav"
+ ],
+ "whisper": [
+  "Assets/Audio/Campaign/whisper_1.wav",
+  "Assets/Audio/Campaign/whisper_2.wav",
+  "Assets/Audio/Campaign/whisper_3.wav"
+ ],
+ "swing": [
+  "Assets/Audio/Campaign/swing_1.wav",
+  "Assets/Audio/Campaign/swing_2.wav",
+  "Assets/Audio/Campaign/swing_3.wav",
+  "Assets/Audio/Campaign/swing_4.wav"
+ ],
+ "axe": [
+  "Assets/Audio/Campaign/axe_1.wav",
+  "Assets/Audio/Campaign/axe_2.wav",
+  "Assets/Audio/Campaign/axe_3.wav",
+  "Assets/Audio/Campaign/axe_4.wav"
+ ],
+ "defib": [
+  "Assets/Audio/Campaign/defib.wav"
+ ],
+ "spear": [
+  "Assets/Audio/Campaign/spear_1.wav",
+  "Assets/Audio/Campaign/spear_2.wav",
+  "Assets/Audio/Campaign/spear_3.wav"
+ ],
+ "flare": [
+  "Assets/Audio/Campaign/flare.wav"
+ ],
+ "fire": [
+  "Assets/Audio/Campaign/fire.wav"
+ ],
+ "hearth": [
+  "Assets/Audio/Campaign/hearth.wav"
+ ],
+ "cart": [
+  "Assets/Audio/Campaign/cart.wav"
+ ],
+ "lamp": [
+  "Assets/Audio/Campaign/lamp_1.wav",
+  "Assets/Audio/Campaign/lamp_2.wav"
+ ],
+ "rain": [
+  "Assets/Audio/Campaign/rain.wav"
+ ],
+ "rain_roof": [
+  "Assets/Audio/Campaign/rain_roof.wav"
+ ],
+ "thunder": [
+  "Assets/Audio/Campaign/thunder_1.wav",
+  "Assets/Audio/Campaign/thunder_2.wav",
+  "Assets/Audio/Campaign/thunder_3.wav"
+ ],
+ "paper": [
+  "Assets/Audio/Campaign/paper_1.wav",
+  "Assets/Audio/Campaign/paper_2.wav",
+  "Assets/Audio/Campaign/paper_3.wav"
+ ],
+ "breath": [
+  "Assets/Audio/Campaign/breath_1.wav",
+  "Assets/Audio/Campaign/breath_2.wav",
+  "Assets/Audio/Campaign/breath_3.wav"
+ ],
+ "hurt": [
+  "Assets/Audio/Campaign/hurt_1.wav",
+  "Assets/Audio/Campaign/hurt_2.wav",
+  "Assets/Audio/Campaign/hurt_3.wav",
+  "Assets/Audio/Campaign/hurt_4.wav"
+ ],
+ "heart": [
+  "Assets/Audio/Campaign/heart.wav"
+ ],
+ "growl": [
+  "Assets/Audio/Campaign/growl_1.wav",
+  "Assets/Audio/Campaign/growl_2.wav",
+  "Assets/Audio/Campaign/growl_3.wav"
+ ],
+ "caw": [
+  "Assets/Audio/Campaign/caw_1.wav",
+  "Assets/Audio/Campaign/caw_2.wav",
+  "Assets/Audio/Campaign/caw_3.wav"
+ ],
+ "crows": [
+  "Assets/Audio/Campaign/crows_1.wav",
+  "Assets/Audio/Campaign/crows_2.wav"
+ ],
+ "pickup": [
+  "Assets/Audio/Campaign/pickup_1.wav",
+  "Assets/Audio/Campaign/pickup_2.wav",
+  "Assets/Audio/Campaign/pickup_3.wav",
+  "Assets/Audio/Campaign/pickup_4.wav"
+ ],
+ "forage": [
+  "Assets/Audio/Campaign/forage_1.wav",
+  "Assets/Audio/Campaign/forage_2.wav",
+  "Assets/Audio/Campaign/forage_3.wav",
+  "Assets/Audio/Campaign/forage_4.wav"
+ ],
+ "click": [
+  "Assets/Audio/Campaign/click_1.wav",
+  "Assets/Audio/Campaign/click_2.wav",
+  "Assets/Audio/Campaign/click_3.wav"
+ ],
+ "howl": [
+  "Assets/Audio/Campaign/howl_1.wav",
+  "Assets/Audio/Campaign/howl_2.wav",
+  "Assets/Audio/Campaign/howl_3.wav"
+ ],
+ "roar": [
+  "Assets/Audio/Campaign/roar_1.wav",
+  "Assets/Audio/Campaign/roar_2.wav",
+  "Assets/Audio/Campaign/roar_3.wav"
+ ],
+ "growl_wolf": [
+  "Assets/Audio/Campaign/growl_wolf_1.wav",
+  "Assets/Audio/Campaign/growl_wolf_2.wav",
+  "Assets/Audio/Campaign/growl_wolf_3.wav",
+  "Assets/Audio/Campaign/growl_wolf_4.wav"
+ ],
+ "wolf_breath": [
+  "Assets/Audio/Campaign/wolf_breath.wav"
+ ],
+ "snarl": [
+  "Assets/Audio/Campaign/snarl_1.wav",
+  "Assets/Audio/Campaign/snarl_2.wav",
+  "Assets/Audio/Campaign/snarl_3.wav"
+ ],
+ "step_wolf": [
+  "Assets/Audio/Campaign/step_wolf_1.wav",
+  "Assets/Audio/Campaign/step_wolf_2.wav",
+  "Assets/Audio/Campaign/step_wolf_3.wav",
+  "Assets/Audio/Campaign/step_wolf_4.wav"
+ ],
+ "stun": [
+  "Assets/Audio/Campaign/stun_1.wav",
+  "Assets/Audio/Campaign/stun_2.wav",
+  "Assets/Audio/Campaign/stun_3.wav"
+ ],
+ "wolf_sniff": [
+  "Assets/Audio/Campaign/wolf_sniff_1.wav",
+  "Assets/Audio/Campaign/wolf_sniff_2.wav",
+  "Assets/Audio/Campaign/wolf_sniff_3.wav"
+ ],
+ "wolf_sleep": [
+  "Assets/Audio/Campaign/wolf_sleep.wav"
+ ],
+ "wolf_death": [
+  "Assets/Audio/Campaign/wolf_death.wav"
+ ],
+ "breeze": [
+  "Assets/Audio/Campaign/breeze.wav"
+ ],
+ "canopy": [
+  "Assets/Audio/Campaign/canopy.wav"
+ ],
+ "night": [
+  "Assets/Audio/Campaign/night.wav"
+ ],
+ "bird": [
+  "Assets/Audio/Campaign/bird_1.wav",
+  "Assets/Audio/Campaign/bird_2.wav",
+  "Assets/Audio/Campaign/bird_3.wav",
+  "Assets/Audio/Campaign/bird_4.wav",
+  "Assets/Audio/Campaign/bird_5.wav",
+  "Assets/Audio/Campaign/bird_6.wav",
+  "Assets/Audio/Campaign/bird_7.wav",
+  "Assets/Audio/Campaign/bird_8.wav"
+ ],
+ "branch": [
+  "Assets/Audio/Campaign/branch_1.wav",
+  "Assets/Audio/Campaign/branch_2.wav",
+  "Assets/Audio/Campaign/branch_3.wav",
+  "Assets/Audio/Campaign/branch_4.wav",
+  "Assets/Audio/Campaign/branch_5.wav"
+ ],
+ "distant": [
+  "Assets/Audio/Campaign/distant_1.wav",
+  "Assets/Audio/Campaign/distant_2.wav",
+  "Assets/Audio/Campaign/distant_3.wav",
+  "Assets/Audio/Campaign/distant_4.wav",
+  "Assets/Audio/Campaign/distant_5.wav",
+  "Assets/Audio/Campaign/distant_6.wav"
+ ],
+ "step_dirt": [
+  "Assets/Audio/Campaign/step_dirt_1.wav",
+  "Assets/Audio/Campaign/step_dirt_2.wav",
+  "Assets/Audio/Campaign/step_dirt_3.wav",
+  "Assets/Audio/Campaign/step_dirt_4.wav",
+  "Assets/Audio/Campaign/step_dirt_5.wav",
+  "Assets/Audio/Campaign/step_dirt_6.wav"
+ ],
+ "step_grass": [
+  "Assets/Audio/Campaign/step_grass_1.wav",
+  "Assets/Audio/Campaign/step_grass_2.wav",
+  "Assets/Audio/Campaign/step_grass_3.wav",
+  "Assets/Audio/Campaign/step_grass_4.wav",
+  "Assets/Audio/Campaign/step_grass_5.wav",
+  "Assets/Audio/Campaign/step_grass_6.wav"
+ ],
+ "step_gravel": [
+  "Assets/Audio/Campaign/step_gravel_1.wav",
+  "Assets/Audio/Campaign/step_gravel_2.wav",
+  "Assets/Audio/Campaign/step_gravel_3.wav",
+  "Assets/Audio/Campaign/step_gravel_4.wav",
+  "Assets/Audio/Campaign/step_gravel_5.wav",
+  "Assets/Audio/Campaign/step_gravel_6.wav"
+ ],
+ "step_stone": [
+  "Assets/Audio/Campaign/step_stone_1.wav",
+  "Assets/Audio/Campaign/step_stone_2.wav",
+  "Assets/Audio/Campaign/step_stone_3.wav",
+  "Assets/Audio/Campaign/step_stone_4.wav",
+  "Assets/Audio/Campaign/step_stone_5.wav",
+  "Assets/Audio/Campaign/step_stone_6.wav"
+ ],
+ "step_wood": [
+  "Assets/Audio/Campaign/step_wood_1.wav",
+  "Assets/Audio/Campaign/step_wood_2.wav",
+  "Assets/Audio/Campaign/step_wood_3.wav",
+  "Assets/Audio/Campaign/step_wood_4.wav",
+  "Assets/Audio/Campaign/step_wood_5.wav",
+  "Assets/Audio/Campaign/step_wood_6.wav"
+ ],
+ "step_mud": [
+  "Assets/Audio/Campaign/step_mud_1.wav",
+  "Assets/Audio/Campaign/step_mud_2.wav",
+  "Assets/Audio/Campaign/step_mud_3.wav",
+  "Assets/Audio/Campaign/step_mud_4.wav",
+  "Assets/Audio/Campaign/step_mud_5.wav",
+  "Assets/Audio/Campaign/step_mud_6.wav"
+ ],
+ "ui_click": [
+  "Assets/Audio/Campaign/ui_click.wav"
+ ],
+ "ui_open": [
+  "Assets/Audio/Campaign/ui_open.wav"
+ ],
+ "ui_close": [
+  "Assets/Audio/Campaign/ui_close.wav"
+ ],
+ "ui_deny": [
+  "Assets/Audio/Campaign/ui_deny.wav"
+ ],
+ "ui_buy": [
+  "Assets/Audio/Campaign/ui_buy.wav"
+ ],
+ "ui_message": [
+  "Assets/Audio/Campaign/ui_message.wav"
+ ],
+ "ui_unlock": [
+  "Assets/Audio/Campaign/ui_unlock.wav"
+ ],
+ "menu": [
+  "Assets/Audio/Campaign/menu.wav"
+ ],
+ "chase": [
+  "Assets/Audio/Campaign/chase.wav"
+ ],
+ "dread": [
+  "Assets/Audio/Campaign/dread.wav"
+ ],
+ "siege": [
+  "Assets/Audio/Campaign/siege.wav"
+ ],
+ "last_hunt": [
+  "Assets/Audio/Campaign/last_hunt.wav"
+ ],
+ "stinger_dusk": [
+  "Assets/Audio/Campaign/stinger_dusk.wav"
+ ],
+ "stinger_dawn": [
+  "Assets/Audio/Campaign/stinger_dawn.wav"
+ ],
+ "stinger_visit": [
+  "Assets/Audio/Campaign/stinger_visit.wav"
+ ],
+ "stinger_bite": [
+  "Assets/Audio/Campaign/stinger_bite.wav"
+ ],
+ "ending_good": [
+  "Assets/Audio/Campaign/ending_good.wav"
+ ],
+ "ending_wolf": [
+  "Assets/Audio/Campaign/ending_wolf.wav"
+ ],
+ "ending_truck": [
+  "Assets/Audio/Campaign/ending_truck.wav"
+ ],
+ "ending_bad": [
+  "Assets/Audio/Campaign/ending_bad.wav"
+ ],
+ "crackle": [
+  "Assets/Audio/Campaign/crackle.wav"
+ ],
+ "music_day": [
+  "Assets/Audio/Campaign/music_day_1.wav",
+  "Assets/Audio/Campaign/music_day_2.wav"
+ ],
+ "music_night": [
+  "Assets/Audio/Campaign/music_night_1.wav",
+  "Assets/Audio/Campaign/music_night_2.wav"
+ ],
+ "trap_set": [
+  "Assets/Audio/Campaign/trap_set_1.wav",
+  "Assets/Audio/Campaign/trap_set_2.wav"
+ ],
+ "trap_snap": [
+  "Assets/Audio/Campaign/trap_snap_1.wav",
+  "Assets/Audio/Campaign/trap_snap_2.wav",
+  "Assets/Audio/Campaign/trap_snap_3.wav"
+ ],
+ "trap_rattle": [
+  "Assets/Audio/Campaign/trap_rattle_1.wav",
+  "Assets/Audio/Campaign/trap_rattle_2.wav"
+ ],
+ "safe_dial": [
+  "Assets/Audio/Campaign/safe_dial_1.wav",
+  "Assets/Audio/Campaign/safe_dial_2.wav",
+  "Assets/Audio/Campaign/safe_dial_3.wav"
+ ],
+ "safe_open": [
+  "Assets/Audio/Campaign/safe_open.wav"
+ ],
+ "safe_locked": [
+  "Assets/Audio/Campaign/safe_locked_1.wav",
+  "Assets/Audio/Campaign/safe_locked_2.wav",
+  "Assets/Audio/Campaign/safe_locked_3.wav"
+ ],
+ "bell": [
+  "Assets/Audio/Campaign/bell_1.wav",
+  "Assets/Audio/Campaign/bell_2.wav",
+  "Assets/Audio/Campaign/bell_3.wav"
+ ],
+ "saw_jam": [
+  "Assets/Audio/Campaign/saw_jam_1.wav",
+  "Assets/Audio/Campaign/saw_jam_2.wav"
+ ],
+ "saw_free": [
+  "Assets/Audio/Campaign/saw_free_1.wav",
+  "Assets/Audio/Campaign/saw_free_2.wav"
+ ],
+ "choke": [
+  "Assets/Audio/Campaign/choke_1.wav",
+  "Assets/Audio/Campaign/choke_2.wav"
+ ],
+ "tins": [
+  "Assets/Audio/Campaign/tins_1.wav",
+  "Assets/Audio/Campaign/tins_2.wav",
+  "Assets/Audio/Campaign/tins_3.wav"
+ ],
+ "whistle": [
+  "Assets/Audio/Campaign/whistle_1.wav",
+  "Assets/Audio/Campaign/whistle_2.wav",
+  "Assets/Audio/Campaign/whistle_3.wav"
+ ],
+ "scratch": [
+  "Assets/Audio/Campaign/scratch_1.wav",
+  "Assets/Audio/Campaign/scratch_2.wav",
+  "Assets/Audio/Campaign/scratch_3.wav"
+ ],
+ "radio_voice": [
+  "Assets/Audio/Campaign/radio_voice_1.wav",
+  "Assets/Audio/Campaign/radio_voice_2.wav",
+  "Assets/Audio/Campaign/radio_voice_3.wav"
+ ],
+ "listen": [
+  "Assets/Audio/Campaign/listen_1.wav",
+  "Assets/Audio/Campaign/listen_2.wav"
+ ],
+ "listen_loop": [
+  "Assets/Audio/Campaign/listen_loop.wav"
+ ],
+ "work_new": [
+  "Assets/Audio/Campaign/work_new_1.wav",
+  "Assets/Audio/Campaign/work_new_2.wav"
+ ],
+ "work_done": [
+  "Assets/Audio/Campaign/work_done_1.wav",
+  "Assets/Audio/Campaign/work_done_2.wav"
+ ],
+ "work_failed": [
+  "Assets/Audio/Campaign/work_failed_1.wav",
+  "Assets/Audio/Campaign/work_failed_2.wav"
+ ],
+ "stalk": [
+  "Assets/Audio/Campaign/stalk_1.wav",
+  "Assets/Audio/Campaign/stalk_2.wav",
+  "Assets/Audio/Campaign/stalk_3.wav"
+ ],
+ "strap": [
+  "Assets/Audio/Campaign/strap_1.wav",
+  "Assets/Audio/Campaign/strap_2.wav",
+  "Assets/Audio/Campaign/strap_3.wav"
+ ],
+ "ravens_up": [
+  "Assets/Audio/Campaign/ravens_up_1.wav",
+  "Assets/Audio/Campaign/ravens_up_2.wav",
+  "Assets/Audio/Campaign/ravens_up_3.wav"
+ ],
+ "chase_near": [
+  "Assets/Audio/Campaign/chase_near.wav"
+ ]
+}

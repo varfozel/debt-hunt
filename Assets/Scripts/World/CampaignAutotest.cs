@@ -252,6 +252,7 @@ namespace DebtHunt.World
 
         IEnumerable<Step> Plan() => scenario switch
         {
+            "first" => First(),
             "smoke" => Smoke(),
             "places" => Places(),
             "debt" => Debt(),
@@ -267,8 +268,9 @@ namespace DebtHunt.World
             "edge" => Edge(),
             "work" => Extras(),
             "things" => Things(),
-            "life" => Life(),
             "look" => Look(),
+            "saves" => Saves(),
+            "life" => Life(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)
         };
 
@@ -287,7 +289,7 @@ namespace DebtHunt.World
             report.started=DateTime.Now.ToString("s");
             report.batch=Application.isBatchMode;
             report.seed=Argument("-dhseed",Home);
-            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" ? 3600 : scenario=="walk" ? 7200 : 2400);
+            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" or "saves" ? 3600 : scenario=="walk" ? 7200 : 2400);
             Application.runInBackground=true;
             Application.logMessageReceivedThreaded+=Heard;
             Write($"{scenario}: game {report.game}, Unity {report.unity}, {report.graphics}, {report.device}");

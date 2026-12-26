@@ -48,7 +48,8 @@ namespace DebtHunt.World
         {
             public int day,money,left,earned,paid,due,hearts,rest,hits,deaths,found,opened,sales,jobs,wages,stuck;
             public bool night;
-            public float seconds,walked,indoors,idle,near,hunted,silence;
+            public float seconds,walked,indoors,idle,near,hunted,silence,circled,slept;
+            public int shots;
             public string job="",silent="";
         }
         readonly List<Leaf> diary=new();
@@ -92,7 +93,7 @@ namespace DebtHunt.World
 
         static string Told(Leaf l) => FormattableString.Invariant($"day {l.day}{(l.night ? " night" : "")}, {l.seconds:0} s: ${l.money} to ${l.left}, earned {l.earned}, paid in {l.paid} (due {l.due}), ")+
             FormattableString.Invariant($"hearts {l.hearts} to {l.rest}, {l.hits} hits, {l.deaths} deaths, {l.walked:0} m on foot, {l.found} things found, {l.opened} crates, {l.sales} sales, ")+
-            FormattableString.Invariant($"work {l.jobs} for {l.wages}, wolf near {l.near:0} s, hunting {l.hunted:0} s, indoors {l.indoors:0} s, waiting {l.idle:0} s, nothing happened for {l.silence:0} s ({l.silent})")+(l.job=="" ? "" : ", "+l.job);
+            FormattableString.Invariant($"work {l.jobs} for {l.wages}, wolf near {l.near:0} s, circling {l.circled:0} s, hunting {l.hunted:0} s, {l.shots} shots and flares, asleep {l.slept:0} s, indoors {l.indoors:0} s, waiting {l.idle:0} s, nothing happened for {l.silence:0} s ({l.silent})")+(l.job=="" ? "" : ", "+l.job);
 
         // In every frame, beside everything he does. It only looks.
         void Diarist()
@@ -114,6 +115,8 @@ namespace DebtHunt.World
             float wolf=Hunt.Out.Any() ? Hunt.Out.Min(w=>Vector3.Distance(w.transform.position,at)) : 999;
             if(wolf<40) leaf.near+=dt;
             if(Hunt.Out.Any(w=>w.IsChasingPlayer)) leaf.hunted+=dt;
+            if(Hunt.Out.Any(w=>w.CurrentState==WerewolfState.Stalking)) leaf.circled+=dt;
+            if(State.Lies(Me)) leaf.slept+=dt;
             if(Flat(at,State.Home.transform.position)<4.2f) leaf.indoors+=dt;
             int have=0;
             for(int i=0;i<PlayerInventory.SlotCount;i++) if(Bag.GetSlot(i)) have+=Bag.GetSlot(i).StackCount;
@@ -135,14 +138,18 @@ namespace DebtHunt.World
 
         IEnumerator Written(string who)
         {
-            var text=new StringBuilder("day;night;seconds;money;left;earned;paid;due;hearts;rest;hits;deaths;walked;found;crates;sales;jobs;wages;near;hunted;indoors;waiting;silence;stuck;job\n");
+            var text=new StringBuilder("day;night;seconds;money;left;earned;paid;due;hearts;rest;hits;deaths;walked;found;crates;sales;jobs;wages;near;circled;hunted;shots;slept;indoors;waiting;silence;stuck;job\n");
             foreach(var l in diary)
                 text.Append(string.Join(";",new object[]{l.day,l.night ? 1 : 0,Mathf.Round(l.seconds),l.money,l.left,l.earned,l.paid,l.due,l.hearts,l.rest,l.hits,l.deaths,Mathf.Round(l.walked),l.found,l.opened,l.sales,
-                    l.jobs,l.wages,Mathf.Round(l.near),Mathf.Round(l.hunted),Mathf.Round(l.indoors),Mathf.Round(l.idle),Mathf.Round(l.silence),l.stuck,l.job}.Select(o=>Convert.ToString(o,CultureInfo.InvariantCulture)))).Append('\n');
+                    l.jobs,l.wages,Mathf.Round(l.near),Mathf.Round(l.circled),Mathf.Round(l.hunted),l.shots,Mathf.Round(l.slept),Mathf.Round(l.indoors),Mathf.Round(l.idle),Mathf.Round(l.silence),l.stuck,l.job}.Select(o=>Convert.ToString(o,CultureInfo.InvariantCulture)))).Append('\n');
             File.WriteAllText(Path.Combine(folder,$"life_{who}.csv"),text.ToString());
             Measure(who+": earned",diary.Sum(l=>l.earned),"$");
             Measure(who+": deaths",diary.Sum(l=>l.deaths));
             Measure(who+": hits",diary.Sum(l=>l.hits));
+            Measure(who+": the wolf circled him for",diary.Sum(l=>l.circled),"s");
+            Measure(who+": the wolf hunted him for",diary.Sum(l=>l.hunted),"s");
+            Measure(who+": shots and flares",diary.Sum(l=>l.shots));
+            Measure(who+": asleep",diary.Sum(l=>l.slept),"s");
             Measure(who+": work done",diary.Sum(l=>l.jobs));
             Measure(who+": paid by the radio",diary.Sum(l=>l.wages),"$");
             Measure(who+": on foot",diary.Sum(l=>l.walked),"m");
@@ -220,6 +227,7 @@ namespace DebtHunt.World
             if(CampaignMenu.Open) CampaignMenu.Close();
             if(Body.IsDead) { yield return Pause(1,"dead"); yield break; }
             if(Threat() is WerewolfAI wolf) { yield return Escape(wolf); yield break; }
+            if(OnWatch && Circler()) { yield return StareDown(24); yield break; }
             yield return Wait(Wit);
             Glance();
             bool night=Day.IsNight,home=AtHome;
@@ -229,6 +237,7 @@ namespace DebtHunt.World
                 if(State.On(CampaignState.Choke)) { yield return Attend("clears the fuel line",State.Home.Socket("generator"),""); yield break; }
                 if(HasGold() && State.Collector==CampaignState.Call.Waiting && State.DueNow>0) { yield return Attend("gives the collector gold",State.Home.Socket("collector"),"Loot_GoldBar"); yield break; }
                 if(goods>0) { yield return Sell(); yield break; }
+                if(State.CodeKnown && !State.SafeOpen && !State.CollectorHere) { yield return Attend("opens the safe",State.Home.Socket("safe"),""); yield return Wait(1); yield break; }
                 if(Body.CurrentHearts<2 && Heal() is IEnumerator cure) { yield return cure; yield break; }
                 if(Engine() is IEnumerator fuel) { yield return fuel; yield break; }
                 if(Parcel() is LootItem parcel) { yield return Fetch(parcel,"a parcel"); yield break; }
@@ -242,7 +251,20 @@ namespace DebtHunt.World
             if(goal!=null) { Note(why); yield return goal; yield break; }
             if(!home) { yield return GoHome("nothing left to look for"); yield break; }
             if(night) { yield return SitTight(); yield break; }
-            yield return Pause(5,"waits for dusk, nothing left to look for");
+            yield return Sleep("waits for dusk, nothing left to look for");
+        }
+
+        // Whoever has nothing to do lies down. Then the hours run, unless somebody or something is at the fence.
+        IEnumerator Sleep(string why)
+        {
+            if(!State.CollectorHere && (!Day.IsNight || State.On(CampaignState.Power) && !State.On(CampaignState.Choke) && CampaignRules.Rule(Day.CurrentDay)!=NightRule.Siege))
+            {
+                yield return Attend("lies down",State.Home.Socket("bunk"),"");
+                yield return Frames(4);
+                doing="sleeps";
+                while(State.Lies(Me) && !Body.IsDead) yield return null;
+            }
+            yield return Pause(5,why);
         }
 
         // --- what he knows ----------------------------------------------------------------------------------------------
@@ -254,9 +276,11 @@ namespace DebtHunt.World
         bool AtHome => Flat(Feet,State.Home.transform.position)<State.Scenery.Ring-1;
         bool Full => !Enumerable.Range(0,PlayerInventory.SlotCount).Any(i=>!Bag.GetSlot(i));
         bool HasGold() => Count("Loot_GoldBar")>0;
-        // What he would sell now. The gold waits for the collector while he is here.
-        int Wares() => Enumerable.Range(0,PlayerInventory.SlotCount).Sum(i=>Bag.GetSlot(i) && !Named(Bag.GetSlot(i),"ForestMushroom") &&
-            !(State.CollectorHere && Named(Bag.GetSlot(i),"Loot_GoldBar")) ? State.Worth(Bag.GetSlot(i)) : 0);
+        // What he would sell now. The gold waits for the collector, who gives more for it.
+        bool ForSale(LootItem item) => item && !Named(item,"ForestMushroom") && !Named(item,"Loot_GoldBar") && State.Worth(item)>0;
+        int Wares() => Enumerable.Range(0,PlayerInventory.SlotCount).Sum(i=>ForSale(Bag.GetSlot(i)) ? State.Worth(Bag.GetSlot(i)) : 0);
+        // One thing in the hand, or an empty hand for everything at once. With gold in the pocket that would sell the gold, too.
+        void OfferUp() { if(HasGold() || !FreeHand()) for(int k=0;k<PlayerInventory.SlotCount;k++) if(ForSale(Bag.GetSlot(k))) { Bag.SelectSlot(k); break; } }
 
         // How far he can make out a thing on the ground, and only where nothing stands before it.
         bool Visible(Vector3 at,float far)
@@ -265,7 +289,8 @@ namespace DebtHunt.World
             var way=at-eye;
             if(way.magnitude>far) return false;
             int n=Physics.RaycastNonAlloc(new Ray(eye,way.normalized),floors,Mathf.Max(.1f,way.magnitude-.3f),~0,QueryTriggerInteraction.Ignore);
-            for(int i=0;i<n;i++) if(!Mine(floors[i].collider) && !floors[i].collider.GetComponentInParent<LootItem>()) return false;
+            for(int i=0;i<n;i++)
+                if(!Mine(floors[i].collider) && !floors[i].collider.GetComponentInParent<LootItem>() && !floors[i].collider.GetComponentInParent<WerewolfAI>()) return false;
             return true;
         }
 
@@ -338,13 +363,38 @@ namespace DebtHunt.World
             {
                 float d=Vector3.Distance(w.transform.position,Feet);
                 bool hot=w.IsChasingPlayer && d<60 || w.CurrentState==WerewolfState.Breaking && d<12 ||
-                    d<14 && w.CurrentState is not (WerewolfState.Stunned or WerewolfState.RetreatAfterHit or WerewolfState.GoingHome or WerewolfState.Asleep);
+                    d<14 && w.CurrentState is not (WerewolfState.Stalking or WerewolfState.Stunned or WerewolfState.RetreatAfterHit or WerewolfState.GoingHome or WerewolfState.Asleep);
                 if(!hot || d>=near) continue;
                 near=d;
                 worst=w;
             }
             return worst;
         }
+
+        // The edge of the screen tells him on which side something goes round him.
+        WerewolfAI Circler()
+        {
+            if(State.On(CampaignState.Power) && AtHome) return null;
+            foreach(var w in Hunt.Out)
+                if(w.CurrentState==WerewolfState.Stalking && Flat(w.transform.position,Feet)<26 && Visible(w.transform.position+Vector3.up*1.4f,28)) return w;
+            return null;
+        }
+
+        // As he has been told: the lamp on him, never the back.
+        void FaceHim(WerewolfAI him) { Look(him.transform.position+Vector3.up*1.3f); Lamp(true); }
+
+        IEnumerator StareDown(float seconds)
+        {
+            doing="keeps the lamp on the wolf";
+            CampaignKeys.Rest();
+            for(float t=0;t<seconds && Circler() is WerewolfAI him && !Body.IsDead;t+=Time.deltaTime) { FaceHim(him); yield return null; }
+        }
+
+        bool OnWatch => bold && Day.IsNight && State.Work(true).job==Job.Watch && !State.WorkDone(true) && !State.WorkFailed(true);
+
+        // Dazed by the light he is open. That is what the spear is for.
+        WerewolfAI Dazed() => Count("HuntingWeapon")>0 ?
+            Hunt.Out.FirstOrDefault(w=>w.IsExposed && Vector3.Distance(w.transform.position,Feet)<12 && Visible(w.transform.position+Vector3.up*1.2f,14)) : null;
 
         IEnumerator Escape(WerewolfAI wolf)
         {
@@ -356,6 +406,14 @@ namespace DebtHunt.World
             bool Bay(float d) => Count("Flare")>0 && thrown<2 && Threat() is WerewolfAI t && Vector3.Distance(t.transform.position,Feet)<d;
             while(!Body.IsDead && Bank.CurrentRunState==End.Playing && Time.time-since<90)
             {
+                if(Dazed() is WerewolfAI prey && Pick("HuntingWeapon"))
+                {
+                    CampaignKeys.Rest();
+                    yield return Loaded();
+                    if(prey && prey.IsExposed && Bag.SelectedItem is HuntingWeaponItem) { Aim(prey); yield return null; Click(); if(leaf!=null) leaf.shots++; }
+                    yield return null;
+                    continue;
+                }
                 var w=Threat();
                 if(!w)
                 {
@@ -371,7 +429,7 @@ namespace DebtHunt.World
                     CampaignKeys.Rest();
                     Look(w.transform.position+Vector3.up*1.1f);
                     yield return null;
-                    if(Bag.SelectedItem) Click();
+                    if(Bag.SelectedItem) { Click(); if(leaf!=null) leaf.shots++; }
                     thrown++;
                     yield return Wait(.3f);
                     continue;
@@ -455,6 +513,11 @@ namespace DebtHunt.World
             // He has been told about it.
             foreach(string id in new[]{CampaignState.Crate,CampaignState.Pack})
                 if((int)State.Level(id)==1 && !looked.Contains(id) && !Day.IsNight && Day.PhaseProgress>.1f) Offer("looks for "+id,240,State.PoseOf(id).position,8,()=>OpenFind(id));
+            // Four numbers in the four quiet places open the safe. The first evening in the cabin has told him.
+            if(!State.SafeOpen && (Day.CurrentDay>1 || Day.IsNight))
+                for(int k=0;k<4;k++)
+                    if(!State.DigitKnown(k) && Device(State.Home.Socket("note/"+(int)State.DigitAt(k))) is WorldDevice note && note && !looked.Contains(note.id))
+                        Offer("looks for a number of the safe",170,note.transform.position,6,()=>Learns(note));
             foreach(var bag in FindObjectsByType<DeathBackpack>(FindObjectsSortMode.None))
                 if(bag.StoredItemCount>0) Offer("fetches his backpack",bag.StoredItemCount*90,bag.transform.position,4,()=>Empty(bag));
             why=text;
@@ -478,8 +541,40 @@ namespace DebtHunt.World
                 case Job.Saw when Count("Canister")>0: return By(State.Key(Kind.Sawmill,"saw"),"Canister");
                 case Job.Listen: return By(State.Key(Kind.Radio,"mast"),"");
                 case Job.Case: return ()=>Search(State.SiteOf((Kind)(int)w.place));
-                default: return null;
+                default: return null;                                    // the wolf comes to whoever is out there, and nobody pulls the cart alone
             }
+        }
+
+        // It pays by the piece, and once a log gets stuck. He stays in earshot.
+        IEnumerator Sawing()
+        {
+            string saw=State.Key(Kind.Sawmill,"saw");
+            for(float t=0;t<130 && State.On(saw) && !Body.IsDead && !Threat();t+=Time.deltaTime)
+            {
+                doing="waits for the saw";
+                if(State.On(State.Jam))
+                {
+                    yield return Wait(Wit);
+                    yield return Attend("frees the log",saw,"");
+                    if(halted!="") yield break;
+                    yield return Frames(3);
+                    continue;
+                }
+                if(Circler() is WerewolfAI him) FaceHim(him);
+                if(leaf!=null) leaf.idle+=Time.deltaTime;
+                yield return null;
+            }
+        }
+
+        // The number stands on a note, and a note is read like every other.
+        IEnumerator Learns(WorldDevice note)
+        {
+            looked.Add(note.id);
+            yield return Attend("looks for a number of the safe",note.id,"");
+            yield return Wait(.5f);
+            if(!CampaignMenu.Open) yield break;
+            yield return Pause(4,"reads");
+            CampaignMenu.Close();
         }
 
         IEnumerator Labour(CampaignRules.Work w,bool night,string id,string prefab)
@@ -487,7 +582,8 @@ namespace DebtHunt.World
             tried.Add((Day.CurrentDay,night));
             yield return Attend("does the work of the "+(night ? "night" : "day"),id,prefab);
             if(w.job==Job.Listen && State.On(State.ListenId))
-                for(float t=0;t<24 && State.On(State.ListenId) && !Threat();t+=Time.deltaTime) { doing="listens"; if(leaf!=null) leaf.idle+=Time.deltaTime; yield return null; }
+                for(float t=0;t<24 && State.On(State.ListenId) && !Threat();t+=Time.deltaTime) { doing="listens"; if(Circler() is WerewolfAI him) FaceHim(him); if(leaf!=null) leaf.idle+=Time.deltaTime; yield return null; }
+            if(w.job==Job.Saw) yield return Sawing();
             yield return Wait(.5f);
             if(leaf!=null) leaf.job=w.job+(State.WorkDone(night) ? " done" : " not done, "+halted);
             if(w.job!=Job.Read || !CampaignMenu.Open) yield break;
@@ -501,7 +597,7 @@ namespace DebtHunt.World
         {
             CampaignKeys.Rest();
             doing=why;
-            for(float t=0;t<seconds && (why=="dead" || !Threat());t+=Time.deltaTime) { if(leaf!=null) leaf.idle+=Time.deltaTime; yield return null; }
+            for(float t=0;t<seconds && (why=="dead" || !Threat() && !(AtHome && State.On(CampaignState.Choke)));t+=Time.deltaTime) { if(leaf!=null) leaf.idle+=Time.deltaTime; yield return null; }
         }
 
         string Broken() => Body.IsDead ? "dead" : Bank.CurrentRunState!=End.Playing ? "over" : Threat() ? "wolf" : "";
@@ -526,11 +622,10 @@ namespace DebtHunt.World
         {
             doing="sells";
             int had=Bank.CurrentMoney;
-            yield return Touch(Device(State.Home.Socket("sale")),()=>FreeHand());
-            for(int i=0;i<4 && Wares()>0 && halted=="";i++)
+            yield return Touch(Device(State.Home.Socket("sale")),OfferUp);
+            for(int i=0;i<5 && Wares()>0 && halted=="";i++)
             {
-                // Without an empty hand one thing after the other.
-                if(!FreeHand()) for(int k=0;k<PlayerInventory.SlotCount;k++) if(State.Worth(Bag.GetSlot(k))>0) { Bag.SelectSlot(k); break; }
+                OfferUp();
                 yield return Wait(.5f);
                 CampaignKeys.Strike(KeyCode.E);
                 yield return Frames(3);
@@ -571,7 +666,12 @@ namespace DebtHunt.World
             if(State.Strikes==0 && State.TestFuel+Count("Canister")*CampaignRules.CanisterFuel<NightNeeds && Bank.CurrentMoney>=State.Price(0)) ware=0;
             else if(Body.CurrentHearts<2 && Count("Medkit")==0 && spare>=State.Price(1)) ware=1;
             else if(Count("Flare")==0 && spare>=State.Price(2)+(bold ? 0 : 120)) ware=2;
-            return ware>=0 && State.Sold(ware) && !Full && ordered!=(Day.CurrentDay,Day.IsNight,ware);
+            else if(bold && Day.CurrentDay>1 && Count("HuntingWeapon")==0 && spare>=State.Price(3)+80) ware=3;
+            // What stays. The careful one makes the cabin safer, the bold one wants to know where things lie.
+            else if(Day.CurrentDay>2)
+                foreach(int i in bold ? new[]{3,0} : new[]{0,2})
+                    if(!State.On(CampaignRules.Fittings[i].id) && spare>=CampaignRules.Fittings[i].price+150) { ware=CampaignRules.Shop.Length+i; break; }
+            return ware>=0 && (ware>=CampaignRules.Shop.Length || State.Sold(ware) && !Full) && ordered!=(Day.CurrentDay,Day.IsNight,ware);
         }
         (int,bool,int) ordered;
 
@@ -579,12 +679,13 @@ namespace DebtHunt.World
         {
             ordered=(Day.CurrentDay,Day.IsNight,ware);
             int money=Bank.CurrentMoney;
-            string name=CampaignRules.Shop[ware].name;
+            int fitting=ware-CampaignRules.Shop.Length;
+            string name=fitting<0 ? CampaignRules.Shop[ware].name : CampaignRules.Fittings[fitting].name;
             yield return Attend("orders: "+name,State.Home.Socket("radio"),"");
             if(halted!="") yield break;
             yield return Wait(.6f);
             if(!Check("the radio opens the shop",CampaignMenu.Open,halted)) yield break;
-            CampaignKeys.Strike(KeyCode.Alpha1+ware);
+            CampaignKeys.Strike(ware<9 ? KeyCode.Alpha1+ware : KeyCode.Alpha0);
             yield return Wait(.8f);
             Check($"{name}: ordered with the key {ware+1}",Bank.CurrentMoney<money,$"${money} before, ${Bank.CurrentMoney} now");
             CampaignKeys.Strike(KeyCode.Escape);
@@ -607,8 +708,7 @@ namespace DebtHunt.World
             if(door.opened && !State.On(door.id+"/broken")) yield return Touch(door);
             CampaignKeys.Rest();
             Lamp(false);
-            doing="sits in the cabin";
-            for(float t=0;t<6 && !Body.IsDead && Day.IsNight && !State.On(CampaignState.Choke);t+=Time.deltaTime) { if(leaf!=null) leaf.idle+=Time.deltaTime; yield return null; }
+            yield return Sleep("sits in the cabin");
         }
 
         IEnumerator Search(WorldPoi site)
@@ -775,6 +875,15 @@ namespace DebtHunt.World
                     yield return null;
                     hit=Focus()==thing;
                 }
+                // An arm too short by a hand: half a step more.
+                for(float t=0;t<.5f && !hit && target;t+=Time.deltaTime)
+                {
+                    Look(spot.aim);
+                    CampaignKeys.Stick=Vector2.up;
+                    yield return null;
+                    hit=Focus()==thing;
+                }
+                CampaignKeys.Rest();
                 if(!hit) { yield return Wait(.2f); continue; }
                 CampaignKeys.Strike(KeyCode.E);
                 yield return Frames(3);
@@ -833,6 +942,21 @@ namespace DebtHunt.World
                     i=0;
                 }
                 while(i<line.Count-1 && Flat(Feet,line[i])<1.05f) i++;
+                var him=Circler();
+                if(him)
+                {
+                    // With his face to the wolf and slow steps. Toward him only as far as he gives way.
+                    FaceHim(him);
+                    var way=Vector3.ProjectOnPlane(Ahead(line,i,Feet,2.1f)-Feet,Vector3.up).normalized;
+                    float ahead=Vector3.Dot(way,Me.transform.forward);
+                    CampaignKeys.Hold(KeyCode.LeftShift,false);
+                    CampaignKeys.Stick=ahead>.5f && Flat(him.transform.position,Feet)<9 ? Vector2.zero : new Vector2(Vector3.Dot(way,Me.transform.right),ahead);
+                    yield return null;
+                    clock+=Time.deltaTime;
+                    mark=Feet;
+                    still=beat=0;
+                    continue;
+                }
                 Head(Ahead(line,i,Feet,2.1f));
                 float breath=Me.CurrentStamina/Mathf.Max(1,Me.MaxStamina);
                 run=run ? breath>.04f : breath>.55f;

@@ -55,10 +55,13 @@ namespace DebtHunt.World
 
             LostCrate=Piece("DH_CRATE_LOST_V01",nowhere,Quaternion.identity,
                 ("Body",new Vector3(0,.28f,0),new Vector3(.9f,.56f,.6f)),("Lid",new Vector3(0,.58f,0),new Vector3(.94f,.04f,.64f)));
-            Solid(LostCrate);
+            var hull=Solid(LostCrate);
+            // Straw, a torn board and a lost boot lie around them. One does not bump into those.
+            if(CampaignKit.Has("DH_CRATE_LOST_V01")) { hull.center=new Vector3(0,.3f,-.03f); hull.size=new Vector3(.94f,.64f,.66f); }
             DeadPack=Piece("DH_PACK_DEAD_V01",nowhere,Quaternion.identity,
                 ("Log",new Vector3(0,.13f,.2f),new Vector3(1.2f,.26f,.26f)),("Full",new Vector3(0,.27f,-.06f),new Vector3(.4f,.52f,.28f)));
-            Solid(DeadPack);
+            hull=Solid(DeadPack);
+            if(CampaignKit.Has("DH_PACK_DEAD_V01")) { hull.center=new Vector3(0,.17f,.09f); hull.size=new Vector3(1.2f,.36f,.52f); }
             for(int i=0;i<TrapBodies.Length;i++)
             {
                 TrapBodies[i]=Piece("DH_BEAR_TRAP_V01",nowhere,Quaternion.identity,
@@ -164,6 +167,7 @@ namespace DebtHunt.World
                 light.shadows=LightShadows.None;
                 light.enabled=false;
                 Flare(light.transform,new Color(1,.93f,.78f,.7f),.95f,.5f).enabled=false;
+                foreach(var r in Part(lamp,"Glass").GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial=floodGlass=floodGlass ? floodGlass : new Material(r.sharedMaterial);
                 floods.Add(lamp);
             }
         }
@@ -266,8 +270,22 @@ namespace DebtHunt.World
 
         // --- every frame ---------------------------------------------------------------------------------------------------
 
-        float flood,rung=99;
+        float flood,rung=99,rattled=99;
         bool swinging;
+        Material floodGlass;
+        Transform rattling;
+
+        // The wire that somebody has walked into, for everybody who can see it.
+        internal void Rattle(Vector3 at)
+        {
+            if(rattling) rattling.localRotation=calm;
+            rattling=cans.Where(t=>t && t.gameObject.activeSelf).OrderBy(t=>(t.position-at).sqrMagnitude).FirstOrDefault();
+            if(!rattling) return;
+            calm=rattling.localRotation;
+            rattled=0;
+        }
+        Quaternion calm;
+
         void MoveThings(Vector3 view)
         {
             if(safeDoor)
@@ -283,6 +301,12 @@ namespace DebtHunt.World
                 rung+=Time.deltaTime;
                 clapper.localRotation=rung<16 ? Quaternion.Euler(Mathf.Sin(rung*4.4f)*30*Mathf.Exp(-rung*.24f),0,0) : Quaternion.identity;
             }
+            if(rattling)
+            {
+                rattled+=Time.deltaTime;
+                rattling.localRotation=calm*Quaternion.Euler(Mathf.Sin(rattled*23)*13*Mathf.Exp(-rattled*1.9f),0,Mathf.Sin(rattled*31)*1.4f*Mathf.Exp(-rattled*2.6f));
+                if(rattled>3) { rattling.localRotation=calm; rattling=null; }
+            }
             if(floods.Count==0 || !floods[0].gameObject.activeSelf) return;
             flood=Mathf.MoveTowards(flood,state.Flooded && state.Clock.IsNight ? 1 : 0,Time.deltaTime*1.6f);
             foreach(var t in floods)
@@ -295,6 +319,7 @@ namespace DebtHunt.World
                 glare.enabled=flood>.01f;
                 glare.transform.localScale=Scaled(light.transform,.95f*flood);
             }
+            if(floodGlass) floodGlass.SetColor(Heat,Color.white*(flood*2));
         }
     }
 }
