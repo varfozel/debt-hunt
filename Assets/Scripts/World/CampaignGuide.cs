@@ -56,7 +56,9 @@ namespace DebtHunt.World
             else if(Trap(here)) Hint("trap","A bear trap in the grass. It holds the wolf as well as it holds you. Pick it up with E, set it with the left button.",9);
             else if(night && Junk() && Near(here)) Hint("throw","It's close. Throw scrap or tools with the left button and it will go and look where they land.",8);
             else if(!night && Asleep(here)) Hint("asleep","It's asleep. Crouch and don't run.",7);
-            else if(day==1 && !night && !clock.IsPaused && left<45) Hint("dusk","The light is going. The wolf comes out at night. Get back to the cabin and shut the door.");
+            // Everything below has time until nobody speaks and no sentence stands there.
+            else if(CampaignHud.Speaks) return;
+            else if(day==1 && !night && !clock.IsPaused && left<60) Hint("dusk","The light is going. The wolf comes out at night. Get back to the cabin and shut the door.");
             else if(day==1 && !night && state.On(CampaignState.FirstSale) && clock.PhaseProgress is >.25f and <.7f)
                 Hint("tab","Hold Tab to see everything on the screen for a moment. Tap it for the journal and the map.");
             else if(state.On(CampaignState.FirstSale) && Carries("Flare"))
@@ -70,7 +72,7 @@ namespace DebtHunt.World
             else if(night && !state.Dozing && (here-state.Home.transform.position).sqrMagnitude<64 && state.Sleepy)
                 Hint("bunk",CampaignState.Networked ? "It's past midnight. When all of you lie down on the bunk, the hours run." :
                     "It's past midnight. Lie down on the bunk, and the hours run.",8);
-            else if(!state.SafeOpen && state.NearSafe(here))
+            else if(day>1 && !state.SafeOpen && state.NearSafe(here))
                 Hint("safe","Stepan kept a safe here. Its numbers are written down in the four quiet places: Lookout, Camp, Shelter, Woodshed.",10);
             else if(CampaignState.Networked && Alone(here))
                 Hint("whistle","Q is a whistle. Friends hear it from far away, and so does the wolf.",7);

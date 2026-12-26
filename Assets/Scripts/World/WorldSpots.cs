@@ -9,6 +9,8 @@ namespace DebtHunt.World
     // Worked out from the seed and the finished ground, so every machine finds the same ones and nothing of them is saved or sent.
     internal static class WorldSpots
     {
+        // Counts the ways in which this list has been drawn up. A saved world remembers the number, see CampaignState.ReplantSpots.
+        internal const int Edition=2;
         const int Most=96,Woods=32;
         const float Near=58,NearTo=138,Second=88,SecondTo=178;     // metres from the cabin
         static readonly SpotKind[] beside={SpotKind.Trailer,SpotKind.Freight,SpotKind.Pole,SpotKind.Shrine,SpotKind.Table,SpotKind.Cart,SpotKind.Fuel,SpotKind.Pack};

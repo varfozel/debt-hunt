@@ -70,6 +70,8 @@ namespace DebtHunt.World
         internal static void Mark(Vector3 at,string who) { if(active) active.Pin(at,who); }
         // For a guest. Most of what he does is loud on the machine of the host only.
         internal static void Noise(Vector3 at,float radius,string tag) { if(active) active.Heard(at,radius,tag); }
+        // A sentence stands there, or somebody speaks. Whatever has time says nothing then.
+        internal static bool Speaks => active && (active.lines.Count>0 || active.hush>0 || CampaignTalk.On);
 
         internal static void Fade(float to,float seconds)
         {

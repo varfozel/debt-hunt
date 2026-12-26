@@ -29,7 +29,7 @@ namespace DebtHunt.World
             knock=day>=2 && CampaignRules.Rule(day)!=NightRule.Siege ? Random.Range(30f,clock.CurrentPhaseDuration*.7f) : float.PositiveInfinity;
             atDoor=0;
             int missing=DueNow-game.CurrentMoney;
-            if(CampaignRules.IsVisit(day+1) && missing>0) Soon(11,$"The collector comes at dawn. The cash box is ${missing} short.");
+            if(CampaignRules.IsVisit(day+1) && missing>0) Soon(26,$"The collector comes at dawn. The cash box is ${missing} short.");
         }
 
         // Midnight has a voice, and whoever listens knows from where. Too close to somebody it keeps quiet.

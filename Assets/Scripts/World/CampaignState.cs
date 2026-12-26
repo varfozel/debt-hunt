@@ -123,6 +123,7 @@ namespace DebtHunt.World
             if(data.tier==0) data.tier=data.debt==0 ? 1+CampaignProfile.Wins : 2;
             CampaignRules.Tier=data.tier-1;
             foreach(var mark in data.marks) levels[mark.id]=mark.value;
+            ReplantSpots();
             if(isServer) foreach(var level in levels) shared[level.Key]=level.Value;
             Bind();
             game.RestoreCampaign(data);

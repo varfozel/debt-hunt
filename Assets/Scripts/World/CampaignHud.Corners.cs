@@ -196,8 +196,10 @@ namespace DebtHunt.World
             if(topic==Topic.World && age>HudLook.WorldTime && wanted==Topic.World) Tell(night && !last ? Topic.Rule : Topic.None);
             // The old words go out before the new ones come, and those do not say the same while the title still says it.
             bool heralded=title.Shown>0 || Time.time<titleSince+HudLook.StampWait+HudLook.StampTime;
-            // As long as the first morning stands there is one thing to learn at a time, and it is not what the moon does.
-            if(wanted!=topic && note.Shown<=0 && (wanted==Topic.None || !heralded && !stands))
+            // As long as the first morning stands there is one thing to learn at a time, and it is not what the moon does. After that
+            // it waits for a quiet moment: what kind of forest this is will be true all week.
+            bool busy=stands || wanted==Topic.World && (lines.Count>0 || Time.time<spoken+HudLook.NoteQuiet);
+            if(wanted!=topic && note.Shown<=0 && (wanted==Topic.None || !heralded && !busy))
             {
                 topic=wanted;
                 noteSince=Time.time;

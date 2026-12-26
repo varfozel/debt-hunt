@@ -20,7 +20,8 @@ namespace DebtHunt.World
         static Perk chosen;
         static int perks,notes,quality,wins;
         static float volume,music,voiceVolume,sensitivity,fov;
-        static bool headBob,voice,repeats,vsync;
+        static bool headBob,voice,repeats;
+        static int frames;
 
         static CampaignProfile()
         {
@@ -39,7 +40,8 @@ namespace DebtHunt.World
             headBob=Load("HeadBob",1,0,1)>.5f;
             voice=Load("Voice",1,0,1)>.5f;
             repeats=Load("Repeats",1,0,1)>.5f;
-            vsync=Load("Vsync",1,0,1)>.5f;
+            frames=(int)Load("Frames",0,0,2);
+            Application.focusChanged+=_=>Pace();
         }
 
         // A damaged number in the registry gives the default, not a broken picture.
@@ -180,7 +182,29 @@ namespace DebtHunt.World
         internal static bool Voice { get => voice; set => Set(ref voice,"Voice",value); }
         // The forest may use his voice, and he may hear it use the voices of others.
         internal static bool Repeats { get => repeats; set => Set(ref repeats,"Repeats",value); }
-        internal static bool Vsync { get => vsync; set => Set(ref vsync,"Vsync",value); }
+        // Pictures a second. 0: an even part of what the screen shows, never fewer than sixty, and the graphics card stays cool and quiet.
+        // 1: as many as the screen shows. 2: as many as the card can draw.
+        internal static int Frames
+        {
+            get => frames;
+            set
+            {
+                if(frames==value) return;
+                frames=value;
+                PlayerPrefs.SetFloat(Prefix+"Frames",value);
+                Touch();
+            }
+        }
+        internal static int Refresh => Mathf.Max(30,Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value));
+        internal static int Beat => Mathf.Clamp((Refresh+1)/60,1,4);
+
+        static void Pace()
+        {
+            // Nobody looks at a window that has been left. The world in it goes on, but it needs no beauty.
+            bool seen=Application.isFocused || Application.isBatchMode || Application.isEditor || CampaignAutotest.Wanted;
+            QualitySettings.vSyncCount=!seen || frames==2 ? 0 : frames==1 || Application.isBatchMode ? 1 : Beat;
+            Application.targetFrameRate=seen ? -1 : 30;
+        }
 
         internal static int Quality
         {
@@ -219,7 +243,7 @@ namespace DebtHunt.World
             CampaignSound.Volume=loud;
             AudioListener.volume=loud;
             PlayerController.LookScale=sensitivity;
-            QualitySettings.vSyncCount=vsync ? 1 : 0;
+            Pace();
             Eyes();
             Picture();
         }

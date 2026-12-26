@@ -121,7 +121,7 @@ namespace DebtHunt.World
             RestEmpty=.20f,RestBite=.70f,DayLift=.74f,NightDim=.90f;
 
         // Seconds
-        internal const float WakeStart=9,WakeShort=4,WakeLong=6,RuleTime=10,WorldTime=12,UseTime=6,UseRest=1.8f,MarkTime=6,GlassTime=10,GainTime=2.6f,
+        internal const float WakeStart=9,WakeShort=4,WakeLong=6,RuleTime=10,WorldTime=12,NoteQuiet=6,UseTime=6,UseRest=1.8f,MarkTime=6,GlassTime=10,GainTime=2.6f,
             LastSeconds=30,AllFallenTime=7;                         // the last one as in CampaignState.Wiped
         internal const float LidLie=.4f,LidDoze=.9f,LidRise=.35f,LidStart=.12f;
         internal const float WorkFresh=8,WorkDone=6,WorkFailed=4;

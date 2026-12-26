@@ -92,11 +92,15 @@ namespace DebtHunt.World
         [Mirror.ClientRpc] void RpcDust(Vector3 at) { if(scenery) scenery.Dust(at); }
 
         // It calls him, louder when there are more of them.
-        float pull;
+        float pull,wind,blown=7;
         void Pull(float dt)
         {
             if((pull-=dt)>0) return;
             pull=5;
+            // The wind turns slowly and carries the scent to one side.
+            if(wind==0) wind=UnityEngine.Random.value*360;
+            wind+=UnityEngine.Random.Range(-45f,45f);
+            blown=Mathf.Clamp(blown+UnityEngine.Random.Range(-1.5f,1.5f),5,9);
             foreach(var p in players.Values)
             {
                 if(!p || p.GetComponent<PlayerHealth>().IsDead || hunt.Barred(p.transform.position)) continue;
@@ -106,7 +110,7 @@ namespace DebtHunt.World
                 // Whoever ducks without a light keeps the scent close to the ground, and it reaches nobody.
                 if(count==0 || p.IsCrouching && !(p.TryGetComponent(out PlayerFlashlight lamp) && lamp.IsOn)) continue;
                 // A scent drifts between the trees. The wolf runs a few steps beside his way, and whoever ducks in time is passed by.
-                var drift=Quaternion.Euler(0,UnityEngine.Random.value*360,0)*Vector3.forward*UnityEngine.Random.Range(5f,9f);
+                var drift=Quaternion.Euler(0,wind,0)*Vector3.forward*blown;
                 float reach=(clock.CurrentDay<=1 ? 90 : clock.CurrentDay<=3 ? 120 : 150)+55*count;
                 hunt.Call(p.transform.position+drift,reach);
             }

@@ -1663,7 +1663,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent != null && agent.enabled)
         {
             agent.isStopped = false;
-            pace = Time.time < scent ? ScentSpeed : InvestigateSpeed;
+            pace = Time.time < scent ? ScentSpeed(target) : InvestigateSpeed;
             SetDestinationSafe(investigateTarget);
         }
 
@@ -1870,7 +1870,13 @@ public class WerewolfAI : NetworkBehaviour
 
     private float scent, scentless; // until then he follows the smell of an old thing, and until then he has lost it
 
-    private float ScentSpeed => 7.3f * senses.speed; // The slowest gallop. Between a trot and that no gait is his own.
+    // Far away the slowest gallop. Near the end of the trail a trot, nose to the ground, so that he gets there when the next breath of it
+    // reaches him. Between the two no gait is his own.
+    private float ScentSpeed(Vector3 to)
+    {
+        float goes = Vector3.Distance(transform.position, to) / 4.2f;
+        return (goes > 6.2f ? 7.3f : Mathf.Max(3.4f, goes)) * senses.speed;
+    }
 
     // An old thing out of the swamp goes through the forest in somebody's pocket, and he has got wind of it. He comes fast, with eyes and ears open,
     // and drops it for whomever he notices on the way. The call comes again and again. Then it only moves the place to which he runs.
@@ -1900,7 +1906,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent != null && agent.enabled)
         {
             agent.isStopped = false;
-            pace = ScentSpeed;
+            pace = ScentSpeed(investigateTarget);
             SetDestinationSafe(investigateTarget);
         }
     }
@@ -1941,6 +1947,9 @@ public class WerewolfAI : NetworkBehaviour
             Notice(detected, detectReason);
             return;
         }
+
+        if (Corners())
+            return;
 
         if (agent == null || !agent.enabled || agent.pathPending)
             return;
@@ -1995,6 +2004,9 @@ public class WerewolfAI : NetworkBehaviour
             Notice(detected, detectReason);
             return;
         }
+
+        if (Corners())
+            return;
 
         if (agent == null || !agent.enabled || agent.pathPending)
             return;
@@ -2056,30 +2068,37 @@ public class WerewolfAI : NetworkBehaviour
         bool flashlightOn = targetFlashlight != null && targetFlashlight.IsOn;
         bool isCrouching = targetPlayerController != null && targetPlayerController.IsCrouching;
         float touch = blind > 0.25f && isCrouching && !flashlightOn ? 1.6f : closeDetectionRadius;
-        bool snaps = Snaps(playerTr, Mathf.Min(attackRange, touch));
         if (attackWindup > 0f)
         {
             // The swing is already on its way. Only a tree or a sharp turn saves the runner.
             attackWindup -= Time.deltaTime;
             RotateTowardsPosition(playerPos, 11f);
             SetDestinationSafe(playerPos, true);
-            if (attackWindup <= 0f && (distToPlayer <= attackRange + 0.9f && hasDirectLOS || snaps) && !targetPlayerHealth.IsInvulnerable)
+            if (attackWindup > 0f)
+                return;
+            bool lands = distToPlayer <= attackRange + (gap ? 1.2f : 0.9f) && (hasDirectLOS || gap) && !targetPlayerHealth.IsInvulnerable;
+            gap = false;
+            if (lands)
                 PerformAttack();
             return;
         }
 
-        if ((distToPlayer <= Mathf.Min(attackRange, touch) && hasDirectLOS || snaps) && !targetPlayerHealth.IsInvulnerable)
+        if (distToPlayer <= Mathf.Min(attackRange, touch) && hasDirectLOS && !targetPlayerHealth.IsInvulnerable)
         {
             if (den == null)
             {
                 PerformAttack();
                 return;
             }
+            gap = false;
             attackWindup = 0.26f;
             BroadcastSound(SoundSnarl, 1.0f);
             TriggerAttackAnimation();
             return;
         }
+
+        if (Corners())
+            return;
 
         if (den != null && routes.Blocked && agent.velocity.sqrMagnitude < 0.4f && TryBreakIn())
             return;
@@ -2112,29 +2131,57 @@ public class WerewolfAI : NetworkBehaviour
         }
     }
 
-    private float cornered; // how long he has had somebody within reach whom he does not quite get at
+    private float cornered; // how long he has stood before somebody whom he does not quite get at
+    private bool gap;       // this bite goes through a gap, or up a rock
 
-    // Somebody stands on a rock, or has squeezed himself between posts. After a moment the wolf rears up, or finds the gap for its muzzle.
-    // The corner behind a machine takes it longer. The cabin is left alone, and so is a room with its door shut: there it breaks the door.
-    private bool Snaps(Transform playerTr, float reach)
+    // Somebody stands on a rock, has squeezed himself between posts, or sits behind a machine where no wolf fits. After a moment it rears up,
+    // finds the gap for its muzzle or reaches round the corner. Never through a wall: behind one there is room for a wolf as well, and the
+    // way there leads through the door. The cabin is left alone, and so is a yard behind the live wire.
+    private bool Corners()
     {
-        Vector3 way = playerTr.position - transform.position;
-        float up = way.y;
-        way.y = 0f;
-        if (den == null || way.magnitude > reach || up > 2.4f || up < -1.6f || den.Housed(playerTr.position))
+        PlayerHealth near = null;
+        float least = 99f;
+        for (int i = 0; den != null && i < PlayerHealth.AllPlayers.Count; i++)
         {
-            cornered = Mathf.Max(0f, cornered - Time.deltaTime);
+            PlayerHealth p = PlayerHealth.AllPlayers[i];
+            if (p == null || p.IsDead || p.IsInvulnerable)
+                continue;
+            Vector3 way = p.transform.position - transform.position;
+            float up = way.y;
+            way.y = 0f;
+            float far = way.magnitude;
+            if (far >= least || far > (Ducks(p) ? 1.6f : 2.6f) || up > 2.4f || up < -1.6f || den.Housed(p.transform.position) || den.Barred(p.transform.position))
+                continue;
+            near = p;
+            least = far;
+        }
+        if (near == null)
+        {
+            cornered = Mathf.Max(0f, cornered - Time.deltaTime * 0.5f);
             return false;
         }
+
         // So near he has him in his nose. He does not lose him.
-        loseTargetTimer = 0f;
-        if ((cornered += Time.deltaTime) < 1.5f)
+        if (near == targetPlayerHealth)
+            loseTargetTimer = 0f;
+        cornered += Time.deltaTime;
+        if (cornered < 1.5f)
             return false;
-        for (int from = 0; from < 3; from++)
-            for (int to = 0; to < 4; to++)
-                if (IsRayUnobstructed(transform.position + Vector3.up * (0.6f + 0.7f * from), playerTr.position + Vector3.up * (0.25f + 0.45f * to), playerTr))
-                    return true;
-        return cornered > 6f && agent.velocity.sqrMagnitude < 0.4f && !den.Shut(playerTr.position);
+        Vector3 at = near.transform.position;
+        bool open = false;
+        for (int k = 0; k < 12 && !open && least <= attackRange; k++)
+            open = IsRayUnobstructed(transform.position + Vector3.up * (0.6f + 0.7f * (k / 4)), at + Vector3.up * (0.25f + 0.45f * (k % 4)), near.transform);
+        if (!open && (cornered < 3.5f || den.Shut(at) || NavMesh.SamplePosition(at, out _, 1.2f, NavMesh.AllAreas)))
+            return false;
+
+        cornered = 0f;
+        if (currentState != WerewolfState.Chase || near != targetPlayerHealth)
+            EnterChase(near, "дістає через щілину");
+        gap = true;
+        attackWindup = 0.26f;
+        BroadcastSound(SoundSnarl, 1.0f);
+        TriggerAttackAnimation();
+        return true;
     }
 
     private void UpdateRetreatAfterHit()

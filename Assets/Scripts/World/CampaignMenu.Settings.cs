@@ -168,7 +168,10 @@ namespace DebtHunt.World
                 CampaignProfile.Quality=Pick(ref y,x,wide,53,"Quality",qualities[CampaignProfile.Quality],CampaignProfile.Quality,3);
                 window=Pick(ref y,x,wide,54,"Display",windows[window],window,3);
                 size=Pick(ref y,x,wide,55,"Resolution",Shape(sizes[size]),size,sizes.Count);
-                CampaignProfile.Vsync=Switch(ref y,x,wide,56,"Vertical sync",CampaignProfile.Vsync);
+                // On a fast screen the first step draws an even part of what it could show.
+                int beat=CampaignProfile.Beat,pace=CampaignProfile.Frames;
+                string many=pace==2 ? "No limit" : CampaignProfile.Refresh/(pace==0 ? beat : 1)+" FPS";
+                CampaignProfile.Frames=beat>1 ? Pick(ref y,x,wide,56,"Frame rate",many,pace,3) : 2*Pick(ref y,x,wide,56,"Frame rate",many,pace/2,2);
                 HudMarks.Level=Pick(ref y,x,wide,58,"Marks on the screen",marks[HudMarks.Level],HudMarks.Level,3);
                 // Trying a size out would throw the window about at every step, so it waits for a yes.
                 if(sizes[size]==new Vector2Int(Screen.width,Screen.height) && window==CampaignProfile.Window) return;

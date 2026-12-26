@@ -10,7 +10,7 @@ namespace DebtHunt.World
     public sealed partial class CampaignState
     {
         internal const string SpotKey="spot/";
-        const string Refilled="/again";
+        const string Refilled="/again",SpotPlan="spots/plan";
         string[] spotIds;
         internal IReadOnlyList<Spot> Spots => Grid.Spots;
         internal string SpotId(int i)
@@ -19,6 +19,19 @@ namespace DebtHunt.World
             return spotIds[i];
         }
         internal bool Searched(int spot) => On(SpotId(spot));
+
+        // An older build has put the small places of this world elsewhere. All of them are untouched again. What had fallen out of the old ones
+        // keeps lying where it lies, so what falls out of the new ones needs ids of its own.
+        void ReplantSpots()
+        {
+            if(Level(SpotPlan)==WorldSpots.Edition) return;
+            foreach(var id in levels.Keys.Where(k=>k.StartsWith(SpotKey,StringComparison.Ordinal) && !k.EndsWith(Refilled,StringComparison.Ordinal)).ToArray())
+            {
+                levels.Remove(id);
+                levels[id+Refilled]=100+data.day;
+            }
+            levels[SpotPlan]=WorldSpots.Edition;
+        }
 
         // What the hands do there: the words at the crosshair, those beside the ring, the sound, the seconds, how far the noise carries,
         // and what the finder is told.
