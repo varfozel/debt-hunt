@@ -37,6 +37,7 @@ namespace DebtHunt.EditorTools
             ("Candlestick","Silver candlestick",140,null,null,default,0),
             ("Samovar","Samovar",160,null,null,default,0),
             ("Violin","Violin",190,null,null,default,0),
+            ("ScrapMetal",null,0,null,null,default,0),
             // The old one gets its new shape. It lies on its back, the top of the head away from whoever put it down.
             ("SwampArtifact",null,0,null,null,new Vector3(-90,180,0),.02f),
         };
