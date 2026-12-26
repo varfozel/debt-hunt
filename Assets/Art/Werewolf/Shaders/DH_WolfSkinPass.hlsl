@@ -22,9 +22,9 @@ void SkinLight(Skin s, float3 V, float3 L, half3 rad, inout half3 c)
     float sp = min(.04 * a2 / (d * d * max(.1, lh * lh) * (a * 4 + 2)), 40); c += (s.albedo * .96 * lerp(saturate((nl + _Wrap) / (1 + _Wrap)), NL, s.bare) + sp * s.bare * lerp(.25, 1, s.ao) * NL) * rad;          // painted hair catches light from the side like the coat beside it
     half w = saturate((nl + .45) / 1.45) - NL; half through = pow(saturate(dot(V, -normalize(L + s.G * .45))), 3); c += _SubColor.rgb * (sqrt(s.albedo) * .35 * w + through * .25) * s.sub * _Sub * rad * lerp(.4, 1, s.ao); c += DH_BackRim(s.N, V, L, s.albedo, half3(.75, .80, .90)) * _Back * (1 - s.bare) * s.ao * rad;
 }
-half4 SkinFrag(SkinV i) : SV_Target
+half4 SkinFrag(SkinV i, DH_FRONT) : SV_Target
 {
-    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); DH_LODFADE(i.positionCS); float3 P = i.pw.xyz, V = GetWorldSpaceNormalizeViewDir(P), G = normalize(i.nw); half4 m = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv); Skin s; float3 t = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); DH_LODFADE(i.positionCS); float3 P = i.pw.xyz, V = GetWorldSpaceNormalizeViewDir(P), G = normalize(i.nw) * DH_SIDE; half4 m = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv); Skin s; float3 t = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale);
     s.N = normalize(t.x * normalize(i.tw) + t.y * normalize(i.bw) + max(t.z, .05) * G); s.G = G; s.albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb; s.rough = 1 - saturate(m.a * _SmoothMul); s.ao = lerp(1, m.g, _Occlusion); s.sub = m.b; s.bare = smoothstep(.10, .28, 1 - s.rough); s.albedo *= lerp(_Painted * _Bright, 1, s.bare);
     float2 suv = GetNormalizedScreenSpaceUV(i.positionCS);
 #if defined(_SCREEN_SPACE_OCCLUSION)
@@ -56,7 +56,7 @@ half4 SkinFrag(SkinV i) : SV_Target
 }
 half4 SkinDepth(SkinV i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); DH_LODFADE(i.positionCS); return 0; }
 #ifndef DH_MINI
-half4 SkinDepthNormals(SkinV i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); DH_LODFADE(i.positionCS); float3 t = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); return DH_PackNormal(t.x * normalize(i.tw) + t.y * normalize(i.bw) + max(t.z, .05) * normalize(i.nw)); }
+half4 SkinDepthNormals(SkinV i, DH_FRONT) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); DH_LODFADE(i.positionCS); float3 t = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); return DH_PackNormal(t.x * normalize(i.tw) + t.y * normalize(i.bw) + max(t.z, .05) * normalize(i.nw) * DH_SIDE); }
 SkinV SkinShadowVert(Attributes v) { SkinV o = SkinVert(v); o.positionCS = DH_ShadowClip(o.pw.xyz, normalize(o.nw)); return o; }
 #endif
 #endif

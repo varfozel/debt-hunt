@@ -5,6 +5,8 @@
 #include "shim.hlsl"
 #define DH_UP float3(0, 0, 1)
 #define DH_SUN SunDir.xyz
+#define DH_FRONT bool front : SV_IsFrontFace
+#define DH_SIDE (front ? 1. : -1.)
 #define DH_LODFADE(p)
 #else
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -22,6 +24,8 @@
 #endif
 #define DH_UP float3(0, 1, 0)
 #define DH_SUN _MainLightPosition.xyz
+#define DH_FRONT FRONT_FACE_TYPE front : FRONT_FACE_SEMANTIC          // surfaces seen from behind (the tongue is built inside out) are lit on the side one sees
+#define DH_SIDE IS_FRONT_VFACE(front, 1., -1.)
 #define DH_PROJX abs(UNITY_MATRIX_P._m00)
 #define DH_PROJY abs(UNITY_MATRIX_P._m11)
 half DH_FogKeep(float f) { return 1 - MixFogColor(half3(0, 0, 0), half3(1, 1, 1), f).r; }          // share of light that fog lets through
