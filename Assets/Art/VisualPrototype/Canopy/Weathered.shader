@@ -185,7 +185,12 @@ Shader "DebtHunt/Weathered"
                 #endif
                 // Light that the boards throw at each other. It comes from everywhere, a little more from the lit middle of the room.
                 color.rgb+=surface.albedo*(1-surface.metallic)*_DhHearth.rgb*(inside*ao*ao*(.75+.25*data.normalWS.y));
-                color.rgb=MixFog(color.rgb,data.fogCoord);
+                #if defined(_ALPHAPREMULTIPLY_ON)
+                    // Clear glass takes the fog only where it is seen itself.
+                    color.rgb=MixFogColor(color.rgb,unity_FogColor.rgb*color.a,data.fogCoord);
+                #else
+                    color.rgb=MixFog(color.rgb,data.fogCoord);
+                #endif
                 color.a=OutputAlpha(color.a,IsSurfaceTypeTransparent(_Surface));
                 return color;
             }
