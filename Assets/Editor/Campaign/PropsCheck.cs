@@ -55,6 +55,9 @@ namespace DebtHunt.EditorTools
             ("Assets/Art/Production/Variants/DH_LOG_CARRIAGE_V01","Axle2",new(.85f,.2205f,0),new(.74f,.1104f,-.36f),new(.96f,.3311f,.36f),348),
             ("Assets/Art/Production/Variants/DH_LOG_CARRIAGE_V01","Carriage",new(0,0,0),new(-1.29f,.3211f,-.403f),new(1.29f,.82f,.403f),1056),
             ("Assets/Art/Production/Variants/DH_AXE_V01","",new(0,0,0),new(-.096f,0,-.0181f),new(.1098f,.7085f,.0181f),1462),
+            ("Assets/Art/Production/Variants/DH_SPLIT_FENCE_V01","",new(0,0,0),new(-1.2312f,-.3014f,-.1394f),new(1.2309f,1.2204f,.1159f),2970),
+            ("Assets/Art/Production/Variants/DH_SPLIT_FENCE_V02","",new(0,0,0),new(-1.2337f,-.3016f,-.1358f),new(1.2279f,1.2165f,.1133f),2730),
+            ("Assets/Art/Production/Variants/DH_SPLIT_FENCE_V03","",new(0,0,0),new(-1.2273f,-.3008f,-.1417f),new(1.2322f,1.1321f,.1132f),2836),
             ("Assets/Art/Production/Variants/DH_BASE_GENERATOR_V01","",new(0,0,0),new(-.925f,0,-.625f),new(.925f,1.65f,.625f),1676),
             ("Assets/Art/Production/Variants/DH_BASE_GENERATOR_V01","Fan",new(-.782f,.6868f,.06f),new(-.7983f,.3926f,-.2096f),new(-.7657f,.9815f,.3294f),72),
         };
