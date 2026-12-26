@@ -101,6 +101,7 @@ namespace DebtHunt.World
         void LookAround(GameObject actor)
         {
             Stock();
+            SetLevel("stock/day",clock.CurrentDay);
             var full=Grid.locations.Where(l=>l && l.kind!=Kind.Base).Select(l=>(l.kind,n:Lying(l))).Where(l=>l.n>0).OrderByDescending(l=>l.n).Take(4)
                 .Select(l=>PlaceName(l.kind)).ToArray();
             string text=full.Length==0 ? "Nothing lies in the open today." : "Things lie here: "+string.Join(", ",full)+".";

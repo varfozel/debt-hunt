@@ -44,6 +44,7 @@ public class WerewolfAI : NetworkBehaviour
     [SerializeField] private PlayerFlashlight targetFlashlight;
     [SerializeField] private PlayerController targetPlayerController;
     [SerializeField] private GameObject visualRoot;
+    internal GameObject Body => visualRoot;
 
     [Header("Animation & VFX")]
     [SerializeField] private Animator animator;

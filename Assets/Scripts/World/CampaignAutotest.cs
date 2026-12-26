@@ -227,7 +227,7 @@ namespace DebtHunt.World
         double readAt;
         void ReadScreen()
         {
-            if(scenario=="perf" || Real<readAt) return;
+            if(scenario is "perf" or "brawl" || Real<readAt) return;
             readAt=Real+2;
             foreach(var t in FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Include,FindObjectsSortMode.None)) English("text of "+t.name,t.text);
             foreach(var t in FindObjectsByType<UnityEngine.UI.Text>(FindObjectsInactive.Include,FindObjectsSortMode.None)) English("text of "+t.name,t.text);
@@ -262,6 +262,7 @@ namespace DebtHunt.World
             "host" => Host(),
             "join" => Join(),
             "perf" => Perf(),
+            "brawl" => Fight(),
             "shots" => Shots(),
             "move" => Move(),
             "walk" => Walk(),
@@ -477,7 +478,7 @@ namespace DebtHunt.World
             if(!paused && Time.timeScale!=speed) Time.timeScale=speed;
             if(Time.captureDeltaTime!=slice) Time.captureDeltaTime=slice;
             // The player's own frame limit would only make the test longer. In real time sixty frames are enough.
-            int limit=slice>0 || scenario=="perf" ? -1 : 60;
+            int limit=slice>0 || scenario is "perf" or "brawl" ? -1 : 60;
             if(Application.targetFrameRate!=limit) Application.targetFrameRate=limit;
             if(QualitySettings.vSyncCount!=0) QualitySettings.vSyncCount=0;
         }

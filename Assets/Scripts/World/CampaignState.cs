@@ -147,7 +147,8 @@ namespace DebtHunt.World
             RestorePlaces();
             RestoreNight();
             RestoreTraps();
-            if(On(CampaignRules.Atlas)) Stock(); // The file does not know what the ranger's map said this morning.
+            // The file does not know what the ranger's map said this morning, nor what was counted through the binoculars today.
+            if(On(CampaignRules.Atlas) || (int)Level("stock/day")==clock.CurrentDay) Stock();
             if(clock.CurrentDay==1 && !clock.IsNight && clock.PhaseProgress<.1f)
             {
                 OfferWork(HudLook.WorkFirst);

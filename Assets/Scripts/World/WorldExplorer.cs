@@ -19,7 +19,7 @@ namespace DebtHunt.World
         public string SavePath => WorldCampaign.PathFor(seed);
         int seed;
         string message="";
-        bool busy, playing, leaving, failed;
+        bool busy, opening, playing, leaving, failed;
         ushort invite,open;
         CampaignOnline.Door told;
         int shown=-1;
@@ -93,6 +93,7 @@ namespace DebtHunt.World
                     player.GetComponent<CharacterController>().Move(Vector3.down*.2f);
                     CreateState();
                     State.Initialize();
+                    StepOut();
                     State.Enter("owner",player,CampaignProfile.Chosen,CampaignProfile.Name);
                     Play(player);
                     yield break;
@@ -177,10 +178,27 @@ namespace DebtHunt.World
             return go;
         }
 
+        // The fence, the cart and all the other things came after the place was chosen. Nobody begins inside one of them:
+        // the way out may lead through the ground.
+        void StepOut()
+        {
+            var body=player.GetComponent<CharacterController>();
+            body.enabled=false;
+            Physics.SyncTransforms();
+            var foot=player.transform.position+Vector3.up*(body.center.y-body.height*.5f);
+            float r=body.radius+.05f;
+            if(Physics.CheckCapsule(foot+Vector3.up*(r+.06f),foot+Vector3.up*(body.height-r),r,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            {
+                var pose=Spawn();
+                Debug.Log($"Something stands at {player.transform.position:0.0}, he begins at {pose.position:0.0}");
+                player.transform.SetPositionAndRotation(pose.position,pose.rotation);
+            }
+            body.enabled=true;
+        }
+
         void Play(PlayerController local)
         {
-            playing=true;
-            lobby=null;
+            opening=true;
             traversal=new CampaignTraversal(Grid);
             bounds=new CampaignBounds(Grid);
             player=local;
@@ -208,6 +226,28 @@ namespace DebtHunt.World
             Settings();
             player.SetCursorLocked(true);
             Debug.Log($"Campaign playable {Grid.seed}");
+            StartCoroutine(Open(view));
+        }
+
+        // The loading screen stays until the card has seen everything that will turn up suddenly.
+        System.Collections.IEnumerator Open(Camera view)
+        {
+            var warm=CampaignWarm.Up(view);
+            for(;;)
+            {
+                bool more=false;
+                try { more=!leaving && warm.MoveNext(); }
+                catch(Exception e) { Debug.LogException(e); }
+                if(!more) break;
+                yield return null;
+            }
+            warm.Dispose();
+            if(leaving) yield break;
+            playing=true;
+            lobby=null;
+            CampaignHud.Fade(1,.01f);
+            yield return null;
+            CampaignHud.Fade(0,1.1f);
         }
 
         void Settings()
@@ -263,7 +303,7 @@ namespace DebtHunt.World
         void Update()
         {
             if(!busy || leaving) return;
-            if(!playing && !failed && manager && NetworkClient.localPlayer && State)
+            if(!opening && !failed && manager && NetworkClient.localPlayer && State)
                 Play(NetworkClient.localPlayer.GetComponent<PlayerController>());
             if(playing && player && !CampaignMenu.Open && Cursor.lockState!=CursorLockMode.Locked && Input.GetMouseButtonDown(0))
                 player.SetCursorLocked(true);
@@ -326,7 +366,7 @@ namespace DebtHunt.World
                     Vector3.Angle(hit.normal,Vector3.up)>Mathf.Min(18,controller.slopeLimit)) continue;
                 var foot=hit.point+Vector3.up*.08f;
                 // Remote controllers are disabled on the host, so physics alone misses teammates.
-                if(Application.isPlaying && PlayerHealth.AllPlayers.Exists(other=>other && !other.IsDead &&
+                if(Application.isPlaying && PlayerHealth.AllPlayers.Exists(other=>other && !other.IsDead && !(player && other.gameObject==player.gameObject) &&
                     (other.transform.position-foot).sqrMagnitude<2.25f)) continue;
                 var lower=foot+Vector3.up*radius;
                 var upper=foot+Vector3.up*(controller.height-radius+.25f);

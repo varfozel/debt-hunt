@@ -49,11 +49,16 @@ namespace DebtHunt.World
             body.enabled=false; // Or he would stand in his own way.
             // The last firm place may be far off, after a night in another house for instance. Then to the ground above his head.
             Vector3 to=known>0 ? firm[known-1] : at;
-            if(!again && tile && (known==0 || (to-at).sqrMagnitude>900))
+            if(tile && (known==0 || !again && (to-at).sqrMagnitude>900))
             {
-                var above=new Vector3(at.x,tile.surface.SampleHeight(at)+tile.transform.position.y,at.z);
                 float r=body.radius;
-                if(known==0 || !Physics.CheckCapsule(above+Vector3.up*(r+.1f),above+Vector3.up*(body.height-r),r*.95f,~0,QueryTriggerInteraction.Ignore)) to=above;
+                bool Free(Vector3 foot) => !Physics.CheckCapsule(foot+Vector3.up*(r+.1f),foot+Vector3.up*(body.height-r),r*.95f,~0,QueryTriggerInteraction.Ignore);
+                Vector3 Ground(Vector3 p) => new(p.x,tile.surface.SampleHeight(p)+tile.transform.position.y,p.z);
+                var above=Ground(at);
+                // Something stands where he comes up, and it pushes him down again: then beside it.
+                for(int k=0;k<32 && !Free(above);k++)
+                    above=Ground(at+Quaternion.Euler(0,k*45+k/8*20,0)*Vector3.forward*(.7f+k/8*.7f));
+                if(known==0 || Free(above)) to=above;
             }
             Debug.LogWarning($"Off the ground at {at:0.0}, back to {to:0.0}");
             me.transform.position=put=to+Vector3.up*.05f;

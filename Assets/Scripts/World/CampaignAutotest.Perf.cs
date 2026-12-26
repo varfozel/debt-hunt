@@ -53,6 +53,18 @@ namespace DebtHunt.World
             yield return Do("write it down",10,Costs());
         }
 
+        // Only the fight: does the picture stand still when the wolf turns up?
+        IEnumerable<Step> Fight()
+        {
+            Slow();
+            yield return Must("start",900,Enter(report.seed));
+            yield return Must("a picture to measure",60,Film(1920,1080));
+            yield return Do("night",60,Hour(true,.5f));
+            yield return Do("night, cabin with everything on",120,AtTheCabin("night, cabin",6));
+            foreach(string name in new[]{"the first fight","the second fight"}) yield return Do(name,120,Brawl(name,8));
+            yield return Do("leave",120,LeaveIfInside());
+        }
+
         IEnumerable<Step> Shots()
         {
             Slow();
@@ -178,6 +190,7 @@ namespace DebtHunt.World
         {
             var take=new Take {name=name};
             var times=new List<double>(20000);
+            var late=new List<string>();
             var watch=new Stopwatch();
             for(float t=0;t<seconds;)
             {
@@ -189,6 +202,7 @@ namespace DebtHunt.World
                 double ms=watch.Elapsed.TotalMilliseconds;
                 take.firstWorst=Math.Max(take.firstWorst,ms);
                 if(ms>50) take.firstHitches++;
+                if(ms>40) late.Add(FormattableString.Invariant($"{ms:0} ms at -{seconds-t:0.00} s"));
                 t+=(float)ms/1000*2.5f;
             }
             var recorders=meters.Select(m=>ProfilerRecorder.StartNew(m.kind==0 ? ProfilerCategory.Internal : m.kind==1 ? ProfilerCategory.Render : ProfilerCategory.Memory,m.stat,1)).ToArray();
@@ -228,6 +242,7 @@ namespace DebtHunt.World
                 yield return null;
                 double ms=watch.Elapsed.TotalMilliseconds;
                 times.Add(ms);
+                if(ms>40) late.Add(FormattableString.Invariant($"{ms:0} ms at {t:0.00} s"));
                 t+=ms/1000;
             }
             if(!Check($"{name}: measured",times.Count>10,times.Count)) yield break;
@@ -261,6 +276,7 @@ namespace DebtHunt.World
             Note(FormattableString.Invariant($"{n} frames, all in a row {take.frame:0.0} ms, median {take.median:0.0}, p99 {take.p99:0.0}, worst {take.worst:0} ms; submit {take.submit:0.0}, wait {take.wait:0.0}, card {take.gpu:0.0}; ")+
                 FormattableString.Invariant($"first look: worst {take.firstWorst:0} ms, {take.firstHitches} hitches; garbage {take.garbage:0} B a frame, {take.collections} collections; ")+
                 string.Join(", ",take.meters.Select(m=>FormattableString.Invariant($"{m.name} {m.value:0.##} {m.unit}"))));
+            if(late.Count>0) Note("stood still: "+string.Join(", ",late.Take(24)));
             Check($"{name}: sixty frames a second",take.real<=Budget,FormattableString.Invariant($"{take.real:0.0} ms, {Budget} allowed on this card"));
             Check($"{name}: no long hitches",take.hitches<=1,$"{take.hitches} frames over 50 ms");
             Check($"{name}: hardly any garbage",take.garbage<4096,$"{take.garbage:0} bytes a frame");
