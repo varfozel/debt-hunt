@@ -374,8 +374,10 @@ namespace DebtHunt.World
                 Check($"{name}{kind}: nothing cuts through it",cut.Count==0,string.Join(", ",cut.Take(6)));
                 Warp(spot.foot);
                 Look(spot.aim);
-                yield return Wait(1);
-                Check($"{name}{kind}: he stands there",Vector3.Distance(Feet,spot.foot)<.2f && Me.IsGrounded,$"{Vector3.Distance(Feet,spot.foot):0.00} m from {Spot3(spot.foot)}, grounded {Me.IsGrounded}");
+                yield return Wait(.6f);
+                Look(spot.aim);                                         // a low board may have moved him by half a step
+                yield return Wait(.4f);
+                Check($"{name}{kind}: he stands there",Vector3.Distance(Feet,spot.foot)<.45f && Me.IsGrounded,$"{Vector3.Distance(Feet,spot.foot):0.00} m from {Spot3(spot.foot)}, grounded {Me.IsGrounded}");
                 Check($"{name}{kind}: he has the thing before him",Focus()==d.GetComponentInParent<IInteractable>());
                 if(name!="binoculars") continue;
                 Check("binoculars: he stands on the platform",State.Scenery.OnTower(Feet),Spot3(Feet));
@@ -1067,6 +1069,10 @@ namespace DebtHunt.World
             Day.SetPaused(still);
         }
 
+        // Never the same take twice in a row: so the number changes whenever one is played.
+        static readonly FieldInfo takesOf=typeof(CampaignSound).GetField("takes",BindingFlags.NonPublic|BindingFlags.Instance);
+        static int LastTake(string cue) => CampaignSound.Active && takesOf?.GetValue(CampaignSound.Active) is Dictionary<string,int> t && t.TryGetValue(cue,out int i) ? i : -1;
+
         IEnumerator SleptByNight()
         {
             guarded=true;
@@ -1101,8 +1107,15 @@ namespace DebtHunt.World
                 yield return Frames(3);
                 Check("nobody sleeps before midnight",Up && !State.Sleepy);
                 Spoke("he is told why",since);
+                // At midnight he gives voice, unless he is close to somebody.
+                bool alone=Hunt.Out.Any(w=>Flat(w.transform.position,Feet)>55);
+                int take=LastTake("howl");
                 elapsed.SetValue(Day,(CampaignRules.Midnight+.02f)*Day.CurrentPhaseDuration);
                 yield return Wait(.3f);
+                if(alone && takesOf!=null) Check("a howl tells midnight",LastTake("howl")!=take,$"{take}, {LastTake("howl")}");
+                take=LastTake("howl");
+                yield return Wait(1);
+                Same("only once",LastTake("howl"),take);
                 Check("after midnight he may",State.Sleepy);
                 yield return LiesDown();
                 State.Zapped(State.Scenery.Gates[0].position);

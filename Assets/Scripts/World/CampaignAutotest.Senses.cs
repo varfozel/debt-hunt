@@ -12,7 +12,8 @@ namespace DebtHunt.World
     internal sealed partial class CampaignAutotest
     {
         static readonly FieldInfo goesTo=typeof(WerewolfAI).GetField("investigateTarget",BindingFlags.NonPublic|BindingFlags.Instance),
-            lastSeen=typeof(WerewolfAI).GetField("lastKnownPlayerPos",BindingFlags.NonPublic|BindingFlags.Instance);
+            lastSeen=typeof(WerewolfAI).GetField("lastKnownPlayerPos",BindingFlags.NonPublic|BindingFlags.Instance),
+            busyUntil=typeof(WerewolfAI).GetField("aside",BindingFlags.NonPublic|BindingFlags.Instance);
 
         // He is held on the spot and looks at the player, or past him by so many degrees.
         IEnumerator Stare(WerewolfAI wolf,Vector3 at,float turned,float seconds,float pace)
@@ -26,6 +27,15 @@ namespace DebtHunt.World
                 if(pace>0) Hull.Move((across*(Mathf.Sin(t*4)>=0 ? pace : -pace)+Vector3.down*2)*Time.deltaTime);
                 yield return null;
             }
+        }
+
+        // What his look meets on the way to the player: from his eyes to the chest, as WerewolfAI has it.
+        string Between(WerewolfAI wolf)
+        {
+            Vector3 from=wolf.transform.position+Vector3.up*2,way=Feet+Vector3.up*1.1f-from;
+            int n=Physics.RaycastNonAlloc(new Ray(from,way.normalized),floors,way.magnitude,~0,QueryTriggerInteraction.Ignore);
+            var met=floors.Take(n).Select(h=>h.collider.transform).Where(t=>!t.IsChildOf(Me.transform) && !t.IsChildOf(wolf.transform)).Select(t=>(t.parent ? t.parent.name+"/" : "")+t.name).ToArray();
+            return FormattableString.Invariant($"{wolf.CurrentState}, {way.magnitude:0.0} m, {Vector3.Angle(wolf.transform.forward,Vector3.ProjectOnPlane(way,Vector3.up)):0} degrees aside, player {(Me.IsCrouching ? "ducked" : "upright")} at {Spot3(Feet)}, between them {(met.Length>0 ? string.Join(", ",met) : "nothing")}");
         }
 
         IEnumerator Eyes()
@@ -180,16 +190,21 @@ namespace DebtHunt.World
                 Check("whom it hits looks where it came from",Notices(wolf) || Flat((Vector3)goesTo.GetValue(wolf),stood)<3,$"after {t:0.0} s, {How(wolf)}, he goes to a place {Flat((Vector3)goesTo.GetValue(wolf),stood):0.0} m from the thrower");
             }
 
-            // Out of sight, and something falls elsewhere: there he is.
+            // Out of sight, and something falls elsewhere: there he is. For some seconds he has had eyes for nothing but what has hit him.
             yield return Peace(wolf);
+            if(busyUntil!=null) yield return Until("the hit is forgotten",30,()=>Time.time>(float)busyUntil.GetValue(wolf));
             yield return Clearing(14);
             line=Vector3.ProjectOnPlane(here-there,Vector3.up).normalized;
-            if(State.Ground(there+line*5,out foot))
+            float metres=4.2f*Mathf.Clamp(CampaignRules.Wolf(CampaignRules.Rule(Day.CurrentDay),State.World).sight,.5f,1);   // in mist he sees less far
+            // Without a hump or a trunk between them.
+            for(int i=0;i<4 && State.Ground(there+line*metres,out foot) && !Free(there+Vector3.up*1.5f,foot+Vector3.up*1.1f);i++) metres*=.8f;
+            if(State.Ground(there+line*metres,out foot))
             {
                 Warp(foot);
                 Bring(wolf,there);
                 yield return Stare(wolf,there,0,2.5f,2);
-                yield return Until("he comes",5,()=>wolf.CurrentState==WerewolfState.Chase,()=>How(wolf));
+                string met=Between(wolf);
+                yield return Until("he comes",5,()=>wolf.CurrentState==WerewolfState.Chase,()=>How(wolf)+", before: "+met);
                 Inside();
                 yield return Frames(3);
                 var elsewhere=wolf.transform.position+Vector3.Cross(Vector3.up,line)*14;

@@ -247,7 +247,7 @@ namespace DebtHunt.World
             LODGroup lods;
             readonly List<Joint> joints=new();
             Joint spine,chest,ribs,neck,head,jaw,armL,foreL,palmL,armR,foreR,palmR,thighL,shinL,footL,thighR,shinR,footR;
-            Transform hips,fistL,fistR,lamp;
+            Transform hips,fistL,fistR,lamp,pack,satchel;
             Vector3 hipsSource,hipsWritten;
             float sole;
             CampaignSteps steps; // what carries him. None for the old figure
@@ -409,6 +409,8 @@ namespace DebtHunt.World
                 hips=Bone(bones,"Hips");
                 fistL=Bone(bones,"Hand_L");
                 fistR=Bone(bones,"Hand_R");
+                pack=Bone(bones,"Pack");
+                satchel=Bone(bones,"Bag");
                 spine=Take("Spine"); chest=Take("Chest"); ribs=Take("UpperChest"); neck=Take("Neck"); head=Take("Head"); jaw=Take("Jaw");
                 foreach(string part in new[]{"Neck","Head","LeftUpperArm","LeftLowerArm","LeftHand","RightUpperArm","RightLowerArm",
                     "RightHand"})
@@ -538,7 +540,8 @@ namespace DebtHunt.World
                 {
                     // What moves him in its own way takes the boots along: the rail, the ladder, the bunk, getting up.
                     bool own=hop>0 || tuck>0 || climb>=0 || stray>0 || rest>0 || risen<1;
-                    float level=stands && hop<=0 ? now.y-Mathf.Clamp(gap,-.06f,.34f) : now.y-.08f;
+                    // Who is brought back a little over the ground lies on it already.
+                    float level=(stands || risen<1) && hop<=0 ? now.y-Mathf.Clamp(gap,-.06f,risen<1 ? 1.2f : .34f) : now.y-.08f;
                     steps.Near=near;
                     steps.Follow(now,level,yaw,stands && hop<=0,own,motor.IsCrouching,pulls,dt,fresh || thrown);
                     facing=steps.Facing;
@@ -735,6 +738,7 @@ namespace DebtHunt.World
                 normal=Vector3.up;
                 if(gone) Hide(false);
                 gone=false;
+                Wear(true);
                 risen=animator && animator.HasState(0,RiseId) ? 0 : 1;
             }
 
@@ -788,13 +792,22 @@ namespace DebtHunt.World
                 }
                 // Old bags of the same person may still lie elsewhere, so only one close to him counts.
                 if(Time.time<lookFor || Time.time-since>25) return;
-                lookFor=Time.time+1;
+                lookFor=Time.time+(Time.time-since<1.5f ? .08f : 1);
                 float best=7*7;
                 foreach(var b in FindObjectsByType<DeathBackpack>(FindObjectsSortMode.None))
                 {
                     float d=(b.transform.position-(ground+Vector3.up*.2f)).sqrMagnitude;
                     if(d<best && b.OwnerHealth==health) { best=d; bag=b; bagSeen=true; }
                 }
+                if(bagSeen) Wear(false);
+            }
+
+            // The pack that stands beside him is the one he had on his back. It hangs on a bone of its own, and so does the satchel.
+            void Wear(bool on)
+            {
+                var size=on ? Vector3.one : Vector3.one*.0001f;
+                if(pack) pack.localScale=size;
+                if(satchel) satchel.localScale=size;
             }
 
             void Hide(bool away)
@@ -1234,6 +1247,7 @@ namespace DebtHunt.World
         internal Quaternion seen;  // thing to eye
         internal float near;       // size there
         internal float curl;       // fingers, 0 open, 1 closed
+        internal float thumb;      // the same for the thumb over a handle: it lies along the bar, for under it is the lid
         internal Vector3 point;    // held here in front of the eye, metres of the mesh
         internal Vector3 behind;   // where the forearm goes on, for what points away from him. Nothing: the elbow hangs
         internal float reach;      // the second hand holds this much further along
@@ -1316,7 +1330,7 @@ namespace DebtHunt.World
         {
             // Carried by a handle in front of the body, the elbow out: knuckles and thumb are on top, the handle runs across the view.
             HeldPose Hung(Vector3 at,float turn,float scale,float near,float yaw,float weight) => new HeldPose {
-                grip=Grip.Handle,at=at,turn=Quaternion.Euler(0,turn,0),scale=scale,near=near,curl=.86f,
+                grip=Grip.Handle,at=at,turn=Quaternion.Euler(0,turn,0),scale=scale,near=near,curl=.86f,thumb=.1f,
                 fist=new Vector3(.205f,-.165f,.44f),axis=Across,seen=Quaternion.Euler(0,yaw,0),round=.011f,weight=weight };
             // Lying on the open palm. In front of the eye: mesh to palm, whose +Y is up out of it and whose +Z are the fingers.
             HeldPose Laid(Vector3 at,Quaternion turn,float scale,float near,float yaw) => new HeldPose {
@@ -1357,7 +1371,8 @@ namespace DebtHunt.World
                 axe.weight=.5f;
                 return axe;
             }
-            if(item is MedkitItem) return Hung(new Vector3(0,.1f,0),90,1.1f,.8f,146,.45f);
+            // Its bar sits close over the lid: it lies in the crook of the fingers, not in the palm, or they would go through the lid.
+            if(item is MedkitItem) return Hung(new Vector3(0,.122f,0),90,1.1f,.8f,146,.45f);
             // Its handle sits on the edge of the lid, so the box swings away from the leg.
             if(item is DefibrillatorItem) return Hung(new Vector3(0,.095f,.075f),-90,.85f,.62f,144,.7f);
             // The bars over the lid sit beside the middle, away from the cap.

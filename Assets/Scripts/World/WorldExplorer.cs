@@ -2,6 +2,7 @@ using System;
 using DebtHunt.Art;
 using Mirror;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Rendering.Universal;
 
 namespace DebtHunt.World
@@ -28,6 +29,8 @@ namespace DebtHunt.World
         CampaignTraversal traversal;
         CampaignBounds bounds;
         WorldNetworkManager manager;
+        NavMeshData paths; // The wolf's, until the hunt takes them.
+        AsyncOperation learning;
 
         void Awake()
         {
@@ -84,6 +87,13 @@ namespace DebtHunt.World
                 if(leaving || Digest==null) yield break;
                 message="The wolf is learning every path. This takes a few seconds.";
                 yield return null;
+                if(leaving) yield break;
+                // Nothing of the game is there yet: no day, no player, no save. So whoever turns back now leaves nothing behind.
+                try { learning=CampaignHunt.Learn(Grid,out paths); }
+                catch(Exception e) { Debug.LogException(e); } // Then the hunt learns everything by itself.
+                while(!leaving && Learning) yield return null;
+                if(leaving) yield break;
+                message="Synchronizing…";
             }
             try
             {
@@ -166,6 +176,26 @@ namespace DebtHunt.World
                 yield return null;
             }
         }
+
+        internal bool Learning => learning is {isDone: false};
+        internal float Learned => learning==null ? 0 : learning.isDone ? 1 : learning.progress;
+        internal NavMeshData TakePaths()
+        {
+            var taken=paths;
+            paths=null;
+            return taken;
+        }
+
+        // Before the forest goes. The other threads still read it.
+        void DropPaths()
+        {
+            if(!paths) return;
+            NavMeshBuilder.Cancel(paths);
+            Destroy(paths);
+            paths=null;
+        }
+
+        void OnApplicationQuit() => DropPaths();
 
         public GameObject CreateState()
         {
@@ -302,6 +332,7 @@ namespace DebtHunt.World
 
         void OnDestroy()
         {
+            DropPaths();
             Time.timeScale=1;
             CampaignOnline.Leave();
             CampaignProfile.Changed-=Settings;
@@ -338,6 +369,7 @@ namespace DebtHunt.World
         System.Collections.IEnumerator Leave()
         {
             leaving=true;
+            DropPaths();
             Time.timeScale=1;
             if(State) State.Close();
             if(manager && NetworkServer.active) manager.StopHost();

@@ -25,24 +25,49 @@ namespace DebtHunt.World
         internal Vector3 Lair => lair;
         internal IEnumerable<WerewolfAI> Out => wolves.Where(w=>w && w.IsActiveInWorld && !w.IsAsleep);
 
+        static GameObject Beast => CoopCatalogue.Load().identities.First(e=>e.prefab.GetComponent<WerewolfAI>()).prefab;
+        // The cells of the map stay a third of his radius, as the project has them. With .16 the radius takes a fourth cell,
+        // and the doorway of the cabin, 1.66 m wide, falls shut whenever it stands badly on the grid.
+        // Half of the threads stays free. Otherwise the picture, while it waits for its own small tasks, takes over one of these
+        // long ones, and then it stands still until the last square is done.
+        static NavMeshBuildSettings Feet
+        {
+            get
+            {
+                var feet=NavMesh.GetSettingsByID(Beast.GetComponent<NavMeshAgent>().agentTypeID);
+                feet.maxJobWorkers=(uint)Mathf.Max(1,Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount/2);
+                return feet;
+            }
+        }
+        static Bounds Land(WorldGrid grid) => new(Vector3.up*48,new Vector3(grid.size,112,grid.size));
+
+        // The whole map, on other threads, while the loading screen goes on living. Nothing of the campaign stands there yet.
+        // Setup adds it, and then only the squares with something new in them are made again.
+        internal static AsyncOperation Learn(WorldGrid grid,out NavMeshData paths)
+        {
+            var feet=Feet;
+            var land=Land(grid);
+            paths=new NavMeshData(feet.agentTypeID);
+            return NavMeshBuilder.UpdateNavMeshDataAsync(paths,feet,PrototypeSurvival.CollectObstacles(land),land);
+        }
+
         public void Setup(CampaignState campaign)
         {
             path=new NavMeshPath();
             state=campaign;
             var grid=campaign.Grid;
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            var prefab=CoopCatalogue.Load().identities.First(e=>e.prefab.GetComponent<WerewolfAI>()).prefab;
-            var bounds=new Bounds(Vector3.up*48,new Vector3(grid.size,112,grid.size));
+            var prefab=Beast;
+            var bounds=Land(grid);
             var sources=PrototypeSurvival.CollectObstacles(bounds);
             sources.RemoveAll(s=>s.component && s.component.GetComponent<WorldDevice>() is WorldDevice d &&
                 d.action==WorldDevice.Action.Door);
             home=grid.locations[0].transform.position;
             ring=campaign.Scenery.Ring;
-            var settings=NavMesh.GetSettingsByID(prefab.GetComponent<NavMeshAgent>().agentTypeID);
-            // The cells of the map stay a third of his radius, as the project has them. With .16 the radius takes a fourth cell,
-            // and the doorway of the cabin, 1.66 m wide, falls shut whenever it stands badly on the grid.
-            mesh=NavMeshBuilder.BuildNavMeshData(settings,sources,bounds,Vector3.zero,Quaternion.identity);
-            if(mesh) instance=NavMesh.AddNavMeshData(mesh);
+            // Whoever comes without them learns everything here, and the picture stands still for it.
+            mesh=campaign.session.TakePaths();
+            if(!mesh) mesh=new NavMeshData(Feet.agentTypeID);
+            if(NavMeshBuilder.UpdateNavMeshData(mesh,Feet,sources,bounds)) instance=NavMesh.AddNavMeshData(mesh);
             foreach(var gap in campaign.Scenery.Gates)
             {
                 var gate=new GameObject("Fence gate").AddComponent<NavMeshObstacle>();

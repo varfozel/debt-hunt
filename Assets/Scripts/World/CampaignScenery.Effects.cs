@@ -128,7 +128,7 @@ namespace DebtHunt.World
                     // No shadows: twelve more slices in the atlas would leave the flashlight a quarter of its shadow. The glow sits on the wick.
                     // The lamp on the table lights the table, the one that hangs above it lights the room.
                     bool table=t.name=="Supper light";
-                    var lamp=Lamp(t,Glow.Night,wick,table ? 2.8f : 5,table ? .6f : 1.6f,0,.34f);
+                    var lamp=Lamp(t,Glow.Night,wick,table ? 3.2f : 5.2f,table ? 1f : 2.2f,.25f,.34f);
                     lamp.flare.transform.position=CampaignState.FindAll(home,"StormLamp").OrderBy(s=>(s.position-t.position).sqrMagnitude).First().position+Vector3.up*.18f;
                 }
                 // A fainter glow has no white core. The bulb of a lamp would hang before the shut door of the stove.

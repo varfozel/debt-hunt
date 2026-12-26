@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
+using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.AI;
@@ -22,11 +24,13 @@ namespace DebtHunt.World
             {
                 yield return Chapter("world "+seed);
                 yield return Must($"{seed}: grows",900,Enter(seed));
+                yield return Do($"{seed}: paths",60,Prints(seed));
                 yield return Do($"{seed}: the player stands",30,Arrived(seed));
                 yield return Do($"{seed}: every thing is there",60,EverythingIsThere());
                 yield return Do($"{seed}: safe, bell and binoculars stand free",120,StandFree());
                 yield return Do($"{seed}: fence",120,Fence());
                 yield return Do($"{seed}: roads and ways",400,Ways());
+                yield return Do($"{seed}: somebody sits in the shut cabin",400,ShutIn());
                 yield return Do($"{seed}: signposts",30,Signposts());
                 yield return Do($"{seed}: every thing answers",400,AllInReach());
                 yield return Do($"{seed}: every find can be picked up",600,AllFinds());
@@ -228,6 +232,99 @@ namespace DebtHunt.World
             }
             Measure("longest search for a way",worst*1000,"ms");
             Check("a search does not stop the game",worst<.05,$"{worst*1000:0} ms");
+        }
+
+        // Whoever sits still in the shut cabin is smelled in the end, from anywhere on the map. There is no way in,
+        // so the wolf must come at least so near that he finds the door (CampaignHunt.DoorBetween, 34 m).
+        static readonly FieldInfo legsOf=typeof(HuntRoutes).GetField("legs",BindingFlags.NonPublic|BindingFlags.Instance);
+        static readonly FieldInfo lookedAt=typeof(HuntRoutes).GetField("refresh",BindingFlags.NonPublic|BindingFlags.Instance);
+        IEnumerator ShutIn()
+        {
+            var door=Device(State.Home.Socket("door"));
+            if(door.opened) State.Use(door.id,Near(door.id));
+            Need("the cabin is shut",!door.opened);
+            var generator=State.Home.Socket("generator");
+            if(Hunt.Barred(door.transform.position)) State.Use(generator,Near(generator));
+            yield return Frames(6);
+            Need("there is no current",!Hunt.Barred(door.transform.position));
+            Need("there is a floor inside",NavMesh.SamplePosition(State.Home.transform.TransformPoint(0,.1f,-.6f),out var prey,2,NavMesh.AllAreas));
+            Need("there is a gate",NavMesh.SamplePosition(State.Scenery.Gates[0].position,out var gate,3,NavMesh.AllAreas));
+            routes??=new HuntRoutes(State.Grid);
+            var legs=(List<Vector3>)legsOf.GetValue(routes);
+            var plan=new List<Vector3>();
+            var beast=WerewolfAI.All[0].GetComponent<NavMeshAgent>();
+            var body=new GameObject("scout");
+            body.SetActive(false);
+            body.transform.position=gate.position;
+            var scout=body.AddComponent<NavMeshAgent>();
+            scout.agentTypeID=beast.agentTypeID;
+            scout.radius=beast.radius;
+            scout.height=beast.height;
+            body.SetActive(true);
+            yield return null;
+            int all=0,lost=0,half=State.Grid.size/2-50;
+            float worst=0;
+            double slow=0,sum=0;
+            string from="";
+            var starts=new List<Vector3>();
+            for(int x=-half;x<=half;x+=100) for(int z=-half;z<=half;z+=100)
+            {
+                if(!State.Ground(new Vector3(x,48,z),out var floor) || !NavMesh.SamplePosition(floor,out var start,6,NavMesh.AllAreas) ||
+                    Flat(start.position,prey.position)<60 || !routes.Plan(start.position,gate.position,plan)) continue;
+                all++;
+                starts.Add(start.position);
+                scout.Warp(start.position);
+                double began=Real;
+                routes.Move(scout,prey.position);
+                double took=Real-began;
+                sum+=took;
+                slow=Math.Max(slow,took);
+                var end=legs.Count>0 ? legs[^1] : scout.hasPath ? scout.path.corners[^1] : scout.nextPosition;
+                float left=Vector3.Distance(end,door.transform.position);
+                if(left>34) { lost++; if(lost<7) Note($"from {Spot3(start.position)}, {Flat(start.position,prey.position):0} m away, he comes to {Spot3(end)}, {left:0} m from the door"); }
+                if(left>worst) { worst=left; from=Spot3(start.position); }
+                yield return null;
+            }
+            Measure("longest search for somebody shut in",slow*1000,"ms");
+            Measure("mean search for somebody shut in",sum/Math.Max(1,all)*1000,"ms");
+            Check("whoever sits in the shut cabin is found from everywhere",all>20 && lost==0,$"{lost} of {all} times he gives up on the way, worst {worst:0} m from the door, from {from}");
+
+            // Now he runs there, as the wolf does when he hunts. A search costs time in one frame, so there must be few of them.
+            starts=starts.OrderBy(p=>Flat(p,prey.position)).ToList();
+            scout.speed=8.3f;
+            scout.acceleration=20;
+            scout.angularSpeed=360;
+            foreach(var start in starts.Count>2 ? new[]{starts[^1],starts[starts.Count/2],starts[0]} : new Vector3[0])
+            {
+                scout.Warp(start);
+                yield return null;
+                var took=new[]{new List<double>(),new List<double>()};      // farther than 40 m, nearer
+                var clock=new float[2];
+                var each=new StringBuilder();
+                float there=-1;
+                for(float t=0;t<240 && (there<0 || t<there+8);t+=Time.deltaTime)
+                {
+                    int near=(scout.nextPosition-prey.position).sqrMagnitude>40*40 ? 0 : 1;
+                    object mark=lookedAt.GetValue(routes);
+                    double began=Real;
+                    if(t==0) routes.Move(scout,prey.position);
+                    else { routes.Advance(scout); routes.Move(scout,prey.position,true); }
+                    double spent=Real-began;
+                    if(!Equals(mark,lookedAt.GetValue(routes)))
+                    {
+                        took[near].Add(spent*1000);
+                        if(took[near].Count<9) each.Append($" {Vector3.Distance(scout.nextPosition,prey.position):0} m {spent*1000:0.0},");
+                    }
+                    clock[near]+=Time.deltaTime;
+                    if(there<0 && t>1 && routes.FinalLeg && (!scout.hasPath || scout.remainingDistance<1.5f)) there=t;
+                    yield return null;
+                }
+                string Cost(int i) => $"{took[i].Count} searches in {clock[i]:0} s ({took[i].Count/Mathf.Max(.02f,clock[i]/60):0} a minute), mean {(took[i].Count>0 ? took[i].Average() : 0):0.0} ms, longest {(took[i].Count>0 ? took[i].Max() : 0):0.0} ms";
+                Note($"far from the house: {Cost(0)}; nearer than 40 m: {Cost(1)}. One by one in ms:{each}");
+                Check("and he runs all the way to the shut house",there>=0 && Vector3.Distance(scout.nextPosition,door.transform.position)<34,
+                    $"from {Flat(start,prey.position):0} m away, there after {there:0} s, {Vector3.Distance(scout.nextPosition,door.transform.position):0} m from the door");
+            }
+            Destroy(body);
         }
 
         IEnumerator Signposts()

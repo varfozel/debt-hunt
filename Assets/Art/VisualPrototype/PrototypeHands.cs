@@ -202,7 +202,7 @@ namespace DebtHunt.Art
                 pose.seen = palm * pose.seen;
                 right.round = right.arm.Under(pose, grasp);
             }
-            else if (pose.round > 0) right.round = right.arm.Around(pose.round, pose.curl);
+            else if (pose.round > 0) right.round = right.arm.Around(pose.round, pose.grip == Grip.Handle ? pose.thumb : pose.curl);
             if (Second == 0) return;
             bool blow = pose.reach <= 0;
             var haft = blow ? BlowHaft[4].normalized : pose.axis;

@@ -135,7 +135,7 @@ namespace DebtHunt.World
                 Need("the menu is ready",session && !session.Playing && !session.Failed);
                 session.Launch(mode,seed,ip,(ushort)Port);
                 if(late) yield return Soon("he is nearly in",420,()=>session.Failed || session.State,()=>session.Message);
-                else yield return Rest(mode=="solo" ? 2.5f : 1);
+                else yield return Rest(mode=="solo" ? 2.5f : .15f);     // a guest finds the first forest already standing
                 Check(late ? "he turns back at the door" : "he turns back while the forest grows",!session.Failed && (late || !session.Playing),session.Message);
                 yield return Leave();
                 Check("nothing of it is left in the menu",!session.State && WerewolfAI.All.Count==0 && !NetworkServer.active && !NetworkClient.active,
@@ -287,6 +287,21 @@ namespace DebtHunt.World
         }
 
         static readonly float[] rings={.42f,.7f,1,1.35f,1.7f,2.05f};
+        static Vector3 Beside(Bounds box,int a,float ring)
+        {
+            var way=Quaternion.Euler(0,a*15,0)*Vector3.forward;
+            float edge=1/Mathf.Max(Mathf.Abs(way.x)/Mathf.Max(box.extents.x,.01f),Mathf.Abs(way.z)/Mathf.Max(box.extents.z,.01f));
+            return box.center+way*(edge+ring);
+        }
+        // The floor around it: a radio on a shelf hangs as high as the bunk next to it.
+        float Lowest(Bounds box)
+        {
+            float low=box.min.y;
+            foreach(float ring in rings)
+                for(int a=0;a<24;a+=2)
+                    if(Stand(Beside(box,a,ring),box,out var foot) && foot.y>box.min.y-2.2f) low=Mathf.Min(low,foot.y);
+            return low;
+        }
 
         // Places where somebody can stand, look and get the prompt. Zero means that the thing cannot be used by a player at all.
         int Reach(Component target,out Spot spot,int enough=1)
@@ -303,14 +318,13 @@ namespace DebtHunt.World
             Physics.SyncTransforms();
             try
             {
+                float low=Lowest(box);
                 // Nobody climbs on anything as long as there is a place beside it.
                 for(int climb=0;climb<2;climb++)
                 foreach(float ring in rings)
                     for(int a=0;a<24;a++)
                     {
-                        var way=Quaternion.Euler(0,a*15,0)*Vector3.forward;
-                        float edge=1/Mathf.Max(Mathf.Abs(way.x)/Mathf.Max(box.extents.x,.01f),Mathf.Abs(way.z)/Mathf.Max(box.extents.z,.01f));
-                        if(!Stand(box.center+way*(edge+ring),box,out var foot) || foot.y>box.min.y+.35f!=(climb==1)) continue;
+                        if(!Stand(Beside(box,a,ring),box,out var foot) || foot.y>low+.35f!=(climb==1)) continue;
                         var eye=foot+Vector3.up*height;
                         for(int i=0;i<4;i++)
                         {

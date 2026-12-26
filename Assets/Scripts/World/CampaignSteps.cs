@@ -423,11 +423,19 @@ namespace DebtHunt.World
             Drive(v,dt);
         }
 
-        // A blow. He rocks this way and goes into the knees.
+        // A blow. He rocks this way and goes into the knees, and the boot that is further over there steps out and catches him.
         internal void Shove(Vector3 to)
         {
             tipSpeed+=to*95;
             hit+=.8f;
+            if(!live || !on || walks || pose!=0 || to==Vector3.zero) return;
+            var b=Vector3.Dot(left.ballNow-right.ballNow,to)>0 ? left : right;
+            b.stray=Quaternion.Inverse(Yaw(Facing))*to*.2f;
+            b.strayAim=b.side*12;
+            // The weight goes over it, and when it goes back the boot comes home.
+            loadTo=b.side;
+            shiftAt=.75f;
+            if(b.own && !left.steps && !right.steps) Start(b,.2f,.05f);
         }
 
         // Something else moves him now, and what is here fades out.
@@ -833,7 +841,7 @@ namespace DebtHunt.World
             var ball=b.from+gap*s+rush*(u*(1-u)*(1-u));
             b.nowAim=b.fromAim+Mathf.DeltaAngle(b.fromAim,b.toAim)*Ease(Mathf.Min(1,u*1.12f));
             // The heel leaves first, the toes come down last.
-            float peel=b.rise*340*Hump(Mathf.Pow(u,.62f))-b.toe*7*Hump(Mathf.Pow(u,4));
+            float peel=b.rise*180*Hump(Mathf.Pow(u,.62f))-b.toe*7*Hump(Mathf.Pow(u,4));
             var goes=Yaw(b.nowAim)*Quaternion.AngleAxis(peel,Vector3.right);
             float mix=Ease(Mathf.Min(1,u*1.9f));
             b.now=Quaternion.Slerp(b.fromTurn,goes*rest.foot,mix);
@@ -871,7 +879,8 @@ namespace DebtHunt.World
             Wanted(one,Facing+(turns ? Coming(.35f) : 0),ahead,out var to,out float aim);
             float gap=new Vector2(to.x-one.mark.x,to.z-one.mark.z).magnitude,bend=Mathf.Abs(Mathf.DeltaAngle(one.markAim,aim));
             float time=(.25f+.2f*Mathf.Min(.5f,gap)+bend*.0005f)*(calm ? 1.18f : Mathf.Abs(shift)>80 || quick>.6f ? .74f : 1)/beats[person];
-            Start(one,time,Mathf.Clamp(.028f+.11f*gap+bend*.0004f,.03f,.12f));
+            // On the spot a boot hardly leaves the ground.
+            Start(one,time,Mathf.Min(.045f,.024f+.05f*gap));
         }
 
         float Want(Boot b,Vector3 ahead,bool calm)
@@ -879,7 +888,8 @@ namespace DebtHunt.World
             if(!b.down) return 0;
             Wanted(b,Facing+(turns ? Coming(.3f) : 0),ahead,out var to,out float aim);
             float x=to.x-b.mark.x,z=to.z-b.mark.z,gap=Mathf.Sqrt(x*x+z*z),bend=Mathf.Abs(Mathf.DeltaAngle(b.markAim,aim));
-            return calm ? Mathf.Max(gap/.055f,bend/13) : Mathf.Max(gap/.12f,bend/27);
+            // Who stands still does not lift a boot for a hand's breadth.
+            return calm ? Mathf.Max(gap/.08f,bend/17) : Mathf.Max(gap/.12f,bend/27);
         }
 
         // The free leg gets another place, half a boot ahead and turned out, or a little behind.
@@ -1259,8 +1269,10 @@ namespace DebtHunt.World
         float Raise(Boot b,Vector3 hip)
         {
             if(b.steps) return 0;
-            float ahead=Vector3.Dot(b.ballNow-hip,Vector3.ClampMagnitude(new Vector3(way.x,0,way.z)*2,1));
-            return 42*Mathf.Clamp01((.22f-ahead)/.3f);
+            // For somebody who stands, in front is where he looks.
+            var goes=Vector3.ClampMagnitude(new Vector3(way.x,0,way.z)*2,1);
+            float goes01=goes.magnitude,ahead=Vector3.Dot(b.ballNow-hip,goes+Yaw(Facing)*Vector3.forward*(1-goes01));
+            return 42*Mathf.Clamp01((Mathf.Lerp(.02f,.22f,goes01)-ahead)/.3f);
         }
 
         // So much is missing between hip and ankle, measured downwards.

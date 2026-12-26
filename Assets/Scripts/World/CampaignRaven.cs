@@ -216,8 +216,8 @@ namespace DebtHunt.World
         internal void Step(float dt,Vector3 eye)
         {
             if(dt<=0 || does==Does.Gone) return;
-            // Nobody leaps out of the middle of a hop.
-            if(alarm>=0 && (alarm-=dt)<0) { if(does==Does.Goes && gait==Gait.Hop && time is >.12f and <.42f) alarm=0; else Leap(); }
+            // Nobody leaps out of the middle of a hop, and once it has pushed off for one it cannot crouch either.
+            if(alarm>=0 && (alarm-=dt)<0) { if(does==Does.Goes && gait==Gait.Hop && time is >.04f and <.42f) alarm=0; else Leap(); }
             if(does is Does.Sits or Does.Goes)
             {
                 bool seen=(spot-eye).sqrMagnitude<Small*Small;
@@ -238,6 +238,10 @@ namespace DebtHunt.World
                     break;
                 case Does.Leaps:
                     time+=dt;
+                    // It pushes itself off towards the lane. What it looked at before is often the trunk next to it.
+                    float u=Mathf.SmoothStep(0,1,(time-.04f)/(Lift-.04f));
+                    yaw+=hopTurn*(u-hopped);
+                    hopped=u;
                     Stand();
                     if(time>=Lift) LiftOff();
                     break;
@@ -371,14 +375,23 @@ namespace DebtHunt.World
                 if(Home.y<-100) (stay,centre.y)=(0,centre.y+8);
                 return;
             }
+            // What stands so close that a wing would touch it?
+            const float Reach=1.3f;
+            float best=float.MinValue,common=way,gap=Reach,beside=0;
+            for(int i=0;i<24;i++)
+            {
+                float room=Sweep(spot+Vector3.up*1.2f,Ahead(i*15),.1f,Reach,false);
+                if(room<gap) (gap,beside)=(room,i*15);
+            }
             // Its own lane between the trunks, near the way of the others and not behind its back.
-            float best=float.MinValue,common=way;
             for(int i=0;i<24;i++)
             {
                 float a=i*15,good=Lane(spot,a,24)/24+.5f*Mathf.Cos(Mathf.DeltaAngle(a,common)*Rad)+.35f*Mathf.Cos(Mathf.DeltaAngle(a,yaw)*Rad)-Uphill(spot,a);
+                if(gap<Reach) good-=Mathf.Max(0,.3f+Mathf.Cos(Mathf.DeltaAngle(a,beside)*Rad));
                 if(good>best) (best,way)=(good,a);
             }
             way+=(own-.5f)*12;
+            (hopTurn,hopped)=(Mathf.Clamp(Mathf.DeltaAngle(yaw,way),-60,60),0);
             does=Does.Leaps;
             time=0;
             gait=Gait.None;
@@ -515,7 +528,7 @@ namespace DebtHunt.World
                 var to=wide ? gate+lane*30 : gate+lane*Mathf.Max(0,Vector3.Dot(at-gate,lane)-10);
                 float far=Flat(wide ? to : gate,at);
                 wish=Bearing(to-at);
-                climb=Hold(Mathf.Max(gate.y,Soil(at)+Tops*.85f));
+                climb=Hold(Mathf.Max(gate.y,Soil(at)+Tops*1.15f));
                 if(!wide && far<50) climb=Mathf.Min(climb,Mathf.Max(-3,(gate.y+1-at.y)*speed/Mathf.Max(6,far)));
                 goes=8;
                 if(far<7) (inward,wide)=!wide && Mathf.Abs(Mathf.DeltaAngle(yaw,way+180))<80 ? (true,false) : (false,!wide);

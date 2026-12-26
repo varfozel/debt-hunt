@@ -202,7 +202,9 @@ namespace DebtHunt.World
             var fresh=said.Skip(since).ToArray();
             // The journal does not repeat the line it already ends with.
             if(fresh.Length==0 && said.Count>0) { Note($"nothing new was said, or the same words again: {what}. Last: {said[^1]}"); return; }
-            Check(what,part==null ? fresh.Length>0 : fresh.Any(s=>s.IndexOf(part,StringComparison.OrdinalIgnoreCase)>=0),
+            bool Has(string s) => s.IndexOf(part,StringComparison.OrdinalIgnoreCase)>=0;
+            if(part!=null && !fresh.Any(Has) && since>0 && since<=said.Count && Has(said[since-1])) { Note($"the same words again, and then something else: {what}. {said[since-1]} | {fresh[0]}"); return; }
+            Check(what,part==null ? fresh.Length>0 : fresh.Any(Has),
                 (part==null ? "" : $"'{part}' in: ")+string.Join(" | ",fresh.Take(6)));
         }
 
@@ -254,6 +256,7 @@ namespace DebtHunt.World
         {
             "first" => First(),
             "smoke" => Smoke(),
+            "learn" => Lesson(),
             "places" => Places(),
             "debt" => Debt(),
             "nights" => Nights(),

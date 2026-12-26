@@ -8,7 +8,7 @@ namespace DebtHunt.World
     internal sealed class ForestAir
     {
         const int Side=32;      // cells of one metre around the eye, kept in a ring
-        const float Reach=9, Fall=13;
+        const float Near=8, Far=15, Fall=13; // the drops one sees singly, and the ones that only make the air grey
         readonly CampaignScenery scenery;
         readonly WorldGrid grid;
         readonly ForestMap map;
@@ -28,8 +28,8 @@ namespace DebtHunt.World
             body=new GameObject("Forest air");
             body.transform.SetParent(parent,false);
             for(int i=0;i<atX.Length;i++) atX[i]=int.MinValue;
-            rain=Make("Rain",CampaignKit.Tint(CampaignKit.Active.rain,Color.white),1100,ParticleSystemRenderMode.Stretch);
-            splash=Make("Splashes",look.splash,260,ParticleSystemRenderMode.VerticalBillboard);
+            rain=Make("Rain",CampaignKit.Tint(CampaignKit.Active.rain,Color.white),3200,ParticleSystemRenderMode.Stretch);
+            splash=Make("Splashes",look.splash,420,ParticleSystemRenderMode.VerticalBillboard);
             mist=Make("Mist",look.veil,40,ParticleSystemRenderMode.VerticalBillboard);
             if(rain)
             {
@@ -114,21 +114,25 @@ namespace DebtHunt.World
         void Rain(CampaignLook look,Vector3 at,float storm,Vector2 wind,float dt)
         {
             if(!rain || storm<.02f) return;
-            drops=Mathf.Min(drops+look.rain*storm*dt,70);
+            // The number in the look counts the drops close by. Twice as many fall behind them.
+            drops=Mathf.Min(drops+look.rain*3*storm*dt,180);
             var speed=new Vector3(1.2f+wind.x*.9f,-Fall,.4f+wind.y*.9f);
             for(;drops>=1;drops--)
             {
-                float x=at.x+Random.Range(-Reach,Reach),z=at.z+Random.Range(-Reach,Reach);
+                bool near=Random.value<.34f;
+                float reach=near ? Near : Far,x=at.x+Random.Range(-reach,reach),z=at.z+Random.Range(-reach,reach);
                 // The cell where it lands, not the one where it starts.
                 if(!Open(x,z,out float ground)) continue;
                 if(Random.value<map.Crown(new Vector3(x,0,z))*.45f) continue;
                 float top=at.y+Random.Range(5f,8f),life=(top-ground)/Fall;
                 if(life<.05f) continue;
                 life=Mathf.Min(life,1.1f);
+                // A drop at arm's length is a hair and gone. As wide as the far ones it would be a white stick across the picture.
+                float away=Mathf.InverseLerp(1,Far,new Vector2(x-at.x,z-at.z).magnitude);
                 var drop=new ParticleSystem.EmitParams
                 {
                     position=new Vector3(x-speed.x*life,top,z-speed.z*life),velocity=speed,startLifetime=life,
-                    startSize=Random.Range(.020f,.030f),startColor=new Color(.76f,.87f,1,Random.Range(.38f,.62f))
+                    startSize=Random.Range(.8f,1.2f)*Mathf.Lerp(.009f,.034f,away),startColor=new Color(.76f,.87f,1,Random.Range(.75f,1.2f)*Mathf.Lerp(.26f,.5f,Mathf.Sqrt(away)))
                 };
                 rain.Emit(drop,1);
             }
@@ -137,7 +141,7 @@ namespace DebtHunt.World
         void Splashes(CampaignLook look,Vector3 at,Vector3 ahead,float storm,float dt)
         {
             if(!splash || storm<.1f) return;
-            crowns=Mathf.Min(crowns+look.splashes*storm*dt,24);
+            crowns=Mathf.Min(crowns+look.splashes*2.2f*storm*dt,36);
             ahead.y=0;
             ahead=ahead.normalized*3.2f;
             for(;crowns>=1;crowns--)

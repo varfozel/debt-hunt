@@ -7,7 +7,7 @@ namespace DebtHunt.World
     // One authority-side navigator per hunt. Road samples are hints, never teleport targets.
     public sealed class HuntRoutes
     {
-        const float Span=110;
+        const float Span=110, Near=40;
         readonly List<Vector3> nodes=new();
         readonly NavMeshPath path=new();
         readonly float[] cost;
@@ -18,7 +18,7 @@ namespace DebtHunt.World
         int leg, lastDoorFrame=int.MinValue;
         Vector3 goal;
         float refresh;
-        bool blocked;
+        bool blocked, beside;
 
         public HuntRoutes(WorldGrid grid)
         {
@@ -47,13 +47,41 @@ namespace DebtHunt.World
         bool Complete(Vector3 from,Vector3 to) =>
             NavMesh.CalculatePath(from,to,NavMesh.AllAreas,path) && path.status==NavMeshPathStatus.PathComplete;
 
+        // No road leads out of a shut room. Asked from in there the answer comes at once, because there is so little to search.
+        // Unknown where no road is near.
+        bool? Open(Vector3 p)
+        {
+            bool? open=null;
+            for(int i=0;i<nodes.Count-2;i++)
+            {
+                if((nodes[i]-p).sqrMagnitude>=Span*Span) continue;
+                if(Complete(p,nodes[i])) return true;
+                open=false;
+            }
+            return open;
+        }
+
+        // A way to a place beside it, first on the side he comes from.
+        bool Beside(Vector3 start,Vector3 end)
+        {
+            var side=Vector3.ProjectOnPlane(start-end,Vector3.up).normalized*14;
+            for(int i=0;i<8;i++)
+                if(campaign.Ground(end+Quaternion.Euler(0,(i+1)/2*(i%2==0 ? 45 : -45),0)*side,out var floor) &&
+                    NavMesh.SamplePosition(floor,out var hit,4,NavMesh.AllAreas) && Open(hit.position)==true) return Plan(start,hit.position,legs);
+            return false;
+        }
+
         // A* over short, walkable connections. Test edges against the current carved mesh,
         // including the first and last legs, rather than trusting a straight line across a POI.
         internal bool Plan(Vector3 start,Vector3 end,List<Vector3> result)
         {
             result.Clear();
+            // From far away the engine searches the whole forest before it gives up on a shut room.
+            bool far=(start-end).sqrMagnitude>=Near*Near;
+            var open=far ? Open(end) : null;
+            if(open==false) return false;
             if(Complete(start,end)) { result.Add(end); return true; }
-            if((start-end).sqrMagnitude<Span*Span) return false;
+            if(open!=true) return false;
             int target=nodes.Count-2, source=target+1;
             nodes[source]=start;
             nodes[target]=end;
@@ -95,8 +123,9 @@ namespace DebtHunt.World
 
         public void Move(NavMeshAgent agent,Vector3 destination,bool tracking=false)
         {
-            if(tracking && !DoorChanged &&
-                (Time.time<refresh || (!blocked && (goal-destination).sqrMagnitude<.25f))) return;
+            // On the way to a shut house he looks for a new one only once he is near.
+            bool holds=!blocked || beside && agent.hasPath && (agent.nextPosition-goal).sqrMagnitude>Near*Near;
+            if(tracking && !DoorChanged && (Time.time<refresh || holds && (goal-destination).sqrMagnitude<.25f)) return;
             goal=destination;
             // Obstacle carving takes effect on a subsequent navigation update.
             if(Time.frameCount<=campaign.DoorChangedFrame+1)
@@ -109,16 +138,20 @@ namespace DebtHunt.World
             legs.Clear();
             leg=0;
             blocked=true;
-            if(NavMesh.SamplePosition(goal,out var hit,2,agent.areaMask) &&
-                Plan(agent.nextPosition,hit.position,legs) && Follow(agent))
+            beside=false;
+            bool known=NavMesh.SamplePosition(goal,out var hit,2,agent.areaMask);
+            if(known && Plan(agent.nextPosition,hit.position,legs) && Follow(agent))
             {
                 blocked=false;
                 return;
             }
             // A sealed room or protected base has no route. Approach the last reachable
             // point and look around there instead of steering through the wall.
-            legs.Clear();
             refresh=Time.time+.75f;
+            // From far away the engine's own search gives up somewhere in the forest, and there he would stand.
+            if(known && (agent.nextPosition-goal).sqrMagnitude>Near*Near && Open(hit.position)==false &&
+                Beside(agent.nextPosition,hit.position) && Follow(agent)) { beside=true; return; }
+            legs.Clear();
             agent.ResetPath();
             if(NavMesh.SamplePosition(goal,out hit,15,agent.areaMask) &&
                 agent.CalculatePath(hit.position,path) && path.status!=NavMeshPathStatus.PathInvalid)

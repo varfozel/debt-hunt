@@ -143,6 +143,8 @@ public class WerewolfAI : NetworkBehaviour
     private int failedMoves;
     private float stridePhase;
     private float smoothedSpeed, forwardSpeed;
+    private WolfMotion limbs; // ground under the paws, lean, tail. Every machine has its own.
+    private float struck = -9f;
     private float smoothedLeanAngle;
 
     private float growlTimer;
@@ -307,6 +309,7 @@ public class WerewolfAI : NetworkBehaviour
             agent.Warp(at);
             agent.isStopped = false;
         }
+        Still();
     }
 
     public void ConfigurePatrol(Vector3 lair, Transform[] points, DebtHunt.World.HuntRoutes navigation = null)
@@ -336,6 +339,13 @@ public class WerewolfAI : NetworkBehaviour
 
         if (animator == null && visualRoot != null)
             animator = visualRoot.GetComponentInChildren<Animator>(true);
+        if (animator != null && animator.runtimeAnimatorController != null)
+        {
+            limbs = new WolfMotion(transform, animator);
+            if (!limbs.Ready) limbs = null; // Another model.
+        }
+        agent.baseOffset = -MeshLift;
+        pace = agent.speed;
 
         if (shadowTrailParticles == null)
             shadowTrailParticles = GetComponentInChildren<ParticleSystem>(true);
@@ -436,6 +446,8 @@ public class WerewolfAI : NetworkBehaviour
         if (!IsAuthoritative)
             return;
 
+        if (isDead)
+            Tumble();
         if (isDead || currentState == WerewolfState.Inactive)
             return;
 
@@ -444,7 +456,6 @@ public class WerewolfAI : NetworkBehaviour
 
         SyncNetworkVariables();
         UpdateAmbientAudio();
-        UpdateSmoothFacing();
         if (routes != null && agent.enabled && agent.isOnNavMesh && !agent.pathPending)
         {
             // A previously sealed room may become reachable during the search pause.
@@ -505,6 +516,7 @@ public class WerewolfAI : NetworkBehaviour
 
         if (den != null)
             TouchFence();
+        Steer();
     }
 
     private void ApplyBalanceConfig()
@@ -574,6 +586,7 @@ public class WerewolfAI : NetworkBehaviour
         {
             transform.position = safeOutside;
         }
+        Still();
 
         // The switch of the generator drives him off. It is no free shot at a wolf that lies there.
         if (den != null)
@@ -625,8 +638,9 @@ public class WerewolfAI : NetworkBehaviour
         {
             agent.ResetPath();
             agent.isStopped = true;
-            agent.velocity = Vector3.zero;
         }
+        // Blind he slides on for a metre and a half. An iron on his leg holds him at once.
+        skid = stunSeconds == DebtHunt.World.CampaignRules.TrapWolf && exposedSeconds == stunSeconds ? 48f : 24f;
 
         // The rest of another state's time, 20 s at a door, is not part of the stun.
         stateTimer = currentState == WerewolfState.Stunned ? Mathf.Max(stateTimer, stunSeconds) : stunSeconds;
@@ -670,7 +684,7 @@ public class WerewolfAI : NetworkBehaviour
         SyncNetworkVariables();
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
         if (currentHealth > 0f)
-            TriggerHitAnimation();
+            TriggerHitAnimation(hitPoint);
 
         if (isCritical)
         {
@@ -956,6 +970,7 @@ public class WerewolfAI : NetworkBehaviour
             agent.Warp(spawnPos);
             agent.isStopped = false;
         }
+        Still();
 
         growlTimer = Random.Range(2f, 5f);
         Debug.LogWarning($"[WerewolfAI] Ніч настала — Вовкулака вийшов на полювання з лігва ({spawnPos})!", this);
@@ -991,7 +1006,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent != null && agent.enabled)
         {
             agent.isStopped = false;
-            agent.speed = PatrolSpeed;
+            pace = PatrolSpeed;
             SetDestinationSafe(PickNextPatrolPosition());
         }
     }
@@ -1019,7 +1034,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent != null && agent.enabled)
         {
             agent.isStopped = false;
-            agent.speed = beaten ? ChaseSpeed : InvestigateSpeed;
+            pace = beaten ? ChaseSpeed : InvestigateSpeed;
             SetDestinationSafe(lairPosition);
         }
     }
@@ -1142,7 +1157,6 @@ public class WerewolfAI : NetworkBehaviour
         {
             agent.ResetPath();
             agent.isStopped = true;
-            agent.velocity = Vector3.zero;
         }
     }
 
@@ -1192,7 +1206,7 @@ public class WerewolfAI : NetworkBehaviour
         bangSwung = false;
         SyncNetworkVariables();
         agent.isStopped = false;
-        agent.speed = InvestigateSpeed;
+        pace = InvestigateSpeed;
         SetDestinationSafe(step);
         return true;
     }
@@ -1211,10 +1225,9 @@ public class WerewolfAI : NetworkBehaviour
                 return;
             arrivedAtDestination = true;
             agent.isStopped = true;
-            agent.velocity = Vector3.zero;
         }
 
-        // The agent stops 0.4 m short. The last step brings him to the doorstep, 1.5 m from the wood: his claws reach 1.55 m.
+        // He stops a little short. The last step brings him to the doorstep, 1.5 m from the wood: his claws reach 1.55 m.
         Vector3 rest = doorstep - transform.position;
         rest.y = 0f;
         if (rest.sqrMagnitude > 0.0025f)
@@ -1263,7 +1276,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent != null && agent.enabled)
         {
             agent.isStopped = false;
-            agent.speed = InvestigateSpeed;
+            pace = InvestigateSpeed;
             SetDestinationSafe(investigateTarget);
         }
     }
@@ -1455,7 +1468,7 @@ public class WerewolfAI : NetworkBehaviour
             if (yields && Time.time > nextStep)
             {
                 nextStep = Time.time + 0.6f;
-                agent.speed = 3f;
+                pace = 3f;
                 SetDestinationSafe(SampleNavMeshPoint(at + to.normalized * (distance + 4f), 4f, transform.position), true);
             }
             return;
@@ -1473,7 +1486,7 @@ public class WerewolfAI : NetworkBehaviour
             Vector3 goal = at + Quaternion.Euler(0f, side * (30f - i * 22f), 0f) * to.normalized * near;
             if (den.Barred(goal) || !NavMesh.SamplePosition(goal, out NavMeshHit hit, 4f, NavMesh.AllAreas) || den.Barred(hit.position))
                 continue;
-            agent.speed = distance > near + 7f ? InvestigateSpeed : 3.3f * senses.speed;
+            pace = distance > near + 7f ? InvestigateSpeed : 3.3f * senses.speed;
             SetDestinationSafe(hit.position, true);
             return;
         }
@@ -1554,6 +1567,10 @@ public class WerewolfAI : NetworkBehaviour
         fenceCooldown = 9f;
         den.Spark(transform.position);
         ApplyFlareBlindAuthoritative(2.6f, 0.8f); // Time for one spear, not for three.
+        Vector3 off = den.Perimeter(transform.position) - transform.position;
+        off.y = 0f;
+        motion = off.normalized * 3.4f;
+        skid = 7f;
     }
 
     #endregion
@@ -1571,7 +1588,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent != null && agent.enabled)
         {
             agent.isStopped = false;
-            agent.speed = InvestigateSpeed;
+            pace = InvestigateSpeed;
             SetDestinationSafe(investigateTarget);
         }
 
@@ -1603,7 +1620,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent != null && agent.enabled)
         {
             agent.isStopped = false;
-            agent.speed = ChaseSpeed;
+            pace = ChaseSpeed;
             SetDestinationSafe(lastKnownPlayerPos);
         }
     }
@@ -1631,7 +1648,6 @@ public class WerewolfAI : NetworkBehaviour
         {
             agent.ResetPath();
             agent.isStopped = true;
-            agent.velocity = Vector3.zero;
         }
 
         BroadcastSound(SoundRoar, 0.92f);
@@ -1650,7 +1666,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent != null && agent.enabled)
         {
             agent.isStopped = false;
-            agent.speed = InvestigateSpeed;
+            pace = InvestigateSpeed;
             SetDestinationSafe(lastKnownPlayerPos);
         }
 
@@ -1670,7 +1686,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent != null && agent.enabled)
         {
             agent.isStopped = false;
-            agent.speed = retreatSpeed;
+            pace = retreatSpeed;
             SetDestinationSafe(safeRetreat);
         }
 
@@ -1793,11 +1809,12 @@ public class WerewolfAI : NetworkBehaviour
         {
             arrivedAtDestination = true;
             stateTimer = investigateWaitDuration;
+            looked = -1f;
         }
 
         if (arrivedAtDestination)
         {
-            transform.Rotate(Vector3.up, 42f * Time.deltaTime);
+            LookAround();
             stateTimer -= Time.deltaTime;
 
             // Steps behind a shut door bring him to the door.
@@ -1851,9 +1868,7 @@ public class WerewolfAI : NetworkBehaviour
         // Sweep head/body side to side looking for crouched players in the dark
         searchElapsed += Time.deltaTime;
         float sweep = animator != null && animator.runtimeAnimatorController != null ? 18f : 62f; // the clip turns the head itself
-        float sweepYaw = searchBaseYaw + Mathf.Sin(searchElapsed * 2.1f) * sweep;
-        Quaternion targetRot = Quaternion.Euler(0f, sweepYaw, 0f);
-        transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 4.5f);
+        Face(searchBaseYaw + Mathf.Sin(searchElapsed * 2.1f) * sweep, 150f);
 
         stateTimer -= Time.deltaTime;
         if (stateTimer <= 0f)
@@ -1982,28 +1997,44 @@ public class WerewolfAI : NetworkBehaviour
             EnterPatrol();
     }
 
-    private void TriggerHitAnimation()
+    private void TriggerHitAnimation(Vector3 hitPoint)
+    {
+        Vector3 from = hitPoint - transform.position;
+        PlayHit(from);
+        if (IsNetworkActive && isServer)
+            RpcTriggerHitAnimation(from);
+    }
+
+    private void PlayHit(Vector3 from)
     {
         if (knowsHit)
             animator.SetTrigger(AnimHitTriggerHash);
-        if (IsNetworkActive && isServer)
-            RpcTriggerHitAnimation();
+        limbs?.Flinch(from, 1f);
     }
 
     [ClientRpc]
-    private void RpcTriggerHitAnimation()
+    private void RpcTriggerHitAnimation(Vector3 from)
     {
-        if (!isServer && knowsHit)
-            animator.SetTrigger(AnimHitTriggerHash);
+        if (!isServer)
+            PlayHit(from);
     }
 
     private void TriggerAttackAnimation()
     {
+        Strike();
         if (animator != null && animator.runtimeAnimatorController != null)
             animator.SetTrigger(AnimAttackTriggerHash);
 
         if (IsNetworkActive && isServer)
             RpcTriggerAttackAnimation();
+    }
+
+    // Leap or blow: that is decided by his true speed, not by the gait he shows.
+    private void Strike()
+    {
+        struck = Time.time;
+        if (animator != null && animator.runtimeAnimatorController != null)
+            animator.SetFloat(AnimSpeedHash, smoothedSpeed);
     }
 
     [ClientRpc]
@@ -2012,36 +2043,37 @@ public class WerewolfAI : NetworkBehaviour
         if (isServer)
             return;
 
+        Strike();
         if (animator != null && animator.runtimeAnimatorController != null)
             animator.SetTrigger(AnimAttackTriggerHash);
     }
 
     private void UpdateAnimatorAndShadowTrail()
     {
-        float speed = 0f;
-        if (agent != null && agent.enabled)
+        WerewolfState state = CurrentState;
+        bool activeInWorld = !IsDead && state != WerewolfState.Inactive;
+
+        if (limbs != null && visualRoot.activeInHierarchy)
         {
-            speed = agent.velocity.magnitude;
+            // The way since the last frame. So the paws keep step with the ground, here and on every other machine.
+            limbs.Before(Time.deltaTime, state, activeInWorld, IsAuthoritative, Time.time - struck < 0.12f);
+            smoothedSpeed = limbs.Speed;
+            forwardSpeed = limbs.Ahead;
         }
         else if (Time.deltaTime > 0.0001f)
         {
-            speed = (transform.position - lastFramePos).magnitude / Time.deltaTime;
-        }
-
-        if (Time.deltaTime > 0.0001f) // below zero: he walks backwards
+            smoothedSpeed = Mathf.Lerp(smoothedSpeed, (transform.position - lastFramePos).magnitude / Time.deltaTime, Time.deltaTime * 8f);
             forwardSpeed = Mathf.Lerp(forwardSpeed, Mathf.Clamp(Vector3.Dot(transform.position - lastFramePos, transform.forward) / Time.deltaTime, -12f, 12f), Time.deltaTime * 8f);
+        }
         lastFramePos = transform.position;
-        smoothedSpeed = Mathf.Lerp(smoothedSpeed, speed, Time.deltaTime * 8f);
-
-        WerewolfState state = CurrentState;
-        bool activeInWorld = !IsDead && state != WerewolfState.Inactive;
 
         if (animator != null && animator.runtimeAnimatorController != null)
         {
             SetMood(state);
-            animator.SetFloat(AnimSpeedHash, activeInWorld ? smoothedSpeed : 0f);
+            if (limbs == null)
+                animator.SetFloat(AnimSpeedHash, activeInWorld ? smoothedSpeed : 0f);
             animator.SetBool(AnimIsChasingHash, state == WerewolfState.Chase || state == WerewolfState.RetreatAfterHit);
-            animator.SetBool(AnimIsStunnedHash, state == WerewolfState.Stunned);
+            animator.SetBool(AnimIsStunnedHash, state == WerewolfState.Stunned && smoothedSpeed < 4.4f);
             animator.SetBool(AnimIsDeadHash, IsDead);
         }
 
@@ -2077,9 +2109,11 @@ public class WerewolfAI : NetworkBehaviour
                 if (p.nameHash == AnimMoodHash) knowsMood = true;
                 else if (p.nameHash == AnimHitTriggerHash) knowsHit = true;
         }
+        // He cannot rear up and roar before he has come to a stop.
         if (knowsMood.Value)
             animator.SetInteger(AnimMoodHash, state switch
             {
+                WerewolfState.Alert or WerewolfState.Howling when smoothedSpeed > 1.6f => 0,
                 WerewolfState.Alert => 1,
                 WerewolfState.Search => 2,
                 WerewolfState.Asleep => 3,
@@ -2103,6 +2137,8 @@ public class WerewolfAI : NetworkBehaviour
         if (animator == null || animator.runtimeAnimatorController == null)
             return;
 
+        limbs?.After(Time.deltaTime, IsDead || CurrentState is WerewolfState.Stunned or WerewolfState.Asleep, IsDead || CurrentState == WerewolfState.Asleep);
+
         if (neck == null)
         {
             neck = new Transform[NeckBones.Length];
@@ -2113,7 +2149,7 @@ public class WerewolfAI : NetworkBehaviour
         foreach (Transform bone in neck)
             if (bone == null) return; // Another model.
 
-        PlayerHealth prey = CurrentState == WerewolfState.Stalking ? FindNearestAlivePlayer(transform.position) : null;
+        PlayerHealth prey = CurrentState is WerewolfState.Stalking or WerewolfState.Alert or WerewolfState.Chase ? FindNearestAlivePlayer(transform.position) : null;
         bool fresh = held <= 0f;
         held = Mathf.MoveTowards(held, prey != null ? 1f : 0f, Time.deltaTime * 2.5f);
         if (held <= 0f)
@@ -2187,34 +2223,514 @@ public class WerewolfAI : NetworkBehaviour
         visualRoot.transform.localRotation = Quaternion.Slerp(visualRoot.transform.localRotation, Quaternion.Euler(smoothedLeanAngle, 0f, swayRoll), Time.deltaTime * 10f);
     }
 
-    private void UpdateSmoothFacing()
-    {
-        if (agent == null || !agent.enabled)
-            return;
-        // Giving ground to a lamp he walks backwards. Nothing may turn him away from it.
-        bool backs = yielding && currentState == WerewolfState.Stalking;
-        agent.updateRotation = !backs;
-        if (agent.isStopped || backs)
-            return;
-
-        Vector3 vel = agent.desiredVelocity;
-        vel.y = 0f;
-        if (vel.sqrMagnitude > 0.25f)
-        {
-            Quaternion targetRot = Quaternion.LookRotation(vel.normalized);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 7.5f);
-        }
-    }
-
     private void RotateTowardsPosition(Vector3 worldPos, float turnSpeed)
     {
         Vector3 dir = worldPos - transform.position;
         dir.y = 0f;
-        if (dir.sqrMagnitude < 0.01f)
-            return;
+        if (dir.sqrMagnitude > 0.01f)
+            Face(Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg, turnSpeed * 32f);
+    }
 
-        Quaternion targetRot = Quaternion.LookRotation(dir.normalized);
-        transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * turnSpeed);
+    // The states only say what he wants to face in this frame. Steer() turns him.
+    private void Face(float yaw, float degreesPerSecond)
+    {
+        faceYaw = yaw;
+        faceRate = degreesPerSecond;
+        faceFrame = Time.frameCount;
+    }
+
+    private float looked, lookFrom;
+
+    // Two turns with a pause between them.
+    private void LookAround()
+    {
+        if (motion.sqrMagnitude > 0.5f && looked < 0f)
+            return;
+        if (looked < 0f)
+        {
+            looked = 0f;
+            lookFrom = transform.eulerAngles.y;
+        }
+        looked += Time.deltaTime;
+        Face(lookFrom + (looked < 0.35f ? 0f : looked < 1.7f ? 74f : 147f), 165f);
+    }
+
+    // --- weight ---------------------------------------------------------------------------------------------------------------
+    // The agent knows the way, "pace" how fast he wants to go on it, the state what he wants to face. Here it becomes the motion of
+    // four hundredweight: whatever changes his speed or his direction has to come out of the ground.
+
+    private const float Grip = 11f;          // m/s2 sideways: a curve of 6 m at full speed
+    private const float MeshLift = 0.083f;   // The navigation mesh hovers one voxel over the ground.
+    private Vector3 motion, steeredFrom;     // m/s over the ground
+    private float pace, spin, effort, skid;  // m/s, degrees/s, 0..1 how hard he pushes, m/s2 of a stop that is not his own will
+    private float pinned;                    // s
+    private float faceYaw, faceRate;
+    private int faceFrame = -1;
+
+    private void Still()
+    {
+        motion = Vector3.zero;
+        spin = effort = skid = 0f;
+        steeredFrom = transform.position;
+    }
+
+    // 0: he strolls. 1: he runs for his life or for yours.
+    private float Drive => currentState switch
+    {
+        WerewolfState.Chase or WerewolfState.Alert or WerewolfState.Stunned => 1f,
+        WerewolfState.RetreatAfterHit => 0.85f,
+        WerewolfState.GoingHome => beaten ? 1f : 0.4f,
+        WerewolfState.Investigate or WerewolfState.Search or WerewolfState.Breaking or WerewolfState.Howling => 0.5f,
+        WerewolfState.Stalking or WerewolfState.Lured => 0.25f,
+        _ => 0f
+    };
+
+    private void Steer()
+    {
+        float dt = Time.deltaTime;
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh)
+        {
+            Still();
+            return;
+        }
+        if (dt < 1e-5f)
+            return;
+        agent.updateRotation = false;
+        Vector3 at = transform.position;
+        float drive = Drive, v = motion.magnitude;
+
+        Vector3 made = at - steeredFrom;
+        steeredFrom = at;
+        made.y = 0f;
+        if (made.sqrMagnitude > 4f) // Somebody has put him elsewhere.
+        {
+            Still();
+            v = 0f;
+        }
+        else if (v > 1f && made.magnitude < v * dt * 0.4f) // Something has held him. What he has not made good is gone.
+        {
+            motion *= Mathf.Exp(-dt / 0.08f);
+            v = motion.magnitude;
+        }
+
+        if (currentState == WerewolfState.Chase && targetPlayerHealth != null)
+        {
+            Vector3 prey = targetPlayerHealth.transform.position;
+            if (Time.frameCount - preyFrame < 3)
+                preyGoes += (Vector3.ClampMagnitude((prey - preyAt) / dt, 9f) - preyGoes) * (1f - Mathf.Exp(-dt / 0.12f));
+            else
+                preyGoes = Vector3.zero;
+            preyAt = prey;
+            preyFrame = Time.frameCount;
+        }
+
+        bool backs = yielding && currentState == WerewolfState.Stalking; // Giving ground to a lamp he walks backwards.
+        Vector3 aim = Vector3.zero;
+        float near = 0f, want = 0f;
+        if (!agent.isStopped && agent.hasPath)
+            want = Way(at, v, drive, out aim, out near);
+
+        // He wants to go and does not get away from an edge. The agent itself always knows how.
+        Vector3 free = agent.desiredVelocity, end = agent.pathEndPosition - at;
+        free.y = end.y = 0f;
+        bool held = !backs && !agent.isStopped && agent.hasPath && v < 1f && made.magnitude < 0.15f * dt && free.sqrMagnitude > 0.04f && end.sqrMagnitude > 1.5f &&
+            (want < 0.5f || Mathf.Abs(Mathf.DeltaAngle(transform.eulerAngles.y, Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg)) < 60f);
+        pinned = Mathf.MoveTowards(pinned, held ? 0.7f : 0f, dt);
+        bool frees = pinned > 0.25f;
+        if (!frees && !backs && want > 0.5f)
+            Foresee(at, v, dt, ref aim, ref want);
+        else
+            lineLeft = 0f;
+        if (frees)
+            aim = free;
+
+        // He turns. A clip that steps around turns him by itself.
+        float off = 0f;
+        if (currentState == WerewolfState.Stalking && Time.time - turnStart < TurnSeconds)
+            spin = 0f;
+        else
+        {
+            float yaw = transform.eulerAngles.y, to = yaw, rate = Mathf.Lerp(165f, 330f, drive);
+            if (faceFrame == Time.frameCount)
+            {
+                to = faceYaw;
+                rate = faceRate;
+            }
+            else if (want > 0f)
+                to = Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg;
+            off = Mathf.DeltaAngle(yaw, to);
+            float push = rate * 5f;
+            if (v > 1f)
+                rate = Mathf.Min(rate, Grip / v * Mathf.Rad2Deg * (want > 0f ? 1.15f : 1.7f));
+            rate = Mathf.Min(rate, Mathf.Sqrt(1.6f * push * Mathf.Abs(off)));
+            spin = Mathf.MoveTowards(spin, Mathf.Clamp(off * 10f, -rate, rate), push * dt);
+            transform.rotation = Quaternion.Euler(0f, yaw + spin * dt, 0f);
+        }
+
+        // He pushes, slides and brakes.
+        Vector3 ahead = transform.forward;
+        if (backs)
+            motion = Vector3.MoveTowards(motion, aim.normalized * want, 6f * dt);
+        else if (want <= 0.01f)
+        {
+            effort = 0f;
+            motion = Vector3.MoveTowards(motion, Vector3.zero, (skid > 0f && currentState == WerewolfState.Stunned ? skid : Mathf.Lerp(6.5f, 15f, drive)) * dt);
+        }
+        else
+        {
+            // Slowly he goes where his body points. Fast he throws his weight into the curve at once, as hard as the ground allows.
+            // It costs no speed, unless he slides across his own heading.
+            if (v > 0.2f)
+            {
+                float fast = Mathf.InverseLerp(2f, 5f, v), body = Vector3.SignedAngle(motion, ahead, Vector3.up), goal = Vector3.SignedAngle(motion, aim, Vector3.up);
+                float across = Mathf.Lerp(body, Mathf.Clamp(goal, -70f, 70f), fast), most = Grip * Mathf.Lerp(1.4f, 1f, fast) / v * Mathf.Rad2Deg * dt;
+                motion = Quaternion.AngleAxis(Mathf.Clamp(across * (1f - Mathf.Exp(-dt / Mathf.Lerp(0.09f, 0.05f, fast))), -most, most), Vector3.up) * motion;
+                if (Mathf.Abs(body) > 45f)
+                    motion = Vector3.MoveTowards(motion, Vector3.zero, 12f * dt);
+            }
+            float go = Vector3.Dot(motion, ahead);
+            float bend = Mathf.Abs(off), target = want * Slower(bend);
+            if (v < 2f) // From a stand he turns first and pushes off then.
+                target = Mathf.Min(target, Mathf.Max(v, Mathf.Lerp(9f, 0.7f, Mathf.InverseLerp(28f, 60f, bend))));
+            if (near < 8f && bend > 5f) // The curve has to end at him, not go around him.
+                target = Mathf.Min(target, Mathf.Sqrt(Grip * near * 0.5f / Mathf.Sin(Mathf.Min(bend, 90f) * Mathf.Deg2Rad)));
+            if (target > go)
+            {
+                effort = Mathf.MoveTowards(effort, 1f, dt / 0.1f);
+                float push = go < 0f ? 18f : Mathf.Lerp(Mathf.Lerp(6f, 17.5f, drive), Mathf.Lerp(3.5f, 9f, drive), go / 8.3f);
+                motion = Vector3.ClampMagnitude(motion + ahead * Mathf.Min(target - go, push * Mathf.Lerp(0.4f, 1f, effort) * dt), Mathf.Max(v, pace));
+            }
+            else
+            {
+                effort = Mathf.MoveTowards(effort, 0f, dt / 0.2f);
+                motion = Vector3.MoveTowards(motion, Vector3.zero, Mathf.Min(go - target, Mathf.Lerp(6.5f, 15f, drive) * dt));
+            }
+        }
+        Spare(at);
+        if (frees)
+            motion = Vector3.MoveTowards(motion, free.normalized * 1.5f, 12f * dt);
+        else
+            Brush(at, backs || want <= 0f ? motion : aim, dt);
+        motion.y = 0f;
+        agent.speed = Mathf.Max(pace, motion.magnitude) + 0.1f;
+        agent.velocity = motion;
+    }
+
+    // How fast he may be on his way now, and the point he runs for: a little ahead on it, past the next corner if nothing stands between.
+    private float Way(Vector3 at, float v, float drive, out Vector3 aim, out float near)
+    {
+        Vector3 corner = agent.steeringTarget;
+        aim = corner - at;
+        aim.y = 0f;
+        near = aim.magnitude;
+        // The path leads to where the man was a moment ago. The wolf runs at the man himself.
+        if (currentState == WerewolfState.Chase && preyFrame == Time.frameCount && (lastKnownPlayerPos - preyAt).sqrMagnitude < 0.04f &&
+            (agent.pathEndPosition - corner).sqrMagnitude < 0.09f && (corner - preyAt).sqrMagnitude < 9f)
+        {
+            Vector3 to = preyAt - at;
+            to.y = 0f;
+            float far = to.magnitude;
+            if (far > 0.05f && (!agent.Raycast(preyAt, out NavMeshHit stop) || stop.distance > far - 1f))
+            {
+                aim = to;
+                near = far;
+                return Mathf.Min(pace, Mathf.Max(0f, Vector3.Dot(preyGoes, to) / far) + Mathf.Sqrt(44f * Mathf.Max(0f, far - 0.6f)));
+            }
+        }
+        float want = pace, brake = Mathf.Lerp(5.5f, 14f, drive), look = Mathf.Clamp(0.7f + v * 0.35f, 0.9f, 3.6f);
+        if (near > 7f)
+            return want;
+        // What comes behind the corner. While he brushes along an edge the path cannot be asked, then he goes by what he has seen before.
+        bool last = (agent.pathEndPosition - corner).sqrMagnitude < 0.09f, same = (corner - onFor).sqrMagnitude < 0.01f;
+        Vector3 on = Vector3.zero, then = Vector3.zero;
+        if (!last && OnTheWay(near + 1f, out Vector3 next))
+        {
+            on = next - corner;
+            on.y = 0f;
+            if (OnTheWay(near + 2.6f, out next)) // and the corner behind the corner
+                then = next - corner - on;
+            then.y = 0f;
+            onFor = corner;
+            onSeen = on;
+            thenSeen = then;
+        }
+        else if (!last && same)
+        {
+            on = onSeen;
+            then = thenSeen;
+        }
+        else if (!last)
+        {
+            if (Metres(corner, agent.pathEndPosition, out _) < 500f) // The map can.
+            {
+                on = Along(1f) - corner;
+                on.y = 0f;
+                then = Along(2.6f) - corner - on;
+                then.y = 0f;
+            }
+            onFor = corner;
+            onSeen = on;
+            thenSeen = then;
+        }
+        Vector3 way = near > 0.4f ? aim / near : v > 1f ? motion / v : transform.forward;
+        if (on.sqrMagnitude > 0.04f)
+        {
+            if (near < 0.15f) // He stands on the corner. From here it goes on behind it.
+                aim = on;
+            float bend = Vector3.Angle(way, on);
+            if ((corner - cornerSeen).sqrMagnitude > 0.0025f || Time.frameCount - cornerFrame > 8)
+                Corner(corner, way, on.normalized);
+            // The curve has to fit into the room behind the corner. If it does not, he brakes before it.
+            float sharp = Mathf.Sin(Mathf.Clamp(bend, 1f, 90f) * Mathf.Deg2Rad), slow = Mathf.Min(pace * Slower(bend), Mathf.Sqrt(Grip * Mathf.Max(0.5f, cornerRoom) / sharp));
+            want = Mathf.Min(want, Mathf.Sqrt(slow * slow + 2f * brake * Mathf.Max(0f, near - 0.4f)));
+            if (then.sqrMagnitude > 0.1f) // Two small corners one after the other are one big one.
+            {
+                slow = pace * Slower(Mathf.Max(Vector3.Angle(on, then), Mathf.Abs(Vector3.SignedAngle(way, on, Vector3.up) + Vector3.SignedAngle(on, then, Vector3.up))));
+                want = Mathf.Min(want, Mathf.Sqrt(slow * slow + 2f * brake * (near + 0.5f)));
+            }
+            if (near > 1f) // a little wide, so that he passes the trunk where the curve is tightest
+                aim += cornerOut * Mathf.Min(cornerSide, v * v / Grip * (1f - Mathf.Cos(bend * 0.5f * Mathf.Deg2Rad)));
+            if (near < look)
+                for (float far = look - near; far > 0.25f; far *= 0.5f)
+                {
+                    if (!OnTheWay(near + far, out Vector3 p))
+                        p = corner + on.normalized * far;
+                    // The trunk itself may stand a little in the way. He brushes along it. So he turns early enough and loses no speed.
+                    // But if he stands right before it, he has to go around it first.
+                    if (agent.Raycast(p, out NavMeshHit edge) && (edge.distance < 0.6f - 0.3f * v || (edge.position - corner).sqrMagnitude > 2f || Beside(corner - at, p - at) > 0.45f))
+                        continue;
+                    aim = p - at;
+                    aim.y = 0f;
+                    near = look;
+                    break;
+                }
+        }
+        else if (last && (routes == null || routes.FinalLeg))
+            want = Mathf.Min(want, currentState == WerewolfState.Chase ? Mathf.Sqrt(44f * Mathf.Max(0f, near - 0.6f)) : Mathf.Sqrt(2f * brake * Mathf.Max(0f, near - 0.35f)));
+        return aim.sqrMagnitude < 0.0025f ? 0f : want;
+    }
+
+    // How far a point lies beside a line, seen from above.
+    private static float Beside(Vector3 point, Vector3 line) =>
+        Mathf.Abs(point.x * line.z - point.z * line.x) / Mathf.Max(0.01f, Mathf.Sqrt(line.x * line.x + line.z * line.z));
+
+    // At an edge the agent looks no further than to its own paws, and sometimes it gives a point that is infinitely far.
+    private bool OnTheWay(float metres, out Vector3 point)
+    {
+        bool cut = agent.SamplePathPosition(agent.areaMask, metres, out NavMeshHit hit);
+        point = hit.position;
+        return Mathf.Abs(point.x) + Mathf.Abs(point.z) < 1e5f && (!cut || (point - agent.pathEndPosition).sqrMagnitude < 0.1f);
+    }
+
+    // The part of his speed that he takes into a turn by so many degrees.
+    private static float Slower(float degrees) =>
+        degrees < 45f ? 1f :
+        degrees < 75f ? Mathf.Lerp(1f, 0.85f, (degrees - 45f) / 30f) :
+        degrees < 105f ? Mathf.Lerp(0.85f, 0.6f, (degrees - 75f) / 30f) : Mathf.Lerp(0.6f, 0.12f, (degrees - 105f) / 50f);
+
+    private Vector3 preyAt, preyGoes;        // whom he chases, m/s
+    private int preyFrame = -9;
+    private Vector3 cornerSeen, cornerOut; // out: away from the trunk he runs around
+    private Vector3 onFor, onSeen, thenSeen; // the way behind that corner, 1 m and 1.6 m more
+    private Vector3 lineAt;                  // the end of the line that he runs along
+    private float lineLeft, lineNext, lineBend, lineSpeed;
+    private float cornerRoom, cornerSide;
+    private int cornerFrame;
+
+    // He looks along nine lines, from hard left to hard right, each as tight as the ground allows at this speed, the outermost on the brakes, and takes
+    // the one that brings him to his goal first. So he knows early on which side of a trunk his weight carries him past.
+    private void Foresee(Vector3 at, float v, float dt, ref Vector3 aim, ref float want)
+    {
+        lineLeft = v < 3.5f ? 0f : Mathf.Max(0f, lineLeft - dt);
+        if (v < 3.5f)
+            return;
+        if (Time.time >= lineNext)
+        {
+            if (Vector3.Angle(motion, aim) > 25f || agent.Raycast(at + motion * 0.45f, out _))
+            {
+                Line(at, v);
+                lineNext = Time.time + 0.08f;
+                lineLeft = 0.16f;
+            }
+            else
+                lineLeft = 0f;
+        }
+        Vector3 to = lineAt - at;
+        to.y = 0f;
+        if (lineLeft <= 0f || Vector3.Dot(to, motion) < 0.2f)
+            return;
+        aim = to;
+        want = Mathf.Min(want, lineSpeed);
+    }
+
+    private void Line(Vector3 at, float v)
+    {
+        const float Step = 0.14f;
+        Vector3 goal = agent.pathEndPosition;
+        float best = float.MaxValue, was = lineLeft > 0f ? lineBend : 9f;
+        for (int i = -4; i <= 4; i++)
+        {
+            bool brakes = Mathf.Abs(i) == 4;
+            if (brakes && v < 5.5f)
+                continue;
+            float bend = i / 3f, seconds = 0f, blow = 0f, now = v;
+            Vector3 p = at, dir = motion / v;
+            for (int k = 0; k < 3; k++)
+            {
+                Quaternion half = Quaternion.AngleAxis(Mathf.Clamp(bend, -1f, 1f) * Grip / now * Mathf.Rad2Deg * Step * 0.5f, Vector3.up);
+                dir = half * dir;
+                bool stops = NavMesh.Raycast(p, p + dir * (now * Step), out NavMeshHit hit, agent.areaMask);
+                if (stops)
+                {
+                    Vector3 off = hit.normal;
+                    off.y = 0f;
+                    off = Vector3.Dot(dir, off) > 0f ? -off.normalized : off.normalized;
+                    blow = Mathf.Max(0.1f, -Vector3.Dot(dir, off));
+                    seconds += hit.distance / now;
+                    p = hit.position + off * 0.1f;
+                    break;
+                }
+                p = hit.position;
+                seconds += Step;
+                dir = half * dir;
+                if (brakes)
+                    now = Mathf.Max(4f, now - 13f * Step);
+            }
+            float time = seconds + Metres(p, goal, out Vector3 then) / Mathf.Max(1f, pace) + 0.02f * Mathf.Abs(bend) + Mathf.Max(0f, pace - now) / 25f;
+            float rest = Vector3.Angle(dir, then) * Mathf.Deg2Rad;
+            time += blow > 0f
+                ? 0.15f + 0.9f * blow                                      // He would have to brake there and to push off again.
+                : now / Grip * (rest - Mathf.Sin(rest));                   // What is left of the turn, the wider the faster he is.
+            if (Mathf.Abs(bend - was) < 0.1f)
+                time -= 0.05f;
+            if (time >= best)
+                continue;
+            best = time;
+            lineAt = p;
+            lineBend = bend;
+            lineSpeed = brakes ? 4.5f : blow > 0f ? Mathf.Lerp(99f, 4.5f, blow * 2f) : 99f;
+        }
+    }
+
+    private static NavMeshPath probe;
+    private static readonly Vector3[] probed = new Vector3[48];
+    private static int corners;
+
+    // The point of the way that Metres() has just measured, so many metres on.
+    private static Vector3 Along(float metres)
+    {
+        for (int i = 1; i < corners; i++)
+        {
+            float part = Vector3.Distance(probed[i - 1], probed[i]);
+            if (metres <= part)
+                return Vector3.Lerp(probed[i - 1], probed[i], metres / Mathf.Max(0.001f, part));
+            metres -= part;
+        }
+        return probed[Mathf.Max(0, corners - 1)];
+    }
+
+    // The way from there to the goal.
+    private float Metres(Vector3 from, Vector3 goal, out Vector3 first)
+    {
+        first = Vector3.zero;
+        probe ??= new NavMeshPath();
+        if (!NavMesh.CalculatePath(from, goal, agent.areaMask, probe) || probe.status == NavMeshPathStatus.PathInvalid)
+            return 900f;
+        int n = corners = probe.GetCornersNonAlloc(probed);
+        if (n > 1)
+            first = new Vector3(probed[1].x - probed[0].x, 0f, probed[1].z - probed[0].z);
+        float all = probe.status == NavMeshPathStatus.PathComplete ? 0f : 40f;
+        for (int i = 1; i < n; i++)
+            all += Vector3.Distance(probed[i - 1], probed[i]);
+        return all;
+    }
+
+    // How much room there is behind a corner, if he comes to it like this, and beside it.
+    private void Corner(Vector3 corner, Vector3 way, Vector3 on)
+    {
+        cornerSeen = corner;
+        cornerFrame = Time.frameCount;
+        cornerRoom = 6f;
+        cornerSide = 0f;
+        cornerOut = way - on;
+        if (cornerOut.sqrMagnitude < 0.01f)
+            return;
+        cornerOut.Normalize();
+        Vector3 beside = corner + cornerOut * 0.25f;
+        cornerSide = NavMesh.Raycast(beside, corner + cornerOut * 1.8f, out NavMeshHit hit, agent.areaMask) ? Mathf.Max(0f, hit.distance - 0.1f) : 1.4f;
+        if (NavMesh.Raycast(beside, beside + way * 6f, out hit, agent.areaMask))
+            cornerRoom = hit.distance;
+    }
+
+    // Where he may not go he does not run into the edge. He bends along it, and that costs him little speed.
+    private void Brush(Vector3 at, Vector3 aim, float dt)
+    {
+        float v = motion.magnitude;
+        if (v < 0.3f || !agent.Raycast(at + motion * (0.25f + 0.35f / v), out NavMeshHit hit))
+            return;
+        Vector3 off = hit.normal;
+        off.y = 0f;
+        if (off.sqrMagnitude < 0.01f)
+            return;
+        off = Vector3.Dot(motion, off) > 0f ? -off.normalized : off.normalized;
+        float closes = -Vector3.Dot(motion, off), far = Vector3.Dot(at - hit.position, off), may = Mathf.Sqrt(44f * Mathf.Max(0f, far - 0.04f));
+        if (closes <= may)
+            return;
+        motion += off * (closes - may);
+        // Around the trunk on the side where his way goes on, not where he happens to slide.
+        Vector3 along = new Vector3(off.z, 0f, -off.x);
+        motion += along * (Mathf.Sign(Vector3.Dot(aim, along)) * Grip * dt);
+        float left = motion.magnitude;
+        if (left > 0.3f && left < v)
+            motion *= Mathf.Lerp(left, v, 0.75f * Mathf.Clamp01(left / v * 1.4f - 0.4f)) / left;
+    }
+
+    // His weight carries him no further than to the breast of a man, and not into another wolf.
+    private void Spare(Vector3 at)
+    {
+        for (int i = 0; i < PlayerHealth.AllPlayers.Count; i++)
+        {
+            PlayerHealth p = PlayerHealth.AllPlayers[i];
+            if (p != null && !p.IsDead)
+                Clear(p.transform.position - at, 0.85f, 22f, preyFrame == Time.frameCount && p == targetPlayerHealth ? preyGoes : Vector3.zero);
+        }
+        for (int i = 0; i < All.Count; i++)
+        {
+            WerewolfAI w = All[i];
+            if (w != null && w != this && w.IsActiveInWorld)
+                Clear(w.transform.position - at, 1.3f, 10f, Vector3.zero);
+        }
+    }
+
+    private void Clear(Vector3 to, float room, float brake, Vector3 goes)
+    {
+        to.y = 0f;
+        float far = to.magnitude;
+        if (far > 6f || far < 0.01f)
+            return;
+        to /= far;
+        float closes = Vector3.Dot(motion, to), may = Mathf.Max(0f, Vector3.Dot(goes, to)) + Mathf.Sqrt(2f * brake * Mathf.Max(0f, far - room));
+        if (closes > may)
+            motion -= to * (closes - may);
+    }
+
+    // Shot in full run he does not stop where the ball has met him.
+    private void Tumble()
+    {
+        if (motion.sqrMagnitude < 0.01f || (agent != null && agent.enabled))
+            return;
+        Vector3 at = transform.position;
+        if ((at - steeredFrom).sqrMagnitude > 1e-6f) // The step of this frame was made before he fell.
+        {
+            steeredFrom = at;
+            return;
+        }
+        motion = Vector3.MoveTowards(motion, Vector3.zero, 11f * Time.deltaTime);
+        Vector3 next = at + motion * Time.deltaTime;
+        if (NavMesh.Raycast(at, next, out _, NavMesh.AllAreas) || !NavMesh.SamplePosition(next, out NavMeshHit hit, 0.8f, NavMesh.AllAreas))
+            motion = Vector3.zero;
+        else
+            transform.position = steeredFrom = hit.position + Vector3.down * MeshLift;
     }
 
     private void CheckAntiStuckRecovery()
@@ -2618,13 +3134,14 @@ public class WerewolfAI : NetworkBehaviour
             }
         }
 
-        if (agent != null && agent.enabled && agent.velocity.magnitude > 0.6f)
+        float speed = motion.magnitude;
+        if (speed > 0.6f)
         {
             footstepTimer -= Time.deltaTime;
             if (footstepTimer <= 0f)
             {
-                footstepTimer = agent.speed >= 7f ? 0.267f * 8.3f / agent.speed : 0.367f * 4.6f / Mathf.Max(agent.speed, 3f);
-                BroadcastSound(SoundStep, agent.speed >= 7f ? 0.45f : 0.26f);
+                footstepTimer = speed >= 7f ? 0.267f * 8.3f / speed : 0.367f * 4.6f / Mathf.Max(speed, 3f);
+                BroadcastSound(SoundStep, speed >= 7f ? 0.45f : 0.26f);
             }
         }
     }

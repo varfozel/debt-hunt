@@ -709,7 +709,9 @@ namespace DebtHunt.World
             float seen=Ease(hintAge/.7f)*Ease((8-hintAge)/.6f);
             if(advice) Write(new Rect(x,H-420,wide,190),message,Face.Text,30,Error,TextAnchor.LowerLeft,true);
             else Write(new Rect(x,H-420,wide,190),hints[hint],Face.Text,34,Fade(Pale,seen),TextAnchor.LowerLeft,true);
-            bar=part<0 ? bar : Mathf.Lerp(bar,Mathf.Max(bar,part),1-Mathf.Exp(-5*dt));
+            // The wolf's lesson is the last quarter of the way. A guest has none.
+            float goal=joins || part<0 ? part : part*.75f+.24f*session.Learned;
+            bar=part<0 ? bar : Mathf.Lerp(bar,Mathf.Max(bar,goal),1-Mathf.Exp(-5*dt));
             y=H-168;
             var line=new Rect(x,y,wide,4);
             Round(line,2,Fade(Pale,.14f));

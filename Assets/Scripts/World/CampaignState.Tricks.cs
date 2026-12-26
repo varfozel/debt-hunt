@@ -62,7 +62,8 @@ namespace DebtHunt.World
                 atDoor=0;
                 var step=knocked.transform.position-Home.transform.position;
                 step.y=0;
-                hunt.Lure(knocked.transform.position+step.normalized*1.6f,400);
+                // Not for as long as a bait would keep him: he has come for whoever opens.
+                hunt.Lure(knocked.transform.position+step.normalized*1.6f,400,.8f);
                 return;
             }
             if((knock-=dt)>0) return;

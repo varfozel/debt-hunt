@@ -459,6 +459,7 @@ namespace DebtHunt.World
         // From a tripod. The player stands under it, unseen.
         IEnumerator Shoot(string name,Vector3 eye,Vector3 at,float view=58,float seconds=1.2f)
         {
+            yield return null; // The hands hide the real thing behind their own copy of it only at the end of a frame.
             var mine=Eye;
             var hidden=Me.GetComponentsInChildren<Renderer>(true).Where(r=>!r.forceRenderingOff).ToArray();
             var go=new GameObject("Autotest lens") {tag="MainCamera"};
@@ -578,7 +579,7 @@ namespace DebtHunt.World
             Turn(wolf,spot);
             yield return Portrait("13_wolf_in_the_lamp",spot,before+Vector3.up*1.3f,.7f);
             Bring(wolf,before);
-            wolf.ApplyFlareBlind(1.5f,2);
+            wolf.ApplyFlareBlind(12,12); // The camera needs its time to settle, and he must still be there.
             Turn(wolf,spot);
             yield return Shoot("18_wolf_portrait",before+(spot-before).normalized*3.4f+Vector3.up*1.5f+Vector3.Cross(Vector3.up,(spot-before).normalized)*1.2f,before+Vector3.up*1.35f,46,.5f);
             Lamp(false);

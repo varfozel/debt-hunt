@@ -646,7 +646,9 @@ namespace DebtHunt.World
         IEnumerator Bandage() { doing="uses a medkit"; if(Pick("Medkit")) { yield return null; Click(); } yield return Wait(1); }
 
         static float NightLength(int day) => new[]{60f,90,120,150,180,195,195}[Mathf.Clamp(day-1,0,6)];
-        float NightNeeds => CampaignRules.FuelPerSecond*(State.On(CampaignRules.Flood) ? CampaignRules.FloodFuel : 1)*NightLength(Day.CurrentDay)+8;
+        // What is left of the night, and half of it with the better coil. Whoever fills up for a whole night at three in the morning pays the collector's money for it.
+        float NightNeeds => CampaignRules.FuelPerSecond*(State.On(CampaignRules.Flood) ? CampaignRules.FloodFuel : 1)*(State.On(CampaignState.Coil) ? .5f : 1)*
+            (Day.IsNight ? Day.PhaseTimeRemaining : NightLength(Day.CurrentDay))+8;
 
         IEnumerator Engine()
         {
@@ -824,17 +826,16 @@ namespace DebtHunt.World
             Physics.SyncTransforms();
             try
             {
+                float low=Lowest(box);
                 foreach(float ring in rings)
                     for(int a=0;a<24;a++)
                     {
-                        var way=Quaternion.Euler(0,a*15,0)*Vector3.forward;
-                        float edge=1/Mathf.Max(Mathf.Abs(way.x)/Mathf.Max(box.extents.x,.01f),Mathf.Abs(way.z)/Mathf.Max(box.extents.z,.01f));
-                        var p=box.center+way*(edge+ring);
+                        var p=Beside(box,a,ring);
                         float d=Flat(p,me)+(ring<.5f ? .4f : 0);
                         // In front of a door, not where the open leaf would shut him in. And nobody climbs on anything as long as there is a place beside it.
                         if(target is WorldDevice {action: UseType.Door} door && Mathf.Abs(Vector3.Dot(p-door.ClosedAt,Vector3.Cross(Vector3.up,door.Inward)))>.9f) d+=5;
                         if(d>=best || !Stand(p,box,out var foot)) continue;
-                        if(foot.y>box.min.y+.35f && (d+=5)>=best) continue;
+                        if(foot.y>low+.35f && (d+=5)>=best) continue;
                         // What stands between him and the place makes the way longer: the open leaf of the cabin door shuts a corner off.
                         var there=Vector3.ProjectOnPlane(foot-me,Vector3.up);
                         if(there.magnitude is >.3f and <5 && Physics.CapsuleCast(me+Vector3.up*(hull.radius+.35f),me+Vector3.up*(hull.height-hull.radius),hull.radius*.7f,there.normalized,
@@ -918,7 +919,7 @@ namespace DebtHunt.World
         IEnumerator March(Vector3 goal,float within,Func<string> halt,float seconds=240)
         {
             halted="";
-            if(State.SiteOf(Kind.Lookout) is WorldPoi tower && State.Scenery.OnTower(Feet) && goal.y<tower.transform.position.y+4) yield return DownTheLadder();
+            if(State.SiteOf(Kind.Lookout) is WorldPoi tower && State.Scenery.OnTower(Feet) && (goal.y<tower.transform.position.y+4 || Flat(goal,tower.transform.position)>6)) yield return DownTheLadder();
             List<Vector3> line=new(),round=new();
             int i=0,hangs=0,plans=0;
             float clock=0,beat=0,still=0;
@@ -1121,15 +1122,13 @@ namespace DebtHunt.World
         IEnumerator DownTheLadder()
         {
             var hatch=Device(State.Key(Kind.Lookout,"hatch"));
-            if(!hatch || !Handle(hatch,out var spot)) yield break;
-            CampaignKeys.Rest();
-            for(float t=0;t<4 && Flat(Feet,spot.foot)>.4f;t+=Time.deltaTime) { Head(spot.foot); CampaignKeys.Stick=Vector2.up; yield return null; }
-            CampaignKeys.Rest();
-            Look(spot.aim);
-            yield return null;
-            CampaignKeys.Strike(KeyCode.E);
+            if(!hatch) yield break;
+            yield return Touch(hatch);
+            string why=halted;
+            halted="";
             yield return Frames(4);
             for(float t=0;t<8 && State.Scenery.Climbing;t+=Time.deltaTime) yield return null;
+            if(State.Scenery.OnTower(Feet)) Note($"still on the tower at {Spot3(Feet)}, {why}: {Why(hatch)}");
         }
 
         IEnumerator ThroughGate(Vector3 goal)

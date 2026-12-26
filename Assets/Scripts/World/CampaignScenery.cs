@@ -99,6 +99,10 @@ namespace DebtHunt.World
                 var p=at.InverseTransformPoint(lath.position);
                 if(Mathf.Abs(p.z+2.76f)<.02f && Mathf.Abs(p.y-.8f)<.02f) lath.gameObject.SetActive(false);
             }
+            // Four cups and a stove pipe of one flat colour each. The interior has better ones in the same places.
+            foreach(var cup in CampaignState.FindAll(home,"Cup")) if(cup.name=="Cup") cup.gameObject.SetActive(false);
+            var flue=CampaignState.Find(home,"Flue");
+            if(flue) flue.gameObject.SetActive(false);
             Road(home);
             Tower();
             // Where something of value lies on a table, the cup is out of the way.
