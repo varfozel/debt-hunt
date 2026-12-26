@@ -65,7 +65,7 @@ public class PlayerFlashlight : NetworkBehaviour
     private void Awake()
     {
         ResolveSpotLight();
-        power = spotLight.intensity * 2.1f;
+        power = spotLight.intensity * 5f;
         Dress(spotLight);
         DebtHunt.World.CampaignBeam.Attach(spotLight, true);
         motor = GetComponent<PlayerController>();
@@ -235,7 +235,11 @@ public class PlayerFlashlight : NetworkBehaviour
         Quaternion sway = Quaternion.Euler(
             (Mathf.PerlinNoise(t * .6f, 3.1f) - .5f) * 1.5f + Mathf.Sin(step * 2f) * pace * .7f,
             (Mathf.PerlinNoise(7.7f, t * .5f) - .5f) * 1.7f + Mathf.Sin(step) * pace * 1.1f, 0f);
-        spotLight.transform.SetPositionAndRotation(Grip ? Grip.position : eye.TransformPoint(.18f, -.12f, .15f), wrist * sway);
+        Vector3 head = Grip ? Grip.position : eye.TransformPoint(.18f, -.12f, .15f);
+        // Close to a wall the hand reaches through it. The light stays on this side.
+        if (Physics.Linecast(eye.position, head, out RaycastHit wall, ~0, QueryTriggerInteraction.Ignore))
+            head = Vector3.Lerp(eye.position, wall.point, .6f);
+        spotLight.transform.SetPositionAndRotation(head, wrist * sway);
         // It stutters when he is near. Whoever notices has a second more than the others.
         float fear = DebtHunt.World.CampaignScenery.Fear(transform.position);
         float want = (filtered ? power * .5f : power) * Dimmed() * (fear > 0f && Mathf.PerlinNoise(t * 9f, 1.7f) < .3f + fear * .22f ? .3f : 1f);
@@ -249,7 +253,7 @@ public class PlayerFlashlight : NetworkBehaviour
     {
         Transform lamp = spotLight.transform;
         float near = Mathf.Min(Near(lamp.forward, 2.4f), Near(lamp.forward - lamp.up * .3f, 1.9f));
-        return close = Mathf.Lerp(close, Mathf.Clamp(near * near, .12f, 1f), 1f - Mathf.Exp(-9f * Time.deltaTime));
+        return close = Mathf.Lerp(close, Mathf.Clamp(near * near, .004f, 1f), 1f - Mathf.Exp(-9f * Time.deltaTime));
     }
 
     private float Near(Vector3 way, float reach) =>

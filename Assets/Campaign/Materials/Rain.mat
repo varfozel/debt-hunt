@@ -31,7 +31,7 @@ Material:
     m_Floats:
     - _Far: 26
     - _Haze: 1
-    - _Lamp: 1
+    - _Lamp: 0.3
     - _Near: 0.9
     - _Sky: 1.6
     - _Soft: 0.12

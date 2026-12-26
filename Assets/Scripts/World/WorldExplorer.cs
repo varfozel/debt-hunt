@@ -242,6 +242,12 @@ namespace DebtHunt.World
                 yield return null;
             }
             warm.Dispose();
+            // The ground is new, too. He starts when it bears him.
+            for(float end=Time.realtimeSinceStartup+8;!leaving && player && Time.realtimeSinceStartup<end;)
+            {
+                if(!bounds.Hold(player) && bounds.Firm(player.transform.position)) break;
+                yield return null;
+            }
             if(leaving) yield break;
             playing=true;
             lobby=null;

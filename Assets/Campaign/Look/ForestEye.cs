@@ -116,7 +116,7 @@ namespace DebtHunt.World
             beam.intensity=given=full*Mathf.Min(1,Near/Mathf.Max(close,Near));
         }
 
-        const float Near=.6f;   // 60 percent at four metres, full power from seven metres on
+        const float Near=.5f;   // half at four metres, full power from eight metres on
 
         // The lamp is held next to the eye. Arms and whatever they carry are a hand away from it, would burn white in its light and
         // throw a shadow as big as a barn. They move to a layer of light of their own that every other lamp of the forest has, too.
