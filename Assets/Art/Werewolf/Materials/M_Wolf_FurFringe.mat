@@ -41,27 +41,27 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Ambient: 1.25
-    - _Back: 2.4
+    - _Ambient: 1.75
+    - _Back: 3
     - _Band: 0.3
     - _BodyShade: 1
-    - _Bright: 1
+    - _Bright: 0.75
     - _Clump: 0.2
     - _Cull: 0
     - _Frost: 0.12
     - _Gloss: 60
     - _Gloss2: 11
-    - _Knee: 1.2
+    - _Knee: 3
     - _Lift: 0.14
     - _LockBright: 1
     - _LockShade: 0.75
     - _Locks: 0
     - _Relief: 0.8
     - _RootDark: 0.28
-    - _SkyRim: 2.2
+    - _SkyRim: 2.8
     - _Soft: 0.05
-    - _Spec: 0.03
-    - _Spec2: 0.01
+    - _Spec: 0.072
+    - _Spec2: 0.026
     - _Streak: 0.26
     - _Tone: 0.8
     - _Wet: 0

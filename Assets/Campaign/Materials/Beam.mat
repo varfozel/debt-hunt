@@ -45,11 +45,11 @@ Material:
     - _Lanes: 1
     - _Limit: 5
     - _Near: 8
-    - _Own: 0.18
+    - _Own: 0.337
     - _Patches: 3.5
     - _Size: 14
     - _Spread: 1
-    - _Start: 1.5
+    - _Start: 6
     - _Steps: 2
     - _Wide: 0.5
     m_Colors:

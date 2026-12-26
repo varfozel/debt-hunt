@@ -37,14 +37,14 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Back: 1.8
-    - _Bright: 1
+    - _Back: 3
+    - _Bright: 0.75
     - _BumpScale: 1
     - _EnvSpec: 1
-    - _Knee: 1.2
+    - _Knee: 3
     - _Occlusion: 1
     - _Painted: 1.9
-    - _SkyRim: 1.4
+    - _SkyRim: 1.8
     - _SmoothMul: 1
     - _Sub: 0.8
     - _Wrap: 0.4

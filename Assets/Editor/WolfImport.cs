@@ -1,7 +1,7 @@
 // Debt Hunt, werewolf: import settings, materials, animator, detail levels and the "Visual" prefab.
 // The folder with DH_Werewolf.fbx may lie anywhere under Assets. Then: menu "Debt Hunt/Wolf/Build prefab", or in batch mode
 //     -executeMethod WolfImport.BuildBatch
-// It can be run again at any time: files keep their ids, colours changed by hand in the materials stay.
+// It can be run again at any time: files keep their ids, and numbers changed by hand in the materials stay.
 // On purpose this is no AssetPostprocessor: adding one makes Unity import every model and texture of the project again.
 using System;
 using System.Collections.Generic;
@@ -89,11 +89,11 @@ public static class WolfImport
             if (s == null) throw new Exception("[Wolf] shader missing: " + shader);
             string p = dir + "/Materials/" + n + ".mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p);
             if (m == null) { m = new Material(s) { name = n }; AssetDatabase.CreateAsset(m, p); }
-            else { var fresh = new Material(s); m.shader = s; m.CopyPropertiesFromMaterial(fresh); UnityEngine.Object.DestroyImmediate(fresh); }          // back to the tuned values of the shader, which may have changed since
+            else if (m.shader != s) m.shader = s;
             foreach ((string k, Texture t) in maps) m.SetTexture(k, t);
             all[n] = m; EditorUtility.SetDirty(m);
         }
-        (string, Texture)[] coat = { ("_StrandMap", T("T_Coat_Strand")), ("_FlowMap", T("T_Coat_Flow")), ("_LockMap", T("T_Coat_Lock")) };
+        (string, Texture)[] coat = { ("_StrandMap", T("T_Coat_Strand")), ("_FlowMap", T("T_Coat_Flow")), ("_LockMap", T("T_Coat_Lock")), ("_ShadeMap", T("T_Coat_Shade")) };
         M("M_Wolf_Body", "DebtHunt/Wolf/Skin", ("_BaseMap", T("T_Body_" + skin + "_BaseColor")), ("_BumpMap", T("T_Body_Normal")), ("_MaskMap", T("T_Body_MaskMap")));
         M("M_Wolf_FurCore", "DebtHunt/Wolf/Fur", coat); M("M_Wolf_FurFringe", "DebtHunt/Wolf/Fur Fringe", coat);
         M("M_Wolf_LocksCore", "DebtHunt/Wolf/Fur", coat); M("M_Wolf_LocksFringe", "DebtHunt/Wolf/Fur Fringe", coat);
@@ -282,6 +282,64 @@ public static class WolfImport
             return PrefabUtility.SaveAsPrefabAsset(go, path);
         }
         finally { UnityEngine.Object.DestroyImmediate(go); }
+    }
+
+    // ------------------------------------------------------------------ the other coats: same body, other colours
+    [Serializable] class CoatValue { public string n = ""; public float[] c = new float[0]; public float v = 0; }
+    [Serializable] class CoatData { public string name = "", eye = ""; public CoatValue[] fur = new CoatValue[0], eyes = new CoatValue[0]; }
+    [Serializable] class CoatList { public CoatData[] skins = new CoatData[0]; }
+
+    static string Folder() => Path.GetDirectoryName(FindModel()).Replace('\\', '/');
+
+    // Closed core, soft fringe and guard hair are one coat and need the same numbers. Turn them in M_Wolf_FurCore, then take this menu.
+    [MenuItem("Debt Hunt/Wolf/Give the coat of FurCore to fringe and guard hair")]
+    public static void SameCoat()
+    {
+        Material Get(string n) => AssetDatabase.LoadAssetAtPath<Material>(Folder() + "/Materials/M_Wolf_" + n + ".mat") ?? throw new Exception("[Wolf] material missing: " + n);
+        Material from = Get("FurCore"), body = Get("Body");
+        foreach (string n in new[] { "FurFringe", "LocksCore", "LocksFringe" })
+        {
+            Material m = Get(n); float locks = m.GetFloat("_Locks"); int queue = m.renderQueue; bool own = queue != m.shader.renderQueue;
+            m.CopyPropertiesFromMaterial(from); m.SetFloat("_Locks", locks); if (locks > .5f) m.EnableKeyword("_LOCKS"); else m.DisableKeyword("_LOCKS"); m.renderQueue = own ? queue : -1; EditorUtility.SetDirty(m);
+        }
+        foreach (string k in new[] { "_Bright", "_Knee", "_Wrap" }) body.SetFloat(k, from.GetFloat(k));          // the painted hair on the skin follows in the strength of light; its edge light is weaker on purpose
+        EditorUtility.SetDirty(body); AssetDatabase.SaveAssets(); Debug.Log("[Wolf] fringe and guard hair have the numbers of M_Wolf_FurCore now");
+    }
+    [MenuItem("Debt Hunt/Wolf/Build the other coats")]
+    public static void Coats()
+    {
+        string dir = Folder(), json = AssetDatabase.FindAssets("WolfSkins t:TextAsset").Select(AssetDatabase.GUIDToAssetPath).FirstOrDefault(x => x.EndsWith("WolfSkins.json"));
+        if (json == null) throw new Exception("[Wolf] WolfSkins.json is missing");
+        var basis = AssetDatabase.LoadAssetAtPath<GameObject>(dir + "/" + PrefabName + ".prefab"); if (basis == null) throw new Exception("[Wolf] build the prefab first");
+        Textures(dir);
+        foreach (CoatData k in JsonUtility.FromJson<CoatList>(File.ReadAllText(json)).skins.Where(x => x.name != "Obsidian"))
+        {
+            Texture2D T(string n) => AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "/Textures/" + n + ".png") ?? throw new Exception("[Wolf] texture missing: " + n);
+            string folder = dir + "/Materials/" + k.name; if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(dir + "/Materials", k.name);
+            var mine = new Dictionary<string, Material>();
+            foreach (string n in new[] { "M_Wolf_Body", "M_Wolf_FurCore", "M_Wolf_FurFringe", "M_Wolf_LocksCore", "M_Wolf_LocksFringe", "M_Wolf_Eye", "M_Wolf_EyeGlow" })
+            {
+                var from = AssetDatabase.LoadAssetAtPath<Material>(dir + "/Materials/" + n + ".mat"); string p = folder + "/" + n + "_" + k.name + ".mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+                if (m == null) { m = new Material(from) { name = n + "_" + k.name }; AssetDatabase.CreateAsset(m, p); } else { m.shader = from.shader; m.CopyPropertiesFromMaterial(from); }
+                if (n == "M_Wolf_Body") m.SetTexture("_BaseMap", T("T_Body_" + k.name + "_BaseColor"));
+                if (n.StartsWith("M_Wolf_Eye")) m.SetTexture("_IrisMap", T("T_Eye_" + k.eye));
+                foreach (CoatValue v in n.StartsWith("M_Wolf_Eye") ? k.eyes : n == "M_Wolf_Body" ? new CoatValue[0] : k.fur)
+                {
+                    if (!m.HasProperty(v.n)) throw new Exception("[Wolf] no such property: " + v.n);
+                    if (v.c.Length == 3) m.SetColor(v.n, new Color(v.c[0], v.c[1], v.c[2], 1)); else m.SetFloat(v.n, v.v);
+                }
+                EditorUtility.SetDirty(m); mine[from.name] = m;
+            }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(basis);
+            try
+            {
+                foreach (SkinnedMeshRenderer r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.sharedMaterials = r.sharedMaterials.Select(x => x != null && mine.ContainsKey(x.name) ? mine[x.name] : x).ToArray();
+                PrefabUtility.SaveAsPrefabAsset(go, dir + "/" + PrefabName + "_" + k.name + ".prefab");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+            Debug.Log("[Wolf] coat " + k.name + ": " + mine.Count + " materials, prefab variant " + PrefabName + "_" + k.name);
+        }
+        AssetDatabase.SaveAssets();
     }
 
     // ------------------------------------------------------------------ into the game
