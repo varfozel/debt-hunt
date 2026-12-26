@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ed300ec0cc2349f2ba1fa88b48651142, type: 3}
   m_Name: BorealCoop
-  m_EditorClassIdentifier:
+  m_EditorClassIdentifier: 
   playerPrefab: {fileID: 8227425873466457657, guid: 4e6beaa105ac84c4ebdb22b8e1e3b67e, type: 3}
   backpackPrefab: {fileID: 2127525194089772144, guid: 51c328cfa4a239f46af1cb3930a08e06, type: 3}
   identities:
@@ -49,3 +49,17 @@ MonoBehaviour:
     guid: 117ec5e4784049e3a2883acd44eb82bd
   - prefab: {fileID: 294112652768906919, guid: 344682add6380f80ad77f6b5775688e0, type: 3}
     guid: 344682add6380f80ad77f6b5775688e0
+  - prefab: {fileID: 3608192761351844201, guid: 29a55a1a1f5d0c246bda55e81623c6fa, type: 3}
+    guid: 29a55a1a1f5d0c246bda55e81623c6fa
+  - prefab: {fileID: 56036505496316621, guid: 8de846fb550228143b9f94ef30244fe9, type: 3}
+    guid: 8de846fb550228143b9f94ef30244fe9
+  - prefab: {fileID: 8605420690111464301, guid: 620946e512e047d4cb97c4286765d2e6, type: 3}
+    guid: 620946e512e047d4cb97c4286765d2e6
+  - prefab: {fileID: 6238183838122246774, guid: a1a83e7ab8d13894a86eaf31e80352d8, type: 3}
+    guid: a1a83e7ab8d13894a86eaf31e80352d8
+  - prefab: {fileID: 5393600170744750835, guid: 51c073e299f738442b0e7d570942515d, type: 3}
+    guid: 51c073e299f738442b0e7d570942515d
+  - prefab: {fileID: 2901673606358939001, guid: fca9d0c33a166214a8d04d95123fba6f, type: 3}
+    guid: fca9d0c33a166214a8d04d95123fba6f
+  - prefab: {fileID: 2873844493862668980, guid: 225787a7d6d822444ad130fcea2070cc, type: 3}
+    guid: 225787a7d6d822444ad130fcea2070cc
