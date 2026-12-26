@@ -25,6 +25,7 @@
 | Мережа Mirror 83 | `Assets/Mirror` | [Mirror](https://github.com/MirrorNetworking/Mirror) | MIT | Так, з текстом ліцензії |
 | TextMesh Pro і шрифт Liberation Sans | `Assets/TextMesh Pro` | Unity, Red Hat | Unity Companion License, SIL OFL | Так |
 | Пень біля вогнища: кора і спил | `Assets/Campaign/Props/DH_STUMP` | ambientCG: [Bark001](https://ambientcg.com/view?id=Bark001), [TreeEnd005](https://ambientcg.com/view?id=TreeEnd005) | CC0 | Так |
+| Колоди на лісовозі: кора і спили | `Assets/Campaign/Props/DH_KIT_TRUCK_LOAD` | ambientCG: [Bark012](https://ambientcg.com/view?id=Bark012), [TreeEnd002](https://ambientcg.com/view?id=TreeEnd002), [TreeEnd003](https://ambientcg.com/view?id=TreeEnd003), [TreeEnd004](https://ambientcg.com/view?id=TreeEnd004), [TreeEnd005](https://ambientcg.com/view?id=TreeEnd005) | CC0 | Так |
 
 ## Своє
 
