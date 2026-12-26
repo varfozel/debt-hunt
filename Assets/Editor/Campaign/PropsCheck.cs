@@ -63,6 +63,8 @@ namespace DebtHunt.EditorTools
             ("Assets/Art/Production/Variants/DH_FOREST_MUSHROOM_V01","",new(0,0,0),new(-.1826f,-.0223f,-.1308f),new(.188f,.1443f,.153f),3730),
             ("Assets/Art/Production/Variants/DH_SWAMP_MUSHROOM_V01","",new(0,0,0),new(-.1687f,-.0223f,-.1279f),new(.1615f,.1698f,.1522f),4003),
             ("Assets/Art/Production/Variants/DH_BOOT_PAIR_V02","",new(0,0,0),new(-.205f,0,-.1719f),new(.2623f,.3063f,.19f),2990),
+            ("Assets/Art/Production/Variants/DH_FIRE_RING_V01","",new(0,0,0),new(-.68f,-.0462f,-.68f),new(.68f,.4677f,.68f),3591),
+            ("Assets/Art/Production/Variants/DH_FIRE_RING_V02","",new(0,0,0),new(-.68f,-.046f,-.68f),new(.68f,.1359f,.68f),3425),
         };
 
         static readonly (string slot,string word,bool color)[] slots=
