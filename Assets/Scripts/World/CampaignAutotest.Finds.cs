@@ -41,17 +41,17 @@ namespace DebtHunt.World
             yield return null;
             var names=new Dictionary<string,int>();
             var kinds=(SpotKind[])Enum.GetValues(typeof(SpotKind));
-            var dice=new System.Random(5);
+            var dice=0;
             int most=0,least=99;
             foreach(var kind in kinds)
                 for(int i=0;i<600;i++)
                 {
-                    var list=CampaignRules.Finds(kind,dice,i%5*.25f);
+                    var list=CampaignRules.Hoards(++dice,new[]{kind},new[]{100f+i%5*100})[0];
                     most=Mathf.Max(most,list.Count);
                     least=Mathf.Min(least,list.Count);
                     foreach(string prefab in list) names[prefab]=names.GetValueOrDefault(prefab)+1;
                 }
-            Check("a place gives one to three things",least>=1 && most<=CampaignRules.SpotFinds,$"{least} to {most}");
+            Check("a place gives one or two things",least>=1 && most<=CampaignRules.SpotFinds,$"{least} to {most}");
             var known=prices.Select(p=>p.prefab).ToHashSet();
             foreach(string prefab in names.Keys.OrderBy(k=>k,StringComparer.Ordinal))
             {
@@ -132,13 +132,13 @@ namespace DebtHunt.World
             yield return Rest(.15f);
             yield return Frames(3);
             Need("it is in his hand again",Pick(prefab));
-            int factor=State.DoubleToday==prefab ? 2 : 1,money=Bank.CurrentMoney;
-            Same("the bench would pay",State.Worth(item),price*factor);
+            int money=Bank.CurrentMoney;
+            Same("the bench would pay",State.Worth(item),price);
             string ask=Ask(bench);
-            Check("and says so",ask.Contains((price*factor).ToString()),ask);
+            Check("and says so",ask.Contains((price).ToString()),ask);
             Use(bench.id);
             yield return Frames(3);
-            Same("and pays it",Bank.CurrentMoney-money,price*factor);
+            Same("and pays it",Bank.CurrentMoney-money,price);
             Check("the thing is gone",!item && Count(prefab)==0);
         }
 

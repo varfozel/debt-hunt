@@ -86,7 +86,7 @@ namespace DebtHunt.World
             Dim(dark,black);
             Lurk(stalker,far,dt);
 
-            float scent=!dead && bitten>0 && near<HudLook.SenseFar ? Mathf.Lerp(HudLook.SenseLow,HudLook.SenseHigh,Mathf.Pow(1-near/HudLook.SenseFar,1.4f)) : 0;
+            float scent=0; // A bite is no gain: he no longer feels where it is.
             senseShown=Mathf.MoveTowards(senseShown,scent,dt*.7f);
             if(senseShown>0)
             {
@@ -190,6 +190,7 @@ namespace DebtHunt.World
             internal float born,until,alpha,told=-99,size=1;
             internal Vector3 to;                    // where a sign that moves is on its way to
             internal int metres=-1;
+            internal float way;                     // so far by road, 0: as far as one sees
             internal DeathBackpack bag;
             internal bool mine;
             internal bool own;                      // marked by the game itself, not by a friend
@@ -339,7 +340,7 @@ namespace DebtHunt.World
             float pop=s.size*(1+.5f*Mathf.Exp(-(Time.time-s.born)*9));
             s.icon.rectTransform.localScale=new Vector3(pop,pop,1);
             if(!s.counts) return true;
-            int metres=Mathf.RoundToInt(Vector3.Distance(at,player.transform.position));
+            int metres=Mathf.RoundToInt(s.way>0 ? s.way : Vector3.Distance(at,player.transform.position));
             if(metres!=s.metres)
             {
                 s.metres=metres;
@@ -439,6 +440,8 @@ namespace DebtHunt.World
                 crowd.Keep(x-ring-Mathf.Max(HudLook.RingWords,cash.number.preferredWidth),y-under,x,y);
                 if(paymentGroup.alpha>.02f) crowd.Keep(x-HudLook.Side-payment.preferredWidth,y-under-HudLook.PayDrop-20,x,y-under);
             }
+            if(morning.Shown>.02f) crowd.Keep(x-HudLook.Side-HudLook.CardWide,y-HudLook.CardTop-morningTall,x,y-HudLook.CardTop);
+            if(tin.Shown>.02f) crowd.Keep(x-HudLook.Side-tinText.preferredWidth,-y+HudLook.TinRise,x,-y+HudLook.TinRise+24);
             if(machine.block.Shown>.02f)
             {
                 crowd.Keep(x-ring-HudLook.RingWords,-y,x,-y+HudLook.Bottom+HudLook.Ring);

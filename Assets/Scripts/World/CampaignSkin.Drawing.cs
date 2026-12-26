@@ -340,17 +340,10 @@ namespace DebtHunt.World
 
         internal static Icon Of(CampaignRules.Job job) => job switch
         {
-            CampaignRules.Job.Haul => Icon.Cart, CampaignRules.Job.Read => Icon.Note, CampaignRules.Job.Cook => Icon.Pot,
-            CampaignRules.Job.Mast => Icon.Mast, CampaignRules.Job.Lamp => Icon.Lantern, CampaignRules.Job.Fire => Icon.Fire,
-            CampaignRules.Job.Saw => Icon.Saw, CampaignRules.Job.Watch => Icon.Wolf, CampaignRules.Job.Listen => Icon.Phones,
-            CampaignRules.Job.Bell => Icon.Bell, CampaignRules.Job.Power => Icon.Bolt, _ => Icon.Coin
+            CampaignRules.Job.Read => Icon.Note, CampaignRules.Job.Cook => Icon.Pot, CampaignRules.Job.Mast => Icon.Mast, _ => Icon.Coin
         };
 
-        internal static Icon Of(in CampaignRules.Fitting thing) => thing.id switch
-        {
-            CampaignRules.Braces => Icon.Braces, CampaignRules.Tins => Icon.Tins, CampaignRules.Flood => Icon.Flood,
-            CampaignRules.Atlas => Icon.Atlas, _ => Icon.House
-        };
+        internal static Icon Of(in CampaignRules.Fitting thing) => thing.prefab==null ? Icon.Tins : Icon.Bolt;
 
         // A ware as the hand knows it. The trap has no picture on the screen of the walk.
         internal static void Goods(string prefab,Rect r,Color c)

@@ -136,7 +136,7 @@ namespace DebtHunt.World
             for(int i=0;i<PlayerInventory.SlotCount;i++)
             {
                 var item=Bag.GetSlot(i);
-                if(!item || atBench.ContainsKey(item) || !CampaignRules.Mendable(Plain(item)) || State.Worth(item)<best) continue;
+                if(!item || atBench.ContainsKey(item) || CampaignRules.CraftOf(Plain(item))==CampaignRules.Craft.None || State.Worth(item)<best) continue;
                 best=State.Worth(item);
                 slot=i;
             }
@@ -151,36 +151,18 @@ namespace DebtHunt.World
             doing="mends "+Plain(item);
             int worth=State.Worth(item);
             float since=Time.time;
-            yield return Touch(Device(State.Home.Socket("sale")),()=>Bag.SelectSlot(slot),KeyCode.R);
+            yield return Touch(Device(State.Home.Socket("sale")),()=>Bag.SelectSlot(slot));
             if(halted!="") yield break;
-            for(float t=0;t<1.5f && !(CampaignToil.On && CampaignToil.Bench);t+=Time.deltaTime) yield return null;
-            if(!Check("the bench takes it",CampaignToil.On && CampaignToil.Bench,$"{Plain(item)} worth ${worth}",false)) yield break;
-            yield return Blows();
+            if(!Check("the bench takes it",State.Word(CampaignState.OnBench).Length>0,$"{Plain(item)} worth ${worth}",false)) yield break;
+            yield return Mends("mixed",120);
             yield return Frames(3);
             if(leaf==null) yield break;
             leaf.bench+=Time.time-since;
-            if(item && State.Worth(item)>worth) { leaf.mended++; leaf.gain+=State.Worth(item)-worth; }
+            int now=OnBenchWorth();
+            if(now>worth) { leaf.mended++; leaf.gain+=now-worth; }
         }
 
-        // He watches the needle and strikes. Some blows go wrong, as with everybody.
-        IEnumerator Blows()
-        {
-            int blow=-1;
-            bool sure=true;
-            for(float t=0;t<30 && CampaignToil.On && CampaignToil.Bench && Broken()=="";t+=Time.deltaTime)
-            {
-                if(CampaignToil.Blow!=blow) { blow=CampaignToil.Blow; sure=luck.NextDouble()<self.hand; yield return Wait(.25f); continue; }
-                if(InZone(CampaignToil.Needle)==sure) { CampaignKeys.Strike(KeyCode.R); yield return Frames(2); }
-                yield return null;
-            }
-        }
         readonly System.Random luck=new(7);
-        // The zone may lie across the top of the ring.
-        static bool InZone(float needle)
-        {
-            float wide=Mathf.Repeat(CampaignToil.To-CampaignToil.From,1),at=Mathf.Repeat(needle-CampaignToil.From,1);
-            return at>wide*.15f && at<wide*.85f;
-        }
 
         // --- what a week brings --------------------------------------------------------------------------------------------
 

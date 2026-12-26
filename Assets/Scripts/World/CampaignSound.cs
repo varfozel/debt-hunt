@@ -97,6 +97,7 @@ namespace DebtHunt.World
         // A thing that comes down. Iron clanks, the rest only thumps.
         internal static void Thud(string what,Vector3 at,float loud)
         {
+            if(Weighty(what,at)) return;
             bool iron=what.StartsWith("Loot_") ? !System.Array.Exists(quiet,q=>what.StartsWith(q)) : what.StartsWith("Axe") || what.StartsWith("Canister");
             if(iron) At("prop",at,loud>0 ? .9f : .2f,loud>0 ? 48 : 14);
             else At("step_dirt",at,.55f,14);
@@ -120,11 +121,13 @@ namespace DebtHunt.World
         {
             ["howl"]=4,["roar"]=4,["snarl"]=4,["wolf_death"]=4,["stun"]=4,["growl"]=3,["horn"]=3,["door_hit"]=3,["door_break"]=3,["zap"]=3,
             ["defib"]=3,["engine_start"]=3,["wolf_sniff"]=2,["thunder"]=2,["radio"]=2,["whisper"]=2,["container"]=2,["generator_start"]=2,
-            ["generator_stop"]=2,["trap_snap"]=4,["bell"]=4,["stalk"]=3,["whistle"]=3,["tins"]=3,["scratch"]=3,["choke"]=3,["radio_voice"]=3,["listen"]=3,
-            ["trap_rattle"]=2,["safe_open"]=2,["saw_jam"]=2,["saw_free"]=2,["ravens_up"]=2,["bench_miss"]=3,["relic_far"]=3,["relic_take"]=3,["relic_dust"]=2,["find_rare"]=2,["hare_thump"]=2,["bird"]=0,["branch"]=0,["distant"]=0,["crackle_short"]=0,["crackle"]=0
+            ["generator_stop"]=2,
+            ["wire_touch"]=4,["surge_blow"]=4,["post_snap"]=4,["line_bitten"]=3,["claws_wall"]=3,["door_lean"]=2,["drag"]=3,["trap_snap"]=4,
+            ["bell"]=4,["stalk"]=3,["whistle"]=3,["tins"]=3,["scratch"]=3,["choke"]=3,["radio_voice"]=3,["listen"]=3,
+            ["trap_rattle"]=2,["safe_open"]=2,["saw_jam"]=2,["saw_free"]=2,["ravens_up"]=2,["bench_miss"]=3,["bench_crack"]=4,["bench_creak"]=2,["relic_far"]=3,["relic_take"]=3,["relic_dust"]=2,["find_rare"]=2,["hare_thump"]=2,["bird"]=0,["branch"]=0,["distant"]=0,["crackle_short"]=0,["crackle"]=0
         };
         // The recordings of these carry the echo of the forest already.
-        static readonly HashSet<string> echoes=new() {"howl","horn","thunder","distant","bird","caw","crows","wolf_death","bell","whistle","tins","ravens_up","relic_far"};
+        static readonly HashSet<string> echoes=new() {"howl","horn","thunder","distant","bird","caw","crows","wolf_death","bell","whistle","tins","ravens_up","relic_far","rangers"};
 
         sealed class Voice
         {
@@ -257,7 +260,7 @@ namespace DebtHunt.World
         readonly Dictionary<string,Machine> loops=new();
 
         // Called every frame by whoever owns the machine. Silent and far ones cost nothing.
-        internal void Loop(string id,string cue,Vector3 position,float volume,float range,bool on)
+        internal void Loop(string id,string cue,Vector3 position,float volume,float range,bool on,float pitch=1)
         {
             if(!loops.TryGetValue(id,out var m) || !m.source)
             {
@@ -274,6 +277,8 @@ namespace DebtHunt.World
                 // The start of these is a sound of its own that ends in the same running engine, so the loop comes in under it.
                 if(cue=="generator" || id=="wreck") { m.wait=cue=="generator" ? 4.7f : 4.3f; m.rise=1.6f; m.fall=.1f; }
                 if(cue is "saw" or "fire" or "wolf_sleep") { m.rise=2; m.fall=1.6f; }
+                if(Hands(cue)) { m.rise=.08f; m.fall=.12f; }
+                if(cue=="surge") m.source.loop=false;
                 loops[id]=m;
             }
             float dt=Time.deltaTime;
@@ -301,7 +306,8 @@ namespace DebtHunt.World
             {
                 m.playing=heard;
                 if(!heard) { m.source.Stop(); return; }
-                m.source.time=Random.value*m.source.clip.length*.9f;
+                // The surge is as long as the work at it, so whoever goes on where he was hears it from there.
+                m.source.time=m.source.clip.length*(m.source.loop ? Random.value*.9f : Mathf.Min(CampaignToil.Part,.97f));
                 m.source.Play();
                 m.look=0;
             }
@@ -309,6 +315,7 @@ namespace DebtHunt.World
             if((m.look-=dt)<=0) { m.look=.8f; m.apart=Apart(position,away); }
             m.source.transform.position=position;
             m.source.maxDistance=range;
+            m.source.pitch=pitch;
             m.source.volume=volume*m.level*(m.apart ? Mathf.Lerp(1,.5f,indoors) : 1);
             m.filter.cutoffFrequency=Cut(away,m.apart);
         }

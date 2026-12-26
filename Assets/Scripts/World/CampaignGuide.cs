@@ -4,10 +4,10 @@ using UnityEngine;
 
 namespace DebtHunt.World
 {
-    // Tells a newcomer the few things the forest would teach too late. Each hint comes in two campaigns, then never again.
+    // Tells a newcomer the few things the forest would teach too late. Each hint comes once, and never again in later campaigns.
     public sealed class CampaignGuide : MonoBehaviour
     {
-        const int Campaigns=2;
+        const int Campaigns=1;
         CampaignState state;
         PlayerHealth me;
         PlayerFlashlight torch;
@@ -49,7 +49,7 @@ namespace DebtHunt.World
 
             // The most urgent comes first.
             if(me.CurrentHearts==1 && me.MaxHearts>1)
-                Hint("heart","One heart left. A medkit, a brew on the cabin stove or hot porridge in the Village gives one back.");
+                Hint("heart","One heart left. A medkit, a brew on the cabin stove or a ration in the Village gives one back.");
             else if(Stalked(here)) Hint("stalk","It's circling you. Keep your light on it and back away. Don't run, and don't turn your back.",8);
             else if(CampaignVoice.Fooled) Hint("echo","That was not your friend.",7);
             else if(Hunted(here)) Hint("chase","Lose it: light off, crouch behind a log or a rock. Space climbs over logs and low fences.",8);
@@ -58,7 +58,13 @@ namespace DebtHunt.World
             else if(!night && Asleep(here)) Hint("asleep","It's asleep. Crouch and don't run.",7);
             // Everything below has time until nobody speaks and no sentence stands there.
             else if(CampaignHud.Speaks) return;
-            else if(day==1 && !night && !clock.IsPaused && left<60) Hint("dusk","The light is going. The wolf comes out at night. Get back to the cabin and shut the door.");
+            else if(PlayerInventory.LocalInventory is {} bag && bag && bag.SelectedItem is LootItem load && load && CampaignRules.Heavy(load.Prefab))
+                Hint("arms","Both arms are full: no running, no flashlight. G puts it down.",7);
+            else if(state.AtBench && state.Powered && state.Word(CampaignState.OnBench).Length>0)
+                Hint("bench","Hold E and the tension climbs. High up the work goes twice as fast, and the forest hears it. At the top the piece cracks. Let go in time.",10);
+            else if(state.CartPuller==me.transform) Hint("road","The cart runs on the road. Between the trees it crawls.",6);
+            else if(!night && state.SleepsAt>0) Hint("bed",$"It no longer sleeps in its den. The ravens circle over the {state.SiteName(state.SleepsAt)}: that is where it lies today.",9);
+            else if(day==1 && !night && !clock.IsPaused && left<60) Hint("dusk","The light is going. At night it comes to the fence, and it wants the best thing you have.");
             else if(day==1 && !night && state.On(CampaignState.FirstSale) && clock.PhaseProgress is >.25f and <.7f)
                 Hint("tab","Hold Tab to see everything on the screen for a moment. Tap it for the journal and the map.");
             else if(state.On(CampaignState.FirstSale) && Carries("Flare"))
@@ -69,15 +75,12 @@ namespace DebtHunt.World
                 Hint("short","The days are getting shorter, and the nights longer.");
             else if(day>1 && !night && state.On(CampaignState.Power) && clock.PhaseProgress>.08f)
                 Hint("fuel","It's light. Stop the generator and save the fuel for tonight.",7);
-            else if(night && !state.Dozing && (here-state.Home.transform.position).sqrMagnitude<64 && state.Sleepy)
-                Hint("bunk",CampaignState.Networked ? "It's past midnight. When all of you lie down on the bunk, the hours run." :
-                    "It's past midnight. Lie down on the bunk, and the hours run.",8);
             else if(day>1 && !state.SafeOpen && state.NearSafe(here))
                 Hint("safe","Stepan kept a safe here. Its numbers are written down in the four quiet places: Lookout, Camp, Shelter, Woodshed.",10);
             else if(CampaignState.Networked && Alone(here))
                 Hint("whistle","Q is a whistle. Friends hear it from far away, and so does the wolf.",7);
             else if(truck && (truck.position-here).sqrMagnitude<81)
-                Hint("truck","There's another way out. The truck needs a coil, tools and a fuel can.",8);
+                Hint("truck","There's another way out. The truck needs old tools, a fuel can and something electric: a television, a stove, a projector.",8);
         }
 
         bool Junk()

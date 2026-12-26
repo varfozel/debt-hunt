@@ -18,9 +18,9 @@ namespace DebtHunt.World
         internal readonly Transform[] TrapBodies=new Transform[CampaignRules.Traps];
         internal int PackFlock { get; private set; }=-1;
 
-        Transform safeDoor,clapper,planks;
+        Transform safeDoor,clapper;
         float settled;
-        readonly List<Transform> cans=new(),floods=new();
+        readonly List<Transform> cans=new();
         readonly List<Transform> panels=new();
         static readonly Vector3 nowhere=new(0,-900,0);
 
@@ -132,15 +132,6 @@ namespace DebtHunt.World
 
         void Fittings(Transform home)
         {
-            // On the leaf itself, so they swing with it.
-            var leaf=home.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="CabinDoor");
-            if(leaf)
-            {
-                planks=Piece("DH_BRACES_V01",leaf.position,leaf.rotation,
-                    ("Upper",new Vector3(0,1.5f,-.06f),new Vector3(1.02f,.14f,.04f)),("Lower",new Vector3(0,.55f,-.06f),new Vector3(1.02f,.14f,.04f)));
-                planks.SetParent(leaf,true);
-                Brace(leaf);
-            }
             for(int i=0;i<panels.Count;i+=2)
             {
                 var wire=Piece("DH_TINS_V01",panels[i].TransformPoint(0,.62f,-.16f),panels[i].rotation,
@@ -148,51 +139,6 @@ namespace DebtHunt.World
                     ("Can",new Vector3(.2f,-.14f,0),new Vector3(.08f,.12f,.08f)),("Can",new Vector3(.9f,-.1f,0),new Vector3(.08f,.12f,.08f)));
                 cans.Add(wire);
             }
-            // Under both gables, a little downward, over the yard.
-            foreach(float z in new[]{-1f,1f})
-            {
-                var from=home.TransformPoint(0,2.9f,z*12);
-                var way=home.TransformDirection(0,0,-z);
-                var at=home.TransformPoint(0,2.9f,z*3.2f);
-                var turn=Quaternion.LookRotation(home.TransformDirection(0,-.52f,z));
-                if(Physics.Raycast(from,way,out var wall,11,~0,QueryTriggerInteraction.Ignore) && wall.collider.GetComponentInParent<WorldPoi>()==state.Home) at=wall.point-way*.12f;
-                var lamp=Piece("DH_YARD_LIGHT_V01",at,turn,("Glass",Vector3.zero,new Vector3(.34f,.24f,.1f)));
-                var light=new GameObject("Flood").AddComponent<Light>();
-                light.transform.SetParent(lamp,false);
-                light.transform.localPosition=Vector3.forward*.12f;
-                light.type=LightType.Spot;
-                light.spotAngle=128;
-                light.innerSpotAngle=70;
-                light.range=34;
-                light.intensity=0;
-                light.color=new Color(1,.93f,.78f);
-                light.shadows=LightShadows.None;
-                light.enabled=false;
-                Flare(light.transform,new Color(1,.93f,.78f,.7f),.95f,.5f).enabled=false;
-                foreach(var r in Part(lamp,"Glass").GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial=floodGlass=floodGlass ? floodGlass : new Material(r.sharedMaterial);
-                floods.Add(lamp);
-            }
-        }
-
-        // The planks lie on the inner side of the leaf, whichever way the model of the door was built.
-        void Brace(Transform leaf)
-        {
-            var body=leaf.GetComponentInChildren<MeshFilter>();
-            if(!body) return;
-            var wood=LocalBoundsWithout(leaf,planks);
-            planks.localRotation=Quaternion.identity;
-            planks.localPosition=new Vector3(wood.center.x,wood.min.y,wood.min.z);
-        }
-
-        static Bounds LocalBoundsWithout(Transform t,Transform other)
-        {
-            bool shown=other.gameObject.activeSelf;
-            var parent=other.parent;
-            other.SetParent(null,true);
-            var b=LocalBounds(t);
-            other.SetParent(parent,true);
-            other.gameObject.SetActive(shown);
-            return b;
         }
 
         // --- crows on the backpack ------------------------------------------------------------------------------
@@ -229,8 +175,7 @@ namespace DebtHunt.World
         internal void PutAway()
         {
             foreach(var t in TrapBodies.Append(LostCrate).Append(DeadPack)) t.gameObject.SetActive(false);
-            foreach(var t in cans.Append(planks)) if(t) t.gameObject.SetActive(false);
-            foreach(var t in floods) t.gameObject.SetActive(false);
+            foreach(var t in cans) t.gameObject.SetActive(false);
         }
 
         WorldStreamingController meadow;
@@ -277,18 +222,15 @@ namespace DebtHunt.World
                     if(id==CampaignState.Pack && value<1.5f) Settle(value>=1 ? body.position : nowhere);
                     return true;
                 }
-                case CampaignRules.Braces: if(planks) planks.gameObject.SetActive(value>=1); return true;
                 case CampaignRules.Tins: foreach(var t in cans) t.gameObject.SetActive(value>=1); return true;
-                case CampaignRules.Flood: foreach(var t in floods) t.gameObject.SetActive(value>=1); return true;
             }
             return false;
         }
 
         // --- every frame ---------------------------------------------------------------------------------------------------
 
-        float flood,rung=99,rattled=99;
+        float rung=99,rattled=99;
         bool swinging;
-        Material floodGlass;
         Transform rattling;
 
         // The wire that somebody has walked into, for everybody who can see it.
@@ -326,19 +268,6 @@ namespace DebtHunt.World
                 rattling.localRotation=calm*Quaternion.Euler(Mathf.Sin(rattled*23)*13*Mathf.Exp(-rattled*1.9f),0,Mathf.Sin(rattled*31)*1.4f*Mathf.Exp(-rattled*2.6f));
                 if(rattled>3) { rattling.localRotation=calm; rattling=null; }
             }
-            if(floods.Count==0 || !floods[0].gameObject.activeSelf) return;
-            flood=Mathf.MoveTowards(flood,state.Flooded && state.Clock.IsNight ? 1 : 0,Time.deltaTime*1.6f);
-            foreach(var t in floods)
-            {
-                var light=t.GetComponentInChildren<Light>(true);
-                float near=Mathf.Clamp01((95-Vector3.Distance(view,t.position))/20);
-                light.enabled=flood*near>.01f;
-                light.intensity=26*flood*near*(Mathf.PerlinNoise(Time.time*2.2f,t.position.x)>.13f ? 1 : .72f);
-                var glare=light.GetComponentInChildren<MeshRenderer>(true);
-                glare.enabled=flood>.01f;
-                glare.transform.localScale=Scaled(light.transform,.95f*flood);
-            }
-            if(floodGlass) floodGlass.SetColor(Heat,Color.white*(flood*2));
         }
     }
 }

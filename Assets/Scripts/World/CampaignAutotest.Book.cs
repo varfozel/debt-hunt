@@ -93,21 +93,15 @@ namespace DebtHunt.World
                 boards.AddRange(left);
             }
             if(gained<=0) return;
-            string twice=State.DoubleToday;
             int rest=gained;
             void Adds(string kind,int sum) { if(sum==0) return; leaf.from[kind]=(leaf.from.TryGetValue(kind,out int n) ? n : 0)+sum; rest-=sum; }
-            // The radio pays in the moment in which the work is done. What he has handed over for it has not been sold.
-            for(int i=0;i<2;i++) if(!hadWork[i] && State.WorkDone(i==1) && rest>=State.Work(i==1).pay) Adds("jobs",State.Work(i==1).pay);
             foreach(var w in gone)
             {
-                bool gold=w.name=="Loot_GoldBar" && rest>=CampaignRules.GoldCredit; // the collector has taken it
-                int one=gold ? CampaignRules.GoldCredit : w.value,whole=gold ? one : CampaignRules.Mended(one,w.mended);
+                bool gold=w.name=="Loot_GoldBar" && rest>=CampaignRules.Raw("Loot_GoldBar"); // the collector has taken it
+                int one=gold ? CampaignRules.Raw("Loot_GoldBar") : w.value,whole=gold ? one : one;
                 if(one<=0 || rest<one) continue;
                 Adds(w.kind,one);
                 Adds("bench",whole-one);
-                if(gold || w.name!=twice) continue;
-                Adds("double price",whole);
-                leaf.doubled+=2*whole;
             }
             Adds(spending is "finds" or "jobs" ? spending : "other",rest);
         }
@@ -184,7 +178,7 @@ namespace DebtHunt.World
         {
             sinceStart+=dt;
             if(nextMark>=marks_.Length) return;
-            int has=State.TestData.earned+CampaignRules.GoldCredit*(goldAtHome.Count(b=>b && !b.IsInInventory)+(AtHome ? Count("Loot_GoldBar") : 0));
+            int has=State.TestData.earned+CampaignRules.Raw("Loot_GoldBar")*(goldAtHome.Count(b=>b && !b.IsInInventory)+(AtHome ? Count("Loot_GoldBar") : 0));
             for(;nextMark<marks_.Length && has>=marks_[nextMark];nextMark++)
             {
                 float gone_=Lasts(Day.CurrentDay,Day.IsNight)-Day.PhaseTimeRemaining;

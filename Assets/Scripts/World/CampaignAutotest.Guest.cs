@@ -16,8 +16,6 @@ namespace DebtHunt.World
     internal sealed partial class CampaignAutotest
     {
         bool friendGuarded;                                             // the host keeps the hearts of his guest full
-        static readonly Task together=new() {job=Job.Sell,prefab="Loot_ScrapMetal",need=2,pay=90};
-        static readonly Task atTheMast=new() {job=Job.Listen,place=(WorldPoiKind)(int)Kind.Radio,need=1,pay=260};
 
         void Strip(PlayerHealth who) { var inv=who.GetComponent<PlayerInventory>(); for(int i=0;i<PlayerInventory.SlotCount;i++) inv.ServerConsume(i); }
         void Give(string prefab,int count=1)
@@ -93,42 +91,6 @@ namespace DebtHunt.World
         }
 
         // --- fittings ----------------------------------------------------------------------------------------------------
-
-        IEnumerator HostFits()
-        {
-            Money(CampaignRules.Fittings.Sum(f=>f.price)+35);
-            Flag("fit");
-            yield return Meet("fitted",120);
-            Same("he has paid for all of it once",Bank.CurrentMoney,35);
-            foreach(var f in CampaignRules.Fittings) Check(f.name+": it is here, too",State.On(f.id));
-            Around("the braces count for the wolf",State.Hold(Device(State.Home.Socket("door"))),CampaignRules.DoorHold*2,.1);
-            yield return Rest(.5f);
-            Flag("fittings",Fitted()+"\n"+State.Word("stock"));
-            yield return Meet("fittings-seen",60);
-        }
-
-        IEnumerator GuestFits()
-        {
-            yield return Meet("fit",60);
-            yield return Soon("there is money for it",10,()=>Bank.CurrentMoney==CampaignRules.Fittings.Sum(f=>f.price)+35,()=>Bank.CurrentMoney);
-            yield return Approach(Device(State.Home.Socket("radio")));
-            CampaignMenu.Close();
-            for(int i=0;i<CampaignRules.Fittings.Length;i++)
-            {
-                var f=CampaignRules.Fittings[i];
-                State.Buy(CampaignState.FirstFitting+i,Me.gameObject);
-                State.Buy(CampaignState.FirstFitting+i,Me.gameObject);
-                yield return Soon(f.name+": in place",10,()=>State.On(f.id));
-            }
-            yield return Soon("paid once for each",10,()=>Bank.CurrentMoney==35,()=>Bank.CurrentMoney);
-            Check("the ranger's map knows what lies where, here, too",State.Word("stock").Length>4,State.Word("stock"));
-            Flag("fitted");
-            string theirs="";
-            yield return Meet("fittings",60,t=>theirs=t);
-            Compare("the cabin looks the same",theirs,Fitted()+"\n"+State.Word("stock"));
-            foreach(var name in fitted) Check(name+" hangs there",!Fitted().Contains(name+" x0"));
-            Flag("fittings-seen");
-        }
 
         // --- thrown and dropped --------------------------------------------------------------------------------------------
 
@@ -253,57 +215,6 @@ namespace DebtHunt.World
 
         // --- the job of the day ------------------------------------------------------------------------------------------------
 
-        string Offers() => string.Join("; ",new[]{false,true}.Select(night=>$"{Title(State.Work(night))} {State.WorkText(night)}"));
-
-        IEnumerator HostShares()
-        {
-            friendGuarded=true;
-            Strip(Friend);
-            EmptyPockets();
-            Money(100);
-            var w=State.Work(false);
-            Flag("offer",Offers());
-            yield return Meet("job-done",150);
-            Check("the job of the day is done here, too",State.WorkDone(false));
-            Same("and paid once",Bank.CurrentMoney,100+w.pay);
-            byDay.SetValue(State,together);
-            State.TestLevel(DayWork,0);
-            State.TestLevel(DayWork+"/done",0);
-            Give("Loot_ScrapMetal");
-            Flag("together");
-            yield return Meet("half",90);
-            Same("his piece counts",State.WorkHave(false),1);
-            int before=Bank.CurrentMoney,worth=State.Worth(Hold("Loot_ScrapMetal"));
-            yield return Approach(Device(Bench));
-            yield return Rest(.3f);
-            Check("mine makes it whole",State.WorkDone(false));
-            Same("paid, and the goods, too",Bank.CurrentMoney,before+worth+together.pay);
-            Flag("whole");
-            friendGuarded=false;
-        }
-
-        IEnumerator GuestShares()
-        {
-            string offer="";
-            yield return Meet("offer",60,t=>offer=t);
-            Same("the radio offers both the same",Offers(),offer);
-            var w=State.Work(false);
-            Same("the first errand is a note",w.job,Job.Read);
-            int before=Bank.CurrentMoney;
-            yield return Approach(Device(State.Home.Socket("note/"+(int)w.place)));
-            CampaignMenu.Close();
-            yield return Soon("the guest can do it",10,()=>State.WorkDone(false) && Bank.CurrentMoney==before+w.pay,()=>$"${Bank.CurrentMoney}, done {State.WorkDone(false)}");
-            Flag("job-done");
-            yield return Meet("together",60);
-            byDay.SetValue(State,together);
-            yield return Gets("Loot_ScrapMetal");
-            yield return Approach(Device(Bench));
-            yield return Soon("one of two",10,()=>State.WorkHave(false)==1,()=>State.WorkHave(false));
-            Flag("half");
-            yield return Meet("whole",60);
-            yield return Soon("two of two",10,()=>State.WorkDone(false) && State.WorkHave(false)==2,()=>State.WorkHave(false));
-        }
-
         // --- four notes, one safe ------------------------------------------------------------------------------------------------
 
         IEnumerator HostSeesSafe()
@@ -396,35 +307,6 @@ namespace DebtHunt.World
 
         // --- trader, binoculars, bell ------------------------------------------------------------------------------------------------------
 
-        string Bargain => $"{State.SwapToday.want} for {State.SwapToday.count} x {State.SwapToday.give}";
-
-        IEnumerator HostSeesSwap()
-        {
-            friendGuarded=true;
-            Give(State.SwapToday.want);
-            Money(0);
-            Flag("swap",Bargain);
-            yield return Meet("swapped",90);
-            Same("the swap of the day is taken",(int)State.Level(CampaignState.Swapped),Day.CurrentDay);
-            Same("no money changes hands",Bank.CurrentMoney,0);
-            Flag("swap-seen");
-            friendGuarded=false;
-        }
-
-        IEnumerator GuestSwaps()
-        {
-            string text="";
-            yield return Meet("swap",60,t=>text=t);
-            Same("the trader offers both the same",Bargain,text);
-            var s=State.SwapToday;
-            yield return Gets(s.want);
-            yield return Approach(Device(State.Key(Kind.Shelter,"buyer")));
-            int Got() => Count(s.give)+FindObjectsByType<LootItem>(FindObjectsSortMode.None).Where(i=>Named(i,s.give) && !i.IsInInventory && Flat(i.transform.position,Feet)<3).Sum(i=>i.StackCount);
-            yield return Soon("he gets what was promised",10,()=>Count(s.want)==0 && Got()>=s.count,()=>$"{Count(s.want)} x {s.want}, {Got()} x {s.give}");
-            Check("one of them in the hand",Count(s.give)>0);
-            Flag("swapped");
-            yield return Meet("swap-seen",60);
-        }
 
         IEnumerator HostStaysBlind()
         {
@@ -432,7 +314,6 @@ namespace DebtHunt.World
             Flag("look");
             yield return Meet("peering",90);
             Check("only his eyes are at the glass",!State.Peering && Eye.fieldOfView>40,$"peering {State.Peering}, view {Eye.fieldOfView:0}");
-            Flag("stock",State.Word("stock"));
             yield return Meet("rang-by-day",90);
             Check("the bell swings here, too",State.On(bell));
             Clocks.Remove(bell);
@@ -450,9 +331,6 @@ namespace DebtHunt.World
             Check("his eyes are at the glass",State.Peering && Eye.fieldOfView<20,$"peering {State.Peering}, view {Eye.fieldOfView:0}");
             Spoke("he is told where things lie",since);
             Flag("peering");
-            string stock="";
-            yield return Meet("stock",60,t=>stock=t);
-            yield return Soon("both know the same",10,()=>stock.Length>4 && State.Word("stock")==stock,()=>$"{stock} and {State.Word("stock")}");
             Warp(Feet+Vector3.ProjectOnPlane(Me.transform.position-Device(glass).transform.position,Vector3.up).normalized*.45f);
             yield return Rest(1);
             Check("a step takes his eyes back",!State.Peering && Eye.fieldOfView>40,$"peering {State.Peering}, view {Eye.fieldOfView:0}");
@@ -465,7 +343,6 @@ namespace DebtHunt.World
         // --- after dark ------------------------------------------------------------------------------------------------------------------------
 
         static readonly System.Reflection.FieldInfo marks=Secret("marking");
-        static int Floods() => FindObjectsByType<Light>(FindObjectsSortMode.None).Count(l=>l.name=="Flood" && l.enabled);
 
         IEnumerator HostInTheDark()
         {
@@ -474,16 +351,11 @@ namespace DebtHunt.World
             Strip(Friend);
             yield return PowerOn();
             Money(0);
-            byNight.SetValue(State,atTheMast);
-            State.TestLevel(NightWork,0);
-            State.TestLevel(NightWork+"/done",0);
             Flag("dark");
             yield return Rest(2);
-            Check("the lamps light the yard",State.Flooded && Floods()>0,$"{Floods()} lamps");
             yield return Meet("listening",120);
             Check("somebody listens",State.On(State.ListenId));
             yield return Meet("heard",60);
-            Same("the job of the night is paid",Bank.CurrentMoney,atTheMast.pay);
             Check("the wolf is marked for a while",marks!=null && (float)marks.GetValue(State)>60,marks?.GetValue(State));
             yield return Meet("rang",90);
             Check("the bell swings here, too",State.On(State.Key(Kind.Settlement,"bell")));
@@ -499,9 +371,7 @@ namespace DebtHunt.World
         {
             string mast=State.Key(Kind.Radio,"mast"),bell=State.Key(Kind.Settlement,"bell");
             yield return Meet("dark",60);
-            byNight.SetValue(State,atTheMast);
             Yard();
-            yield return Soon("the lamps light the yard here, too",10,()=>State.Flooded && Floods()>0,()=>$"flooded {State.Flooded}, {Floods()} lamps");
             FreeHand();
             yield return Approach(Device(mast));
             yield return Soon("the guest can listen in",10,()=>State.On(State.ListenId));
@@ -509,7 +379,6 @@ namespace DebtHunt.World
             Flag("listening");
             yield return Soon("he has heard it",32,()=>!State.On(State.ListenId));
             Around("after twenty seconds",Real-since,20,2);
-            yield return Soon("the job is done",10,()=>State.WorkDone(true));
             Flag("heard");
             yield return Approach(Device(bell));
             yield return Soon("the guest can ring the bell",10,()=>State.On(bell));
@@ -518,40 +387,6 @@ namespace DebtHunt.World
             yield return Meet("lured",60);
             yield return Soon("he is seen on his way there",10,()=>WerewolfAI.All.Any(w=>w && w.CurrentState==WerewolfState.Lured));
             Flag("home-again");
-        }
-
-        IEnumerator HostChokes()
-        {
-            friendGuarded=guarded=true;
-            yield return PowerOn();
-            choking.SetValue(State,0f);
-            yield return Soon("the generator chokes",5,()=>State.On(CampaignState.Choke) && !State.On(CampaignState.Power));
-            Flag("choked");
-            yield return Meet("cleared",90);
-            Check("the line is clear, the generator still off",!State.On(CampaignState.Choke) && !State.On(CampaignState.Power));
-            Flag("cleared-seen");
-            yield return Meet("runs-again",60);
-            Check("it runs again",State.On(CampaignState.Power));
-            State.TestLevel(CampaignState.BiteId(Friend),0);
-            Unbitten();
-            friendGuarded=guarded=false;
-        }
-
-        IEnumerator GuestClears()
-        {
-            var generator=Device(State.Home.Socket("generator"));
-            yield return Meet("choked",60);
-            yield return Soon("it has choked here, too",10,()=>State.On(CampaignState.Choke) && !State.On(CampaignState.Power));
-            FreeHand();
-            yield return Approach(generator);
-            yield return Soon("the guest can clear the line",10,()=>!State.On(CampaignState.Choke));
-            Flag("cleared");
-            yield return Meet("cleared-seen",60);
-            yield return Rest(.6f);
-            generator.Interact(Me.gameObject);
-            yield return Soon("and start it",10,()=>State.On(CampaignState.Power));
-            Flag("runs-again");
-            Yard();
         }
 
         // --- finds --------------------------------------------------------------------------------------------------------------------------------

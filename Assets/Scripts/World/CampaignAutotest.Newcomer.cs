@@ -152,6 +152,7 @@ namespace DebtHunt.World
             leaf=null;
             page=null;
             reached=null;
+            if(fresh) mendedBy=soldBy=0;
             told=blank=longBlank=quietUntil=earAt=0;
             crept=false;
             hideAt=default;
@@ -286,7 +287,7 @@ namespace DebtHunt.World
                     yield break;
                 }
             }
-            if(Hauls(goal) is IEnumerator haul) { obeying=null; doing="the handcart"; yield return haul; yield return Wait(.3f); yield break; }
+            if(false && Hauls(goal) is IEnumerator haul) { obeying=null; doing="the handcart"; yield return haul; yield return Wait(.3f); yield break; }
             // Four pockets full of tools. What he needs least stays where he stands, or there is no room for what the line sends him to.
             if(Full && goal.id is "room" or "can" or "relic" or "gather" or "take" && Cheapest(out _) is int least and >=0)
             {
@@ -308,6 +309,7 @@ namespace DebtHunt.World
             if(self.distant && goal.id=="relic" && State.TestItems.Values.Where(i=>i && !i.IsInInventory && Named(i,CampaignState.Relics)).OrderByDescending(i=>Flat(i.transform.position,State.Home.transform.position)).FirstOrDefault() is LootItem prize)
                 goal=new CampaignState.Goal(goal.id,goal.text,goal.icon,prize.transform.position+Vector3.up*.4f);
             if(Cares() is IEnumerator cure) { obeying=null; page.pressed+="looks after his wound; "; yield return cure; yield return Wait(.3f); yield break; }
+            if(page.tries<=4 && Heaves(goal) is IEnumerator heavy) { obeying=goal.id; yield return heavy; yield return Wait(.3f); yield break; }
             obeying=goal.id;
             doing="goal "+goal.id;
             if(page.tries>4)
@@ -389,7 +391,7 @@ namespace DebtHunt.World
             string says="",name=thing.name.Replace("(Clone)","");
             yield return Touch(thing,goal.id is "cart" or "load" ? ()=>RightHand(goal.id=="load") : null,key,Over_);
             if(halted!="") { if(halted is not ("another goal" or "wolf" or "dead" or "over")) Stuck(goal,halted); yield break; }
-            if(CampaignToil.On && CampaignToil.Bench) yield return Blows();
+            if(CampaignToil.On && CampaignToil.Bench) yield return Mends("mixed",120);
             if(!thing) says="gone";
             else if(thing.GetComponentInParent<LootItem>() is LootItem taken && taken)
                 says=taken.IsInInventory ? "" : $"it still lies there, {Vector3.Distance(taken.transform.position,Eye.transform.position):0.0} m, before him {(Focus() is Component f ? f.name : "nothing")}, the hands {(Me.GetComponent<PlayerInteraction>().IsInteractionEnabled ? "free" : "busy")}, held {Me.Held}, prompt '{taken.GetInteractionPrompt()}'";
@@ -460,7 +462,6 @@ namespace DebtHunt.World
                         yield break;
                     }
                     if(door && door.opened && !State.On(door.id+"/broken")) { yield return Touch(door); page.pressed+="E at the door; "; yield break; }
-                    if(bunk && State.Sleepy && !State.Lies(Me)) { yield return Touch(bunk); page.pressed+="E at the bunk; "; yield return Wait(1); yield break; }
                     yield return Wait(1);
                     yield break;
                 }
@@ -498,6 +499,7 @@ namespace DebtHunt.World
             yield return null;
             Tale(code.ToString(),true);
             Verdict(code);
+            Taught();
         }
 
         void Tale(string name,bool loud)

@@ -14,8 +14,8 @@ namespace DebtHunt.World
         static int Goods => CampaignRules.Shop.Length+CampaignRules.Fittings.Length;
         static int Fitting(int i) => i-CampaignRules.Shop.Length;       // below zero for a supply
         int Cost(int i) => Fitting(i)<0 ? state.Price(i) : CampaignRules.Fittings[Fitting(i)].price;
-        bool Fitted(int i) => Fitting(i)>=0 && state.On(CampaignRules.Fittings[Fitting(i)].id);
-        bool OnSale(int i) => Fitting(i)<0 ? state.Sold(i) : !Fitted(i);
+        bool Fitted(int i) => Fitting(i)>=0 && state.Fitted(Fitting(i));
+        bool OnSale(int i) => Fitting(i)<0 ? state.Sold(i) : !Fitted(i) && state.Offers(Fitting(i));
         static readonly string[] digits={"1","2","3","4","5","6","7","8","9","0"};
 
         void Dialled()
@@ -60,7 +60,7 @@ namespace DebtHunt.World
             float x2=x-16+left+gap,wide2=inner+32-left-gap;
             Write(new Rect(x,y,400,34),"Supplies",Face.Strong,21,Pale,TextAnchor.MiddleLeft);
             Write(new Rect(x2+22,y,300,34),"For the cabin",Face.Strong,21,Pale,TextAnchor.MiddleLeft);
-            Write(new Rect(x2+200,y,wide2-222,34),"Bought once, fitted at once",Face.Text,18,Muted,TextAnchor.MiddleRight);
+            Write(new Rect(x2+200,y,wide2-222,34),"Machines come at dawn",Face.Text,18,Muted,TextAnchor.MiddleRight);
             y+=42;
             int wares=CampaignRules.Shop.Length;
             // The longest of the notes decides for all of them, so that no line is set smaller than its neighbours.
@@ -68,7 +68,7 @@ namespace DebtHunt.World
             foreach(var ware in CampaignRules.Shop) small=Fits(ware.note,small,left-262);
             // What is only for teams is shown to everybody, what the radio does not have at all is not.
             int line=0;
-            for(int i=0;i<wares;i++) if(CampaignRules.Shop[i].team || state.Sold(i)) Ware(i,new Rect(x-16,y+line++*row,left,row-8),small);
+            for(int i=0;i<wares;i++) if(CampaignRules.Shop[i].team || CampaignRules.Shop[i].prefab=="Canister" || state.Sold(i)) Ware(i,new Rect(x-16,y+line++*row,left,row-8),small);
             float all=wares*row-8,w=(wide2-14)*.5f,h=(all-14)*.5f;
             for(int i=wares;i<Goods;i++) Card(i,new Rect(x2+Fitting(i)%2*(w+14),y+Fitting(i)/2*(h+14),w,h));
             y+=all+22;
@@ -166,7 +166,7 @@ namespace DebtHunt.World
             CampaignSkin.Goods(ware.prefab,new Rect(r.x+70,y-28,56,56),Fade(can ? Color.Lerp(Pale,Amber,lit) : Muted,quiet));
             Write(new Rect(r.x+146,r.y+12,420,32),ware.name,Face.Strong,23,Fade(Pale,quiet));
             bool say=told>0;
-            Write(new Rect(r.x+146,r.y+44,r.width-262,28),!sold ? "Sold to teams only. It is no use to you alone." :
+            Write(new Rect(r.x+146,r.y+44,r.width-262,28),!sold ? ware.team ? "Sold to teams only. It is no use to you alone." : "That was all for today. More tomorrow." :
                 say ? lack>0 ? "Not enough money." : "Ordered. It lies outside, by the crate." : ware.note,
                 Face.Text,small,say ? lack>0 ? Error : Amber : Fade(Muted,quiet));
             Price(i,r.xMax-22,y-(sold && !can ? 34 : 22),price,can,quiet);
@@ -179,12 +179,12 @@ namespace DebtHunt.World
             if(!can && OnSale(i)) Write(new Rect(right-150,y+39,150,24),$"{Money(price-state.Game.CurrentMoney)} short",Face.Text,16,Fade(Error,.85f),TextAnchor.UpperRight);
         }
 
-        // One thing for the cabin. It is there for good, so it gets more room than a can of fuel, and light once it is in place.
+        // One thing for the cabin. It is there for good, so it gets more room than a can of fuel, and light once it is in place or on its way.
         void Card(int i,Rect r)
         {
             var thing=CampaignRules.Fittings[Fitting(i)];
-            bool done=Fitted(i),can=!done && thing.price<=state.Game.CurrentMoney;
-            if(Press(10+i,r,out float lit,!done)) Buy(i);
+            bool done=Fitted(i),can=OnSale(i) && thing.price<=state.Game.CurrentMoney;
+            if(Press(10+i,r,out float lit,OnSale(i))) Buy(i);
             if(Event.current.type!=EventType.Repaint) return;
             float told=Told(i),right=r.xMax-22;
             bool poor=told>0 && lack>0 && !done;
@@ -196,8 +196,9 @@ namespace DebtHunt.World
             Sign(Of(thing),icon,done ? Amber : can ? Color.Lerp(Pale,Amber,lit) : Muted);
             if(done)
             {
-                Sign(Icon.Check,new Rect(right-Wide("Fitted",Face.Strong,20)-34,r.y+22,28,28),Amber);
-                Write(new Rect(right-160,r.y+20,160,32),"Fitted",Face.Strong,20,Amber,TextAnchor.MiddleRight);
+                string where=state.Ordered(Fitting(i)) ? "At dawn" : "Yours";
+                Sign(Icon.Check,new Rect(right-Wide(where,Face.Strong,20)-34,r.y+22,28,28),Amber);
+                Write(new Rect(right-160,r.y+20,160,32),where,Face.Strong,20,Amber,TextAnchor.MiddleRight);
             }
             else
             {

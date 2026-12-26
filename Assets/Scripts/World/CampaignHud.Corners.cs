@@ -31,6 +31,7 @@ namespace DebtHunt.World
             machine=new Gauge(Make("Generator",living.transform),lowerRight,HudIcon.Can,true);
             BuildMachine();
             BuildBody();
+            BuildMorning();
             BuildTitle();
         }
 
@@ -54,6 +55,7 @@ namespace DebtHunt.World
             Machine(dt);
             Errands(dt);
             Body(dt);
+            Morning(dt);
         }
 
         // By day a weak letter drowns in the sky, by night a strong one costs the eyes their dark. Before shut eyes nothing rests.
@@ -81,8 +83,8 @@ namespace DebtHunt.World
         {
             var clock=state.Clock;
             bool hunt=clock.IsPermanentNight || state.Game.CurrentRunState==GameManager.RunState.EndlessHunt;
-            // On the first morning it stands until something has been sold. Only the host knows that, a guest sees that it has not moved.
-            bool waits=clock.CurrentDay==1 && !clock.IsNight && !hunt && !state.On(CampaignState.FirstSale) && (clock.IsPaused || clock.PhaseProgress<.004f),
+            // On the first morning it stands while everybody is inside the fence. Only the host knows that, a guest sees that it has not moved.
+            bool waits=clock.CurrentDay==1 && !clock.IsNight && !hunt && (clock.IsPaused || clock.PhaseProgress<.004f),
                 turns=clock.CurrentDay!=day || clock.IsNight!=night || hunt!=last;
             if(turns)
             {
@@ -102,6 +104,7 @@ namespace DebtHunt.World
                 // An ordinary forest has nothing to tell about itself.
                 Tell(first && state.World!=default ? Topic.World : night && !last ? Topic.Rule : Topic.None);
                 Herald();
+                CardOfTheDay(first);
             }
             if(turns || waits!=stands)
             {
@@ -343,7 +346,7 @@ namespace DebtHunt.World
 
         TextMeshProUGUI duty;
         bool atHome,working,taken,scarce,dry,warns;
-        int tank=-1,minutes=-1;
+        int tank=-1,minutes=-1,tonight=-1;
 
         void BuildMachine()
         {
@@ -362,19 +365,21 @@ namespace DebtHunt.World
             {
                 int now=(int)state.Level(CampaignState.Fuel);
                 bool on=state.On(CampaignState.Power),gone=state.On(CampaignState.Hostage);
-                float lasts=now/(CampaignRules.FuelPerSecond*(state.On(CampaignState.Coil) ? .5f : 1));
+                float lasts=now/CampaignRules.FuelPerSecond;
+                int needs=state.TonightNeeds;
                 // Not while the last hunt goes on: there is no dawn to reach. The tank is counted in whole percents, four seconds
                 // each, so near the border the answer waits for a clear difference.
-                bool low=night && !last && on && lasts+(scarce ? -6 : 6)<state.Clock.PhaseTimeRemaining,empty=!gone && now<=0;
+                bool low=!last && !gone && now+(scarce ? -1 : 1)<needs,empty=!gone && now<=0;
                 int whole=on ? (int)(lasts/60) : -1;
                 // By day a cold machine is nothing to be afraid of. What it means is said when the dark is near.
-                bool soon=night || last || timed && state.Clock.PhaseTimeRemaining<HudLook.TankWarns;
-                if(now!=tank || on!=working || gone!=taken || low!=scarce || empty!=dry || whole!=minutes || soon!=warns)
+                // What the coming night needs is worth knowing all day, as long as the tank does not hold it.
+                bool soon=night || last || low && state.On(CampaignState.FirstMend) || timed && state.Clock.PhaseTimeRemaining<HudLook.TankWarns;
+                if(now!=tank || on!=working || gone!=taken || low!=scarce || empty!=dry || whole!=minutes || soon!=warns || soon && needs!=tonight)
                 {
                     if(tank>=0 && (on!=working || gone!=taken || now>tank || low!=scarce || soon && !warns && !on)) machine.block.Wake(HudLook.WakeLong);
-                    tank=now; working=on; taken=gone; scarce=low; dry=empty; minutes=whole; warns=soon;
+                    tank=now; working=on; taken=gone; scarce=low; dry=empty; minutes=whole; warns=soon; tonight=needs;
                     machine.number.SetText(HudWords.Percent,gone ? 0 : now);
-                    duty.text=soon || gone ? HudWords.Generator(gone,on,now,low,whole) : "";
+                    duty.text=soon || gone ? HudWords.Generator(gone,on,now,low,needs,night,state.On(CampaignState.Line)) : "";
                     bool danger=night && (!on || now<=HudLook.TankAlarm);
                     var tone=danger ? HudLook.Alarm : low || !on ? HudLook.Amber : HudLook.Muted;
                     duty.color=Of(tone);

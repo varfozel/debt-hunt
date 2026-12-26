@@ -105,6 +105,7 @@ namespace DebtHunt.World
                     player.GetComponent<CharacterController>().Move(Vector3.down*.2f);
                     CreateState();
                     State.Initialize();
+                    if(State.WhereHeStood("owner",out var stood)) player.transform.SetPositionAndRotation(stood.position,stood.rotation);
                     StepOut();
                     State.Enter("owner",player,CampaignProfile.Chosen,CampaignProfile.Name);
                     Play(player);

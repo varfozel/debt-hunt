@@ -5,12 +5,12 @@ using Kind=DebtHunt.World.WorldPoi.Kind;
 
 namespace DebtHunt.World
 {
-    // The first page of the journal: what there is to earn, to find out and to swap today. The map marks the same work.
+    // The first page of the journal: what the radio asks for, what the safe hides and what the cabin has. The map marks the same work.
     public sealed partial class CampaignMenu
     {
         // --- work from the radio --------------------------------------------------------------------
 
-        enum Stand { None, Open, Done, Failed }
+        enum Stand { None, Open, Done }
 
         struct Errand
         {
@@ -20,38 +20,29 @@ namespace DebtHunt.World
             internal Vector3? at;
             internal string text,where,pay,count,line;
         }
-        readonly Errand[] errands=new Errand[2];                        // the one for the day, the one for the dark
+        readonly Errand[] errands=new Errand[1];
 
         void LearnWork()
         {
-            for(int i=0;i<2;i++)
-            {
-                bool night=i==1;
-                var w=state.Work(night);
-                ref var e=ref errands[i];
-                e.work=w;
-                e.stand=w.job==Job.None ? Stand.None : state.WorkDone(night) ? Stand.Done : state.WorkFailed(night) ? Stand.Failed : Stand.Open;
-                if(e.stand==Stand.None) continue;
-                e.have=Mathf.Min(state.WorkHave(night),w.need);
-                e.at=state.WorkPlace(night);
-                e.text=state.WorkText(night);
-                e.where=Where(w,e.at);
-                e.pay="+"+Money(w.pay);
-                // Only these two are done piece by piece.
-                e.count=w.job switch { Job.Sell => $"{e.have} of {w.need}", Job.Watch => $"{e.have} of {w.need} seconds", _ => "" };
-                e.line=(night ? "After dark: "+char.ToLowerInvariant(e.text[0])+e.text.Substring(1) : e.text)+", "+e.pay+".";
-            }
+            var w=state.WorkToday;
+            ref var e=ref errands[0];
+            e.work=w;
+            e.stand=w.job==Job.None ? Stand.None : state.WorkDone ? Stand.Done : Stand.Open;
+            if(e.stand==Stand.None) return;
+            e.have=Mathf.Min(state.WorkHave,w.need);
+            e.at=state.WorkPlace;
+            e.text=state.WorkText;
+            e.where=Where(w,e.at);
+            e.pay="+"+state.WorkPay;
+            // Only this one is done piece by piece.
+            e.count=w.job==Job.Sell ? $"{e.have} of {w.need}" : "";
+            e.line=e.text+". It pays "+state.WorkPay+".";
         }
 
         string Where(CampaignRules.Work w,Vector3? at)
         {
-            switch(w.job)
-            {
-                case Job.Sell: return "At the workbench. The trader doesn't count.";
-                case Job.Power: return "If it stops once, the job is lost.";
-                case Job.Watch: return "Wherever it walks tonight.";
-            }
-            string name=w.job==Job.Haul ? "The cart" : CampaignState.PlaceName((Kind)(int)w.place);
+            if(w.job==Job.Sell) return "At the workbench. The trader doesn't count.";
+            string name=CampaignState.PlaceName((Kind)(int)w.place);
             if(at is not Vector3 there) return name+".";
             var way=there-player.transform.position;
             way.y=0;
@@ -59,30 +50,28 @@ namespace DebtHunt.World
             return far<20 ? name+", right here." : $"{name}, {far}\u00a0m from here.";
         }
 
-        void Offer(in Errand e,bool night,Rect r)
+        void Offer(in Errand e,Rect r)
         {
             bool open=e.stand==Stand.Open,done=e.stand==Stand.Done;
             Round(r,14,Fade(Pale,open ? .05f : .022f));
             Outline(r,14,Fade(Pale,open ? .12f : .06f));
             float x=r.x+116,right=r.xMax-26,y=r.center.y,loud=open ? 1 : .55f;
             if(open) Glow(r.x+58,y,72,72,Fade(Amber,.17f));
-            Round(new Rect(r.x+26,y-32,64,64),32,open ? Fade(Amber,.13f) : done ? Fade(Amber,.92f) : Fade(Error,.16f));
+            Round(new Rect(r.x+26,y-32,64,64),32,open ? Fade(Amber,.13f) : Fade(Amber,.92f));
             var icon=new Rect(r.x+38,y-20,40,40);
             if(done) Sign(Icon.Check,icon,Ink);
-            else if(!open) Sign(Icon.Cross,icon,Error);
-            else if(e.work.job is Job.Sell or Job.Trade or Job.Case) CampaignSkin.Goods(e.work.prefab,new Rect(r.x+35,y-23,46,46),Amber);
+            else if(e.work.job==Job.Sell) CampaignSkin.Goods(e.work.prefab,new Rect(r.x+35,y-23,46,46),Amber);
             else Sign(Of(e.work.job),icon,Amber);
-            Sign(night ? Icon.Moon : Icon.Sun,new Rect(x-2,r.y+22,22,22),Fade(Muted,loud));
-            Write(new Rect(x+27,r.y+20,240,26),night ? "After dark" : "Today",Face.Text,18,Fade(Muted,loud));
+            Sign(Icon.Sun,new Rect(x-2,r.y+22,22,22),Fade(Muted,loud));
+            Write(new Rect(x+27,r.y+20,240,26),"Today",Face.Text,18,Fade(Muted,loud));
             float size=24,room=right-150-x;
             while(size>17 && Wide(e.text,Face.Strong,size)>room) size--;
             Write(new Rect(x,r.y+49,room,38),e.text,Face.Strong,size,Fade(Pale,loud),TextAnchor.MiddleLeft);
-            Write(new Rect(x,r.y+91,room,28),done ? "Done." : open ? e.where : "Failed.",Face.Text,19,done ? Amber : open ? Muted : Error);
-            Write(new Rect(right-150,r.y+25,150,46),e.pay,Face.Strong,32,open ? Amber : Fade(Muted,done ? .8f : .4f),TextAnchor.MiddleRight);
+            Write(new Rect(x,r.y+91,room,28),done ? "Done." : e.where,Face.Text,19,done ? Amber : Muted);
+            Write(new Rect(right-150,r.y+25,150,46),e.pay,Face.Strong,24,open ? Amber : Fade(Muted,.8f),TextAnchor.MiddleRight);
             if(done) Write(new Rect(right-150,r.y+75,150,26),"paid",Face.Text,18,Muted,TextAnchor.UpperRight);
             if(!open || e.count.Length==0) return;
             Write(new Rect(right-200,r.y+74,200,26),e.count,Face.Text,17,Muted,TextAnchor.UpperRight);
-            if(e.work.need>8) { Bar(new Rect(right-130,r.y+108,130,8),e.have/(float)e.work.need,Amber); return; }
             for(int i=0;i<e.work.need;i++)
             {
                 var pip=new Rect(right-14-(e.work.need-1-i)*22,r.y+105,14,14);
@@ -134,47 +123,6 @@ namespace DebtHunt.World
             Para(x,y+tall+46,wide,safeLine,Face.Text,19,Muted,true);
         }
 
-        // --- what the trader wants today ----------------------------------------------------------------
-
-        string swapLine="",swapNote="";
-        bool swapped;
-
-        void LearnSwap()
-        {
-            swapped=(int)state.Level(CampaignState.Swapped)==state.Clock.CurrentDay;
-            if(!state.SwapKnown) { swapLine="Not asked yet"; swapNote="The trader swaps one thing a day. Go to the Shelter and see what he wants."; return; }
-            string s=state.SwapText;
-            swapLine=char.ToUpperInvariant(s[0])+s.Substring(1);
-            swapNote=swapped ? "Done for today. Tomorrow he wants something else." : "Hold it in your hand when you talk to him. Once a day.";
-        }
-
-        void Swap(float x,float y,float wide)
-        {
-            Sign(Icon.Stall,new Rect(x-2,y,34,34),Muted);
-            Write(new Rect(x+44,y,wide-44,34),"The trader's swap",Face.Strong,22,Pale,TextAnchor.MiddleLeft);
-            y+=50;
-            var deal=state.SwapToday;
-            bool known=state.SwapKnown;
-            float loud=swapped ? .5f : 1;
-            for(int i=0;i<2;i++)
-            {
-                var box=new Rect(x+i*124,y,76,76);
-                Round(box,12,new Color(.02f,.04f,.044f,.96f));
-                Outline(box,12,known && !swapped ? Fade(Amber,.45f) : Fade(Pale,.13f));
-                if(known) CampaignSkin.Goods(i==0 ? deal.want : deal.give,new Rect(box.x+12,box.y+12,52,52),Fade(i==0 ? Pale : Amber,loud));
-                else Write(box,"?",Face.Strong,34,Fade(Muted,.35f),TextAnchor.MiddleCenter);
-            }
-            Sign(swapped ? Icon.Check : Icon.Swap,new Rect(x+85,y+23,30,30),known ? Fade(Amber,loud) : Fade(Muted,.4f));
-            if(known && deal.count>1)
-            {
-                Round(new Rect(x+124+54,y+52,30,30),15,Fade(Amber,loud));
-                Write(new Rect(x+124+54,y+52,30,30),digits[deal.count-1],Face.Strong,18,Ink,TextAnchor.MiddleCenter);
-            }
-            float at=x+124+76+24;
-            y+=Para(at,y+1,x+wide-at,swapLine,Face.Strong,20,known && !swapped ? Pale : Muted,true)+4;
-            Para(at,y,x+wide-at,swapNote,Face.Text,18,Muted);
-        }
-
         // --- what the cabin has been given ----------------------------------------------------------------
 
         // Whoever was in the forest when it was bought sees it here.
@@ -192,7 +140,7 @@ namespace DebtHunt.World
             for(int i=0;i<all.Length;i++)
             {
                 var box=new Rect(x+i*(w+gap),y,w,tall);
-                bool done=state.On(all[i].id);
+                bool done=state.Fitted(i);
                 Round(box,12,done ? Fade(Amber,.075f) : Fade(Pale,.022f));
                 Outline(box,12,done ? Fade(Amber,.45f) : Fade(Pale,.08f));
                 if(done) Glow(box.center.x,box.center.y,50,40,Fade(Amber,.2f));
@@ -206,9 +154,8 @@ namespace DebtHunt.World
         void LearnToday()
         {
             LearnSafe();
-            LearnSwap();
             int have=0;
-            foreach(var one in CampaignRules.Fittings) if(state.On(one.id)) have++;
+            for(int i=0;i<CampaignRules.Fittings.Length;i++) if(state.Fitted(i)) have++;
             cabinCount=have==0 ? "nothing fitted yet" : $"{have} of {CampaignRules.Fittings.Length} fitted";
         }
 
@@ -216,20 +163,19 @@ namespace DebtHunt.World
         {
             const float gap=72,tall=142;
             float left=Mathf.Round(a.width*.575f),y=a.y-4;
-            bool day=errands[0].stand!=Stand.None,dark=errands[1].stand!=Stand.None;
+            bool day=errands[0].stand!=Stand.None;
             Write(new Rect(a.x,y,left,34),"Work on the radio",Face.Strong,22,Pale,TextAnchor.MiddleLeft);
-            if(day || dark) Write(new Rect(a.x+300,y,left-300,34),dark ? "Both jobs end at dawn." : "It ends at dawn.",Face.Text,19,Muted,TextAnchor.MiddleRight);
+            if(day) Write(new Rect(a.x+300,y,left-300,34),"It ends at dawn.",Face.Text,19,Muted,TextAnchor.MiddleRight);
             y+=50;
-            for(int i=0;i<2;i++)
+            if(day)
             {
-                if(errands[i].stand==Stand.None) continue;
-                Offer(errands[i],i==1,new Rect(a.x,y,left,tall));
+                Offer(errands[0],new Rect(a.x,y,left,tall));
                 y+=tall+16;
             }
-            if(!dark)
+            else
             {
                 Outline(new Rect(a.x,y,left,58),14,Fade(Pale,.07f));
-                Write(new Rect(a.x+26,y,left-52,58),day ? "From day 2 on there is a job for the dark, too." : "The radio has no more work for you.",Face.Text,19,Muted,TextAnchor.MiddleLeft);
+                Write(new Rect(a.x+26,y,left-52,58),"The radio has no more work for you.",Face.Text,19,Muted,TextAnchor.MiddleLeft);
                 y+=72;
             }
             y+=24;
@@ -240,8 +186,7 @@ namespace DebtHunt.World
             float x=a.x+left+gap,wide=a.width-left-gap;
             Fill(new Rect(x-gap*.5f,a.y,1,a.height-30),Fade(Pale,.08f));
             Safe(x,a.y-4,wide);
-            Swap(x,a.y+274,wide);
-            Cabin(x,a.y+466,wide);
+            Cabin(x,a.y+300,wide);
         }
 
         static float Notice(float x,float y,float wide,Icon icon,string text,string more)

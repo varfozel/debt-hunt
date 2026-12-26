@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace DebtHunt.World
 {
-    // The bunk in the cabin. When everybody who is alive lies down, the hours run, and the generator burns as much as ever.
+    // The bunk in the cabin, by day only: the night has to be lived through. When everybody who is alive lies down, the hours run, and the generator burns as much as ever.
     // Whatever happens at the cabin gets them up again.
     public sealed partial class CampaignState
     {
@@ -29,18 +29,8 @@ namespace DebtHunt.World
             if(game.CurrentRunState!=GameManager.RunState.Playing || clock.IsPermanentNight || clock.IsPaused) return "Nobody sleeps now.";
             if(CollectorHere) return "The collector is here. Nobody sleeps now.";
             if(startled>0) return "Something touched the wire. Nobody sleeps now.";
-            if(!clock.IsNight) return null;
-            if(CampaignRules.Rule(clock.CurrentDay)==NightRule.Siege) return "Nobody sleeps tonight.";
-            if(atDoor>0) return "There is somebody at the door.";
-            if(!On(Power)) return "Nobody sleeps while the fence is dead.";
-            // A guest knows only which part of the night is over and how much is left.
-            float part=clock.PhaseProgress,left=clock.PhaseTimeRemaining;
-            if(part>=CampaignRules.Midnight) return null;
-            float wait=left-left*(1-CampaignRules.Midnight)/(1-part);
-            return $"Nobody sleeps before midnight. That's in about {Mathf.Max(1,Mathf.CeilToInt(wait/5))*5} seconds.";
+            return clock.IsNight ? "Nobody sleeps at night." : null;
         }
-
-        internal bool Sleepy => clock.IsNight && Restless()==null;
 
         void LieDown(GameObject actor)
         {
@@ -100,7 +90,7 @@ namespace DebtHunt.World
         string DescribeBunk()
         {
             if(Lies(PlayerHealth.LocalPlayer)) return "[E] Get up";
-            return Restless() ?? (clock.IsNight ? "[E] Lie down until dawn" : "[E] Lie down until dusk");
+            return Restless() ?? "[E] Lie down until dusk";
         }
     }
 }

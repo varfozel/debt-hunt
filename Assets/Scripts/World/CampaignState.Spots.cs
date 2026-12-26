@@ -6,11 +6,10 @@ using Kind=DebtHunt.World.WorldPoi.Kind;
 
 namespace DebtHunt.World
 {
-    // The small places: hold E, and what the people of this forest left behind falls out.
+    // The small places: hold E, and what the people of this forest left behind falls out. Once: a searched place stays empty.
     public sealed partial class CampaignState
     {
         internal const string SpotKey="spot/";
-        const string Refilled="/again",SpotPlan="spots/plan";
         string[] spotIds;
         internal IReadOnlyList<Spot> Spots => Grid.Spots;
         internal string SpotId(int i)
@@ -20,18 +19,12 @@ namespace DebtHunt.World
         }
         internal bool Searched(int spot) => On(SpotId(spot));
 
-        // An older build has put the small places of this world elsewhere. All of them are untouched again. What had fallen out of the old ones
-        // keeps lying where it lies, so what falls out of the new ones needs ids of its own.
-        void ReplantSpots()
-        {
-            if(Level(SpotPlan)==WorldSpots.Edition) return;
-            foreach(var id in levels.Keys.Where(k=>k.StartsWith(SpotKey,StringComparison.Ordinal) && !k.EndsWith(Refilled,StringComparison.Ordinal)).ToArray())
-            {
-                levels.Remove(id);
-                levels[id+Refilled]=100*WorldSpots.Edition+data.day;
-            }
-            levels[SpotPlan]=WorldSpots.Edition;
-        }
+        // What lies in them, all of them dealt at once from the number of the forest.
+        List<string>[] hoards;
+        internal List<string> HoardOf(int spot) =>
+            (hoards??=CampaignRules.Hoards(Grid.recipe.Stream(WorldRecipe.Domain.Spots,1),Grid.Spots.Select(s=>s.kind).ToArray(),
+                Grid.Spots.Select(s=>Flat(s.at-Home.transform.position)).ToArray()))[spot];
+        static float Flat(Vector3 way) => Mathf.Sqrt(way.x*way.x+way.z*way.z);
 
         // What the hands do there: the words at the crosshair, those beside the ring, the sound, the seconds, how far the noise carries,
         // and what the finder is told.
@@ -84,7 +77,7 @@ namespace DebtHunt.World
         internal static Labour LabourAt(SpotKind kind) => labours[(int)kind];
 
         string DescribeSpot(WorldDevice device) =>
-            On(device.id) ? "" : "[E] Hold to "+LabourAt(Grid.Spots[Number(device.id)].kind).ask;
+            On(device.id) ? "Searched. Nothing comes back here" : "[E] Hold to "+LabourAt(Grid.Spots[Number(device.id)].kind).ask;
 
         // The work is done on the machine of the one who does it. True when it is finished and the owner of the campaign may be told.
         bool Toiled(WorldDevice device,GameObject actor)
@@ -100,13 +93,11 @@ namespace DebtHunt.World
         void UseSpot(WorldDevice device,GameObject actor)
         {
             if(On(device.id)) return;
-            int i=Number(device.id),again=(int)Level(device.id+Refilled);
+            int i=Number(device.id);
             var spot=Grid.Spots[i];
             var work=LabourAt(spot.kind);
             SetLevel(device.id,1);
-            var rng=new System.Random(data.recipe.Stream(WorldRecipe.Domain.Spots,1+i,again));
-            float far=Vector3.Distance(spot.at,Home.transform.position);
-            var finds=CampaignRules.Finds(spot.kind,rng,(far-60)/440);
+            var finds=HoardOf(i);
             var hand=scenery.SpotHand(i);
             bool precious=false;
             for(int k=0;k<finds.Count;k++)
@@ -114,39 +105,15 @@ namespace DebtHunt.World
                 string prefab=finds[k];
                 precious|=CampaignRules.Precious(prefab);
                 if(!prefabs.ContainsKey(prefab)) prefab=CampaignRules.Stand(prefab);
-                string id=$"{device.id}/contents/{k}";
-                var item=Place(again>0 ? Again(id,again) : id,prefab,scenery.SpotFloor(i,k));
+                var item=Place($"{device.id}/contents/{k}",prefab,scenery.SpotFloor(i,k));
                 if(item) item.Fall(hand+Vector3.up*.15f);
             }
             Sound(precious ? "find_rare" : "find",hand,.9f,24);
             if(work.noise>0) NoiseSystem.EmitNoise(hand,work.noise,"Search");
-            Tell(actor,work.tales[(i+again)%work.tales.Length],6);
+            Tell(actor,work.tales[i%work.tales.Length],6);
             // Whoever robs the dead or the saints after dark is heard.
             if(clock.IsNight && spot.kind is SpotKind.Shrine or SpotKind.Grave) hunt.Lure(hand,260);
             dirty=true;
-        }
-
-        // Somebody was here in the night, or it was the wind: a few of the places near the cabin have something in them again.
-        void SpotsAtDawn(int day)
-        {
-            if(day<2) return;
-            var rng=new System.Random(data.recipe.Stream(WorldRecipe.Domain.Spots,777,day));
-            var home=Home.transform.position;
-            var empty=new List<int>();
-            for(int i=0;i<Grid.Spots.Length;i++)
-            {
-                var at=Grid.Spots[i].at;
-                if(!Searched(i) || Vector3.Distance(at,home)>230 || players.Values.Any(p=>p && (p.transform.position-at).sqrMagnitude<40*40)) continue;
-                empty.Add(i);
-            }
-            for(int n=3+Mathf.Clamp(players.Count,1,3)-1;n>0 && empty.Count>0;n--)
-            {
-                int pick=rng.Next(empty.Count);
-                string id=SpotId(empty[pick]);
-                empty.RemoveAt(pick);
-                SetLevel(id+Refilled,day);
-                SetLevel(id,0);
-            }
         }
 
         // --- what lies about ------------------------------------------------------------------------------------

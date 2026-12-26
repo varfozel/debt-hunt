@@ -19,7 +19,6 @@ namespace DebtHunt.World
             foreach(var s in Week("paid three times, home",PaidAndHome(),End.Extracted)) yield return s;
             foreach(var s in Week("twice with empty hands",TwiceEmpty(),End.Defeated)) yield return s;
             foreach(var s in Week("one dollar short on the last morning",OneShort(),End.Defeated)) yield return s;
-            foreach(var s in Week("gold for the collector",Gold(),End.Extracted)) yield return s;
             foreach(var s in Week("the truck",ByTruck(),End.Escaped)) yield return s;
             foreach(var s in Week("stay and win",StayAndWin(),End.CompleteVictory)) yield return s;
             foreach(var s in Week("goods for the collector",Goods(),End.Extracted)) yield return s;
@@ -423,33 +422,12 @@ namespace DebtHunt.World
             State.Decide(false);
         }
 
-        IEnumerator Gold()
-        {
-            string man=State.Home.Socket("collector");
-            yield return ToDay(3);
-            Money(0);
-            yield return Collector();
-            Hold("Loot_GoldBar");
-            Use(man);
-            yield return Frames(2);
-            Same("a bar counts for more here",State.PaidIn,CampaignRules.GoldCredit);
-            Same("the bar is gone",Count("Loot_GoldBar"),0);
-            for(int i=0;i<6 && Bank.CurrentRunState==End.Playing;i++)
-            {
-                if(State.Collector!=Call.Waiting) break;
-                Hold("Loot_GoldBar");
-                Use(man);
-                yield return Frames(2);
-            }
-            Same("gold buys the freedom on the third day",Bank.CurrentRunState,End.DebtPaidDecision);
-            State.Decide(false);
-        }
-
         IEnumerator ByTruck()
         {
             string truck=State.Key(Kind.Truck,"truck");
             guarded=true;                                                // the engine calls the whole forest
-            foreach(var prefab in new[]{"Loot_CopperCoil","Loot_OldTools","Canister"})
+            State.TestLevel(truck+"/power",1);
+            foreach(var prefab in new[]{"Loot_OldTools","Canister"})
             {
                 Hold(prefab);
                 Use(truck);
@@ -461,8 +439,8 @@ namespace DebtHunt.World
             Day.ForceStartNight();
             yield return Frames(3);
             yield return Refused(truck,"in the first night");
-            yield return PayUpTo(3);
-            yield return Refused(truck,"on the third day before dark");
+            yield return PayUpTo(CampaignRules.EscapeFrom);
+            yield return Refused(truck,"on the fifth day before dark");
             Day.ForceStartNight();
             yield return Frames(3);
             Use(truck);
@@ -493,26 +471,33 @@ namespace DebtHunt.World
 
         IEnumerator Stay(int day)
         {
-            if(day>3) { yield return PayUpTo(3); yield return PayUpTo(5); }
+            yield return PayUpTo(3);
+            Around("paid once in time, the buyer gives more",State.BuyerRate,CampaignRules.Rate(1),.001);
+            yield return PayUpTo(5);
+            Around("paid twice in time",State.BuyerRate,CampaignRules.Rate(2),.001);
             yield return ToDay(day);
             Need("there is a wolf to stay for",Hunt.Ready);
             if(day!=5) yield return Collector();
-            if(day==3)
-                // Only gold is quick enough for that.
-                for(int i=0;i<6 && Bank.CurrentRunState==End.Playing;i++)
-                {
-                    Hold("Loot_GoldBar");
-                    Use(State.Home.Socket("collector"));
-                    yield return Frames(2);
-                }
-            else
-            {
-                // After the visit of the fifth day the whole rest is due.
-                Money(State.StillOwed+200);
-                Use(State.Home.Socket("pay"));
-                yield return Frames(2);
-            }
+            // After the visit of the fifth day the whole rest is due.
+            Money(State.StillOwed+200);
+            Use(State.Home.Socket("pay"));
+            yield return Frames(2);
             Same("free",Bank.CurrentRunState,End.DebtPaidDecision);
+            if(day<CampaignRules.LastMorning)
+            {
+                State.Decide(true);
+                yield return Frames(3);
+                Same("the days go on",Bank.CurrentRunState,End.Playing);
+                Check("the clock runs",!Day.IsPaused);
+                int money=Bank.CurrentMoney;
+                Hold("Loot_OldTools");
+                Use(State.Home.Socket("sale"));
+                yield return Frames(3);
+                Check("what he earns is his own",State.Own>0 && State.Own==Bank.CurrentMoney-money,$"own ${State.Own}, earned ${Bank.CurrentMoney-money}");
+                yield return ToDay(CampaignRules.LastMorning);
+                yield return Frames(3);
+                Same("the last morning asks again",Bank.CurrentRunState,End.DebtPaidDecision);
+            }
             int items=State.TestItems.Values.Count(i=>i);
             State.Decide(true);
             yield return Frames(3);
@@ -524,7 +509,7 @@ namespace DebtHunt.World
 
         IEnumerator StayAndWin()
         {
-            yield return Stay(3);
+            yield return Stay(5);
             var before=Snapshot();
             yield return Leave();
             yield return Enter(report.seed,false);

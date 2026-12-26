@@ -227,7 +227,7 @@ namespace DebtHunt.World
             yield return null;
             Need("tools are in the hand",Pick("Loot_OldTools"));
             int worth=State.Worth(Bag.SelectedItem);
-            Around("price of tools",worth,State.TestPrefabs["Loot_OldTools"].Value*(State.DoubleToday=="Loot_OldTools" ? 2 : 1),0);
+            Around("price of tools",worth,State.TestPrefabs["Loot_OldTools"].Value,0);
             Use(bench);
             yield return Frames(2);
             Same("sold",Bank.CurrentMoney,worth);

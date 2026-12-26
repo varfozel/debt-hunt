@@ -73,6 +73,12 @@ namespace DebtHunt.World
         }
     }
 
+    // The file is whole, but its campaign was played by other rules.
+    public sealed class OldCampaignException : InvalidOperationException
+    {
+        public OldCampaignException() : base("This campaign belongs to an older version. Start a new one.") { }
+    }
+
     // Saved by the campaign owner, never by a streamed cell.
     [Serializable]
     public sealed class WorldCampaign
@@ -82,12 +88,24 @@ namespace DebtHunt.World
             public string id, prefab;
             public Vector3 position;
             public int slot, count, mended;
+            public float turn; // only of heavy things
         }
         [Serializable] public class Survivor
         {
             public string key;
             public int hearts, selected, bite;
+            public int fell, order;  // The half day in which he died, see CampaignState.Half, and who was first.
+            public int stood;        // The half day in which he stood here.
+            public Vector3 at;
+            public float turn;
             public bool light;
+            public List<Item> items=new();
+        }
+        [Serializable] public class Bag
+        {
+            public string key; // whose
+            public Vector3 position;
+            public float turn;
             public List<Item> items=new();
         }
         [Serializable] public class Mark
@@ -95,12 +113,14 @@ namespace DebtHunt.World
             public string id;
             public float value;
         }
+        public int edition; // The design it was begun with, see CampaignRules.Edition. Older files have none.
         public int format=1, balance, debt, day=1;
         // Everything below may be missing in older saves. Field defaults then stand for a fresh campaign.
         public int paidIn, strikes, crew=1, extra, made, earned, deaths, hits, cured, kills;
         public int tier; // How often its owner had won before, plus one.
         public bool called;
-        public string news="";
+        public string news="",bench=""; // bench: the piece on it, "prefab|mended"
+        public string siege="",stolen="";  // The act of tonight, and what the wolf has in its bed until morning.
         public List<CampaignState.Deeds> deeds=new();
         public float fuel=-1, waited;
         public Vector4 cart;
@@ -112,6 +132,7 @@ namespace DebtHunt.World
         public List<string> open=new();
         public List<Item> dropped=new();
         public List<Survivor> survivors=new();
+        public List<Bag> bags=new();
         public WorldRecipe recipe;
         public List<string> collected=new();
         public static string SpawnId(WorldGrid.Site site,string socket) => $"poi/{(int)site}/{socket}";
@@ -126,7 +147,7 @@ namespace DebtHunt.World
         {
             var recipe=JsonUtility.FromJson<WorldRecipe>(JsonUtility.ToJson(template));
             recipe.seed=seed??WorldRecipe.RandomSeed();
-            return new WorldCampaign { recipe=recipe };
+            return new WorldCampaign { recipe=recipe, edition=CampaignRules.Edition };
         }
 
         public string Save() => JsonUtility.ToJson(this);
@@ -150,7 +171,7 @@ namespace DebtHunt.World
             WorldCampaign data;
             string path=PathFor(seed);
             try { data=Load(System.IO.File.ReadAllText(path)); }
-            catch(Exception e) when(System.IO.File.Exists(path+".bak"))
+            catch(Exception e) when(e is not OldCampaignException && System.IO.File.Exists(path+".bak"))
             {
                 Debug.LogWarning($"Campaign {seed} is damaged ({e.Message}), reading the previous copy.");
                 data=Load(System.IO.File.ReadAllText(path+".bak"));
@@ -164,16 +185,20 @@ namespace DebtHunt.World
             var state=JsonUtility.FromJson<WorldCampaign>(json);
             if(state?.recipe?.version!=WorldRecipe.Version || state.collected==null || state.format<0 || state.format>1)
                 throw new InvalidOperationException("The saved game comes from a different version.");
+            if(state.edition!=CampaignRules.Edition) throw new OldCampaignException();
             // Early v2 snapshots contained only the recipe and consumed sockets.
             state.format=1;
             state.open??=new();
             state.dropped??=new();
             state.survivors??=new();
+            state.bags??=new();
             state.marks??=new();
             state.running??=new();
             state.load??=new();
             state.deeds??=new();
             state.news??="";
+            state.siege??="";
+            state.stolen??="";
             // Legacy snapshots can contain a carried/drop record without its consumed socket.
             // Reserve the ID before the POI tables run. Ambiguous ownership cannot be restored safely.
             var owned=new HashSet<string>(StringComparer.Ordinal);
@@ -186,6 +211,7 @@ namespace DebtHunt.World
             }
             foreach(var item in state.dropped) Reserve(item);
             foreach(var item in state.load) Reserve(item);
+            foreach(var bag in state.bags) foreach(var item in bag.items??=new()) Reserve(item);
             foreach(var profile in state.survivors)
             {
                 if(profile==null || string.IsNullOrEmpty(profile.key) || !profiles.Add(profile.key))

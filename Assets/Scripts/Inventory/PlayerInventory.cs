@@ -6,6 +6,8 @@ using UnityEngine;
 public class PlayerInventory : NetworkBehaviour
 {
     public const int SlotCount = 4;
+    // One more place behind the pockets: a heavy thing in both arms. While it is there it is what he holds, and no pocket can be reached.
+    internal const int Arms = SlotCount;
 
     public static PlayerInventory LocalInventory { get; private set; }
 
@@ -20,10 +22,10 @@ public class PlayerInventory : NetworkBehaviour
     public event Action OnInventoryChanged;
     public event Action<int> OnSelectedSlotChanged;
 
-    // Server-authoritative synchronized slot netIds (length == SlotCount, 0 == empty)
+    // Server-authoritative synchronized slot netIds (the pockets and then the arms, 0 == empty)
     private readonly SyncList<uint> syncedSlotNetIds = new SyncList<uint>();
 
-    private readonly LootItem[] slots = new LootItem[SlotCount];
+    private readonly LootItem[] slots = new LootItem[SlotCount + 1];
     private int selectedSlotIndex = 0;
     private FuelCarrier fuelCarrier;
     private bool inputEnabled = true;
@@ -33,8 +35,11 @@ public class PlayerInventory : NetworkBehaviour
     private bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
     private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
 
-    public int SelectedSlotIndex => selectedSlotIndex;
-    public LootItem SelectedItem => slots[selectedSlotIndex];
+    public int SelectedSlotIndex => slots[Arms] != null ? Arms : selectedSlotIndex;
+    public LootItem SelectedItem => slots[SelectedSlotIndex];
+    internal LootItem Carried => slots[Arms];
+    // The pocket his hand returns to when the arms are free again.
+    internal int Pocket => selectedSlotIndex;
 
     public int OccupiedSlotCount
     {
@@ -107,6 +112,7 @@ public class PlayerInventory : NetworkBehaviour
     private void OnDisable()
     {
         UnsubscribeAllSlotItems();
+        laden = false;
         if (LocalInventory == this)
             LocalInventory = null;
     }
@@ -153,6 +159,7 @@ public class PlayerInventory : NetworkBehaviour
         if (!HasLocalControl || !inputEnabled || DebtHunt.World.CampaignToil.Bench)
             return;
 
+        FreeTorch();
         HandleSlotSelectionInput();
         HandleUseItemInput();
         HandleDropInput();
@@ -163,9 +170,25 @@ public class PlayerInventory : NetworkBehaviour
         inputEnabled = enabled;
     }
 
+    // Nobody holds a lamp under a generator. It comes on again by itself when the arms are free.
+    private bool relight, laden;
+    private void FreeTorch()
+    {
+        bool now = slots[Arms] != null;
+        if (now == laden)
+            return;
+        laden = now;
+        if (!TryGetComponent(out PlayerFlashlight torch))
+            return;
+        if (now)
+            relight = torch.IsOn;
+        if (relight)
+            torch.SetOn(!now, false);
+    }
+
     public LootItem GetSlot(int index)
     {
-        if (index < 0 || index >= SlotCount)
+        if (index < 0 || index >= slots.Length)
             return null;
 
         return slots[index];
@@ -176,8 +199,10 @@ public class PlayerInventory : NetworkBehaviour
     /// </summary>
     public bool CanAcceptItem(LootItem item)
     {
-        if (item == null)
+        if (item == null || slots[Arms] != null)
             return false;
+        if (item.Heavy)
+            return !InShafts;
 
         if (item.IsStackable)
         {
@@ -193,18 +218,20 @@ public class PlayerInventory : NetworkBehaviour
         return !IsFull;
     }
 
+    private bool InShafts => DebtHunt.World.CampaignState.Active != null && DebtHunt.World.CampaignState.Active.CartPuller == transform;
+
     public void ClearSelectedSlot()
     {
         if (IsNetworkActive && !isServer)
         {
-            int idx = selectedSlotIndex;
+            int idx = SelectedSlotIndex;
             SetLocalSlotReference(idx, null);
             CmdClearSlot(idx);
             OnInventoryChanged?.Invoke();
             return;
         }
 
-        ServerClearSlot(selectedSlotIndex);
+        ServerClearSlot(SelectedSlotIndex);
     }
 
     [Command(requiresAuthority = false)]
@@ -216,7 +243,7 @@ public class PlayerInventory : NetworkBehaviour
 
     private void ServerClearSlot(int slotIndex)
     {
-        if (slotIndex < 0 || slotIndex >= SlotCount)
+        if (slotIndex < 0 || slotIndex >= slots.Length)
             return;
 
         SetLocalSlotReference(slotIndex, null);
@@ -262,7 +289,7 @@ public class PlayerInventory : NetworkBehaviour
 
         LootItem item = identity.GetComponent<LootItem>();
         if (item == null || item.IsInInventory || Vector3.Distance(transform.position,item.transform.position)>4f ||
-            (item is FlareItem flare && flare.Burning) || GetComponent<PlayerHealth>().IsDead)
+            (item is FlareItem flare && flare.Burning) || GetComponent<PlayerHealth>().IsDead || !CanAcceptItem(item))
             return;
 
         ServerTryAddItem(item, preferredSlot, out _);
@@ -311,7 +338,7 @@ public class PlayerInventory : NetworkBehaviour
         }
 
         // 2. Place remaining item/stack into an empty slot
-        int emptySlot = FindEmptySlotForPickup(preferredSlot);
+        int emptySlot = item.Heavy ? slots[Arms] == null ? Arms : -1 : FindEmptySlotForPickup(preferredSlot);
         if (emptySlot >= 0)
         {
             if (item.transform.parent && item.transform.parent.GetComponent<DeathBackpack>())
@@ -321,7 +348,7 @@ public class PlayerInventory : NetworkBehaviour
             item.SetInInventoryAuthoritative(true, netId);
 
             if (HasLocalControl)
-                item.AttachToLocalHolder(EnsureHoldPoint(), emptySlot == selectedSlotIndex);
+                item.AttachToLocalHolder(EnsureHoldPoint(), emptySlot == SelectedSlotIndex);
 
             fullyConsumed = true;
             addedAny = true;
@@ -409,7 +436,7 @@ public class PlayerInventory : NetworkBehaviour
             instance.SetInInventoryAuthoritative(true, netId);
 
             if (HasLocalControl)
-                instance.AttachToLocalHolder(EnsureHoldPoint(), emptySlot == selectedSlotIndex);
+                instance.AttachToLocalHolder(EnsureHoldPoint(), emptySlot == SelectedSlotIndex);
 
             remaining -= stackForSlot;
             addedToInventory += stackForSlot;
@@ -434,7 +461,7 @@ public class PlayerInventory : NetworkBehaviour
 
     public void SelectSlot(int index)
     {
-        if (index < 0 || index >= SlotCount)
+        if (index < 0 || index >= SlotCount || slots[Arms] != null)
             return;
 
         if (selectedSlotIndex == index)
@@ -454,6 +481,14 @@ public class PlayerInventory : NetworkBehaviour
 
     public bool DropSelectedItem(bool dropWholeStack = true)
     {
+        if (slots[Arms] != null)
+        {
+            Vector3 ahead = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            if (IsNetworkActive && !isServer) CmdPutDown(ahead);
+            else PutDown(ahead);
+            return true;
+        }
+
         LootItem item = slots[selectedSlotIndex];
         if (item == null)
             return false;
@@ -475,6 +510,44 @@ public class PlayerInventory : NetworkBehaviour
     {
         if (!(Vector3.Distance(transform.position,dropPos)<4)) return;
         ServerDropSlot(slotIndex, dropWholeStack, dropPos, dropRot);
+    }
+
+    [Command]
+    private void CmdPutDown(Vector3 ahead)
+    {
+        if (ahead.sqrMagnitude > 0.9f && ahead.sqrMagnitude < 1.1f && !GetComponent<PlayerHealth>().IsDead) PutDown(ahead);
+    }
+
+    // Server or solo. Before his feet, or beside him, or nowhere: then he keeps it.
+    private void PutDown(Vector3 ahead)
+    {
+        LootItem item = slots[Arms];
+        if (item == null)
+            return;
+        if (DebtHunt.World.CampaignState.Room(transform, ahead, item, out Vector3 at, out Quaternion turn))
+            LetFall(at, turn);
+        else if (DebtHunt.World.CampaignState.Active != null)
+            DebtHunt.World.CampaignState.Active.NoRoom(gameObject);
+    }
+
+    /// <summary>Server or solo: he dies or leaves. The heavy thing stays here, whether there is room for it or not.</summary>
+    internal void ServerLetFall()
+    {
+        LootItem item = slots[Arms];
+        if (item == null || (IsNetworkActive && !isServer))
+            return;
+        DebtHunt.World.CampaignState.Room(transform, transform.forward, item, out Vector3 at, out Quaternion turn);
+        LetFall(at, turn);
+    }
+
+    private void LetFall(Vector3 at, Quaternion turn)
+    {
+        LootItem item = slots[Arms];
+        SetLocalSlotReference(Arms, null);
+        WriteSyncedSlotNetId(Arms, 0u);
+        item.DropToWorldAuthoritative(at, turn);
+        item.Fall(Hand);
+        OnInventoryChanged?.Invoke();
     }
 
     private bool ServerDropSlot(int slotIndex, bool dropWholeStack, Vector3 dropPos, Quaternion dropRot)
@@ -525,6 +598,8 @@ public class PlayerInventory : NetworkBehaviour
 
     public List<LootItem> ExtractAllItems()
     {
+        // No backpack holds it. It stays where he fell.
+        ServerLetFall();
         List<LootItem> extracted = new List<LootItem>();
 
         for (int i = 0; i < SlotCount; i++)
@@ -669,8 +744,8 @@ public class PlayerInventory : NetworkBehaviour
         hasPendingUnresolvedSlot = false;
         bool changed = false;
 
-        int count = Mathf.Min(SlotCount, syncedSlotNetIds.Count);
-        for (int i = 0; i < SlotCount; i++)
+        int count = Mathf.Min(slots.Length, syncedSlotNetIds.Count);
+        for (int i = 0; i < slots.Length; i++)
         {
             uint targetNetId = i < count ? syncedSlotNetIds[i] : 0u;
             LootItem resolved = null;
@@ -706,7 +781,7 @@ public class PlayerInventory : NetworkBehaviour
             }
 
             if (resolved != null && HasLocalControl)
-                resolved.AttachToLocalHolder(EnsureHoldPoint(), i == selectedSlotIndex);
+                resolved.AttachToLocalHolder(EnsureHoldPoint(), i == SelectedSlotIndex);
         }
 
         if (changed)
@@ -725,13 +800,13 @@ public class PlayerInventory : NetworkBehaviour
         if (!IsNetworkActive || !isServer)
             return;
 
-        while (syncedSlotNetIds.Count < SlotCount)
+        while (syncedSlotNetIds.Count < slots.Length)
             syncedSlotNetIds.Add(0u);
     }
 
     private void WriteSyncedSlotNetId(int slotIndex, uint itemNetId)
     {
-        if (!IsNetworkActive || !isServer || slotIndex < 0 || slotIndex >= SlotCount)
+        if (!IsNetworkActive || !isServer || slotIndex < 0 || slotIndex >= slots.Length)
             return;
 
         EnsureSyncListInitializedServer();
@@ -740,7 +815,7 @@ public class PlayerInventory : NetworkBehaviour
 
     private void SetLocalSlotReference(int index, LootItem newItem)
     {
-        if (index < 0 || index >= SlotCount)
+        if (index < 0 || index >= slots.Length)
             return;
 
         LootItem prev = slots[index];
@@ -754,6 +829,13 @@ public class PlayerInventory : NetworkBehaviour
 
         if (newItem != null)
             newItem.OnStackChanged += HandleSlotItemStackChanged;
+
+        if (index != Arms)
+            return;
+        // What the hand held goes away, or comes out again.
+        RefreshHeldVisuals();
+        if (TryGetComponent(out PlayerController legs))
+            legs.SetCarrying(newItem != null);
     }
 
     private void UnsubscribeAllSlotItems()
@@ -855,8 +937,8 @@ public class PlayerInventory : NetworkBehaviour
 
         // The second half of a double click must not use what has just fallen out of a case.
         nextUse = Time.unscaledTime + 0.25f;
-        LootItem activeItem = slots[selectedSlotIndex];
-        if (activeItem == null)
+        LootItem activeItem = SelectedItem;
+        if (activeItem == null || activeItem.Heavy)
             return;
 
         if (IsNetworkActive && (activeItem is MedkitItem || activeItem is FlareItem))
@@ -959,10 +1041,10 @@ public class PlayerInventory : NetworkBehaviour
 
     private void RefreshHeldVisuals()
     {
-        for (int i = 0; i < SlotCount; i++)
+        for (int i = 0; i < slots.Length; i++)
         {
             if (slots[i] != null)
-                slots[i].SetHeldVisualActive(i == selectedSlotIndex && HasLocalControl);
+                slots[i].SetHeldVisualActive(i == SelectedSlotIndex && HasLocalControl);
         }
     }
 

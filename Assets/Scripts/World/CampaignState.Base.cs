@@ -8,18 +8,18 @@ using Kind=DebtHunt.World.WorldPoi.Kind;
 
 namespace DebtHunt.World
 {
-    // The cabin: generator, fence, shop, stove, propped doors.
+    // The cabin: generator, fence, shop, stove, doors.
     public sealed partial class CampaignState
     {
-        internal const string Fuel="base/fuel",Power="base/on",Hostage="base/hostage",Coil="base/coil";
+        internal const string Fuel="base/fuel",Power="base/on",Hostage="base/hostage";
         float fuel;
         int parcels;
 
         void RestoreBase()
         {
-            fuel=data.fuel>=0 ? data.fuel : World==WorldCondition.ShortFuel ? 0 : CampaignRules.StartFuel;
+            fuel=data.fuel>=0 ? data.fuel : CampaignRules.FuelAtStart(World);
             SetLevel(Fuel,Mathf.Ceil(fuel));
-            hunt.Fence(On(Power));
+            hunt.Fence();
         }
 
         void BaseAtDawn()
@@ -29,8 +29,6 @@ namespace DebtHunt.World
                 SetLevel(Hostage,0);
                 Say("The generator is back in its place.");
             }
-            // Doors are mended and the props taken away.
-            foreach(var id in levels.Keys.Where(k=>k.EndsWith("/prop") || k.EndsWith("/broken")).ToArray()) SetLevel(id,0);
         }
 
         void TakeGenerator()
@@ -43,23 +41,14 @@ namespace DebtHunt.World
         {
             if(on==On(Power)) return;
             SetLevel(Power,on ? 1 : 0);
-            hunt.Fence(on);
+            hunt.Fence();
             Sound(cue ?? (on ? "generator_start" : "generator_stop"),scenery.GeneratorPosition,cue==null ? .9f : 1,cue==null ? 45 : 60);
         }
 
         void TickBase(float dt)
         {
             if(!On(Power)) return;
-            float use=CampaignRules.FuelPerSecond;
-            if(On(Coil)) use*=.5f;
-            if(clock.IsNight && On(CampaignRules.Flood)) use*=CampaignRules.FloodFuel;
-            // Every wolf that leans on the wire costs fuel.
-            use*=1+CampaignRules.FuelPerWolf*hunt.AtFence;
-            fuel=Mathf.Max(0,fuel-use*dt);
-            SetLevel(Fuel,Mathf.Ceil(fuel));
-            if(fuel>0) return;
-            Switch(false);
-            Say("The generator has died. The fence is dead, too.",9);
+            Burn((CampaignRules.FuelPerSecond+(Working ? CampaignRules.WorkFuel : 0))*dt);
         }
 
         internal static int CanSlot(PlayerInventory inv)
@@ -72,14 +61,6 @@ namespace DebtHunt.World
         void UseGenerator(GameObject actor)
         {
             if(On(Hostage)) { Tell(actor,"The collector has the generator. He brings it back tomorrow."); return; }
-            if(On(Choke))
-            {
-                SetLevel(Choke,0);
-                Sound("repair",scenery.GeneratorPosition,.9f,24);
-                NoiseSystem.EmitNoise(scenery.GeneratorPosition,16,"Repair");
-                Tell(actor,"The fuel line is clear. Now start it again.",5);
-                return;
-            }
             var inv=actor.GetComponent<PlayerInventory>();
             // Whoever has a can in his pocket wants to fill up, he need not take it into his hand first. With a full tank it keeps nobody from the switch.
             if(inv.SelectedItem is CanisterItem && On(Power) && fuel>CampaignRules.TankSize-10) { Tell(actor,"The tank is full."); return; }
@@ -92,54 +73,12 @@ namespace DebtHunt.World
                 Sound("pour",scenery.GeneratorPosition,.8f,16);
                 return;
             }
-            if(Is(inv.SelectedItem,"Loot_CopperCoil") && !On(Coil))
-            {
-                inv.ServerConsume(inv.SelectedSlotIndex);
-                SetLevel(Coil,1);
-                Say("The coil is in. The generator now needs half the fuel.");
-                Sound("repair",scenery.GeneratorPosition,.8f,16);
-                return;
-            }
+            if(On(Line)) { Tell(actor,"The fuel line is bitten through. Mend it first."); return; }
             if(!On(Power) && fuel<=0) { Tell(actor,"The tank is empty. You need a fuel can."); return; }
             Switch(!On(Power));
         }
 
-        // --- shop -----------------------------------------------------------------
-
-        internal int Price(int ware)
-        {
-            int price=CampaignRules.Shop[ware].price;
-            return World==WorldCondition.ShortFuel && CampaignRules.Shop[ware].prefab=="Canister" ? price*2 : price;
-        }
-
-        internal bool Sold(int ware) => (!CampaignRules.Shop[ware].team || crew>1) && prefabs.ContainsKey(CampaignRules.Shop[ware].prefab);
-
-        internal void Buy(int ware,GameObject actor)
-        {
-            if(NetworkClient.active) CmdBuy(ware);
-            else ExecuteBuy(ware,actor);
-        }
-
-        [Command(requiresAuthority=false)]
-        void CmdBuy(int ware,NetworkConnectionToClient sender=null)
-        {
-            if(sender?.identity) ExecuteBuy(ware,sender.identity.gameObject);
-        }
-
-        void ExecuteBuy(int ware,GameObject actor)
-        {
-            if(ware>=FirstFitting) { Fit(ware-FirstFitting,actor); return; }
-            if(!ownsCampaign || !Live || ware<0 || ware>=CampaignRules.Shop.Length || !Sold(ware) || !actor ||
-                actor.GetComponent<PlayerHealth>().IsDead ||
-                !devices.TryGetValue(Home.Socket("radio"),out var radio) || !Near(actor,radio,4.5f)) return;
-            int price=Price(ware);
-            if(game.CurrentMoney<price) { Tell(actor,$"You are ${price-game.CurrentMoney} short."); return; }
-            game.SpendMoney(price);
-            Deliver(CampaignRules.Shop[ware].prefab);
-            Say($"{CampaignRules.Shop[ware].name}: it is by the crate outside.");
-            Sound("coins",radio.transform.position,.8f,16);
-            dirty=true;
-        }
+        // --- parcels ----------------------------------------------------------------
 
         // Parcels go around the crate beside the fire, never on top of one another and never into the fire.
         void Deliver(string prefab)
@@ -206,13 +145,7 @@ namespace DebtHunt.World
             Sound("brew",actor.transform.position,.8f,14);
             int bite=Bite(player);
             health.Heal(1);
-            if(bite>0)
-            {
-                SetLevel(BiteId(player),0);
-                data.cured++;
-                TellAchievement(actor,Perk.Herbalist);
-                Tell(actor,"The brew is bitter, but the wound no longer burns. The bite is healed.",7);
-            }
+            if(bite>0) TellAchievement(actor,Perk.Herbalist);
             else Tell(actor,"A hot brew. That's better.");
         }
 
@@ -220,17 +153,7 @@ namespace DebtHunt.World
 
         void UseDoor(WorldDevice device,GameObject actor)
         {
-            string prop=device.id+"/prop";
-            var inv=actor.GetComponent<PlayerInventory>();
-            if(On(device.id+"/broken")) { Tell(actor,"The door is broken. It will be fixed at dawn."); return; }
-            if(!device.opened && !On(prop) && Is(inv.SelectedItem,"Loot_ScrapMetal"))
-            {
-                inv.ServerConsume(inv.SelectedSlotIndex);
-                SetLevel(prop,1);
-                Sound("prop",device.transform.position,.9f,20);
-                return;
-            }
-            if(On(prop)) SetLevel(prop,0);
+            if(On(device.id+"/broken")) { Tell(actor,"The door is off its hinges. Mending it takes a spare part."); return; }
             Set(device,device.opened);
             Sound("door",device.transform.position,.7f,18);
             NoiseSystem.EmitNoise(device.transform.position,7,"Door");
@@ -247,15 +170,6 @@ namespace DebtHunt.World
                 if(distance<limit) { limit=distance; best=d; }
             }
             return best;
-        }
-
-        internal bool Propped(WorldDevice door) => On(door.id+"/prop");
-
-        internal void Bend(WorldDevice door)
-        {
-            SetLevel(door.id+"/prop",0);
-            Sound("door_break",door.transform.position+Vector3.up,.55f,40);
-            Say("The scrap metal is bent. The door won't take another attack.",7);
         }
 
         internal void BreakDoor(WorldDevice door)

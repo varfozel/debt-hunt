@@ -14,7 +14,6 @@ namespace DebtHunt.World
             internal CanvasGroup group;
             internal Image icon,plate,line;
             internal TextMeshProUGUI name,worth,twice,count,key;
-            internal readonly Image[] pips=new Image[CampaignRules.Blows];     // good blows it has had at the workbench
             internal LootItem item;
             internal string prefab="";
             internal int stack,better;
@@ -51,8 +50,6 @@ namespace DebtHunt.World
                 s.key=Text(Box(box,"Key",upperLeft,8,4,20,14),HudLook.SlotSmall,Of(HudLook.Muted),TextAlignmentOptions.TopLeft);
                 s.key.SetText("{0}",i+1);
                 s.count=Text(Box(box,"Count",upperRight,HudLook.SlotCount,4,50,14),HudLook.SlotSmall,Of(HudLook.Light),TextAlignmentOptions.TopRight);
-                for(int k=0;k<s.pips.Length;k++)
-                    s.pips[k]=Icon(box,upperMiddle,0,HudLook.SlotWorthDrop+5.5f,HudLook.PipSize,HudIcon.Dot,Of(HudLook.Amber));
                 s.line=Picture(Box(box,"Line",lowerMiddle,0,0,HudLook.SlotLineWide,HudLook.SlotLineTall),null,Of(HudLook.Amber));
                 Fill(s,null,0,true);
             }
@@ -68,7 +65,7 @@ namespace DebtHunt.World
         // Reads the slots every frame. The events of the inventory come before the things themselves on a slow line.
         void Hands(float dt)
         {
-            int today=state.Clock.CurrentDay,now=Mathf.Clamp(inventory.SelectedSlotIndex,0,slot.Length-1);
+            int today=state.Clock.CurrentDay,now=inventory.Pocket;
             bool priced=today!=priceDay,first=selected<0;
             priceDay=today;
             bool changed=now!=selected;
@@ -84,7 +81,7 @@ namespace DebtHunt.World
                 var s=slot[i];
                 var item=inventory.GetSlot(i);
                 if(!item) item=null; // a thing that is gone still sits in the slot for a moment
-                int stack=item ? item.StackCount : 0,better=state.Fixed(item);
+                int stack=item ? item.StackCount : 0,better=item ? item.mended : 0;
                 if(priced || !ReferenceEquals(item,s.item) || stack!=s.stack || better!=s.better)
                 {
                     bool swapped=!ReferenceEquals(item,s.item),other=swapped || stack!=s.stack || better!=s.better;
@@ -118,7 +115,7 @@ namespace DebtHunt.World
         {
             s.item=item;
             s.stack=stack;
-            s.better=state.Fixed(item);
+            s.better=item ? item.mended : 0;
             s.prefab=item ? item.name.Replace("(Clone)","") : "";
             bool has=s.prefab.Length>0;
             s.icon.enabled=has;
@@ -132,11 +129,6 @@ namespace DebtHunt.World
             {
                 s.worth.SetText(HudWords.Money,worth);
                 s.worth.color=Of(twice ? HudLook.Amber : HudLook.Muted);
-            }
-            for(int k=0;k<s.pips.Length;k++)
-            {
-                s.pips[k].enabled=worth>0 && k<s.better;
-                if(s.pips[k].enabled) Move(s.pips[k].rectTransform,s.worth.preferredWidth*.5f+7+k*(HudLook.PipStep-1),HudLook.SlotWorthDrop+5.5f);
             }
             s.count.enabled=has && stack>1;
             if(s.count.enabled) s.count.SetText(HudWords.Pieces,stack);

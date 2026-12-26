@@ -255,7 +255,7 @@ namespace DebtHunt.World
         public override void OnServerAddPlayer(NetworkConnectionToClient conn)
         {
             if(!conn.isReady || !admitted.TryGetValue(conn.connectionId,out var key)) { conn.Disconnect(); return; }
-            var pose=session.Spawn(numPlayers);
+            if(!session.State.WhereHeStood(key,out var pose)) pose=session.Spawn(numPlayers);
             var avatar=Instantiate(playerPrefab,pose.position,pose.rotation);
             NetworkServer.AddPlayerForConnection(conn,avatar);
             guests.TryGetValue(conn.connectionId,out var guest);

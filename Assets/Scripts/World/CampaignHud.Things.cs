@@ -18,7 +18,6 @@ namespace DebtHunt.World
             internal CanvasGroup group;
             internal Image icon;
             internal TextMeshProUGUI name,price;
-            internal readonly Image[] pips=new Image[CampaignRules.Blows];
             internal LootItem item;
             internal int worth=-1,better=-1,stack=-1;
             internal float alpha,lift,far,half,nextLook;
@@ -54,7 +53,6 @@ namespace DebtHunt.World
                 w.name=Text(Box(w.rect,"Name",middle,0,0,200,HudLook.WareTall),HudLook.WareSize,Of(HudLook.Light,.94f),TextAlignmentOptions.CaplineLeft);
                 w.price=Text(Box(w.rect,"Price",middle,0,0,80,HudLook.WareTall),HudLook.WarePrice,Of(HudLook.Price),TextAlignmentOptions.CaplineLeft,"",
                     HudFace.Strong);
-                for(int k=0;k<w.pips.Length;k++) w.pips[k]=Icon(w.rect,middle,0,0,HudLook.PipSize,HudIcon.Dot,Of(HudLook.Amber));
             }
         }
 
@@ -152,7 +150,7 @@ namespace DebtHunt.World
         // The words are written again only when something about the thing has changed.
         void Price(Ware w)
         {
-            int worth=state.Worth(w.item),better=state.Fixed(w.item),stack=w.item.StackCount;
+            int worth=state.Worth(w.item),better=w.item.mended,stack=w.item.StackCount;
             if(worth==w.worth && better==w.better && stack==w.stack) return;
             w.worth=worth;
             w.better=better;
@@ -162,20 +160,14 @@ namespace DebtHunt.World
             w.name.text=stack>1 ? $"{HudWords.Short(prefab)} x{stack}" : HudWords.Short(prefab);
             w.price.enabled=worth>0;
             if(worth>0) w.price.SetText(HudWords.Money,worth);
-            float name=w.name.preferredWidth,price=worth>0 ? w.price.preferredWidth+HudLook.WareGap*1.3f : 0,pips=better>0 ? better*HudLook.PipStep+3 : 0,
-                wide=HudLook.WareIcon+HudLook.WareGap+name+price+pips,x=-wide*.5f;
+            float name=w.name.preferredWidth,price=worth>0 ? w.price.preferredWidth+HudLook.WareGap*1.3f : 0,
+                wide=HudLook.WareIcon+HudLook.WareGap+name+price,x=-wide*.5f;
             w.half=wide*.5f+4;
             Move(w.icon.rectTransform,x+HudLook.WareIcon*.5f,0);
             x+=HudLook.WareIcon+HudLook.WareGap;
             Move(w.name.rectTransform,x+100,0);
             x+=name+HudLook.WareGap*1.3f;
             Move(w.price.rectTransform,x+40,0);
-            x+=price-HudLook.WareGap*1.3f+6;
-            for(int k=0;k<w.pips.Length;k++)
-            {
-                w.pips[k].enabled=k<better;
-                Move(w.pips[k].rectTransform,x+k*HudLook.PipStep+HudLook.PipSize*.5f,0);
-            }
             w.cloud.sizeDelta=new Vector2(wide+HudLook.WarePad*2,HudLook.WareTall+HudLook.WarePad);
         }
 

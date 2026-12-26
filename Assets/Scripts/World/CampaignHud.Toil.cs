@@ -4,20 +4,23 @@ using UnityEngine.UI;
 
 namespace DebtHunt.World
 {
-    // The work of his hands around the middle of the screen: a ring that fills while the key is held, and the ring with the needle over
-    // the workbench.
+    // The work of his hands around the middle of the screen: a ring that fills while the key is held, and at the workbench the tension:
+    // three zones on an open ring, a needle that climbs through them, and inside it how far the work has come.
     internal sealed partial class CampaignHud
     {
         Block toil,bench;
-        RectTransform toilRow,toilKey,toilCloud,benchRow,benchNeedle,benchZone;
-        Image toilArc,benchArc,benchFlash,benchHand;
-        TextMeshProUGUI toilHold,toilWhat,benchTitle;
-        string toilSaid;
-        float toilPart,toilWide,toilDone=-9,benchFrom=-1,benchTo=-1,benchWide,struckAt=-9;
-        bool toils,struckWell;
-        int blows;
-        // A blow that has come: a tick, or a dash.
-        readonly Image[] blowDots=new Image[CampaignToil.Blows],blowTicks=new Image[CampaignToil.Blows],blowMisses=new Image[CampaignToil.Blows];
+        RectTransform toilRow,toilKey,toilCloud,benchRow,benchNeedle,benchKey,benchCloud;
+        Image toilArc,benchArc,benchFlash,benchHand,benchWork,benchArrow;
+        TextMeshProUGUI toilHold,toilWhat,benchTitle,benchSays,benchNumber,benchNow,benchThen;
+        string toilSaid,benchPiece,benchAct;
+        float toilPart,toilWide,toilDone=-9,benchCrack=-9,benchWhole=-9;
+        bool toils;
+        int benchDone=-1,benchZone=-1,benchWorth=-1,benchFull=-1;
+        readonly Image[] benchZones=new Image[3],crackDots=new Image[2],crackMarks=new Image[2];
+        static readonly float[] zoneFrom={0,CampaignRules.Slack/100,CampaignRules.Taut/100,1};
+        // Pale, warm, and the colour of danger. Price: the work, because it is money.
+        static readonly float[][] zoneTone={HudLook.Muted,HudLook.Amber,HudLook.Alarm};
+        static readonly float[] zoneRest={.30f,.36f,.50f};
 
         // A ring that is filled from the top, clockwise.
         static Image Arc(Transform parent,string name,float edge,Sprite ring,Color color)
@@ -52,36 +55,50 @@ namespace DebtHunt.World
             benchFlash=Picture(Box(bench.rect,"Flash",middle,0,0,ring*1.9f,ring*1.9f),HudArt.Glow,Color.white);
             benchFlash.canvasRenderer.SetAlpha(0);
             benchRow=Box(bench.rect,"Ring",middle,0,0,0,0);
-            Picture(Box(benchRow,"Bed",middle,0,0,ring+3,ring+3),HudArt.Band,Of(HudLook.Shadow,.72f));
-            Picture(Box(benchRow,"Back",middle,0,0,ring,ring),HudArt.Band,Of(HudLook.Light,.13f));
-            benchArc=Arc(benchRow,"Zone",ring,HudArt.Band,Of(HudLook.Amber));
-            benchZone=benchArc.rectTransform;
-            benchNeedle=Box(benchRow,"Needle",middle,0,0,0,0);
-            float at=(ring-thick)*.5f;
-            Picture(Box(benchNeedle,"Shade",middle,0,at,HudLook.BenchNeedle+5,thick+19),null,Of(HudLook.Shadow,.6f));
-            benchHand=Picture(Box(benchNeedle,"Hand",middle,0,at,HudLook.BenchNeedle,thick+15),null,Of(HudLook.Light));
-            for(int i=0;i<blowDots.Length;i++)
+            string[] signs={HudWords.Half,HudWords.Once,HudWords.Twice};
+            for(int i=0;i<3;i++)
             {
-                float x=(i-(blowDots.Length-1)*.5f)*HudLook.BenchPips;
-                blowDots[i]=Icon(benchRow,middle,x,0,HudLook.BenchPip*.6f,HudIcon.Dot,Of(HudLook.Light,.34f));
-                blowTicks[i]=Icon(benchRow,middle,x,0,HudLook.BenchPip*1.5f,HudIcon.Check,Of(HudLook.Amber));
-                blowMisses[i]=Picture(Box(benchRow,"Miss",middle,x,0,HudLook.BenchPip*.8f,2.6f),null,Of(HudLook.Alarm));
+                float from=zoneFrom[i]+(i>0 ? HudLook.BenchSeam : 0),to=zoneFrom[i+1]-(i<2 ? HudLook.BenchSeam : 0);
+                var bed=Arc(benchRow,"Bed",ring+3,HudArt.Band,Of(HudLook.Shadow,.72f));
+                var zone=benchZones[i]=Arc(benchRow,"Zone",ring,HudArt.Band,Of(zoneTone[i],zoneRest[i]));
+                bed.fillAmount=zone.fillAmount=(to-from)*HudLook.BenchSweep;
+                bed.rectTransform.localRotation=zone.rectTransform.localRotation=Turned(from);
+                float at=Bearing((from+to)*.5f)*Mathf.Deg2Rad;
+                Text(Box(benchRow,"Sign",middle,Mathf.Sin(at)*HudLook.BenchZones,Mathf.Cos(at)*HudLook.BenchZones,40,18),HudLook.LineSize,Of(zoneTone[i]),
+                    TextAlignmentOptions.Capline,signs[i],HudFace.Strong);
+            }
+            benchArc=Arc(benchRow,"Tension",ring,HudArt.Band,Of(HudLook.Light));
+            benchArc.rectTransform.localRotation=Turned(0);
+            benchNeedle=Box(benchRow,"Needle",middle,0,0,0,0);
+            float edge=(ring-thick)*.5f;
+            Picture(Box(benchNeedle,"Shade",middle,0,edge,HudLook.BenchNeedle+5,thick+19),null,Of(HudLook.Shadow,.6f));
+            benchHand=Picture(Box(benchNeedle,"Hand",middle,0,edge,HudLook.BenchNeedle,thick+15),null,Of(HudLook.Light));
+            Picture(Box(benchRow,"Bed of the work",middle,0,0,HudLook.BenchInner,HudLook.BenchInner),HudArt.Ring,Of(HudLook.Light,.17f));
+            benchWork=Arc(benchRow,"Work",HudLook.BenchInner,HudArt.Ring,Of(HudLook.Price));
+            benchNumber=Text(Box(benchRow,"Done",middle,0,5,120,44),HudLook.BenchNumber,Of(HudLook.Light),TextAlignmentOptions.Capline,"",HudFace.Strong);
+            // Two chances. The first crack costs a third of the price, the second one everything.
+            for(int i=0;i<2;i++)
+            {
+                float x=(i-.5f)*HudLook.BenchPips;
+                crackDots[i]=Icon(benchRow,middle,x,-HudLook.BenchPipDrop,HudLook.BenchPip*.6f,HudIcon.Dot,Of(HudLook.Light,.40f));
+                crackMarks[i]=Picture(Box(benchRow,"Crack",middle,x,-HudLook.BenchPipDrop,HudLook.BenchPip*1.2f,3.4f),null,Of(HudLook.Alarm));
+                crackMarks[i].rectTransform.localRotation=Quaternion.Euler(0,0,58);
             }
             benchTitle=Text(Box(bench.rect,"Title",middle,0,HudLook.BenchTitle,HudLook.PromptWide,24),HudLook.PromptSize,Of(HudLook.Light),
                 TextAlignmentOptions.Capline,"",HudFace.Strong);
-            var cloud=Box(bench.rect,"Cloud",middle,0,-HudLook.BenchWords,0,HudLook.KeySize+HudLook.SayPadY*2);
-            Picture(cloud,HudArt.Soft,Of(HudLook.Shadow,HudLook.SayPlate),true,HudLook.CloudCorner);
-            var key=Key(bench.rect,middle,HudLook.KeySize,HudLook.KeyText);
-            var strike=Text(Box(bench.rect,"What",middle,0,-HudLook.BenchWords,100,HudLook.KeySize),HudLook.PromptSize,Of(HudLook.Light),
-                TextAlignmentOptions.CaplineLeft,HudWords.Strike,HudFace.Strong);
-            float words=Mathf.Ceil(strike.preferredWidth)+1;
-            benchWide=HudLook.KeySize+HudLook.KeyGap+words;
-            Move(key,-(benchWide-HudLook.KeySize)*.5f,-HudLook.BenchWords);
-            strike.rectTransform.sizeDelta=new Vector2(words,HudLook.KeySize);
-            Move(strike.rectTransform,(benchWide-words)*.5f,-HudLook.BenchWords);
-            cloud.sizeDelta=new Vector2(benchWide+HudLook.SayPadX*2,cloud.sizeDelta.y);
-            Blows(0);
+            benchCloud=Box(bench.rect,"Cloud",middle,0,-(HudLook.BenchPrices+HudLook.BenchWords)*.5f,0,HudLook.BenchWords-HudLook.BenchPrices+HudLook.KeySize+HudLook.SayPadY*2);
+            Picture(benchCloud,HudArt.Soft,Of(HudLook.Shadow,HudLook.SayPlate),true,HudLook.CloudCorner);
+            benchNow=Text(Box(bench.rect,"Now",middle,0,-HudLook.BenchPrices,100,24),HudLook.PromptSize,Of(HudLook.Muted),TextAlignmentOptions.CaplineRight,"",HudFace.Strong);
+            benchArrow=Icon(bench.rect,middle,0,-HudLook.BenchPrices,13,HudIcon.Arrow,Of(HudLook.Muted));
+            benchThen=Text(Box(bench.rect,"Then",middle,0,-HudLook.BenchPrices,120,26),HudLook.BenchPriceSize,Of(HudLook.Price),TextAlignmentOptions.CaplineLeft,"",HudFace.Strong);
+            benchKey=Key(bench.rect,middle,HudLook.KeySize,HudLook.KeyText);
+            benchSays=Text(Box(bench.rect,"What",middle,0,-HudLook.BenchWords,200,HudLook.KeySize),HudLook.PromptSize,Of(HudLook.Light),
+                TextAlignmentOptions.CaplineLeft,"",HudFace.Strong);
         }
+
+        // Degrees clockwise from the top of a point on the open ring: it begins at the lower left and ends at the lower right.
+        static float Bearing(float part) => (part-.5f)*360*HudLook.BenchSweep;
+        static Quaternion Turned(float part) => Quaternion.Euler(0,0,-Bearing(part));
 
         // True while his hands are at work: the words at the point have to wait.
         bool Toils(bool dead,float dt)
@@ -126,57 +143,87 @@ namespace DebtHunt.World
 
         void Bench(bool on,float dt)
         {
-            // Another piece lies on the bench.
-            if(on && (CampaignToil.Blow<blows || bench.Shown<=0))
-            {
-                struckAt=-9;
-                Blows(0);
-                benchTitle.text=CampaignToil.Words ?? "";
-            }
-            bench.Step(on ? 1 : 0,dt,.16f,.55f);
+            // Another piece, or the same one some other time.
+            if(on && bench.Shown<=0) { benchPiece=null; benchCrack=CampaignToil.CrackedAt; benchWhole=CampaignToil.MendedAt; }
+            bench.Step(on ? 1 : 0,dt,.12f,.6f);
             if(bench.Shown<=0) return;
-            if(on && CampaignToil.Blow>blows && blows<blowDots.Length)
+            if(on && benchPiece!=CampaignToil.Piece)
             {
-                struckAt=Time.time;
-                struckWell=CampaignToil.Hit;
-                benchFlash.color=Of(struckWell ? HudLook.Amber : HudLook.Blow);
-                blowTicks[blows].enabled=struckWell;
-                blowMisses[blows].enabled=!struckWell;
-                blowDots[blows].enabled=false;
-                blows++;
+                benchPiece=CampaignToil.Piece;
+                benchTitle.text=HudWords.Short(benchPiece);
+                benchDone=benchWorth=benchFull=benchZone=-1;
+                benchAct=null;
             }
-            float age=Time.time-struckAt,since=age-HudLook.BenchStill;
-            // The next zone is there at once, and the needle at the top again. The eye wants to see where the blow fell.
-            if(on && since>=0)
+            // A crack that ended it all is still shown while the ring goes out.
+            if(CampaignToil.CrackedAt>benchCrack) { benchCrack=CampaignToil.CrackedAt; benchFlash.color=Of(HudLook.Blow); benchDone=-1; }
+            if(CampaignToil.MendedAt>benchWhole) { benchWhole=CampaignToil.MendedAt; benchFlash.color=Of(HudLook.Price); }
+            float tension=CampaignToil.Tension,cracked=Time.time-benchCrack,whole=Time.time-benchWhole;
+            bool numb=CampaignToil.Numb>0;
+            benchNeedle.localRotation=Turned(tension/100);
+            benchArc.fillAmount=tension/100*HudLook.BenchSweep;
+            int zone=tension<CampaignRules.Slack ? 0 : tension<CampaignRules.Taut ? 1 : 2;
+            if(zone!=benchZone)
             {
-                benchNeedle.localRotation=Quaternion.Euler(0,0,-360*CampaignToil.Needle);
-                float from=CampaignToil.From,to=CampaignToil.To;
-                if(from!=benchFrom || to!=benchTo)
-                {
-                    benchFrom=from;
-                    benchTo=to;
-                    // The zone may lie across the top of the ring.
-                    benchArc.fillAmount=Mathf.Repeat(to-from,1);
-                    benchZone.localRotation=Quaternion.Euler(0,0,-360*from);
-                }
+                benchZone=zone;
+                benchArc.color=Of(zoneTone[zone],.95f);
+                for(int i=0;i<3;i++) benchZones[i].color=Of(zoneTone[i],zoneRest[i]*(i==zone ? 1.25f : 1));
             }
-            Dim(benchArc,on && since>=0 && blows<blowDots.Length ? Ease(since/.14f) : 1);
-            benchHand.canvasRenderer.SetColor(since<0 ? struckWell ? warmth : alarm : Color.white);
-            // A good blow swells, a bad one shakes.
-            float big=1+(struckWell ? HudLook.BenchPunch*Mathf.Exp(-age*9) : 0),aside=struckWell ? 0 : HudLook.BenchShake*Mathf.Exp(-age*10)*Mathf.Sin(age*75);
+            int cracks=Mathf.Min(2,CampaignToil.Cracks);
+            for(int i=0;i<2;i++)
+            {
+                crackDots[i].enabled=i>=cracks;
+                crackMarks[i].enabled=i<cracks;
+            }
+            if(on) Counted(cracks,numb);
+            // From the creak on it trembles, harder and harder. A crack throws it aside.
+            float tremble=Mathf.InverseLerp(CampaignRules.Creaks-6,CampaignRules.Breaks,tension)*HudLook.BenchTremble,
+                aside=cracked<1 ? HudLook.BenchShake*Mathf.Exp(-cracked*7)*Mathf.Sin(cracked*75) : 0,big=1+(whole<1 ? .07f*Mathf.Exp(-whole*7) : 0);
+            benchRow.anchoredPosition=new Vector2(aside+tremble*Mathf.Sin(Time.time*83),tremble*Mathf.Sin(Time.time*97));
             benchRow.localScale=new Vector3(big,big,1);
-            benchRow.anchoredPosition=new Vector2(age<1 ? aside : 0,0);
-            Dim(benchFlash,age<1 ? (struckWell ? .62f : .42f)*Mathf.Exp(-age*5.5f)*Mathf.Clamp01(age/.03f) : 0);
+            benchHand.canvasRenderer.SetColor(numb || cracked<.4f ? alarm : Color.white);
+            Dim(benchFlash,cracked<1 ? .62f*Mathf.Exp(-cracked*4) : whole<1 ? .5f*Mathf.Exp(-whole*4) : 0);
         }
 
-        void Blows(int come)
+        // Percent, prices and the word at the key. Written again only when one of them has changed.
+        void Counted(int cracks,bool numb)
         {
-            blows=come;
-            for(int i=0;i<blowDots.Length;i++)
+            bool polishes=CampaignToil.Done>=CampaignRules.Whole;
+            int part=numb ? -2-cracks : polishes ? 1000+Mathf.FloorToInt(CampaignToil.Polish) : Mathf.FloorToInt(CampaignToil.Done);
+            benchWork.fillAmount=polishes ? CampaignToil.Polish>0 ? CampaignToil.Polish/CampaignRules.MostPolish : 1 : CampaignToil.Done/100;
+            if(part!=benchDone)
             {
-                blowDots[i].enabled=i>=come;
-                blowTicks[i].enabled=blowMisses[i].enabled=false;
+                benchDone=part;
+                benchNumber.color=Of(numb ? HudLook.Alarm : polishes ? HudLook.Price : HudLook.Light);
+                benchNumber.fontSize=numb ? HudLook.PromptSize : HudLook.BenchNumber;
+                benchWork.color=Of(polishes && part>1000 ? HudLook.Amber : HudLook.Price);
+                if(numb) benchNumber.text=HudWords.Broken;
+                else if(part>1000) benchNumber.SetText(HudWords.Shiny,part-1000);
+                else benchNumber.SetText(HudWords.Percent,polishes ? 100 : part);
+                int done=Mathf.Min(CampaignRules.Whole,Mathf.FloorToInt(CampaignToil.Done)),polish=Mathf.FloorToInt(CampaignToil.Polish);
+                int now=state.Price(benchPiece,CampaignRules.Pack(done,polish,cracks)),
+                    then=state.Price(benchPiece,CampaignRules.Pack(CampaignRules.Whole,polishes ? CampaignRules.MostPolish : 0,cracks));
+                if(now!=benchWorth || then!=benchFull) Prices(benchWorth=now,benchFull=then);
             }
+            string act=CampaignToil.Steadies ? HudWords.Steady : CampaignToil.Pushes && CampaignToil.Tension>=CampaignRules.Creaks ? HudWords.Ease :
+                polishes ? HudWords.Polish : HudWords.Mend;
+            if(ReferenceEquals(act,benchAct)) return;
+            benchAct=act;
+            benchSays.text=act;
+            benchSays.color=Of(ReferenceEquals(act,HudWords.Ease) ? HudLook.Alarm : HudLook.Light);
+            float words=Mathf.Ceil(benchSays.preferredWidth)+1,wide=HudLook.KeySize+HudLook.KeyGap+words;
+            Move(benchKey,-(wide-HudLook.KeySize)*.5f,-HudLook.BenchWords);
+            benchSays.rectTransform.sizeDelta=new Vector2(words,HudLook.KeySize);
+            Move(benchSays.rectTransform,(wide-words)*.5f,-HudLook.BenchWords);
+            benchCloud.sizeDelta=new Vector2(Mathf.Max(wide,170)+HudLook.SayPadX*2,benchCloud.sizeDelta.y);
+        }
+
+        // What it brings now, and what it can still bring.
+        void Prices(int now,int then)
+        {
+            benchNow.SetText(HudWords.Money,now);
+            benchThen.SetText(HudWords.Money,then);
+            Move(benchNow.rectTransform,-13-50,-HudLook.BenchPrices);
+            Move(benchThen.rectTransform,13+60,-HudLook.BenchPrices);
         }
     }
 }

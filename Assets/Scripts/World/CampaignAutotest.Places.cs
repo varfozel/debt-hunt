@@ -28,7 +28,7 @@ namespace DebtHunt.World
             yield return Do("double price, half price",60,Prices());
             yield return Do("stove",60,Stove());
             yield return Do("medkit",60,Kit());
-            yield return Do("tank and coil",60,Tank());
+            yield return Do("tank",60,Tank());
             yield return Do("military case",30,Case());
             yield return Do("sawmill",240,Sawmill());
             yield return Do("radio mast",60,Mast());
@@ -144,15 +144,14 @@ namespace DebtHunt.World
         IEnumerator Prices()
         {
             string bench=State.Home.Socket("sale"),buyer=State.Key(Kind.Shelter,"buyer");
-            foreach(var prefab in CampaignRules.Valuables.Append("Loot_GoldBar"))
+            foreach(var prefab in new[]{"Loot_ScrapMetal","Loot_OldTools","Loot_CopperCoil","Loot_SwampArtifact","Loot_MilitaryCase","Loot_GoldBar"})
             {
                 int value=State.TestPrefabs[prefab].Value,money=Bank.CurrentMoney;
                 Hold(prefab);
                 Use(bench);
                 yield return Frames(2);
-                Same("bench: "+prefab,Bank.CurrentMoney-money,State.DoubleToday==prefab ? value*2 : value);
+                Same("bench: "+prefab,Bank.CurrentMoney-money,value);
             }
-            State.TestLevel("swap/day",Day.CurrentDay);                  // his swap has a check of its own in "work"
             foreach(var prefab in new[]{"Loot_MilitaryCase","Loot_ScrapMetal"})
             {
                 int money=Bank.CurrentMoney;
@@ -252,19 +251,7 @@ namespace DebtHunt.World
             Same("a full tank takes nothing",Count("Canister"),1);
             Check("the canister does not keep anybody from the switch",State.On(CampaignState.Power));
             EmptyPockets();
-            Hold("Loot_CopperCoil");
-            Use(machine);
-            yield return null;
-            Check("the coil is in",State.On(CampaignState.Coil) && Count("Loot_CopperCoil")==0);
-            float before=State.TestFuel,t=0;
-            while(t<12) { t+=Time.deltaTime; yield return null; }
-            Around("half the fuel per second",(before-State.TestFuel)/t,CampaignRules.FuelPerSecond*.5,.02);
-            Hold("Loot_CopperCoil");
-            Use(machine);
-            yield return null;
-            Same("a second coil is not wasted",Count("Loot_CopperCoil"),1);
-            if(State.On(CampaignState.Power)) { EmptyPockets(); Use(machine); }
-            State.TestLevel(CampaignState.Coil,0);
+            if(State.On(CampaignState.Power)) Use(machine);
             State.TestTank(CampaignRules.StartFuel);
             EmptyPockets();
         }
@@ -472,13 +459,14 @@ namespace DebtHunt.World
             Use(truck);
             yield return null;
             Check("it does not start without parts",!State.On(truck+"/run"),State.Missing(truck));
-            foreach(var (part,prefab) in new[]{("coil","Loot_CopperCoil"),("tools","Loot_OldTools"),("fuel","Canister")})
+            foreach(var (part,prefab) in new[]{("tools","Loot_OldTools"),("fuel","Canister")})
             {
                 Hold(prefab);
                 Use(truck);
                 yield return Frames(2);
                 Check($"{prefab} fits",State.On(truck+"/"+part) && Count(prefab)==0);
             }
+            State.TestLevel(truck+"/power",1);
             Same("nothing is missing",State.Missing(truck),"");
             Note("prompt: "+Ask(truck));
         }
@@ -543,7 +531,7 @@ namespace DebtHunt.World
             Use(State.Home.Socket("sale"));
             yield return Frames(2);
             Same("the bench takes what is on the cart",Bank.CurrentMoney-money,
-                Flat(State.Scenery.Cart.position,Me.transform.position)<=13 ? State.TestPrefabs["Loot_ScrapMetal"].Value*(State.DoubleToday=="Loot_ScrapMetal" ? 2 : 1) : 0);
+                Flat(State.Scenery.Cart.position,Me.transform.position)<=13 ? State.TestPrefabs["Loot_ScrapMetal"].Value : 0);
             Same("the cart is empty",State.CargoCount,0);
         }
 
@@ -627,8 +615,7 @@ namespace DebtHunt.World
                 Check(key+" starts over",!State.On(key));
             Check("the axe hangs again",Device(State.Key(Kind.Shed,"axe")).gameObject.activeInHierarchy);
             var fresh=State.TestItems.Where(p=>p.Key.EndsWith("#"+Day.CurrentDay)).ToArray();
-            Same("new things in the forest",fresh.Length,CampaignRules.Refill(1));
-            Check("a crate is full again",State.devices.Values.Any(d=>d.action==UseType.Chest && !d.opened));
+            Same("nothing has come back",fresh.Length,0);
             var grown=State.TestItems.Where(p=>p.Key.StartsWith($"forage/{Day.CurrentDay}/")).ToArray();
             Check("new mushrooms",grown.Length>=2,grown.Length);
             foreach(var pair in fresh.Concat(grown))

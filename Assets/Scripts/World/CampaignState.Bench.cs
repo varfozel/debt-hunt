@@ -1,86 +1,347 @@
+using System;
 using Mirror;
 using UnityEngine;
-using UseType=DebtHunt.World.WorldDevice.Action;
+using Craft=DebtHunt.World.CampaignRules.Craft;
 
 namespace DebtHunt.World
 {
-    // A night indoors is not wasted: what was found by day can be fixed up at the workbench. Three blows, each good one adds a fifth of
-    // the price, and every bad one rings through the forest.
+    // The workbench. The piece lies on it as a word, "prefab|mended", so everybody sees the same one. The one who works feels the tension
+    // on his own machine and reports his seconds in small pieces. What comes of them is up to the owner of the campaign.
     public sealed partial class CampaignState
     {
-        // The hammer lies ready, so R means the bench and not the cart beside it.
-        internal bool AtBench => CampaignToil.Bench || asked && asked.action==UseType.Sale && Time.unscaledTime<askedAt+.25f;
-        internal int Fixed(LootItem item) => item ? Mathf.Clamp(item.mended,0,CampaignRules.Blows) : 0;
-        static bool Mendable(LootItem item) => item && item.mended==0 && item.CanBeSold && CampaignRules.Mendable(Clean(item));
-        static bool Many(string prefab) => prefab is "Loot_OldTools" or "Loot_Boots" or "Loot_Antlers" or "Loot_Glasses";
+        internal const string OnBench="bench",PartsTin="parts",BenchReady="bench/ready",Heat="bench/heat";
+        static readonly string[] machineIds={"","machine/1","machine/2","machine/3"};
+        internal static string MachineId(Craft craft) => machineIds[(int)craft];
+        internal int Parts => Mathf.RoundToInt(Level(PartsTin));
+        internal bool Machine(Craft craft) => craft!=Craft.None && On(MachineId(craft));
 
-        // The second line of the prompt.
-        string DescribeMending(LootItem held,int now)
+        // Server or solo. True when there were enough of them.
+        internal bool Spend(int parts)
         {
-            if(!Mendable(held)) return "";
-            int best=CampaignRules.Mended(held.TotalValue,CampaignRules.Blows)*(Is(held,DoubleToday) ? 2 : 1);
-            return best>now ? $"\n[R] Fix {(Many(Clean(held)) ? "them" : "it")} up first: worth up to ${best}" : "";
+            if(parts>Parts) return false;
+            SetLevel(PartsTin,Parts-parts);
+            return true;
+        }
+        internal void AddParts(int parts) => SetLevel(PartsTin,Parts+parts);
+
+        void RestoreBench()
+        {
+            if(data.bench?.Length>0) SetWord(OnBench,data.bench);
+            SetLevel(Heat,0);
+            // Once in a campaign, or the tin would fill up again whenever it is empty and the game is loaded.
+            if(On(BenchReady)) return;
+            SetLevel(BenchReady,1);
+            SetLevel(PartsTin,CampaignRules.StartParts);
         }
 
-        LootItem onBench;
-        void TryMend()
-        {
-            var inv=PlayerInventory.LocalInventory;
-            if(!inv || !Live || CampaignToil.On || !Mendable(inv.SelectedItem)) return;
-            onBench=inv.SelectedItem;
-            CampaignToil.BeginBench("Fix up "+Named(Clean(onBench)),asked.transform.position+Vector3.up);
-        }
+        // --- what everybody knows ------------------------------------------------------------------------
 
-        // Three blows are done, or he has gone away in the middle.
-        internal void Mended(int good)
-        {
-            var inv=PlayerInventory.LocalInventory;
-            int slot=PlayerInventory.SlotCount;
-            while(--slot>=0) if(inv && onBench && inv.GetSlot(slot)==onBench) break;
-            if(slot<0) return;
-            if(NetworkClient.active) CmdMend((byte)slot,onBench.netId,(byte)good);
-            else Mend(inv,slot,good);
-        }
+        // Who works, and who holds the piece for him. 0: nobody. Without a network everybody is number 1.
+        [SyncVar] uint worker,helper;
+        internal static uint Number(PlayerHealth who) => Networked ? who.netId : 1;
+        internal uint Worker => worker;
+        internal uint Helper => helper;
+        // Somebody pushes at this moment: the engine burns more. Server or solo.
+        internal bool Working => worker!=0 && Now<pushed+.7;
 
-        [Command(requiresAuthority=false)]
-        void CmdMend(byte slot,uint expected,byte good,NetworkConnectionToClient sender=null)
-        {
-            if(!sender?.identity || !sender.identity.TryGetComponent<PlayerInventory>(out var inv) || slot>=PlayerInventory.SlotCount) return;
-            var item=inv.GetSlot(slot);
-            if(item && item.netId==expected) Mend(inv,slot,good);
-        }
+        internal WorldDevice Bench => devices.TryGetValue(Home.Socket("sale"),out var bench) ? bench : null;
+        // R means the bench and not the cart beside it.
+        internal bool AtBench => CampaignToil.Bench || asked && asked.action==WorldDevice.Action.Sale && Time.unscaledTime<askedAt+.25f;
 
-        void Mend(PlayerInventory inv,int slot,int good)
+        // Why the piece on the bench cannot be worked on now. Empty: it can.
+        string Refusal(string prefab,int done)
         {
-            var item=inv.GetSlot(slot);
-            if(!ownsCampaign || !Live || !Mendable(item) || inv.GetComponent<PlayerHealth>().IsDead ||
-                !devices.TryGetValue(Home.Socket("sale"),out var bench) || !Near(inv.gameObject,bench,5)) return;
-            good=Mathf.Clamp(good,0,CampaignRules.Blows);
-            item.mended=good>0 ? good : -1;
-            if(good>0) Sound("bench_done",bench.transform.position+Vector3.up,.8f,18);
-            Tell(inv.gameObject,good switch
+            var craft=CampaignRules.CraftOf(prefab);
+            if(!Machine(craft)) return $"Mending it takes the {Name(MachineOf(craft))}";
+            if(done==0 && Parts<CampaignRules.PartsFor(prefab)) return $"Mending it takes {Counted(CampaignRules.PartsFor(prefab))}. The tin holds {Parts}";
+            return Powered ? "" : "The bench has no power. Start the generator";
+        }
+        static string MachineOf(Craft craft) => craft switch {Craft.Metal => "Loot_DrillPress", Craft.Electric => "Loot_SolderSet", _ => "Loot_JewelCase"};
+        static string Counted(int parts) => parts==1 ? "1 part" : parts+" parts";
+        static string Title(string prefab) { string name=Name(prefab); return char.ToUpperInvariant(name[0])+name.Substring(1); }
+        static bool Pocketed(string prefab) => prefab!=null && !CampaignRules.Heavy(prefab) && CampaignRules.MachineFor(prefab)==Craft.None && CampaignRules.Raw(prefab)>0;
+
+        // --- the words at the crosshair --------------------------------------------------------------------
+
+        string DescribeBench(PlayerInventory inv)
+        {
+            var held=inv.SelectedItem;
+            string hand=held ? held.Prefab : null,word=Word(OnBench),lies=word.Length>0 ? Loaded(word,out _) : null;
+            if(CampaignRules.MachineFor(hand)!=Craft.None)
+                return Machine(CampaignRules.MachineFor(hand)) ? $"The bench has a {Name(hand)} already" :
+                    Parts<CampaignRules.PartsFor(hand) ? $"Bolting it on takes {Counted(CampaignRules.PartsFor(hand))}. The tin holds {Parts}" :
+                    $"[E] Hold to bolt the {Name(hand)} to the bench. Takes {Counted(CampaignRules.PartsFor(hand))}";
+            if(CampaignRules.CraftOf(hand)!=Craft.None)
+                return lies!=null ? $"[E] Swap it for the {Name(lies)} on the bench" : $"[E] Put the {Name(hand)} on the bench";
+            if(Pocketed(hand))
             {
-                0 => "It looks no better than before.",
-                CampaignRules.Blows => $"Good as new. Now worth ${Worth(item)}.",
-                _ => $"Better than before. Now worth ${Worth(item)}."
-            },5);
+                int parts=CampaignRules.PartsIn(hand)*held.StackCount;
+                return $"[E] Sell {Named(hand)}: ${Worth(held)}"+(parts>0 ? $"\n[R] Take it apart: {Counted(parts)}" : "")+
+                    (lies!=null ? $"\nEmpty your hand to work on the {Name(lies)}" : "");
+            }
+            if(held && Worth(held)>0) return $"[E] Sell {Named(hand)}: ${Worth(held)}";
+            if(lies!=null) return DescribePiece(word);
+            int sum=Offered(inv,false,out bool all)+(all ? CartWorth(inv.transform.position) : 0);
+            return sum>0 ? $"[E] Sell everything in your pockets: ${sum}" : $"Workbench. {Counted(Parts)} in the tin. Bring something heavy";
+        }
+
+        string DescribePiece(string word)
+        {
+            string prefab=Loaded(word,out int mended);
+            CampaignRules.Unpack(mended,out int done,out int polish,out int cracks);
+            int now=Price(prefab,mended),then=Price(prefab,CampaignRules.Pack(CampaignRules.Whole,polish,cracks));
+            string crack=cracks>0 ? ", cracked" : "",sell=$"\n[R] Sell it: ${now}",why=Refusal(prefab,done);
+            string head=done>=CampaignRules.Whole ? $"{Title(prefab)}{crack}. Mended, ${now}" :
+                done>0 ? $"{Title(prefab)}{crack}. {done}% done, now ${now}, mended ${then}" : $"{Title(prefab)}{crack}. As found ${now}, mended ${then}";
+            if(worker!=0 && PlayerHealth.LocalPlayer && worker!=Number(PlayerHealth.LocalPlayer)) return head+"\n[E] Hold to steady it";
+            if(done>=CampaignRules.Whole) return head+(polish<CampaignRules.MostPolish && Powered ? "\n[E] Hold to polish it" : "")+sell;
+            if(why.Length>0) return head+"\n"+why+sell;
+            return head+$"\n[E] Hold to mend it{(done==0 ? $". Takes {Counted(CampaignRules.PartsFor(prefab))}" : "")}"+sell;
+        }
+
+        // --- the keys ------------------------------------------------------------------------------------------
+
+        // E at the bench. True: this machine has dealt with it, false: the owner of the campaign has to hear of it.
+        bool HandAtBench(WorldDevice bench,GameObject actor)
+        {
+            if(CampaignToil.Finished(bench.id)) return false;
+            var held=actor.GetComponent<PlayerInventory>().SelectedItem;
+            string hand=held ? held.Prefab : null,word=Word(OnBench);
+            var at=scenery.BenchTop;
+            if(CampaignRules.MachineFor(hand)!=Craft.None)
+            {
+                if(Machine(CampaignRules.MachineFor(hand)) || Parts<CampaignRules.PartsFor(hand)) return false; // He is told why.
+                CampaignToil.Begin(bench.id,"Bolt it to the bench",Cue("bench_bolt","repair"),at,CampaignRules.WorkFor(hand));
+                return true;
+            }
+            if(hand!=null && (CampaignRules.Heavy(hand) || Worth(held)>0) || word.Length==0) return false;
+            string prefab=Loaded(word,out int mended);
+            CampaignRules.Unpack(mended,out int done,out int polish,out _);
+            bool other=worker!=0 && worker!=Number(actor.GetComponent<PlayerHealth>());
+            if(!other && (Refusal(prefab,done).Length>0 || polish>=CampaignRules.MostPolish)) return false;
+            CampaignToil.BeginBench(this,prefab,at);
+            return true;
+        }
+
+        // R: apart with what he holds, or sold what lies there.
+        void SecondAtBench()
+        {
+            var me=PlayerHealth.LocalPlayer;
+            if(!me || me.IsDead || !Live || CampaignToil.On) return;
+            var held=me.GetComponent<PlayerInventory>().SelectedItem;
+            if(NetworkClient.active) CmdSecond(held ? held.netId : 0,Word(OnBench));
+            else Second(me.gameObject,Word(OnBench));
+        }
+        // What he saw is what he meant, as with CmdUse. Of the piece only the name: a friend may be at work on it.
+        [Command(requiresAuthority=false)]
+        void CmdSecond(uint hand,string seen,NetworkConnectionToClient sender=null)
+        {
+            if(!sender?.identity || !sender.identity.TryGetComponent<PlayerInventory>(out var inv)) return;
+            if((inv.SelectedItem ? inv.SelectedItem.netId : 0)==hand) Second(inv.gameObject,seen ?? "");
+        }
+
+        void Second(GameObject actor,string seen)
+        {
+            if(!Reaches(actor)) return;
+            var inv=actor.GetComponent<PlayerInventory>();
+            var held=inv.SelectedItem;
+            var at=scenery.BenchTop;
+            if(held && Pocketed(held.Prefab))
+            {
+                int parts=CampaignRules.PartsIn(held.Prefab)*held.StackCount;
+                if(parts==0) return;
+                inv.ServerConsume(inv.SelectedSlotIndex);
+                AddParts(parts);
+                Sound(Cue("parts_take","repair"),at,.7f,16);
+                NoiseSystem.EmitNoise(at,CampaignRules.BenchQuiet,"Repair");
+                Tell(actor,$"{Counted(parts)} for the tin. It holds {Parts}.",4);
+                dirty=true;
+                return;
+            }
+            string word=Word(OnBench);
+            if(held && (CampaignRules.Heavy(held.Prefab) || Worth(held)>0) || word.Length==0 || Loaded(word,out int mended)!=Loaded(seen,out _)) return;
+            if(Working) { Tell(actor,"Somebody is working on it."); return; }
+            string prefab=Loaded(word,out _);
+            int sum=Price(prefab,mended);
+            Lay("");
+            game.AddMoney(sum);
+            data.earned+=sum;
+            Track(actor,gold:sum);
+            Sound("coins",at,.9f,24);
+            Say($"+${sum} for the {Name(prefab)}. ${game.CurrentMoney} in the cash box.",4);
+            SoldSomething();
+            Worked(CampaignRules.Job.Sell,1,prefab);
             dirty=true;
         }
 
-        internal void Clang(bool good)
+        // --- the owner of the campaign -------------------------------------------------------------------------
+
+        bool Reaches(GameObject actor) => ownsCampaign && Live && actor && !actor.GetComponent<PlayerHealth>().IsDead && Bench is {} bench && Near(actor,bench,4.2f);
+
+        void Lay(string word)
         {
-            if(NetworkClient.active) CmdClang(good);
-            else Hammered(PlayerHealth.LocalPlayer ? PlayerHealth.LocalPlayer.gameObject : null,good);
+            SetWord(OnBench,word);
+            written=null;
+            worker=helper=0;
+            SetLevel(Heat,0);
+        }
+
+        // E: bolts a machine on, lays a piece down, or sells.
+        void UseBench(GameObject actor)
+        {
+            var inv=actor.GetComponent<PlayerInventory>();
+            var held=inv.SelectedItem;
+            string hand=held ? held.Prefab : null,word=Word(OnBench);
+            var at=scenery.BenchTop;
+            var craft=CampaignRules.MachineFor(hand);
+            if(craft!=Craft.None)
+            {
+                if(Machine(craft)) { Tell(actor,$"The bench has a {Name(hand)} already."); return; }
+                if(!Spend(CampaignRules.PartsFor(hand))) { Tell(actor,$"Bolting it on takes {Counted(CampaignRules.PartsFor(hand))}. Take something apart first."); return; }
+                inv.ServerConsume(inv.SelectedSlotIndex);
+                SetLevel(MachineId(craft),1);
+                Sound(Cue("bench_done","repair"),at,.9f,20);
+                NoiseSystem.EmitNoise(at,CampaignRules.BenchQuiet,"Repair");
+                Say($"The {Name(hand)} is on the bench. {craft switch {Craft.Metal => "Now you can mend metal.", Craft.Electric => "Now you can mend electric things.", _ => "Now you can mend fine things."}}",6);
+                return;
+            }
+            if(CampaignRules.CraftOf(hand)!=Craft.None)
+            {
+                if(Working) { Tell(actor,"Somebody is working there."); return; }
+                string piece=Written(hand,held.mended);
+                inv.ServerConsume(inv.SelectedSlotIndex);
+                Lay(piece);
+                Sound(Cue("carry_set","crate"),at,.7f,14);
+                if(word.Length>0) IntoArms(inv,word);
+                return;
+            }
+            if(word.Length>0 && !(held && Worth(held)>0))
+            {
+                string prefab=Loaded(word,out int mended);
+                CampaignRules.Unpack(mended,out int done,out _,out _);
+                string why=Refusal(prefab,done);
+                if(why.Length>0) Tell(actor,why+".");
+                return;
+            }
+            Sell(actor);
+        }
+
+        void IntoArms(PlayerInventory inv,string word)
+        {
+            string prefab=Loaded(word,out int mended);
+            if(!prefabs.ContainsKey(prefab)) { Debug.LogWarning("Nothing to hand out as "+prefab); return; }
+            var at=inv.transform.position+inv.transform.forward*-.5f;
+            var thing=Give(prefab,Ground(at,out var floor) && Mathf.Abs(floor.y-at.y)<.3f ? floor : at,1,mended);
+            if(thing) inv.ServerTryAddItem(thing,inv.SelectedSlotIndex,out _);
+        }
+
+        double pushed=-9,steadied=-9,workerAt=-9;
+        float labour,shine,credit,hushed,rang,beatAt;    // percent done, percent of polish, seconds he may still claim, noise since the last beat
+        string written;                                 // the word these were read from
+
+        // His seconds since the last time: slow, normal, singing. Ends: he has let go for good.
+        internal void Toil(float slow,float normal,float hot,float tension,bool crack,bool ends)
+        {
+            if(NetworkClient.active) CmdToil(slow,normal,hot,tension,crack,ends);
+            else if(PlayerHealth.LocalPlayer) Toiled(PlayerHealth.LocalPlayer,slow,normal,hot,tension,crack,ends);
         }
         [Command(requiresAuthority=false)]
-        void CmdClang(bool good,NetworkConnectionToClient sender=null) { if(sender?.identity) Hammered(sender.identity.gameObject,good); }
-
-        void Hammered(GameObject actor,bool good)
+        void CmdToil(float slow,float normal,float hot,float tension,bool crack,bool ends,NetworkConnectionToClient sender=null)
         {
-            if(!ownsCampaign || !Live || !actor || !devices.TryGetValue(Home.Socket("sale"),out var bench) || !Near(actor,bench,5)) return;
-            var at=bench.transform.position+Vector3.up;
-            Sound(good ? "bench_hit" : "bench_miss",at,good ? .8f : 1,good ? 26 : 70);
-            NoiseSystem.EmitNoise(at,good ? 12 : 45,"Repair");
+            if(sender?.identity && sender.identity.TryGetComponent<PlayerHealth>(out var who)) Toiled(who,slow,normal,hot,tension,crack,ends);
+        }
+
+        static bool Sane(float seconds) => seconds>=0 && seconds<5; // Not a number is not sane either.
+
+        void Toiled(PlayerHealth who,float slow,float normal,float hot,float tension,bool crack,bool ends)
+        {
+            uint me=Number(who);
+            bool first=worker==0 || worker==me;
+            if(ends && !(slow+normal+hot>0)) { if(worker==me) Release(); else if(helper==me) helper=0; return; }
+            string word=Word(OnBench);
+            if(!Reaches(who.gameObject) || word.Length==0 || !Sane(slow) || !Sane(normal) || !Sane(hot)) return;
+            if(!first)
+            {
+                if(ends) { if(helper==me) helper=0; return; }
+                if(helper!=0 && helper!=me) return;
+                helper=me;
+                steadied=Now;
+                return;
+            }
+            if(helper==me) helper=0;
+            string prefab=Loaded(word,out int mended);
+            CampaignRules.Unpack(mended,out int done,out int polish,out int cracks);
+            if(!Machine(CampaignRules.CraftOf(prefab)) || !Powered) { Release(); return; }
+            if(worker==0) { worker=me; workerAt=Now-.45; credit=.25f; }
+            // Nobody has worked longer than the clock has run. A little is left over for a slow line.
+            credit=Mathf.Min(2,credit+(float)(Now-workerAt));
+            workerAt=Now;
+            float all=slow+normal+hot;
+            if(all>credit) { float share=credit/all; slow*=share; normal*=share; hot*=share; all=credit; }
+            credit-=all;
+            if(word!=written) { labour=done; shine=polish; written=word; }
+            if(all>0)
+            {
+                if(done==0)
+                {
+                    if(!Spend(CampaignRules.PartsFor(prefab))) { Release(); return; }
+                    // One percent says that the parts are in it.
+                    labour=1;
+                }
+                pushed=Now;
+                if(done<CampaignRules.Whole)
+                    labour=Mathf.Min(CampaignRules.Whole,labour+(slow*CampaignRules.Pace(0)+normal+hot*CampaignRules.Pace(CampaignRules.Taut))/CampaignRules.WorkFor(prefab)*100);
+                else shine=Mathf.Min(CampaignRules.MostPolish,shine+hot);
+                hushed+=slow+normal;
+                rang+=hot;
+                if(hot>0 && clock.IsNight) Hot(hot);
+            }
+            var at=scenery.BenchTop;
+            if(crack)
+            {
+                cracks++;
+                Sound(Cue("bench_crack","bench_miss"),at,1,70);
+                NoiseSystem.EmitNoise(at,CampaignRules.BenchCrack,"Repair");
+                hushed=rang=0;
+                if(cracks>1)
+                {
+                    Lay("");
+                    AddParts(CampaignRules.ScrapParts);
+                    Say($"The {Name(prefab)} broke for good. {Counted(CampaignRules.ScrapParts)} for the tin, no money.",6);
+                    dirty=true;
+                    return;
+                }
+            }
+            // Heard once in a while, and as far as the loudest of it.
+            else if(Time.time>=beatAt && hushed+rang>0)
+            {
+                beatAt=Time.time+.9f;
+                NoiseSystem.EmitNoise(at,rang>.05f ? CampaignRules.BenchLoud : CampaignRules.BenchQuiet,"Repair");
+                hushed=rang=0;
+            }
+            bool finished=done<CampaignRules.Whole && labour>=CampaignRules.Whole;
+            SetWord(OnBench,written=prefab+"|"+CampaignRules.Pack(Mathf.FloorToInt(labour+.001f),Mathf.FloorToInt(shine+.001f),cracks));
+            SetLevel(Heat,ends ? 0 : Mathf.Round(Mathf.Clamp(tension,0,100)/5)*5);
+            if(finished)
+            {
+                Sound("bench_done",at,.9f,22);
+                Say($"The {Name(prefab)} is mended. ${Price(prefab,CampaignRules.Pack(CampaignRules.Whole,0,cracks))}.",5);
+            }
+            dirty=true;
+            if(ends) Release();
+        }
+
+        void Release()
+        {
+            worker=helper=0;
+            SetLevel(Heat,0);
+        }
+
+        // Whoever says nothing any more has gone.
+        void TickBench()
+        {
+            if(worker!=0 && Now>workerAt+1.5) Release();
+            if(helper!=0 && Now>steadied+1.2) helper=0;
         }
     }
 }

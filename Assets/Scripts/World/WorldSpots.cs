@@ -9,16 +9,16 @@ namespace DebtHunt.World
     // Worked out from the seed and the finished ground, so every machine finds the same ones and nothing of them is saved or sent.
     internal static class WorldSpots
     {
-        // Counts the ways in which this list has been drawn up. A saved world remembers the number, see CampaignState.ReplantSpots.
-        internal const int Edition=2;
-        const int Most=96,Woods=32;
+        const int Most=64,Woods=32;
+        // Not more than these within the near woods: whoever stays there shall not live on them.
+        const int Close=11;
         const float Near=58,NearTo=138,Second=88,SecondTo=178;     // metres from the cabin
         static readonly SpotKind[] beside={SpotKind.Trailer,SpotKind.Freight,SpotKind.Pole,SpotKind.Shrine,SpotKind.Table,SpotKind.Cart,SpotKind.Fuel,SpotKind.Pack};
         static readonly SpotKind[] inside={SpotKind.Tent,SpotKind.Grave,SpotKind.Hollow,SpotKind.Hide,SpotKind.Woodpile,SpotKind.Rock,SpotKind.Cabinet,SpotKind.Well};
-        // Around the cabin, one in every direction. Whoever does not dare to go far finds these.
-        static readonly SpotKind[] first={SpotKind.Tent,SpotKind.Fuel,SpotKind.Grave,SpotKind.Table,SpotKind.Woodpile};
-        // And behind them, in the gaps: he who comes home with full pockets sets out again, and the ground that he has searched is empty.
-        static readonly SpotKind[] second={SpotKind.Cart,SpotKind.Hollow,SpotKind.Pack,SpotKind.Rock,SpotKind.Shrine,SpotKind.Hide};
+        // Around the cabin, one in every direction. Whoever does not dare to go far finds these, and among them for certain one can of fuel.
+        static readonly SpotKind[] first={SpotKind.Fuel,SpotKind.Tent,SpotKind.Grave,SpotKind.Table,SpotKind.Woodpile};
+        // And behind them, in the gaps.
+        static readonly SpotKind[] second={SpotKind.Cart,SpotKind.Pack,SpotKind.Hide};
 
         internal static string Name(SpotKind kind) => kind switch
         {
@@ -78,10 +78,11 @@ namespace DebtHunt.World
                 return best;
             }
 
+            int close=0;
             bool Fits(Vector2 p,float r,float apart,float fromRoad,out float y)
             {
                 y=0;
-                if(Mathf.Abs(p.x)>edge || Mathf.Abs(p.y)>edge) return false;
+                if(Mathf.Abs(p.x)>edge || Mathf.Abs(p.y)>edge || close>=Close && (p-home).sqrMagnitude<CampaignRules.NearWoods*CampaignRules.NearWoods) return false;
                 foreach(var q in places) if((new Vector2(q.x,q.y)-p).sqrMagnitude<(q.z+r)*(q.z+r)) return false;
                 foreach(var s in list) if((Flat(s.at)-p).sqrMagnitude<apart*apart) return false;
                 return Road(p,out _)>fromRoad+r && soil.Level(p,r,out y);
@@ -90,6 +91,7 @@ namespace DebtHunt.World
             void Add(SpotKind kind,Vector2 p,float y,Vector2 face,float loose)
             {
                 float yaw=Mathf.Atan2(face.x-p.x,face.y-p.y)*Mathf.Rad2Deg+(Any()-.5f)*loose;
+                if((p-home).sqrMagnitude<CampaignRules.NearWoods*CampaignRules.NearWoods) close++;
                 list.Add(new Spot {kind=kind,at=new Vector3(p.x,y,p.y),yaw=yaw,radius=Radius(kind)});
             }
 
@@ -131,6 +133,13 @@ namespace DebtHunt.World
                     }
             }
             Around(first,Near,NearTo,0);
+            // Steep or wet all around in that direction: then anywhere else near the cabin.
+            for(int tries=0;tries<900 && !list.Exists(s=>s.kind==SpotKind.Fuel);tries++)
+            {
+                float angle=Any()*360*Mathf.Deg2Rad;
+                var p=home+new Vector2(Mathf.Sin(angle),Mathf.Cos(angle))*Mathf.Lerp(Near,SecondTo,Any());
+                if(Fits(p,Radius(SpotKind.Fuel),30,1.2f,out float y)) Add(SpotKind.Fuel,p,y,home,50);
+            }
             Around(second,Second,SecondTo,.5f);
 
             var deck=new List<SpotKind>();
@@ -144,7 +153,7 @@ namespace DebtHunt.World
                     float leg=Vector2.Distance(a,b);
                     // Where the ground is too steep beside the road he goes on a few steps and tries again.
                     bool put=false;
-                    for(;next<gone+leg && list.Count<Most-Woods+8;next+=put ? 50+Any()*16 : 6)
+                    for(;next<gone+leg && list.Count<Most-Woods+12;next+=put ? 50+Any()*16 : 6)
                     {
                         put=false;
                         var on=Vector2.Lerp(a,b,(next-gone)/leg);

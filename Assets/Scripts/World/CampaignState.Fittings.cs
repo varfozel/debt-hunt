@@ -1,34 +1,124 @@
-using System.Linq;
 using UnityEngine;
-using Kind=DebtHunt.World.WorldPoi.Kind;
 
 namespace DebtHunt.World
 {
-    // What the cabin can be given for money that the collector would have liked, too.
+    // What the radio sends: supplies at once, a machine for the workbench with the next dawn. And the cans on the wire.
     public sealed partial class CampaignState
     {
         internal const int FirstFitting=100;
-        internal bool Flooded => On(Power) && On(CampaignRules.Flood);
+        const string CansToday="shop/cans",TraderSold="trader/can";
+
+        // In place: nobody has to buy it any more. A machine that was ordered or stands in the yard counts as bought.
+        internal bool Fitted(int i)
+        {
+            var f=CampaignRules.Fittings[i];
+            return On(f.id) || f.prefab!=null && (Machine(CampaignRules.MachineFor(f.prefab)) || AtHand(f.prefab));
+        }
+        internal bool Ordered(int i) => CampaignRules.Fittings[i].prefab!=null && On(CampaignRules.Fittings[i].id);
+        internal bool Offers(int i) => CampaignRules.Fittings[i].prefab is not string prefab || prefabs.ContainsKey(prefab);
+
+        // Brought home already, but not bolted on yet.
+        bool AtHand(string prefab)
+        {
+            foreach(var item in LootItem.All)
+                if(Is(item,prefab) && (item.IsInInventory || Fenced(item.transform.position))) return true;
+            return false;
+        }
 
         void Fit(int i,GameObject actor)
         {
             if(!ownsCampaign || !Live || i<0 || i>=CampaignRules.Fittings.Length || !actor || actor.GetComponent<PlayerHealth>().IsDead ||
                 !devices.TryGetValue(Home.Socket("radio"),out var radio) || !Near(actor,radio,4.5f)) return;
             var f=CampaignRules.Fittings[i];
-            if(On(f.id)) return;
+            if(!Offers(i) || Fitted(i)) return;
             if(game.CurrentMoney<f.price) { Tell(actor,$"You are ${f.price-game.CurrentMoney} short."); return; }
+            if(f.prefab!=null && clock.CurrentDay>=CampaignRules.Nights) { Tell(actor,"“Tomorrow? For you there is no tomorrow.” Nobody sends a machine that late."); return; }
             game.SpendMoney(f.price);
             SetLevel(f.id,1);
-            Sound("repair",Home.transform.position+Vector3.up*1.5f,.9f,30);
-            Say(f.name+": in place.");
-            if(f.id==CampaignRules.Atlas) Stock();
+            Sound(f.prefab==null ? "repair" : "coins",Home.transform.position+Vector3.up*1.5f,.9f,30);
+            Say(f.prefab==null ? f.name+": in place." : f.name+": it comes at dawn and will stand by the crate outside.");
             dirty=true;
         }
 
-        internal float Hold(WorldDevice door) =>
-            CampaignRules.DoorHold*(On(CampaignRules.Braces) && door && door.site && door.site.kind==Kind.Base ? 2 : 1);
+        void OrdersAtDawn()
+        {
+            foreach(var f in CampaignRules.Fittings)
+            {
+                if(f.prefab==null || !On(f.id)) continue;
+                SetLevel(f.id,0);
+                Deliver(f.prefab);
+                Soon(6,f.name+": it came with the dawn and stands by the crate outside.",8);
+            }
+        }
 
-        // Cans on a wire. They need no current, and they do not care who touches them.
+        // --- supplies ----------------------------------------------------------------------------------
+
+        internal int Price(int ware)
+        {
+            var one=CampaignRules.Shop[ware];
+            return one.prefab=="Canister" ? CampaignRules.CanPrice(one.price,World) : one.price;
+        }
+
+        // Kept as day and number, so nothing has to be wiped at dawn.
+        int CansBought => (int)Level(CansToday)/10==clock.CurrentDay ? (int)Level(CansToday)%10 : 0;
+        internal bool CanToday => CansBought<CampaignRules.CansADay(crew);
+
+        internal bool Sold(int ware) => (!CampaignRules.Shop[ware].team || crew>1) && prefabs.ContainsKey(CampaignRules.Shop[ware].prefab) &&
+            (CampaignRules.Shop[ware].prefab!="Canister" || CanToday);
+
+        internal void Buy(int ware,GameObject actor)
+        {
+            if(Mirror.NetworkClient.active) CmdBuy(ware);
+            else ExecuteBuy(ware,actor);
+        }
+
+        [Mirror.Command(requiresAuthority=false)]
+        void CmdBuy(int ware,Mirror.NetworkConnectionToClient sender=null)
+        {
+            if(sender?.identity) ExecuteBuy(ware,sender.identity.gameObject);
+        }
+
+        void ExecuteBuy(int ware,GameObject actor)
+        {
+            if(ware>=FirstFitting) { Fit(ware-FirstFitting,actor); return; }
+            if(!ownsCampaign || !Live || ware<0 || ware>=CampaignRules.Shop.Length || !Sold(ware) || !actor ||
+                actor.GetComponent<PlayerHealth>().IsDead ||
+                !devices.TryGetValue(Home.Socket("radio"),out var radio) || !Near(actor,radio,4.5f)) return;
+            int price=Price(ware);
+            if(game.CurrentMoney<price) { Tell(actor,$"You are ${price-game.CurrentMoney} short."); return; }
+            game.SpendMoney(price);
+            string prefab=CampaignRules.Shop[ware].prefab;
+            if(prefab=="Canister") SetLevel(CansToday,clock.CurrentDay*10+CansBought+1);
+            Deliver(prefab);
+            Say($"{CampaignRules.Shop[ware].name}: it is by the crate outside.");
+            Sound("coins",radio.transform.position,.8f,16);
+            dirty=true;
+        }
+
+        // --- the trader ----------------------------------------------------------------------------------
+
+        // He has one can, once. It is cheaper than the radio's, and a long way from here.
+        internal bool TraderCan => !On(TraderSold);
+
+        // True when the one before him wants the can and not to sell.
+        bool SellsCan(GameObject actor)
+        {
+            var inv=actor.GetComponent<PlayerInventory>();
+            if(!TraderCan || Offered(inv,true,out _)>0) return false;
+            int price=CampaignRules.TraderCan;
+            if(game.CurrentMoney<price) { Tell(actor,$"“A can is ${price}. Come back when you have it.”"); return true; }
+            var can=Give("Canister",Boards(actor.transform.position+actor.transform.forward*.6f));
+            game.SpendMoney(price);
+            SetLevel(TraderSold,1);
+            inv.ServerTryAddItem(can,inv.SelectedSlotIndex,out _);
+            Sound("coins",actor.transform.position+Vector3.up,.6f,16);
+            Tell(actor,"“That was my only one. Don't ask where I got it.”",6);
+            return true;
+        }
+
+        // --- cans on a wire --------------------------------------------------------------------------------
+
+        // They need no current, and they do not care who touches them.
         float tins,tinsRest;
         void Tins(float dt)
         {
@@ -45,20 +135,5 @@ namespace DebtHunt.World
                 return;
             }
         }
-
-        // What lies in the open, counted for every place: "1:3;4:2".
-        void Stock()
-        {
-            string text="";
-            for(int i=1;i<Grid.locations.Length;i++)
-            {
-                int n=Lying(Grid.locations[i]);
-                if(n>0) text+=(text.Length>0 ? ";" : "")+(int)Grid.locations[i].kind+":"+n;
-            }
-            SetWord("stock",text);
-        }
-
-        int Lying(WorldPoi site) => !site ? 0 : spawned.Values.Count(x=>x && !x.IsInInventory && Worth(x)>0 && !Is(x,"ForestMushroom") &&
-            Vector3.ProjectOnPlane(x.transform.position-site.transform.position,Vector3.up).sqrMagnitude<(site.radius+7)*(site.radius+7));
     }
 }

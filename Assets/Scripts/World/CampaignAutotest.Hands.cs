@@ -106,6 +106,7 @@ namespace DebtHunt.World
             Need("the menu is ready",session && !session.Playing && !session.Failed);
             bake="";
             double from=Real;
+            if(mode!="solo") StandIns();
             session.Launch(mode,seed,ip,(ushort)Port);
             yield return Soon($"campaign {seed} starts ({mode})",seconds,()=>session.Failed || session.Playing,()=>session.Message);
             Need("no failure on the way in",!session.Failed,session.Message);

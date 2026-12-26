@@ -21,11 +21,18 @@ public enum WerewolfState
     Breaking,
     Lured,
     Howling,
-    Stalking
+    Stalking,
+    // On an errand of the night (WerewolfAI.Raid.cs)
+    Prowling,
+    Leaping,
+    Recoiling,
+    Fetching,
+    Seizing,
+    Carrying
 }
 
 [RequireComponent(typeof(NavMeshAgent))]
-public class WerewolfAI : NetworkBehaviour
+public partial class WerewolfAI : NetworkBehaviour
 {
     public static WerewolfAI ActiveInstance { get; private set; }
     public static readonly System.Collections.Generic.List<WerewolfAI> All = new System.Collections.Generic.List<WerewolfAI>();
@@ -217,6 +224,7 @@ public class WerewolfAI : NetworkBehaviour
         resting = false;
         mortal = final;
         beaten = dawn = false;
+        ducking = DebtHunt.World.CampaignState.Active != null ? DebtHunt.World.CampaignState.Active.DuckReach : 1.6f;
         maxHealth = CalculateScaledHealth(crowd);
         currentHealth = maxHealth;
         if (currentState == WerewolfState.Inactive || (currentState == WerewolfState.Asleep && !SomebodyWithin(60f)))
@@ -245,6 +253,7 @@ public class WerewolfAI : NetworkBehaviour
     /// <summary>Daylight. He can be seen asleep in his lair.</summary>
     internal void BeginRest(bool inLair)
     {
+        DawnTakes();
         resting = true;
         mortal = false;
         beaten = false;
@@ -274,6 +283,7 @@ public class WerewolfAI : NetworkBehaviour
     internal void Withdraw()
     {
         if (isDead) return;
+        DawnTakes();
         resting = true;
         EnterInactive();
     }
@@ -451,6 +461,7 @@ public class WerewolfAI : NetworkBehaviour
         if (!IsAuthoritative)
             return;
 
+        LetGo();
         if (isDead)
             Tumble();
         if (isDead || currentState == WerewolfState.Inactive)
@@ -516,6 +527,24 @@ public class WerewolfAI : NetworkBehaviour
                 break;
             case WerewolfState.Stalking:
                 UpdateStalking();
+                break;
+            case WerewolfState.Prowling:
+                UpdateProwling();
+                break;
+            case WerewolfState.Leaping:
+                UpdateLeaping();
+                break;
+            case WerewolfState.Recoiling:
+                UpdateRecoiling();
+                break;
+            case WerewolfState.Fetching:
+                UpdateFetching();
+                break;
+            case WerewolfState.Seizing:
+                UpdateSeizing();
+                break;
+            case WerewolfState.Carrying:
+                UpdateCarrying();
                 break;
         }
 
@@ -649,6 +678,7 @@ public class WerewolfAI : NetworkBehaviour
         skid = stunSeconds == DebtHunt.World.CampaignRules.TrapWolf && exposedSeconds == stunSeconds ? 48f : 24f;
 
         // The rest of another state's time, 20 s at a door, is not part of the stun.
+        fetches = false;
         stateTimer = currentState == WerewolfState.Stunned ? Mathf.Max(stateTimer, stunSeconds) : stunSeconds;
         currentState = WerewolfState.Stunned;
         exposedTimer = Mathf.Max(exposedTimer, exposedSeconds);
@@ -800,7 +830,8 @@ public class WerewolfAI : NetworkBehaviour
             currentState == WerewolfState.Stunned ||
             currentState == WerewolfState.Breaking ||
             currentState == WerewolfState.Howling ||
-            currentState == WerewolfState.RetreatAfterHit)
+            currentState == WerewolfState.RetreatAfterHit ||
+            (Directed && (currentState != WerewolfState.Prowling || sourceTag != "Thrown")))
             return;
 
         // His own spark at the fence tells him nothing. Otherwise he returns to the same spot of the wire for minutes.
@@ -933,6 +964,7 @@ public class WerewolfAI : NetworkBehaviour
 
     private void EnterInactive()
     {
+        fetches = false;
         currentState = WerewolfState.Inactive;
         loseTargetTimer = 0f;
 
@@ -998,6 +1030,7 @@ public class WerewolfAI : NetworkBehaviour
             return;
         }
 
+        fetches = false;
         currentState = WerewolfState.Patrol;
         // An artifact that was thrown while he was busy with somebody still whispers.
         if (den != null && den.Baited(transform.position, out Vector3 bait))
@@ -1035,6 +1068,7 @@ public class WerewolfAI : NetworkBehaviour
 
     private void EnterGoingHome()
     {
+        fetches = false;
         currentState = WerewolfState.GoingHome;
         arrivedAtDestination = false;
         SyncNetworkVariables();
@@ -1233,7 +1267,8 @@ public class WerewolfAI : NetworkBehaviour
     {
         if (shaking ? !den.Treed(this, out _, out _) : door == null || door.opened)
         {
-            EnterSearch(shaking ? doorstep : lastKnownPlayerPos);
+            if (!Onward())
+                EnterSearch(shaking ? doorstep : lastKnownPlayerPos);
             return;
         }
 
@@ -1252,7 +1287,7 @@ public class WerewolfAI : NetworkBehaviour
             agent.Move(Vector3.ClampMagnitude(rest, 1.8f * Time.deltaTime));
 
         RotateTowardsPosition(shaking ? rungs : door.TryGetComponent(out Collider wood) ? wood.bounds.center : door.transform.position, 6f);
-        stateTimer -= Time.deltaTime;
+        stateTimer -= Time.deltaTime * (shaking ? 1f : den.Wear(door));
         bangTimer -= Time.deltaTime;
         if (bangTimer <= 0.5f && !bangSwung)
         {
@@ -1277,7 +1312,10 @@ public class WerewolfAI : NetworkBehaviour
             EnterSearch(doorstep);
         }
         else if (den.Break(door))
-            EnterSearch(lastKnownPlayerPos);
+        {
+            if (!Onward())
+                EnterSearch(lastKnownPlayerPos);
+        }
         else
             EnterPatrol(); // Propped. He gives up until something draws him back.
     }
@@ -1291,6 +1329,7 @@ public class WerewolfAI : NetworkBehaviour
             currentState == WerewolfState.Chase || currentState == WerewolfState.Alert)
             return;
 
+        fetches = false;
         lure = at;
         investigateTarget = SampleNavMeshPoint(at, 8f, at);
         currentState = WerewolfState.Lured;
@@ -1347,6 +1386,7 @@ public class WerewolfAI : NetworkBehaviour
 
     private void EnterStalking(PlayerHealth who, string reason)
     {
+        fetches = false;
         targetPlayerHealth = who;
         targetFlashlight = who.GetComponent<PlayerFlashlight>();
         targetPlayerController = who.GetComponent<PlayerController>();
@@ -1636,7 +1676,7 @@ public class WerewolfAI : NetworkBehaviour
 
         if (currentState == WerewolfState.Asleep || currentState == WerewolfState.Stunned ||
             currentState == WerewolfState.Alert || currentState == WerewolfState.RetreatAfterHit ||
-            currentState == WerewolfState.GoingHome || !den.OnWire(transform.position))
+            currentState == WerewolfState.GoingHome || currentState == WerewolfState.Leaping || currentState == WerewolfState.Recoiling || !den.OnWire(transform.position))
             return;
 
         fenceCooldown = 9f;
@@ -1677,6 +1717,7 @@ public class WerewolfAI : NetworkBehaviour
         if (target == null)
             return;
 
+        fetches = false;
         targetPlayerHealth = target;
         targetFlashlight = target.GetComponent<PlayerFlashlight>();
         targetPlayerController = target.GetComponent<PlayerController>();
@@ -1709,7 +1750,13 @@ public class WerewolfAI : NetworkBehaviour
             EnterInvestigate(lookPos, reason);
             return;
         }
+        if (InDoorway)
+        {
+            EnterChase(target, reason);
+            return;
+        }
 
+        fetches = false;
         targetPlayerHealth = target;
         targetFlashlight = target.GetComponent<PlayerFlashlight>();
         targetPlayerController = target.GetComponent<PlayerController>();
@@ -1754,6 +1801,7 @@ public class WerewolfAI : NetworkBehaviour
 
     private void EnterRetreatAfterHit(Vector3 playerPos)
     {
+        fetches = false;
         currentState = WerewolfState.RetreatAfterHit;
         stateTimer = Random.Range(minRetreatDuration, maxRetreatDuration);
         loseTargetTimer = 0f;
@@ -1913,6 +1961,10 @@ public class WerewolfAI : NetworkBehaviour
         }
     }
 
+    private float ducking = 1.6f; // So near he finds whoever ducks without a light, as he has learned it until tonight.
+    // In a room he goes from corner to corner.
+    private float DuckReach => fetches ? Mathf.Max(2f, ducking) : ducking;
+
     private static bool Ducks(PlayerHealth who) =>
         who.TryGetComponent(out PlayerController legs) && legs.IsCrouching && !(who.TryGetComponent(out PlayerFlashlight lamp) && lamp.IsOn);
 
@@ -2069,7 +2121,7 @@ public class WerewolfAI : NetworkBehaviour
         // Whoever ducks without a light once something has come between them is a stone among stones. He runs past, unless he almost steps on him.
         bool flashlightOn = targetFlashlight != null && targetFlashlight.IsOn;
         bool isCrouching = targetPlayerController != null && targetPlayerController.IsCrouching;
-        float touch = blind > 0.25f && isCrouching && !flashlightOn ? 1.6f : closeDetectionRadius;
+        float touch = blind > 0.25f && isCrouching && !flashlightOn ? DuckReach : closeDetectionRadius;
         if (attackWindup > 0f)
         {
             // The swing is already on its way. Only a tree or a sharp turn saves the runner.
@@ -2152,7 +2204,7 @@ public class WerewolfAI : NetworkBehaviour
             float up = way.y;
             way.y = 0f;
             float far = way.magnitude;
-            if (far >= least || far > (Ducks(p) ? 1.6f : 2.6f) || up > 2.4f || up < -1.6f || den.Housed(p.transform.position) || den.Barred(p.transform.position))
+            if (far >= least || far > (Ducks(p) ? Mathf.Min(DuckReach, 2.6f) : 2.6f) || up > 2.4f || up < -1.6f || den.Housed(p.transform.position) || den.Barred(p.transform.position))
                 continue;
             near = p;
             least = far;
@@ -2221,6 +2273,8 @@ public class WerewolfAI : NetworkBehaviour
             TriggerAttackAnimation();
         }
         cornered = 0f;
+        if (den != null && Ducks(targetPlayerHealth) && DebtHunt.World.CampaignState.Active != null)
+            DebtHunt.World.CampaignState.Active.CaughtDucking();
         targetPlayerHealth.TakeDamage(1);
         if (den != null)
             den.Bitten(targetPlayerHealth);
@@ -2308,8 +2362,8 @@ public class WerewolfAI : NetworkBehaviour
             SetMood(state);
             if (limbs == null)
                 animator.SetFloat(AnimSpeedHash, activeInWorld ? smoothedSpeed : 0f);
-            animator.SetBool(AnimIsChasingHash, state == WerewolfState.Chase || state == WerewolfState.RetreatAfterHit);
-            animator.SetBool(AnimIsStunnedHash, state == WerewolfState.Stunned && smoothedSpeed < 4.4f);
+            animator.SetBool(AnimIsChasingHash, state is WerewolfState.Chase or WerewolfState.RetreatAfterHit or WerewolfState.Leaping or WerewolfState.Carrying);
+            animator.SetBool(AnimIsStunnedHash, state is WerewolfState.Stunned or WerewolfState.Recoiling && smoothedSpeed < 4.4f);
             animator.SetBool(AnimIsDeadHash, IsDead);
         }
 
@@ -2354,8 +2408,8 @@ public class WerewolfAI : NetworkBehaviour
                 WerewolfState.Search => 2,
                 WerewolfState.Asleep => 3,
                 WerewolfState.Breaking => 4,
-                WerewolfState.Lured => 5,
-                WerewolfState.RetreatAfterHit => 6,
+                WerewolfState.Lured or WerewolfState.Seizing => 5,
+                WerewolfState.RetreatAfterHit or WerewolfState.Carrying => 6,
                 WerewolfState.Howling => 7,
                 WerewolfState.Stalking => forwardSpeed < -0.6f ? 9 : 8,
                 _ => 0
@@ -2371,10 +2425,16 @@ public class WerewolfAI : NetworkBehaviour
 
     private void LateUpdate()
     {
+        Limbs();
+        HoldInJaws();
+    }
+
+    private void Limbs()
+    {
         if (animator == null || animator.runtimeAnimatorController == null)
             return;
 
-        PlayerHealth prey = !IsDead && CurrentState is WerewolfState.Stalking or WerewolfState.Alert or WerewolfState.Chase ? FindNearestAlivePlayer(transform.position) : null;
+        PlayerHealth prey = !IsDead && CurrentState is WerewolfState.Stalking or WerewolfState.Alert or WerewolfState.Chase or WerewolfState.Prowling ? FindNearestAlivePlayer(transform.position) : null;
         float blow = Time.time - struck;
         PlayerHealth before = prey != null || IsDead || blow > 0.5f ? prey : FindNearestAlivePlayer(transform.position); // The blow goes on after the bite.
         Vector3 way = before != null ? before.transform.position - transform.position : Vector3.zero;
@@ -2384,11 +2444,12 @@ public class WerewolfAI : NetworkBehaviour
         {
             // Up a rock he rears, over a bench he leans with the blow. Not in the run, up a slope.
             bool near = before != null && way.sqrMagnitude < 3.2f * 3.2f && limbs.Speed < 2f;
+            Surroundings();
             limbs.Above = near ? Mathf.InverseLerp(0.9f, 1.9f, rise) : 0f;
             limbs.Claws = blow < 0.6f ? limbs.Above : 0f;
             limbs.Waits = near && CurrentState == WerewolfState.Chase && limbs.Speed < 0.4f && blow > 0.6f;
             limbs.Beyond = near && limbs.Speed < 1.2f && rise < 0.9f && blow < 0.5f ? Mathf.Clamp(way.magnitude - Reach, 0f, 0.55f) : 0f;
-            limbs.After(Time.deltaTime, IsDead || CurrentState is WerewolfState.Stunned or WerewolfState.Asleep, IsDead || CurrentState == WerewolfState.Asleep);
+            limbs.After(Time.deltaTime, IsDead || CurrentState is WerewolfState.Stunned or WerewolfState.Recoiling or WerewolfState.Asleep, IsDead || CurrentState == WerewolfState.Asleep);
         }
 
         if (neck == null)
@@ -2544,10 +2605,10 @@ public class WerewolfAI : NetworkBehaviour
     // 0: he strolls. 1: he runs for his life or for yours.
     private float Drive => currentState switch
     {
-        WerewolfState.Chase or WerewolfState.Alert or WerewolfState.Stunned => 1f,
-        WerewolfState.RetreatAfterHit => 0.85f,
+        WerewolfState.Chase or WerewolfState.Alert or WerewolfState.Stunned or WerewolfState.Leaping or WerewolfState.Recoiling => 1f,
+        WerewolfState.RetreatAfterHit or WerewolfState.Carrying => 0.85f,
         WerewolfState.GoingHome => beaten ? 1f : 0.4f,
-        WerewolfState.Investigate or WerewolfState.Search or WerewolfState.Breaking or WerewolfState.Howling => 0.5f,
+        WerewolfState.Investigate or WerewolfState.Search or WerewolfState.Breaking or WerewolfState.Howling or WerewolfState.Prowling or WerewolfState.Fetching => 0.5f,
         WerewolfState.Stalking or WerewolfState.Lured => 0.25f,
         _ => 0f
     };
@@ -2620,6 +2681,8 @@ public class WerewolfAI : NetworkBehaviour
             Foresee(at, v, dt, ref aim, ref want);
         else
             lineLeft = 0f;
+        if (want > 0.05f && !backs)
+            House(at, dt, ref aim, ref want);
         if (frees)
             aim = free;
 
@@ -2652,7 +2715,7 @@ public class WerewolfAI : NetworkBehaviour
         else if (want <= 0.01f)
         {
             effort = 0f;
-            motion = Vector3.MoveTowards(motion, Vector3.zero, (skid > 0f && currentState == WerewolfState.Stunned ? skid : Mathf.Lerp(6.5f, 15f, drive)) * dt);
+            motion = Vector3.MoveTowards(motion, Vector3.zero, (skid > 0f && currentState is WerewolfState.Stunned or WerewolfState.Recoiling ? skid : Mathf.Lerp(6.5f, 15f, drive)) * dt);
         }
         else
         {
@@ -2689,6 +2752,7 @@ public class WerewolfAI : NetworkBehaviour
             motion = Vector3.MoveTowards(motion, free.normalized * 1.5f, 12f * dt);
         else
             Brush(at, backs || want <= 0f ? motion : aim, dt);
+        Walls(at);
         motion.y = 0f;
         rush = Mathf.Max(motion.magnitude, rush - 12f * dt);
         agent.speed = Mathf.Max(pace, motion.magnitude) + 0.1f;
@@ -3044,6 +3108,9 @@ public class WerewolfAI : NetworkBehaviour
              currentState == WerewolfState.GoingHome ||
              currentState == WerewolfState.Breaking ||
              currentState == WerewolfState.Lured ||
+             currentState == WerewolfState.Prowling ||
+             (currentState == WerewolfState.Fetching && !routes.Blocked) ||
+             currentState == WerewolfState.Carrying ||
              currentState == WerewolfState.RetreatAfterHit);
 
         if (!shouldBeMoving)
@@ -3087,6 +3154,11 @@ public class WerewolfAI : NetworkBehaviour
             }
             else if (currentState == WerewolfState.Lured)
                 arrivedAtDestination = true;
+            else if (currentState == WerewolfState.Prowling)
+            {
+                arrivedAtDestination = true; // Nearer he does not get.
+                agent.isStopped = true;
+            }
             else
                 EnterPatrol();
             failedMoves = 0;
@@ -3163,7 +3235,7 @@ public class WerewolfAI : NetworkBehaviour
                 continue;
 
             DebtHunt.World.Perk perk = den != null ? den.PerkOf(candidate) : DebtHunt.World.Perk.None;
-            float touch = (den != null && Ducks(candidate) ? 2f : closeDetectionRadius) * (perk == DebtHunt.World.Perk.WolfFur ? 0.5f : 1f);
+            float touch = (den != null && Ducks(candidate) ? DuckReach : closeDetectionRadius) * (perk == DebtHunt.World.Perk.WolfFur ? 0.5f : 1f);
             PlayerController mover = candidate.GetComponent<PlayerController>();
             bool upright = mover == null || !mover.IsCrouching;
             if (den != null && resting)
@@ -3359,6 +3431,7 @@ public class WerewolfAI : NetworkBehaviour
 
         if (routes != null)
         {
+            worldPos = Roomy(worldPos);
             if (!tracking) failedMoves = 0;
             routes.Move(agent, worldPos, tracking);
             return;
@@ -3419,13 +3492,14 @@ public class WerewolfAI : NetworkBehaviour
 
     private void UpdateAmbientAudio()
     {
-        if (currentState == WerewolfState.Patrol || currentState == WerewolfState.Investigate || currentState == WerewolfState.Chase)
+        // On his way he is silent. A growl always means somebody.
+        if (currentState == WerewolfState.Chase)
         {
             growlTimer -= Time.deltaTime;
             if (growlTimer <= 0f)
             {
-                growlTimer = currentState == WerewolfState.Chase ? Random.Range(2.5f, 4.5f) : Random.Range(6f, 11f);
-                BroadcastSound(SoundGrowl, currentState == WerewolfState.Chase ? 0.65f : 0.38f);
+                growlTimer = Random.Range(2.5f, 4.5f);
+                BroadcastSound(SoundGrowl, 0.65f);
             }
         }
 

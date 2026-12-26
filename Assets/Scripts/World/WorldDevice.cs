@@ -6,7 +6,7 @@ namespace DebtHunt.World
     public sealed class WorldDevice : MonoBehaviour,IInteractable
     {
         public enum Action { Door, Chest, Sale, Payment, Generator, Shop, Stove, Map, Note, Collector, Saw, Fire, Kitchen,
-            Cart, Truck, Axe, Freight, Mast, Buyer, LadderUp, LadderDown, Lamp, Safe, Find, Trap, Bell, Glass, Bunk, Spot }
+            Cart, Truck, Axe, Freight, Mast, Buyer, LadderUp, LadderDown, Lamp, Safe, Find, Trap, Bell, Glass, Bunk, Spot, Gate }
         public string id;
         public Action action;
         public WorldPoi site;
@@ -104,7 +104,11 @@ namespace DebtHunt.World
                 topple=Time.time<settled ? 1 : Mathf.Min(1,topple+Mathf.Max(.25f,topple*5.2f)*dt);
                 var from=At(0);
                 transform.SetLocalPositionAndRotation(Vector3.Lerp(from.position,Lying.position,topple),Quaternion.Slerp(from.rotation,Lying.rotation,topple));
-                if(topple>=1) enabled=false;
+                if(topple>=1)
+                {
+                    enabled=false;
+                    if(TryGetComponent<Collider>(out var board)) board.enabled=true; // The boards on the floor carry feet and paws.
+                }
                 return;
             }
             float goal=opened ? 1 : 0,way=opened ? 1 : -1;
@@ -138,7 +142,7 @@ namespace DebtHunt.World
         // The portals of the village look into the house along +Z, the door of the cabin looks out.
         float Inner => site.kind==WorldPoi.Kind.Base ? -1 : 1;
 
-        // A door that was beaten in lies on the floor behind its frame until dawn.
+        // A door that was beaten in lies on the floor behind its frame until somebody mends it.
         internal void Fallen(bool broken)
         {
             down=broken;

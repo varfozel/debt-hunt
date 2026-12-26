@@ -215,44 +215,5 @@ namespace DebtHunt.World
             Same("whoever ducks in the dark is lost to him",wolf.CurrentState,WerewolfState.Search);
             Around("after a few seconds",t,4.3,1.2);
         }
-
-        // --- the yard ------------------------------------------------------------------------------------------------------------------------
-
-        // The generator hums and he comes to look. He stops outside the wire, and in the light of the yard still farther away.
-        IEnumerator YardLit()
-        {
-            var wolf=Wolf;
-            yield return Peace(wolf);
-            var home=State.Home.transform.position;
-            float ring=State.Scenery.Ring,had=State.Level(CampaignRules.Flood);
-            FenceOn();
-            float dark=999,lit=999;
-            foreach(bool light in new[]{false,true})
-            {
-                State.TestLevel(CampaignRules.Flood,light ? 1 : 0);
-                yield return Frames(2);
-                for(int i=0;i<4;i++)
-                {
-                    for(int a=0;a<12;a++) if(Bring(wolf,home+Quaternion.Euler(0,i*90+a*7,0)*Vector3.forward*(ring+34))) break;
-                    yield return Until("he walks on",12,()=>wolf.CurrentState==WerewolfState.Patrol,()=>How(wolf));
-                    if(wolf.CurrentState!=WerewolfState.Patrol) continue;
-                    NoiseSystem.EmitNoise(State.Scenery.GeneratorPosition,75,"GeneratorHum");
-                    if(!Check("the hum of the generator calls him",wolf.CurrentState==WerewolfState.Investigate,How(wolf))) continue;
-                    var goal=(Vector3)goesTo.GetValue(wolf);
-                    float t=0;
-                    while(t<25 && wolf.CurrentState==WerewolfState.Investigate && Flat(wolf.transform.position,goal)>2.6f) { t+=Time.deltaTime; yield return null; }
-                    if(wolf.CurrentState!=WerewolfState.Investigate) { Note($"on his way: {How(wolf)}"); continue; }
-                    float away=Flat(wolf.transform.position,home)-ring;
-                    if(light) lit=Mathf.Min(lit,away); else dark=Mathf.Min(dark,away);
-                }
-            }
-            State.TestLevel(CampaignRules.Flood,had);
-            string power=State.Home.Socket("generator");
-            if(State.On(CampaignState.Power)) State.Use(power,Near(power));
-            Inside();
-            Measure("nearest to the live wire at night",dark,"m");
-            Measure("nearest to the live wire in the light of the yard",lit,"m");
-            Check("the light of the yard keeps him farther away",lit is >6.5f and <30 && dark<lit-1.5f,$"{lit:0.0} m, without it {dark:0.0} m");
-        }
     }
 }

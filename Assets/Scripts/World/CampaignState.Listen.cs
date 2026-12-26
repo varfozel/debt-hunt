@@ -1,13 +1,13 @@
+using System.Collections.Generic;
 using System.Linq;
 using DebtHunt.Art;
 using Mirror;
 using UnityEngine;
-using Job=DebtHunt.World.CampaignRules.Job;
 using Kind=DebtHunt.World.WorldPoi.Kind;
 
 namespace DebtHunt.World
 {
-    // Ears and eyes: the mast at night, the binoculars, the bell, a whistle. And what the trader, the camp and the den have on offer.
+    // Ears and eyes: the mast at night, the binoculars, the bell, a whistle.
     public sealed partial class CampaignState
     {
         // --- the mast after dark ------------------------------------------------------------------------
@@ -58,7 +58,6 @@ namespace DebtHunt.World
             marking=90;
             markBeat=0;
             Say(hunt.Out.Any() ? "The breathing has a direction now. The wolf is marked for a minute and a half." : "Only the wind. It isn't out there tonight.",7);
-            Worked(Job.Listen);
         }
 
         internal void MarkAll(Vector3 at,string what)
@@ -100,11 +99,13 @@ namespace DebtHunt.World
 
         void LookAround(GameObject actor)
         {
-            Stock();
-            SetLevel("stock/day",clock.CurrentDay);
-            var full=Grid.locations.Where(l=>l && l.kind!=Kind.Base).Select(l=>(l.kind,n:Lying(l))).Where(l=>l.n>0).OrderByDescending(l=>l.n).Take(4)
-                .Select(l=>PlaceName(l.kind)).ToArray();
-            string text=full.Length==0 ? "Nothing lies in the open today." : "Things lie here: "+string.Join(", ",full)+".";
+            var full=new List<string>();
+            for(int rank=BigSites;rank>0;rank--)
+            {
+                int site=SiteOfRank(rank),n=PiecesLeft(site);
+                if(n>0) full.Add($"{PlaceName(Grid.locations[site].kind)} {n}");
+            }
+            string text=full.Count==0 ? "Nothing heavy is left out there." : "Heavy things are left: "+string.Join(", ",full)+".";
             var wolf=hunt.Out.FirstOrDefault();
             if(wolf && Vector3.Distance(wolf.transform.position,actor.transform.position)<450)
             {
@@ -129,7 +130,6 @@ namespace DebtHunt.World
             if(clock.IsNight) NoiseSystem.EmitNoise(at,300,"Bell"); // By day it would only wake him.
             hunt.Lure(at,1500,24);
             Say(clock.IsNight ? "The bell in the Village. Everybody heard it, and so did the wolf. It is on its way there." : "The bell in the Village. By day only the crows mind.",7);
-            Worked(Job.Bell);
         }
 
         // --- a whistle ----------------------------------------------------------------------------------------------
@@ -139,7 +139,7 @@ namespace DebtHunt.World
         {
             // Not with the same press that has just laid him down.
             if(Input.GetKeyDown(KeyCode.E) && Time.frameCount!=used && !CampaignMenu.Open && PlayerHealth.LocalPlayer) Rises(PlayerHealth.LocalPlayer.gameObject);
-            if(Input.GetKeyDown(KeyCode.R) && AtBench && !CampaignMenu.Open) TryMend();
+            if(Input.GetKeyDown(KeyCode.R) && AtBench && !CampaignMenu.Open) SecondAtBench();
             if(CampaignTalk.On && !CampaignMenu.Open && Input.GetKeyDown(KeyCode.Space)) ListenOn();
             if(!Input.GetKeyDown(KeyCode.Q) || Cursor.lockState!=CursorLockMode.Locked || CampaignMenu.Open || Time.unscaledTime<whistled+1.6f) return;
             var me=PlayerHealth.LocalPlayer;
@@ -160,55 +160,6 @@ namespace DebtHunt.World
             Sound("whistle",at+Vector3.up*1.6f,.9f,110);
             NoiseSystem.EmitNoise(at,70,"Whistle");
             Track(actor,noise:20);
-        }
-
-        // --- the trader's swap -------------------------------------------------------------------------------------------
-
-        internal CampaignRules.Swap SwapToday => CampaignRules.SwapOf(Grid.recipe.Stream(WorldRecipe.Domain.Prices,7),clock.CurrentDay);
-        internal const string Swapped="swap/day",Seen="swap/seen";
-        bool SwapOpen => (int)Level(Swapped)!=clock.CurrentDay;
-        internal bool SwapKnown => (int)Level(Seen)==clock.CurrentDay;
-        // "2 flares", "a gold bar"
-        string SwapGift => SwapToday.count>1 ? $"{SwapToday.count} {Name(SwapToday.give)}s" : "a "+Name(SwapToday.give);
-        internal string SwapText => $"{Name(SwapToday.want)} for {SwapGift}";
-
-        // True when the trader took it as a swap.
-        bool SwapWith(GameObject actor)
-        {
-            SetLevel(Seen,clock.CurrentDay);
-            var inv=actor.GetComponent<PlayerInventory>();
-            var s=SwapToday;
-            var offer=inv.SelectedItem;
-            if(!SwapOpen || !Is(offer,s.want) || Wanted(Job.Trade) && s.want=="Loot_SwampArtifact") return false;
-            // One piece, not the whole stack.
-            if(offer.StackCount>1) offer.SetStackCountAuthoritative(offer.StackCount-1);
-            else inv.ServerConsume(inv.SelectedSlotIndex);
-            SetLevel(Swapped,clock.CurrentDay);
-            for(int i=0;i<s.count;i++)
-            {
-                var at=actor.transform.position+actor.transform.right*((i-(s.count-1)*.5f)*.5f)+actor.transform.forward*.6f;
-                var thing=Give(s.give,Boards(at));
-                if(i==0) inv.ServerTryAddItem(thing,inv.SelectedSlotIndex,out _);
-            }
-            Sound("coins",actor.transform.position+Vector3.up,.6f,16);
-            Tell(actor,"“A fair swap. Don't ask where I got it.”",6);
-            return true;
-        }
-
-        // --- a fire is good for more than light -------------------------------------------------------------------------------
-
-        const int Roast=2;
-        bool RoastOn(GameObject actor)
-        {
-            var inv=actor.GetComponent<PlayerInventory>();
-            var health=actor.GetComponent<PlayerHealth>();
-            if(!Is(inv.SelectedItem,"ForestMushroom")) return false;
-            if(health.CurrentHearts>=health.MaxHearts) { Tell(actor,"You're not hurt. Save the mushrooms."); return true; }
-            if(!inv.ServerConsumeUnits("forest_mushroom",Roast)) { Tell(actor,$"It takes {Roast} mushrooms."); return true; }
-            health.Heal(1);
-            Sound("brew",actor.transform.position+Vector3.up*.5f,.7f,12);
-            Tell(actor,"Roasted on a stick. You got a heart back.");
-            return true;
         }
 
         // --- the container that is not empty -----------------------------------------------------------------------------------------

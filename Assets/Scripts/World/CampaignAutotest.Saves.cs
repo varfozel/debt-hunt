@@ -26,11 +26,9 @@ namespace DebtHunt.World
             yield return Do("three numbers of four",300,SafeBetween());
             yield return Do("the safe has just been opened",300,SafeLeft());
             yield return Do("with his eyes at the glass",200,GlassLeft());
-            yield return Do("fittings",300,FittingsKept());
+            yield return Do("a campaign of the old design",60,OldRefused());
             yield return Do("with a foot in a trap",400,TrapsKept());
             yield return Do("a thing in the air",400,FlightKept());
-            yield return Do("half a job",300,HalfJob());
-            yield return Do("the swap of the day",200,SwapKept());
             yield return Do("while the bell swings",200,BellKept());
             yield return Do("with the cart in his hands",300,CartKept());
             yield return Do("bitten, one door wedged, one broken",300,DoorsKept());
@@ -40,7 +38,6 @@ namespace DebtHunt.World
             yield return Do("day 2: asleep on the bunk",200,BunkLeft());
             yield return Must("night 2",60,Evening());
             yield return Do("night 2: lamp and fire",300,FiresKept());
-            yield return Do("night 2: half a job after dark",300,HalfWatch());
             yield return Do("night 2: with the headphones on",300,ListenLeft());
             yield return Must("dawn 3",300,Tomorrow());
             yield return Do("day 3: half of the money is paid",400,VisitKept());
@@ -49,10 +46,7 @@ namespace DebtHunt.World
             yield return Must("night 3",60,Evening());
             yield return Do("night 3: what goes wrong tonight",300,TroubleKept());
             yield return Do("night 3: he has eaten",300,FedKept());
-            yield return Do("night 3: the generator has choked",300,ChokeKept());
-            yield return Do("night 3: the engine of the truck",300,EngineLeft());
             yield return Do("night 3: dead",400,DeadKept());
-            yield return Do("a world of an older build",1200,OldWorlds());
         }
 
         // Out in the middle of it, and in again. The player begins at home, whatever he was doing.
@@ -138,38 +132,25 @@ namespace DebtHunt.World
 
         // --- by day ---------------------------------------------------------------------------------------------------------------
 
+        // Refused with a clear word, and the file stays as it is.
+        IEnumerator OldRefused()
+        {
+            yield return null;
+            var old=Snapshot();
+            old.edition=0;
+            string word="";
+            try { WorldCampaign.Load(old.Save()); }
+            catch(OldCampaignException e) { word=e.Message; }
+            Check("it is refused",word.Length>20,word);
+        }
+
         IEnumerator GlassLeft()
         {
             paused=true;
             Use(State.Key(Kind.Lookout,"glass"));
             yield return Wait(.6f);
             Need("his eyes are at the glass",State.Peering);
-            string stock=State.Word("stock");
             yield return Again("with his eyes at the glass");
-            Same("what he has seen is still on the map",State.Word("stock"),stock);
-        }
-
-        IEnumerator FittingsKept()
-        {
-            EmptyPockets();
-            Need("the shop is reached",Reach(Device(State.Home.Socket("radio")),out var spot)>0);
-            Warp(spot.foot);
-            yield return Frames(2);
-            Money(CampaignRules.Fittings.Sum(f=>f.price)+20);
-            for(int i=0;i<CampaignRules.Fittings.Length;i++) { State.Buy(CampaignState.FirstFitting+i,Me.gameObject); yield return Frames(2); }
-            Same("all of it is paid",Bank.CurrentMoney,20);
-            string seen=Fitted(),stock=State.Word("stock");
-            Check("all of it can be seen",!seen.Contains(" x0") && stock.Length>4,seen.Replace('\n',',')+" "+stock);
-            yield return Again("fittings");
-            Same("all of it is still there",Fitted(),seen);
-            Around("the door still holds twice as long",State.Hold(Device(State.Home.Socket("door"))),CampaignRules.DoorHold*2,.1);
-            Same("the ranger's map still knows what lies where",State.Word("stock"),stock);
-            Money(1000);
-            Need("the shop is reached once more",Reach(Device(State.Home.Socket("radio")),out spot)>0);
-            Warp(spot.foot);
-            yield return Frames(2);
-            for(int i=0;i<CampaignRules.Fittings.Length;i++) { State.Buy(CampaignState.FirstFitting+i,Me.gameObject); yield return Frames(2); }
-            Same("nobody buys it twice",Bank.CurrentMoney,1000);
         }
 
         // One sprung, one bent, one set by himself, and his own foot in the next one.
@@ -229,51 +210,6 @@ namespace DebtHunt.World
                 Grab(how+": it can be picked up",there);
                 yield return Frames(2);
             }
-            EmptyPockets();
-        }
-
-        IEnumerator HalfJob()
-        {
-            State.Work(false);
-            void Offered() => byDay.SetValue(State,together);
-            Offered();
-            State.TestLevel(DayWork,0);
-            State.TestLevel(DayWork+"/done",0);
-            Hold(together.prefab);
-            Use(Bench);
-            yield return Frames(2);
-            Same("one of two is delivered",State.WorkHave(false),1);
-            yield return Again("half a job");
-            Offered();                                                  // the test has made this job up, so the test has to repeat it
-            Same("one of two is still delivered",State.WorkHave(false),1);
-            Hold(together.prefab);
-            yield return Paid("the other half",false,together.pay,()=>Once(Bench),true);
-            yield return Again("a job that is done");
-            Offered();
-            Check("it stays done",State.WorkDone(false));
-            int money=Bank.CurrentMoney,worth=State.Worth(Hold(together.prefab));
-            Use(Bench);
-            yield return Frames(2);
-            Same("and is not paid once more",Bank.CurrentMoney-money,worth);
-        }
-
-        IEnumerator SwapKept()
-        {
-            var s=State.SwapToday;
-            string buyer=State.Key(Kind.Shelter,"buyer"),deal=Bargain;
-            EmptyPockets();
-            Hold(s.want);
-            Use(buyer);
-            yield return Frames(3);
-            Same("today's swap is taken",(int)State.Level(CampaignState.Swapped),Day.CurrentDay);
-            yield return Again("after the swap");
-            Same("he wants the same as before",Bargain,deal);
-            EmptyPockets();
-            int money=Bank.CurrentMoney;
-            Hold(s.want);
-            Use(buyer);
-            yield return Frames(2);
-            Check("one swap a day, also after loading",Bank.CurrentMoney>money && Count(s.want)==0,$"${Bank.CurrentMoney-money}");
             EmptyPockets();
         }
 
@@ -489,51 +425,19 @@ namespace DebtHunt.World
             Inside();
         }
 
-        IEnumerator HalfWatch()
-        {
-            var watch=new Task {job=Job.Watch,need=20,pay=240};
-            State.Work(true);
-            byNight.SetValue(State,watch);
-            State.TestLevel(NightWork,0);
-            State.TestLevel(NightWork+"/done",0);
-            yield return Until("the howl is over",12,()=>Hunt.Out.All(w=>w.CurrentState!=WerewolfState.Howling));
-            var wolf=Wolf;
-            Need("a wolf is out",wolf);
-            yield return Clearing(18);
-            for(float t=0;t<20 && State.WorkHave(true)<8;t+=Time.deltaTime)
-            {
-                if(Flat(wolf.transform.position,Feet) is >23 or <3) wolf.GetComponent<NavMeshAgent>().Warp(there);
-                yield return null;
-            }
-            Inside();
-            int have=State.WorkHave(true);
-            Need("a part of it is done",have is >=8 and <20,have);
-            yield return Again("in the middle of watching him");
-            byNight.SetValue(State,watch);
-            Same("nothing of it is forgotten",State.WorkHave(true),have);
-            yield return Until("the howl is over",12,()=>Hunt.Out.All(w=>w.CurrentState!=WerewolfState.Howling));
-            yield return Paid("the other half",true,watch.pay,()=>Beside(watch.need-have));
-        }
-
         IEnumerator ListenLeft()
         {
             string mast=State.Key(Kind.Radio,"mast");
-            State.Work(true);
-            byNight.SetValue(State,atTheMast);
-            State.TestLevel(NightWork,0);
-            State.TestLevel(NightWork+"/done",0);
             EmptyPockets();
             Use(mast);
             yield return Wait(6);
             Need("he listens",State.On(State.ListenId));
             yield return Again("with the headphones on","running lost: "+State.ListenId);
-            byNight.SetValue(State,atTheMast);
-            Check("he does not listen from home",!State.On(State.ListenId) && !State.WorkDone(true));
+            Check("he does not listen from home",!State.On(State.ListenId));
             Use(mast);
             yield return Frames(2);
             Check("he can listen again",State.On(State.ListenId));
             yield return Until("until he has heard it",25,()=>!State.On(State.ListenId));
-            Check("and is paid for it",State.WorkDone(true));
             Inside();
         }
 
@@ -587,50 +491,10 @@ namespace DebtHunt.World
         // The dusk draws them, and nobody writes them down. Whoever loads must not get a quieter night for it.
         IEnumerator TroubleKept()
         {
-            string Ahead() => string.Join(", ",new[]{("knock",Secret("knock")),("choke",choking),("voice",talking)}.Where(x=>(float)x.Item2.GetValue(State)<999).Select(x=>x.Item1));
-            Same("a knock, a choke and a voice lie ahead",Ahead(),"knock, choke, voice");
+            string Ahead() => string.Join(", ",new[]{("knock",Secret("knock")),("voice",talking)}.Where(x=>(float)x.Item2.GetValue(State)<999).Select(x=>x.Item1));
+            Same("a knock and a voice lie ahead",Ahead(),"knock, voice");
             yield return Again("trouble lies ahead");
-            Same("it still does",Ahead(),"knock, choke, voice");
-        }
-
-        IEnumerator ChokeKept()
-        {
-            string power=State.Home.Socket("generator");
-            FenceOn();
-            choking.SetValue(State,0f);
-            yield return Frames(3);
-            Need("the generator has choked",State.On(CampaignState.Choke) && !State.On(CampaignState.Power));
-            yield return Again("the generator has choked");
-            Check("it is still choked",State.On(CampaignState.Choke) && !State.On(CampaignState.Power));
-            EmptyPockets();
-            Use(power);
-            yield return Frames(2);
-            Check("the line is cleared first",!State.On(CampaignState.Choke) && !State.On(CampaignState.Power));
-            Use(power);
-            yield return Frames(2);
-            Check("then it runs",State.On(CampaignState.Power));
-            yield return Again("the generator runs");
-            Check("it still runs",State.On(CampaignState.Power));
-        }
-
-        IEnumerator EngineLeft()
-        {
-            string truck=State.Key(Kind.Truck,"truck");
-            guarded=true;
-            foreach(string prefab in new[]{"Loot_CopperCoil","Loot_OldTools","Canister"}) { Hold(prefab); Use(truck); yield return Frames(2); }
-            EmptyPockets();
-            Use(truck);
-            yield return Wait(5);
-            Need("the engine warms up",State.On(truck+"/run"));
-            yield return Again("the engine is running");
-            Check("nobody drives off from home",!State.On(truck+"/run") && Bank.CurrentRunState==GameManager.RunState.Playing);
-            Same("nothing is missing",State.Missing(truck),"");
-            EmptyPockets();
-            Use(truck);
-            yield return Frames(2);
-            Check("it starts again",State.On(truck+"/run"));
-            Clocks.Remove(truck+"/run");
-            State.TestLevel(truck+"/run",0);
+            Same("it still does",Ahead(),"knock, voice");
         }
 
         // Nobody escapes the price of a death by leaving, and nobody dies twice of it.
@@ -657,91 +521,6 @@ namespace DebtHunt.World
 
         // Since it was saved the small places of its forest have been put elsewhere. One is made here: what this build writes, without the
         // word that says how its places were drawn up. "-dhold a.json,b.json" names real ones.
-        const string PlanMark="spots/plan",Anew="/again";
-        IEnumerator OldWorlds()
-        {
-            yield return Enter(report.seed);
-            guarded=true;
-            Day.SetPaused(true);
-            foreach(int i in Enumerable.Range(0,State.Spots.Count).Where(i=>Reach(Device(SpotId(i)),out _,3)>=3).Take(4).ToArray()) yield return Empties(i,null);
-            Warp(Doorstep());
-            var made=Snapshot();
-            yield return Leave();
-            made.marks.RemoveAll(m=>m.id==PlanMark);
-            yield return OldWorld("made here",made.Save());
-            foreach(var file in Argument("-dhold","").Split(',',StringSplitOptions.RemoveEmptyEntries))
-                if(Check("there is "+file,File.Exists(file),null,false)) yield return OldWorld(Path.GetFileNameWithoutExtension(file),File.ReadAllText(file));
-        }
 
-        IEnumerator OldWorld(string name,string json)
-        {
-            var old=WorldCampaign.Load(json);
-            int seed=old.recipe.seed;
-            static bool Small_(WorldCampaign.Mark m) => m.id==PlanMark || m.id.StartsWith(CampaignState.SpotKey,StringComparison.Ordinal);
-            var robbed=old.marks.Where(m=>m.value>0 && Small_(m) && m.id!=PlanMark && !m.id.EndsWith(Anew,StringComparison.Ordinal))
-                .Select(m=>int.Parse(m.id.Substring(CampaignState.SpotKey.Length))).ToArray();
-            Need(name+": it is an old one",old.marks.All(m=>m.id!=PlanMark) && robbed.Length>0,$"{robbed.Length} places searched");
-            if(session.Playing || session.Failed) yield return Leave();
-            Slot(seed);
-            Wipe(seed);
-            File.WriteAllText(WorldCampaign.PathFor(seed),json);
-            yield return Enter(seed,false);
-            guarded=true;
-            Day.SetPaused(true);
-            yield return Wait(1.5f);
-            Write($"      {name}: forest {seed}, day {old.day}, {robbed.Length} places searched, {old.dropped.Count} things on the ground, {old.load.Count} on the cart");
-            Same(name+": no small place counts as searched",Enumerable.Range(0,State.Spots.Count).Count(State.Searched),0);
-            Same(name+": it knows how the places are drawn up now",(int)State.Level(PlanMark),WorldSpots.Edition);
-            // All the rest is as it was written down.
-            var now=Snapshot();
-            foreach(var one in new[]{old,now}) one.marks.RemoveAll(Small_);
-            var changed=Differences(old,now);
-            Check(name+": nothing else has changed",changed.Count==0,string.Join("; ",changed));
-            // What had fallen out of the old places lies where it lay, not inside a new one, and he can still take it.
-            foreach(var item in old.dropped)
-            {
-                string thing=$"{name}: {item.prefab} ({item.id})";
-                if(!State.TestItems.TryGetValue(item.id,out var it) || !it) { Check(thing+" still lies there",false,null,false); continue; }
-                if(Lies(it)!="") Check(thing+" lies well",false,Lies(it),false);
-                if(Reach(it,out _)==0) Check(thing+" can be picked up",false,Why(it),false);
-            }
-            int again=robbed.Where(i=>i<State.Spots.Count && Reach(Device(SpotId(i)),out _,3)>=3).DefaultIfEmpty(-1).First();
-            Need(name+": one of the same number can be reached",again>=0);
-            LootItem[] found=null;
-            yield return Empties(again,x=>found=x);
-            Check($"{name}: {Small(again,State.Spots[again])} can be searched, and something falls out",State.Searched(again) && found.Length is >=1 and <=4,
-                $"searched {State.Searched(again)}, {found.Length} things");
-            var ids=State.TestItems.Where(p=>found.Contains(p.Value)).Select(p=>p.Key).ToArray();
-            Check(name+": with names of their own",!ids.Any(old.collected.Contains),string.Join(", ",ids));
-            Warp(Doorstep());
-            var saved=Snapshot();
-            yield return Leave();
-            yield return Enter(seed,false);
-            guarded=true;
-            Day.SetPaused(true);
-            var kept=Differences(saved,Snapshot());
-            Check(name+": saved and loaded once more it stays as it is",kept.Count==0,string.Join("; ",kept));
-            Same(name+": this place is searched, and no other",string.Join(" ",Enumerable.Range(0,State.Spots.Count).Where(State.Searched)),again.ToString());
-        }
-
-        // Goes there and searches it. Where it does not work he takes another place to stand.
-        IEnumerator Empties(int i,Action<LootItem[]> told)
-        {
-            var stands=new List<Stance>();
-            var had=new HashSet<string>(State.TestItems.Keys);
-            Reach(Device(SpotId(i)),out _,999,stands);
-            EmptyPockets();
-            for(int t=0;t<4 && stands.Count>0 && !State.Searched(i);t++)
-            {
-                var spot=stands[stands.Count*t/4];
-                Warp(spot.foot);
-                Look(spot.aim);
-                yield return Frames(2);
-                yield return HoldE(i,spot.aim,9,new Labours());
-            }
-            CampaignKeys.On=false;
-            yield return Wait(.9f);
-            told?.Invoke(Contents(i,had));
-        }
     }
 }

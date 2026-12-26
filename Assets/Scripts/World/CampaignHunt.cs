@@ -18,7 +18,6 @@ namespace DebtHunt.World
         NavMeshPath path; // Made in Setup: the editor forbids it in the constructor of a component.
         Vector3 lair,home;
         float ring;
-        int perimeter;
         bool powered;
 
         internal bool Ready => wolves.Count>0;
@@ -63,6 +62,15 @@ namespace DebtHunt.World
             sources.RemoveAll(s=>s.component && s.component.GetComponent<WorldDevice>() is WorldDevice d &&
                 d.action==WorldDevice.Action.Door);
             home=grid.locations[0].transform.position;
+            // With his shoulder he would run through the corner of the woodshed.
+            var shed=sources.FirstOrDefault(s=>s.component && s.component.name=="Woodshed");
+            if(shed.component && shed.component.TryGetComponent<Collider>(out var timber))
+            {
+                var house=grid.locations[0].transform;
+                var middle=house.InverseTransformPoint(timber.bounds.center);
+                sources.Add(new NavMeshBuildSource {shape=NavMeshBuildSourceShape.ModifierBox,area=1,size=new Vector3(4.14f+.8f,5,2.57f+.8f),
+                    transform=Matrix4x4.TRS(house.TransformPoint(middle),house.rotation,Vector3.one)});
+            }
             ring=campaign.Scenery.Ring;
             // Whoever comes without them learns everything here, and the picture stands still for it.
             mesh=campaign.session.TakePaths();
@@ -150,17 +158,14 @@ namespace DebtHunt.World
         internal void Night(int day,bool final=false,bool fed=false)
         {
             stays.Clear();
-            foreach(var p in PlayerHealth.AllPlayers) if(p) stays[p]=(p.transform.position,Time.time);
+            foreach(var p in PlayerHealth.AllPlayers) if(p) stays[p]=(p.transform.position,Time.time,0);
             var rule=final ? NightRule.Loner : CampaignRules.Rule(day);
             int count=final ? 1 : CampaignRules.Wolves(day,state.World);
             // With a full stomach he does not go far.
-            if(fed)
-            {
-                if(rule==NightRule.Siege) count=1; // One eats, the other one comes.
-                else rule=NightRule.First;
-            }
+            if(fed && rule==NightRule.Siege) count=1; // One eats, the other one comes.
             var senses=CampaignRules.Wolf(rule,state.World);
-            if(fed && rule!=NightRule.Siege) senses.roam=70;
+            // The first night is short: it has to arrive. Between two visits it goes back to what lies in its bed.
+            senses.roam=fed && rule!=NightRule.Siege ? 70 : 0;
             if(final) { senses.sight=1.3f; senses.hearing=1.3f; senses.speed*=1.04f; }
             for(int i=0;i<wolves.Count;i++)
             {
@@ -172,9 +177,19 @@ namespace DebtHunt.World
 
         internal void Day(int day)
         {
+            if(den==Vector3.zero) den=lair;
+            int site=state.SiteOfBed(day);
+            if(wolves.Count>0 && wolves[0])
+            {
+                bool there=wolves[0].Bed(site>0 ? state.Grid.locations[site].transform.position : den);
+                lair=there && WerewolfAI.BedPlace!=Vector3.zero ? WerewolfAI.BedPlace : den;
+            }
             for(int i=0;i<wolves.Count;i++)
                 if(wolves[i]) wolves[i].BeginRest(i==0 && CampaignRules.SleepsInLair(day));
+            // Only now the last one has got home with what it held.
+            state.SiegeAtDawn();
         }
+        Vector3 den;
 
         internal void Calm()
         {
@@ -183,30 +198,12 @@ namespace DebtHunt.World
 
         // --- fence ------------------------------------------------------------------
 
-        internal void Fence(bool on)
+        // Current in the wire closes every gate that still hangs in its posts. It throws nobody out: only the surge does.
+        internal void Fence()
         {
-            powered=on;
-            foreach(var gate in gates) gate.enabled=on;
+            powered=state.Powered;
+            for(int i=0;i<gates.Count;i++) gates[i].enabled=powered && !state.On(CampaignState.GateId(i));
             state.PathsChanged();
-            if(!on) return;
-            foreach(var wolf in Out)
-            {
-                var away=wolf.transform.position-home;
-                away.y=0;
-                if(away.magnitude<ring) wolf.RepelFromBase(Perimeter(wolf.transform.position));
-            }
-        }
-
-        internal int AtFence
-        {
-            get
-            {
-                int n=0;
-                if(powered)
-                    foreach(var w in wolves)
-                        if(w && w.IsActiveInWorld && !w.IsAsleep && Flat(w.transform.position)<ring+7) n++;
-                return n;
-            }
         }
 
         float Flat(Vector3 p)
@@ -216,19 +213,29 @@ namespace DebtHunt.World
             return p.magnitude;
         }
 
-        // Behind the live wire. He neither goes there nor waits in front of it, and in the light of the yard he keeps still farther away.
-        internal bool Barred(Vector3 p) => powered && Flat(p)<ring+(state.Flooded ? CampaignRules.FloodReach : 2);
+        // The yard, as long as he is not through: behind the wire during an act, and between the acts always. In the last hunt only the wire counts.
+        internal bool Barred(Vector3 p) => Flat(p)<ring+2 && (state.Clock.IsPermanentNight ? powered && !state.AnyTorn : !state.Breached);
 
         internal bool Housed(Vector3 p) => state.Indoors(p);
 
         // A room with its door shut. The way in leads through the door.
         internal bool Shut(Vector3 p) => state.ShutDoorNear(p,14);
 
-        internal bool OnWire(Vector3 p) => powered && Mathf.Abs(Flat(p)-ring)<2.1f;
+        // Not in a gap that has no wire any more.
+        internal bool OnWire(Vector3 p)
+        {
+            if(!powered || Mathf.Abs(Flat(p)-ring)>=2.1f) return false;
+            var all=state.Scenery.Gates;
+            for(int i=0;i<all.Count;i++)
+                if(state.On(CampaignState.GateId(i)) && Vector3.ProjectOnPlane(p-all[i].position,Vector3.up).magnitude<all[i].width*.5f+1.5f) return false;
+            return true;
+        }
 
         internal void Spark(Vector3 at)
         {
-            state.Zapped(at);
+            bool leaps=false;
+            foreach(var wolf in wolves) leaps|=wolf && wolf.CurrentState==WerewolfState.Leaping;
+            state.Zapped(at,leaps ? CampaignRules.TouchFuel : CampaignRules.BrushFuel);
             NoiseSystem.EmitNoise(at,18,"ElectricFenceRepel");
         }
 
@@ -240,7 +247,7 @@ namespace DebtHunt.World
             float angle=Mathf.Atan2(side.x,side.z)*Mathf.Rad2Deg+Random.Range(-45f,45f);
             for(int i=0;i<10;i++)
             {
-                var p=home+Quaternion.Euler(0,angle+i*(i%2==0 ? 36 : -36),0)*Vector3.forward*(ring+(state.Flooded ? CampaignRules.FloodReach+.5f : 2.5f)+Random.Range(0,2.5f));
+                var p=home+Quaternion.Euler(0,angle+i*(i%2==0 ? 36 : -36),0)*Vector3.forward*(ring+2.5f+Random.Range(0,2.5f));
                 if(NavMesh.SamplePosition(p,out var hit,4,NavMesh.AllAreas) && Flat(hit.position)>ring+.8f) return hit.position;
             }
             return lair;
@@ -249,11 +256,10 @@ namespace DebtHunt.World
         // --- where to next ------------------------------------------------------------
 
         // On foot from the lair he needs up to two minutes, longer than the first nights. He sets out from a place
-        // nearer to the people, never where somebody could see him appear. The first night belongs to the lair.
+        // nearer to the people, never where somebody could see him appear.
         internal Vector3 SetOut(NightRule rule,Transform[] marks,WerewolfAI who)
         {
             var best=lair;
-            if(rule==NightRule.First) return best;
             bool Free(Vector3 p) => !Out.Any(w=>w!=who && Vector3.Distance(w.transform.position,p)<60);
             // Somebody is still out there: then he may well stand on the way home.
             float outside=float.PositiveInfinity;
@@ -288,15 +294,13 @@ namespace DebtHunt.World
 
         internal Vector3 NextTarget(Vector3 from,NightRule rule,float roam,bool final,Transform[] marks,ref int last)
         {
-            // With nobody at home there is nothing to besiege.
-            if(rule==NightRule.Siege && Nearest(home)<60)
-            {
-                // Straight to a gate, one after the other. Without current they walk in.
-                var gate=state.Scenery.Gates[perimeter++%state.Scenery.Gates.Count];
-                var outward=Vector3.ProjectOnPlane(gate.position-home,Vector3.up).normalized;
-                var target=powered ? gate.position+outward*1.2f : home+outward*Random.Range(4f,9f);
-                if(NavMesh.SamplePosition(target,out var step,4,NavMesh.AllAreas)) return step.position;
-            }
+            // Everybody is at home: round the cabin, out of the light, until the next act.
+            if(!final && Farthest()<ring+4)
+                for(int i=0;i<8;i++)
+                {
+                    var p=home+Quaternion.Euler(0,Random.value*360,0)*Vector3.forward*Random.Range(38f,65f);
+                    if(Settle(p,out var hit)) return hit;
+                }
             if(roam>0)
             {
                 for(int i=0;i<8;i++)
@@ -324,6 +328,7 @@ namespace DebtHunt.World
             return marks[next].position;
         }
 
+        internal bool Settles(Vector3 p,out Vector3 at) => Settle(p,out at);
         bool Settle(Vector3 p,out Vector3 at)
         {
             at=p;
@@ -348,29 +353,115 @@ namespace DebtHunt.World
 
         // --- doors ------------------------------------------------------------------
 
-        internal float DoorHold(WorldDevice door) => state.Hold(door);
+        internal float DoorHold(WorldDevice door) => CampaignRules.DoorHold;
+        internal float Wear(WorldDevice door) => state.Wear(door);
         internal Vector3 Home => home;
 
-        // Whoever stays in one place behind a shut door is found in the end: in the siege at once, on other nights after 70 seconds.
-        readonly Dictionary<PlayerHealth,(Vector3 at,float since)> stays=new();
+        // Outside the wire nobody is safe by sitting still. Who stays in one place is reported, first some way off, then closer every time.
+        // Behind a shut door out there, or up on the tower, it knows the place at once.
+        readonly Dictionary<PlayerHealth,(Vector3 at,float since,int told)> stays=new();
+        float looked;
+        internal void Sitters()
+        {
+            if(Time.time<looked) return;
+            looked=Time.time+1;
+            foreach(var p in PlayerHealth.AllPlayers)
+            {
+                if(!p || p.IsDead) continue;
+                var here=p.transform.position;
+                if(Flat(here)<ring+1) { stays.Remove(p); continue; }
+                if(!stays.TryGetValue(p,out var stay) || Vector3.Distance(stay.at,here)>CampaignRules.SitsWithin) { stays[p]=(here,Time.time,0); continue; }
+                if(Time.time-stay.since<CampaignRules.SitsFor+stay.told*CampaignRules.SitsAgain) continue;
+                WerewolfAI best=null;
+                foreach(var w in wolves)
+                    if(w && w.Idles && (!best || (w.transform.position-here).sqrMagnitude<(best.transform.position-here).sqrMagnitude)) best=w;
+                if(!best) continue; // Both are busy. He keeps.
+                Bring(best,here,60,95);
+                Tell(best,here,stay.told);
+                stay.told++;
+                stays[p]=stay;
+            }
+        }
+
+        // Somebody is about there. The first word is 20 to 40 meters wrong.
+        internal void Tell(WerewolfAI wolf,Vector3 at,int report)
+        {
+            var (from,to)=CampaignRules.Wrong(state.Scenery.OnTower(at) || state.ShutDoorNear(at,14) ? 9 : report);
+            for(int i=0;i<10;i++)
+            {
+                var p=at+Quaternion.Euler(0,Random.value*360,0)*Vector3.forward*Random.Range(from,to);
+                if(Barred(p) || !Settle(p,out var hit)) continue;
+                wolf.Told(hit);
+                return;
+            }
+            wolf.Told(at);
+        }
+
         internal bool Cornered(NightRule rule,float roam,out Vector3 prey)
         {
             prey=default;
             foreach(var p in PlayerHealth.AllPlayers)
             {
-                if(!p || p.IsDead) continue;
+                if(!p || p.IsDead || !stays.TryGetValue(p,out var stay) || Time.time-stay.since<CampaignRules.SitsFor) continue;
                 var here=p.transform.position;
-                // On a night near the den he does not smell what is far from it.
                 if(roam>0 && (here-lair).sqrMagnitude>roam*roam*4) continue;
-                if(!stays.TryGetValue(p,out var stay) || Vector3.Distance(stay.at,here)>18) stays[p]=stay=(here,Time.time);
                 bool up=state.Scenery.OnTower(here);
                 if(up && wolves.Exists(w=>w && w.Shakes)) continue; // One at the ladder is enough.
-                if((rule!=NightRule.Siege && Time.time-stay.since<70) || (powered && Flat(here)<ring) || (!up && !state.ShutDoorNear(here,14))) continue;
+                if(!up && !state.ShutDoorNear(here,14)) continue;
                 prey=up ? state.Scenery.TowerFoot : here;
                 return true;
             }
             return false;
         }
+
+        // --- the stage of an act ---------------------------------------------------------------------------
+
+        // Wolves that can be sent. Not the one that is given.
+        internal WerewolfAI Awake(WerewolfAI but)
+        {
+            foreach(var w in wolves) if(w && w!=but && w.IsActiveInWorld && !w.IsAsleep && !w.Beaten) return w;
+            return null;
+        }
+        internal WerewolfAI At(int i) => i<wolves.Count && wolves[i] && wolves[i].IsActiveInWorld && !wolves[i].IsAsleep ? wolves[i] : null;
+
+        float Farthest()
+        {
+            float far=0;
+            foreach(var p in PlayerHealth.AllPlayers) if(p && !p.IsDead) far=Mathf.Max(far,Flat(p.transform.position));
+            return far;
+        }
+
+        Vector3 Outward(int gate) => Vector3.ProjectOnPlane(state.Scenery.Gates[gate].position-home,Vector3.up).normalized;
+        Vector3 OnGround(Vector3 p) => state.Ground(p,out var floor) ? floor : p;
+        internal Vector3 Front(int gate,float off=6) => OnGround(state.Scenery.Gates[gate].position+Outward(gate)*off);
+        internal Vector3 WireAt(int gate) => OnGround(state.Scenery.Gates[gate].position);
+        // Four places in the yard, the first one behind the gate.
+        internal Vector3 Yard(int gate,int step=0) => OnGround(home+Quaternion.Euler(0,step*105,0)*Outward(gate)*(ring-3.4f));
+        // Beside the engine, on the side away from the cabin.
+        internal Vector3 LineAt
+        {
+            get
+            {
+                var engine=state.Scenery.Generator ? state.Scenery.Generator.position : home;
+                return OnGround(engine+Vector3.ProjectOnPlane(engine-home,Vector3.up).normalized*1.7f);
+            }
+        }
+
+        // An act cannot wait until it has come from the other end of the forest. Where nobody sees it, it is simply nearer.
+        internal void Bring(WerewolfAI wolf,Vector3 goal,float from,float to)
+        {
+            if(Vector3.Distance(wolf.transform.position,goal)<to+12 || Nearest(wolf.transform.position)<55) return;
+            var side=Vector3.ProjectOnPlane(wolf.transform.position-goal,Vector3.up).normalized;
+            for(int i=0;i<24;i++)
+            {
+                var p=goal+Quaternion.Euler(0,(i+1)/2*(i%2==0 ? 15 : -15),0)*side*Random.Range(from,to);
+                if(Flat(p)<ring+12 || Nearest(p)<38 || !Settle(p,out var at)) continue;
+                if(!NavMesh.CalculatePath(at,OnMesh(goal),NavMesh.AllAreas,path) || path.status!=NavMeshPathStatus.PathComplete) continue;
+                wolf.Appear(at);
+                return;
+            }
+        }
+        static Vector3 OnMesh(Vector3 p) => NavMesh.SamplePosition(p,out var hit,6,NavMesh.AllAreas) ? hit.position : p;
 
         // Nobody sits a night through on the tower. He does not climb, but he takes hold of the ladder and shakes it.
         internal bool Treed(WerewolfAI wolf,out Vector3 step,out Vector3 rungs)
@@ -421,19 +512,25 @@ namespace DebtHunt.World
         internal void Bang(WorldDevice door)
         {
             state.Sound("door_hit",door.transform.position+Vector3.up,1,70);
+            // Somebody holds against it, and the planks take the blow through him.
+            if(state.Wear(door)<1) state.Sound("door_lean",door.transform.position+Vector3.up,.9f,25);
             state.UnderAttack(door);
             NoiseSystem.EmitNoise(door.transform.position,24,"DoorBreak");
         }
 
         internal bool Break(WorldDevice door)
         {
-            if(state.Propped(door)) { state.Bend(door); return false; }
             state.BreakDoor(door);
             return true;
         }
 
         // --- messages from the wolves -----------------------------------------------------
 
+        // From his errands (WerewolfAI.Raid.cs). Seized: his teeth close on it; the campaign takes it out of the world, or says no because it is gone.
+        // Inside this call it may tell him where to with it: wolf.CarryOff.
+        internal bool Seized(WerewolfAI wolf,string word) => state.Seized(wolf,word);
+        internal void Carried(WerewolfAI wolf,string word) => state.GotAway(wolf,word);
+        internal void Dropped(WerewolfAI wolf,string word,Vector3 at) => state.Dropped(wolf,word,at);
         internal void Howl(Vector3 at) => state.Sound("howl",at+Vector3.up*2,1,1400);
         internal void Bitten(PlayerHealth victim) => state.Bitten(victim);
         internal void Beaten(WerewolfAI wolf) => state.WolfBeaten(wolf);

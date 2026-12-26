@@ -16,27 +16,28 @@ namespace DebtHunt.World
         public static readonly Note[] All=
         {
             new("Notebook on the cabin table",
-                "The cabin is yours now, until you settle up.\n\nThe generator around the corner feeds the fence. While there is power there is a line, and the beast won't cross it. "+
-                "But the generator hums, and the beast always knows where you are. Save your fuel for the night.\n\nSell what you find in the forest at the workbench and put the money on the table. "+
-                "He comes on the third morning. He always comes.\n\nStepan Huk, ranger"),
+                "The cabin is yours now, until you settle up.\n\nWhat fits a pocket won't save you. The good things are heavy, broken and far away. Take the cart, bring them home and mend them at the bench. "+
+                "It needs the generator, a few spare parts and a steady hand. Let it creak too long and it cracks.\n\nThe beast hears the work. While there is power it won't get through the fence, but every time it tries, the fence drinks fuel. "+
+                "In the end it goes for the best thing you have.\n\nStepan Huk, ranger"),
             new("Shift log at the sawmill",
-                "Shift 14. Filled the tank, sawed for a minute, got a hundred and eighty. Ivan says you could hear it all the way to the village.\n\n"+
-                "In the evening he went back for his gloves. We found the gloves.\n\nFrom now on we saw only by day, and only with somewhere to run. "+
+                "Shift 14. The boss pays for sawing at night only, when nobody counts the logs. Filled the tank, sawed for a minute, got a hundred and eighty. Ivan says you could hear it all the way to the village.\n\n"+
+                "Then he went back for his gloves. We found the gloves.\n\nThe good machines are all still out here. A drill press takes two men, or one and a cart. Nobody has come for them.\n\n"+
                 "And walk past the crows by the road, don't run. You can hear them scream from a hundred meters."),
             new("Sheet of paper by the receiver",
                 "The winding has burned out again, it needs a copper coil. Without it the mast is silent, and so are the radios.\n\n"+
-                "When it works I can pick up the city: they say what will sell for double tomorrow. Last night somebody pressed the button and breathed into the radio. For a long time. "+
-                "Then it said my name in Stepan's voice.\n\nStepan has been gone since Thursday.\n\nOlya"),
+                "I watched the ravens from up here. By day they circle over the place where it sleeps. First that was always the den. Now it lies down where the most is left to carry off, as if it knew what we come for.\n\n"+
+                "Last night somebody pressed the button and breathed into the radio. For a long time. Then it said my name in Stepan's voice.\n\nStepan has been gone since Thursday.\n\nOlya"),
             new("Letter without an envelope",
-                "Mom, we're all fine here. We eat porridge out of tins. At night we shut the door and wedge it with a piece of iron. It slams against the door, the iron bends, and it goes away. Then we need a new piece.\n\n"+
-                "Dad says not to show a light in the windows. The neighbors did.\n\nYou don't need to come. We'll come to you instead, once they fix the truck."),
+                "Mom, we're all fine here. We eat porridge out of tins. At night we shut the door, and when it comes Dad leans on it with his whole back. He says it isn't stronger than him, it only has more time.\n\n"+
+                "Yesterday it got in. We sat in the dark, in the corner far from the door, and kept quiet. It took the television and went. It never looked at us.\n\n"+
+                "You don't need to come. We'll come to you instead, once they fix the truck."),
             new("Waybill at the depot",
                 "Containers sealed until the owner arrives. The owner never arrived, and there are no keys.\n\n"+
                 "Tools or an axe will break a seal, one for each container, and you won't get them back. The crash can be heard fifty meters away.\n\n"+
                 "Open it, take what is there and leave. Don't sort it on the spot. Petro sorted it on the spot."),
             new("Torn page",
-                "By day I still remember my name. That is why I write by day.\n\nA brew of three mushrooms heals the bite. I knew that, I told others so myself. "+
-                "But that week there were no mushrooms, and there was the debt.\n\nNow I sleep here. Keep quiet. If I wake up, it won't be me anymore.\n\nS."),
+                "By day I still remember my name. That is why I write by day.\n\nA bite doesn't close by itself. As long as it bleeds, it can smell you wherever you hide. "+
+                "A brew of three mushrooms stops it. They grow far from the cabin, and I was too tired to go far.\n\nNow I sleep here. Keep quiet. If I wake up, it won't be me anymore.\n\nS."),
             new("Writing on a board, the lookout",
                 "You can see everything from up here, even in fog. Light the lamp, and everyone can see you, too. We lit it for our own, so they would know where to go. The beast came as well.\n\n"+
                 "It doesn't climb the ladder. It takes hold of it and shakes. In forty seconds nobody can hold on any longer. Come down before that, or throw a light in its eyes.\n\n"+
@@ -46,15 +47,15 @@ namespace DebtHunt.World
                 "The trouble is, there is brushwood for a minute and a half, and it can see a fire from far away. So you are the one who calls it, and you are the one who won't let it in.\n\n"+
                 "Oleh says it won't work twice in one night. We are not going to find out. In the rain it won't burn at all."),
             new("Price list under the shelter",
-                "I take everything. I pay half. If you don't like it, carry it to the cabin, it isn't far, just through the forest.\n\n"+
-                "I don't recommend haggling after sunset, not for your sake and not for mine.\n\n"+
-                "A gold bar is better given to the man with the truck. He writes off more for it than the workbench pays. He likes things that shine."),
+                "I take what fits a pocket. I pay half. I have a can of fuel, one a day, for those who ask nicely and pay first.\n\n"+
+                "Heavy things I don't touch. Somebody always comes for them at night, and it isn't the owner.\n\n"+
+                "I don't recommend haggling after sunset, not for your sake and not for mine."),
             new("Note under a windshield wiper",
-                "She still runs. She needs a coil, tools and a can of fuel. She takes about a minute to warm up, and the whole forest hears it.\n\n"+
-                "We all go, or nobody goes.\n\nIf you are reading this and the truck is still here, we waited too long for somebody. "+
+                "She still runs. She needs old tools, a can of fuel, and the insides of something electric, a television or a stove. She takes about a minute to warm up, and the whole forest hears it.\n\n"+
+                "They watch the road until the fifth night. After that they think you're dead.\n\nWe all go, or nobody goes.\n\nIf you are reading this and the truck is still here, we waited too long for somebody. "+
                 "Don't wait.\n\nNo. Wait."),
             new("Notches on a doorpost",
-                "There is an axe on the nail, take it. I hang up a new one every morning, I don't know why.\n\nIt sticks in the thing and you are left with empty hands, but you have three seconds. "+
+                "There is an axe on the nail, take it. I won't need it where I'm going.\n\nIt sticks in the thing and you are left with empty hands, but you have three seconds. "+
                 "Three seconds is a lot. I made it to the door in three.\n\nA spear is better, but only when it is blind. First a flare in its eyes, then the spear."),
             new("The last page",
                 "I know why he lends to us, of all people. Nobody goes looking for debtors.\n\n"+

@@ -116,6 +116,9 @@ internal sealed class WolfMotion
     internal float Claws;                                  // ... and he strikes up there now
     internal float Beyond;                                 // m: whom he strikes at stands so much farther away than his claws reach
     internal bool Waits;                                   // he stands before somebody and does not get at him yet
+    internal bool Walls;                                   // he is near the cabin, where his nose is sooner at the wall than his feet
+    internal bool Housed, Lintel;                          // in the room, where the tail has to hang; in the doorway, which is lower than he is
+    internal Vector3 Post;                                 // ... and there stands a pipe that no ray finds
     internal bool Ready => ready;
 
     internal WolfMotion(Transform body, Animator source)
@@ -462,11 +465,14 @@ internal sealed class WolfMotion
         Quaternion body = Quaternion.Slerp(Quaternion.identity, tilt, weight) * course * Quaternion.Euler(pitch.at * weight, 0f, roll.at * weight);
         rears = Mathf.MoveTowards(rears, Above * hold, 3.2f * dt);
         lifts = Mathf.MoveTowards(lifts, Claws * hold, (Claws > 0f ? 6f : 3.2f) * dt);
+        tight = Mathf.MoveTowards(tight, Walls ? Tight(at, ahead, right) * hold : 0f, 3.6f * dt);
+        hangsLow = Mathf.MoveTowards(hangsLow, Housed || Lintel ? hold : 0f, 1.8f * dt);
+        stoops = Mathf.MoveTowards(stoops, Lintel ? hold : 0f, 2.5f * dt);
         // From one foot to the other, and he does not take his eyes off him.
         restless = Mathf.MoveTowards(restless, Waits ? hold : 0f, 2.5f * dt);
         float sway = (Mathf.PerlinNoise(Time.time * 0.85f, seed + 31f) - 0.5f) * 0.34f * restless;
         leans = Mathf.MoveTowards(leans, Beyond * hold, (Beyond > 0f ? 2.6f : 1.4f) * dt);
-        Vector3 stand = new Vector3(at.x, Mathf.Lerp(at.y, level - sink.at - creeping * Crouch - Mathf.Max(0f, deep - creeping) * 0.10f + rears * 0.13f, weight), at.z) + (ahead * (Forward * creeping + leans - rears * 0.10f) + right * sway) * weight;
+        Vector3 stand = new Vector3(at.x, Mathf.Lerp(at.y, level - sink.at - creeping * Crouch - Mathf.Max(0f, deep - creeping) * 0.10f + rears * 0.13f - stoops * 0.16f, weight), at.z) + (ahead * (Forward * creeping + leans * (1f - tight) - rears * 0.10f - tight * 0.34f) + right * sway) * weight;
         model.SetPositionAndRotation(stand, body);
 
         // A leg that would have to be longer than it is pulls him down.
@@ -830,6 +836,12 @@ internal sealed class WolfMotion
         }
         if (runs)
             low -= l.floor; // Place() has just looked there.
+        else if (Walls)
+        {
+            // Table and bunk carry a hand, too. Looked for from above.
+            if (Under(new Vector3(where.x, at.y, where.z), out float top))
+                low = where.y - l.flesh - top;
+        }
         else if ((low < 0.3f || rears > 0.4f) && Floor(where.x, where.z, where.y - l.flesh - low, out float y, out _))
             low = where.y - l.flesh - y;
         float push = low < 0.01f ? Mathf.Min(0.01f - low, 0.6f) : 0f;
@@ -1059,7 +1071,23 @@ internal sealed class WolfMotion
                 fingers[k].localRotation = Quaternion.Slerp(fingers[k].localRotation, fingerStand[k], much * grip);
     }
 
-    private float rears, lifts, leans, restless, pant;
+    private float rears, lifts, leans, restless, pant, tight, hangsLow, stoops;
+
+    // How little room there is before his breast, 0..1. Then he straightens himself and draws back, and neither nose nor claws go into the wall.
+    private float Tight(Vector3 at, Vector3 ahead, Vector3 right)
+    {
+        const float Long = 1.55f, Short = 0.8f;
+        Rays++;
+        float far = Long;
+        int n = Physics.RaycastNonAlloc(at + Vector3.up * 1.35f - ahead * 0.1f, ahead, hits, Long + 0.1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+            if (Mathf.Abs(hits[i].normal.y) < 0.6f && Solid(hits[i]))
+                far = Mathf.Min(far, hits[i].distance - 0.1f);
+        Vector3 post = Post - at;
+        if (Mathf.Abs(Vector3.Dot(post, right)) < 0.4f && Vector3.Dot(post, ahead) > 0f)
+            far = Mathf.Min(far, Vector3.Dot(post, ahead) - 0.12f);
+        return Mathf.InverseLerp(Long, Short, far);
+    }
 
     // The head goes first, breast and hips follow. In the lean of a curve he keeps his eyes level.
     // "bow": how far he has let himself down on his hands.
@@ -1097,6 +1125,13 @@ internal sealed class WolfMotion
             Add(spine[2], Quaternion.AngleAxis(-0.35f * over, right));
             foreach (Limb l in arms) Add(l.upper, Quaternion.AngleAxis(-34f * lifts * weight, right));
         }
+        if (tight > 0.01f)
+        {
+            Vector3 back = neck[0].position - pelvis.position;
+            float over = Mathf.Max(0f, Mathf.Atan2(Vector3.Dot(back, ahead), back.y) * Mathf.Rad2Deg - Mathf.Lerp(50f, 12f, tight)) * weight;
+            for (int i = 0; i < 3; i++) Add(spine[i], Quaternion.AngleAxis(-0.33f * over, right));
+            foreach (Limb l in arms) Add(l.upper, Quaternion.AngleAxis(22f * tight * weight, right)); // The hands stay at his sides.
+        }
         Add(spine[0], Quaternion.AngleAxis(yaw * 0.10f * firm, u) * Quaternion.AngleAxis(0.05f + (idlePitch * 0.12f + jolt.at * 0.15f) * firm, right));
         Add(spine[1], Quaternion.AngleAxis((yaw * 0.13f + idleYaw * 0.10f) * firm, u) * Quaternion.AngleAxis(0.05f + (breath * 0.4f + jolt.at * 0.2f) * firm, right));
         Add(spine[2], Quaternion.AngleAxis((yaw * 0.15f + idleYaw * 0.15f) * firm, u) * Quaternion.AngleAxis((breath * 0.6f + idlePitch * 0.15f + jolt.at * 0.2f) * firm, right));
@@ -1125,7 +1160,7 @@ internal sealed class WolfMotion
         }
         Vector3 back = (pelvis.position - spine[2].position).normalized, right = Vector3.Cross(Vector3.up, ahead), before = Vector3.zero, pull = accel * -0.010f;
         float over = Mathf.Max(back.y, -0.1f) + 0.06f, firm = weight * hold;
-        Quaternion hangs = Quaternion.AngleAxis(-24f * creeping, right);
+        Quaternion hangs = Quaternion.AngleAxis(-24f * creeping - 48f * hangsLow * (1f - creeping), right);
         for (int i = 0; i < 6; i++)
         {
             Vector3 rest = hangs * tailRest[i];

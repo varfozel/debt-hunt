@@ -429,9 +429,8 @@ namespace DebtHunt.World
         void Changed(string id,float value)
         {
             bool on=value>.5f;
-            if(ShowThing(id,value)) return;
-            if(id.EndsWith("/prop")) Brace(id.Substring(0,id.Length-5),on);
-            else if(id.EndsWith("/broken")) { if(state.devices.TryGetValue(id.Substring(0,id.Length-7),out var door)) door.Fallen(on); }
+            if(ShowThing(id,value) || ShowSiege(id,on) || ShowBench(id,value)) return;
+            if(id.EndsWith("/broken")) { if(state.devices.TryGetValue(id.Substring(0,id.Length-7),out var door)) door.Fallen(on); }
             else if(id==CampaignState.Hostage) Generator.gameObject.SetActive(!on);
             else if(id.EndsWith("/taken") && state.devices.TryGetValue(id.Substring(0,id.Length-5)+"axe",out var axe)) axe.gameObject.SetActive(!on);
             else if(id==state.Key(Kind.Camp,"fire") && fireRing)
@@ -450,23 +449,6 @@ namespace DebtHunt.World
             if(!state.On(state.Key(Kind.Camp,"fire"))) yield break;
             fireRing.enabled=true;
             state.PathsChanged();
-        }
-
-        // An iron bar wedged under the handle.
-        void Brace(string id,bool on)
-        {
-            if(braces.Remove(id,out var old) && old) Destroy(old);
-            if(!on || !state.devices.TryGetValue(id,out var door)) return;
-            var bar=GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(bar.GetComponent<Collider>());
-            bar.name="Brace";
-            bar.transform.SetParent(root,false);
-            var foot=door.ClosedAt+door.Inward*.85f+Vector3.up*.03f;
-            var head=door.ClosedAt+door.Inward*.11f+Vector3.up*1.02f;
-            bar.transform.SetPositionAndRotation((foot+head)*.5f,Quaternion.LookRotation(head-foot));
-            bar.transform.localScale=new Vector3(.055f,.03f,Vector3.Distance(foot,head));
-            if(CampaignKit.Active.metal) bar.GetComponent<MeshRenderer>().sharedMaterial=CampaignKit.Active.metal;
-            braces[id]=bar;
         }
 
         // --- every frame ----------------------------------------------------------------------------
@@ -489,6 +471,7 @@ namespace DebtHunt.World
                 lit[i]=burn;
                 foreach(var pane in glass[i]) pane.SetColor(Heat,Color.white*burn);
             }
+            float dim=Dim;
             foreach(var lamp in lamps)
             {
                 if(!lamp.at) continue;
@@ -506,6 +489,7 @@ namespace DebtHunt.World
                 float flick=lamp.kind is Glow.Beacon or Glow.Wreck ? 1 : lamp.kind==Glow.Gate ?
                     (Mathf.PerlinNoise(Time.time*3+lamp.phase,1)>.17f ? 1 : .55f) : .86f+.2f*Mathf.PerlinNoise(Time.time*4.3f,lamp.phase);
                 if(lamp.kind is Glow.Night or Glow.Gate or Glow.Tower && lamp.level>0) flick*=1-Fear(lamp.at.position)*(Mathf.PerlinNoise(Time.time*11,lamp.phase)>.52f ? .8f : .12f);
+                if(power && lamp.kind is Glow.Night or Glow.Gate) flick*=dim;
                 float reach=Mathf.Clamp01(lamp.kind==Glow.Tower ? (140-d)/25 : (62-d)/12);
                 lamp.light.enabled=lamp.level*reach>.01f;
                 lamp.light.intensity=lamp.power*lamp.level*flick*reach;
@@ -522,7 +506,7 @@ namespace DebtHunt.World
                 fire.Value.Update(this,fire.Key,fire.Key=="home" ? dark && !wet : state.On(state.Key(Kind.Camp,"fire")),Vector3.Distance(view,fire.Value.at));
             foreach(var f in flares) if(f && f.gameObject.activeInHierarchy) f.rotation=eye ? eye.transform.rotation : Quaternion.identity;
 
-            Ears.Loop("generator","generator",GeneratorPosition,.75f,42,power);
+            Ears.Engine(GeneratorPosition,power);
             Ears.Loop("stove","hearth",state.Home.transform.TransformPoint(-1.93f,.6f,1.5f),.4f,8,true);
             Run(exhaust,power);
             Crackle(power);
@@ -547,6 +531,7 @@ namespace DebtHunt.World
             MoveCrows(view);
             Hares.Step(view,Time.deltaTime);
             MoveThings(view);
+            MoveBench();
             if((slow-=Time.deltaTime)>0) return;
             slow=.4f;
             ShowCargo();
@@ -622,6 +607,7 @@ namespace DebtHunt.World
             p.y=at.y+1;
             for(int i=0;i<4;i++) Sparks(p+Random.insideUnitSphere*.7f,16,1.3f);
             StartCoroutine(Flash(p));
+            Dip(1.1f);
         }
 
         System.Collections.IEnumerator Flash(Vector3 at)
@@ -807,7 +793,7 @@ namespace DebtHunt.World
         // --- cart ------------------------------------------------------------------------------------------
 
         Vector3 axle;
-        bool rolling,mud;
+        bool rolling,mud,smooth=true;
         int loaded=int.MaxValue;     // what lay on it when this machine looked last
         float handUntil;
         float nextGround;
@@ -847,8 +833,10 @@ namespace DebtHunt.World
                 {
                     nextGround=Time.time+.3f;
                     mud=Ears.Mud(me.transform.position);
+                    smooth=!mine || OnRoad(me.transform.position);
                 }
-                me.SetSpeedMultiplier((mine ? OnRoad(me.transform.position) ? .82f : .58f : gold ? .9f : 1)*(mud ? .8f : 1));
+                float pace=mine ? CampaignRules.CartPace(state.CargoBoards,smooth,state.CartPushed)/me.WalkSpeed : gold ? .9f : 1;
+                me.SetSpeedMultiplier(pace*(mud ? .8f : 1));
             }
             // Whoever loads it has the next thing in his hand at once, and E, E, E empties his pockets.
             int load=state.CargoCount;
@@ -856,9 +844,9 @@ namespace DebtHunt.World
             if(load>loaded && near) handUntil=Time.time+.8f;
             loaded=load;
             if(near && Time.time<handUntil && state.NextToLoad()) handUntil=0;
-            // R takes the last thing off, while he pulls and while he only stands beside it.
+            // R takes off what he looks at, else the last thing, while he pulls and while he only stands beside it.
             if(me && Input.GetKeyDown(KeyCode.R) && !CampaignMenu.Open && !state.AtBench && (cart.position-me.transform.position).sqrMagnitude<16)
-                state.Unload(me.gameObject);
+                state.Unload(me.gameObject,Aimed());
             if(!who)
             {
                 if(rolling)
@@ -922,7 +910,7 @@ namespace DebtHunt.World
             return false;
         }
 
-        // Up to six things lie on the boards, each where the last one left room.
+        // Everything at its true size: side by side on the boards, then on top of each other, the wide side down as it stands anyway.
         void ShowCargo()
         {
             if(!Cart || cartShown==state.Word("cart")) return;
@@ -930,11 +918,12 @@ namespace DebtHunt.World
             foreach(var old in cargo) if(old) Destroy(old);
             cargo.Clear();
             if(cartShown.Length==0) return;
-            int i=0;
+            Bare();
             foreach(string word in cartShown.Split(';'))
             {
                 var source=state.Look(CampaignState.Loaded(word,out _));
-                if(!source) { i++; continue; }
+                // An empty place in the list, so that the numbers stay those of the words.
+                if(!source) { cargo.Add(null); continue; }
                 var thing=Instantiate(source,Cart);
                 thing.name="Cargo";
                 foreach(var c in thing.GetComponentsInChildren<Collider>()) Destroy(c);
@@ -942,14 +931,76 @@ namespace DebtHunt.World
                 thing.transform.localRotation=Quaternion.identity;
                 thing.transform.localPosition=Vector3.zero;
                 var b=LocalBounds(thing.transform);
-                float biggest=Mathf.Max(b.size.x,b.size.z);
-                float fit=biggest>.46f ? .46f/biggest : 1;
-                thing.transform.localScale*=fit;
-                thing.transform.localRotation=Quaternion.Euler(0,(i*67)%360,0);
-                thing.transform.localPosition=new Vector3((i%2==0 ? -.27f : .27f),.715f-b.min.y*fit,.08f+(i/2)*.42f);
+                b.center=Vector3.Scale(b.center,thing.transform.localScale);
+                b.size=Vector3.Scale(b.size,thing.transform.localScale);
+                var middle=Stow(b.size,out bool across);
+                var turn=Quaternion.Euler(0,across ? 90 : 0,0);
+                thing.transform.localRotation=turn;
+                thing.transform.localPosition=middle-turn*b.center;
                 cargo.Add(thing);
-                i++;
             }
+        }
+
+        // The bed from above in little squares, and how high the load stands in each. Above the side boards it may reach a hand beyond them.
+        const int Wide=18,Deep=26;
+        const float Square=.06f,BedFloor=.712f,Boards=1,BedX=-.54f,BedZ=-.27f;
+        static readonly float[] heap=new float[Wide*Deep];
+        static void Bare()
+        {
+            for(int z=0;z<Deep;z++)
+                for(int x=0;x<Wide;x++)
+                {
+                    float mx=BedX+(x+.5f)*Square,mz=BedZ+(z+.5f)*Square;
+                    heap[z*Wide+x]=Mathf.Abs(mx)<.43f && mz>-.17f && mz<1.163f ? BedFloor : Boards;
+                }
+        }
+
+        // The lowest place where it stands firmly, near the axle rather than at the end. Answers with the middle of the thing, in meters of the cart.
+        static Vector3 Stow(Vector3 size,out bool across)
+        {
+            across=false;
+            float best=float.MaxValue,floor=BedFloor;
+            int bx=0,bz=0,bw=1,bd=1;
+            for(int turn=0;turn<2;turn++)
+            {
+                int w=Mathf.Clamp(Mathf.CeilToInt(((turn==0 ? size.x : size.z)-.02f)/Square),1,Wide),
+                    d=Mathf.Clamp(Mathf.CeilToInt(((turn==0 ? size.z : size.x)-.02f)/Square),1,Deep);
+                for(int z=0;z+d<=Deep;z++)
+                    for(int x=0;x+w<=Wide;x++)
+                    {
+                        float top=0;
+                        for(int j=z;j<z+d;j++) for(int i=x;i<x+w;i++) top=Mathf.Max(top,heap[j*Wide+i]);
+                        if(top>=best) continue;
+                        int firm=0;
+                        for(int j=z;j<z+d;j++) for(int i=x;i<x+w;i++) if(heap[j*Wide+i]>top-.05f) firm++;
+                        float cost=top+.6f*(1-firm/(float)(w*d))+.0005f*Mathf.Abs(BedZ+(z+d*.5f)*Square-.39f);
+                        if(cost>=best) continue;
+                        best=cost;
+                        floor=top;
+                        across=turn==1;
+                        (bx,bz,bw,bd)=(x,z,w,d);
+                    }
+            }
+            for(int j=bz;j<bz+bd;j++) for(int i=bx;i<bx+bw;i++) heap[j*Wide+i]=floor+size.y;
+            return new Vector3(BedX+(bx+bw*.5f)*Square,floor+size.y*.5f+.003f,BedZ+(bz+bd*.5f)*Square);
+        }
+
+        // Which of the things on the cart he looks at. None: the last one, it was laid on top.
+        internal int Aimed()
+        {
+            int last=Mathf.Max(0,cargo.Count-1);
+            var eye=Camera.main;
+            if(!eye || !Cart) return last;
+            int best=-1;
+            float narrow=16;
+            for(int i=cargo.Count-1;i>=0;i--)
+            {
+                if(!cargo[i]) continue;
+                var middle=Cart.TransformPoint(cargo[i].transform.localPosition);
+                float off=Vector3.Angle(eye.transform.forward,middle-eye.transform.position);
+                if(off<narrow) { narrow=off; best=i; }
+            }
+            return best<0 ? last : best;
         }
 
         // --- crows ------------------------------------------------------------------------------------------
@@ -1110,6 +1161,19 @@ namespace DebtHunt.World
         void OverTheDen(Vector3 view)
         {
             bool late=state.Clock.IsNight || state.Clock.PhaseTimeRemaining<30;
+            // He sleeps somewhere else today. First they leave the old place, then they are up over the new one at once.
+            var bed=WerewolfAI.BedPlace;
+            if(bed!=Vector3.zero && (bed-den).sqrMagnitude>9)
+            {
+                bool gone=true;
+                foreach(var b in watchers) gone&=b.raven.Away;
+                if(gone)
+                {
+                    den=Floor(bed+Vector3.up*3);
+                    foreach(var b in watchers) b.air=Quiet;
+                }
+                else late=true;
+            }
             var him=view;
             float near=float.MaxValue,far=(den-view).sqrMagnitude;
             foreach(var p in PlayerHealth.AllPlayers)

@@ -42,7 +42,6 @@ namespace DebtHunt.World
             yield return Must("night 3",60,Evening());
             yield return Do("night 3: a walk with a lamp while two hunt",1500,NightWalk(240));
             yield return Do("night 3: the axe",200,AxeNight());
-            yield return Do("night 3: the light of the yard",400,YardLit());
             yield return Do("night 3: whoever stays in the cabin is found",900,FoundInside());
             yield return Must("dawn 4: he is close when it gets light",400,Daybreak(true));
             yield return Do("day 4: the next visit is paid",30,PayAhead());
@@ -993,7 +992,7 @@ namespace DebtHunt.World
             Check("the wire throws them back",Noise("ElectricFenceRepel")>=sparks+3,$"{Noise("ElectricFenceRepel")-sparks} times in {t:0} s");
             Check("nobody gets through",closest>-1.5f,$"{closest:0.0} m from the wire at the nearest");
             Check("the wire opens him for one shot, not for three",open.Count>0 && open.All(o=>o<1.2f),string.Join(", ",open.Select(o=>o.ToString("0.0",CultureInfo.InvariantCulture)))+" s");
-            float used=fuel-State.TestFuel,alone=CampaignRules.FuelPerSecond*t*(State.On(CampaignState.Coil) ? .5f : 1);
+            float used=fuel-State.TestFuel,alone=CampaignRules.FuelPerSecond*t;
             Check("every one of them costs fuel",used>alone*1.05f,$"{used:0.0} instead of {alone:0.0}");
             Same("nobody is hurt behind it",State.TestData.hits,hits);
         }

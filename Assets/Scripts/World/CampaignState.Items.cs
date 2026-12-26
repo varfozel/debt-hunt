@@ -21,15 +21,11 @@ namespace DebtHunt.World
 
         // --- selling ----------------------------------------------------------------
 
-        internal string DoubleToday => CampaignRules.DoublePrice(Grid.recipe.Stream(WorldRecipe.Domain.Prices),clock.CurrentDay);
-        internal string DoubleTomorrow => CampaignRules.DoublePrice(Grid.recipe.Stream(WorldRecipe.Domain.Prices),clock.CurrentDay+1);
-
         internal int Worth(LootItem item,bool half=false)
         {
             if(!item || !item.CanBeSold) return 0;
-            int sum=item.TotalValue;
-            if(half) return sum/2;
-            return Is(item,DoubleToday) ? sum*2 : sum;
+            // The trader takes what fits a pocket. He knows no rate and pays half of the plain price.
+            return half ? item.Heavy ? 0 : item.TotalValue/2 : Price(item.Prefab,item.mended)*item.StackCount;
         }
 
         // One thing from the hand. Everything at once when the hand holds nothing for sale.
@@ -37,6 +33,8 @@ namespace DebtHunt.World
         {
             all=false;
             if(!inv) return 0;
+            // What can be mended goes onto the bench first. The strongbox is sold as it is, and the trader wants nothing heavy.
+            if(inv.Carried) return half || CampaignRules.CraftOf(inv.Carried.Prefab)!=CampaignRules.Craft.None ? 0 : Worth(inv.Carried);
             int one=Worth(inv.SelectedItem,half);
             if(one>0) return one;
             all=true;
@@ -63,7 +61,7 @@ namespace DebtHunt.World
             {
                 if(!p || p.GetComponent<PlayerHealth>().IsDead || !AtHome(p.transform.position)) continue;
                 var inv=p.GetComponent<PlayerInventory>();
-                for(int i=0;i<PlayerInventory.SlotCount;i++)
+                for(int i=0;i<=PlayerInventory.Arms;i++)
                 {
                     int one=Worth(inv.GetSlot(i));
                     if(one<=0) continue;
@@ -77,13 +75,18 @@ namespace DebtHunt.World
                     sum+=Worth(loot);
                     loot.OnSold();
                 }
+            if(Word(OnBench).Length>0)
+            {
+                sum+=Price(Loaded(Word(OnBench),out int mended),mended);
+                SetWord(OnBench,"");
+            }
             return sum;
         }
 
         void Sell(GameObject actor,bool half=false)
         {
             var inv=actor.GetComponent<PlayerInventory>();
-            int sum=Offered(inv,half,out bool all),carted=0;
+            int sum=Offered(inv,half,out bool all);
             var sold=new List<(string what,int n)>();
             void Part(int slot)
             {
@@ -94,32 +97,21 @@ namespace DebtHunt.World
             {
                 for(int i=0;i<PlayerInventory.SlotCount;i++)
                     if(Worth(inv.GetSlot(i))>0 && !Kept(inv.GetSlot(i))) Part(i);
-                if(!half)
-                {
-                    carted=sold.Count;
-                    sum+=SellCart(actor.transform.position,sold);
-                    carted=sold.Count-carted;
-                }
+                if(!half) sum+=SellCart(actor.transform.position,sold);
             }
-            else Part(inv.SelectedSlotIndex);
+            else if(sum>0) Part(inv.SelectedSlotIndex);
             if(sum<=0)
             {
                 Tell(actor,half ? "The trader is waiting for something to buy." : "Nothing to sell. The loot is out in the forest.");
                 return;
             }
-            game.AddMoney(sum);
-            data.earned+=sum;
+            Earn(sum);
             Track(actor,gold:sum);
             Sound("coins",actor.transform.position+Vector3.up,.9f,24);
             Say($"+${sum}. ${game.CurrentMoney} in the cash box.",4);
             SoldSomething();
-            foreach(var (what,n) in sold)
-            {
-                if(half) { if(what=="Loot_SwampArtifact") Worked(CampaignRules.Job.Trade); continue; }
-                Worked(CampaignRules.Job.Sell,n,what);
-                if(what=="Loot_MilitaryCase") Worked(CampaignRules.Job.Case);
-            }
-            if(carted>0) Worked(CampaignRules.Job.Haul,carted);
+            if(half) return;
+            foreach(var (what,n) in sold) Worked(CampaignRules.Job.Sell,n,what);
         }
 
         // --- left mouse button --------------------------------------------------------
@@ -151,6 +143,7 @@ namespace DebtHunt.World
         {
             if(!ownsCampaign || !Live || inv.GetComponent<PlayerHealth>().IsDead) return;
             var item=inv.GetSlot(slot);
+            if(!item || item.Heavy) return;
             var actor=inv.gameObject;
             if(Is(item,"Loot_SwampArtifact")) Throw(inv,slot,eye,aim);
             else if(Is(item,"Loot_MilitaryCase")) Open(inv,slot);
@@ -287,7 +280,11 @@ namespace DebtHunt.World
             "Loot_GoldBar" => "gold bar", "Loot_Boots" => "army boots", "Loot_Kettle" => "copper kettle", "Loot_Brandy" => "bottle of brandy",
             "Loot_Lamp" => "storm lamp", "Loot_Antlers" => "antlers", "Loot_Radio" => "transistor radio", "Loot_Coins" => "jar of coins",
             "Loot_Glasses" => "binoculars", "Loot_Watch" => "pocket watch", "Loot_Camera" => "old camera",
-            "Loot_Candlestick" => "silver candlestick", "Loot_Samovar" => "samovar", "Loot_Violin" => "violin", _ => "mushrooms"
+            "Loot_Candlestick" => "silver candlestick", "Loot_Samovar" => "samovar", "Loot_Violin" => "violin",
+            "Loot_Generator" => "small generator", "Loot_ToolChest" => "tool chest", "Loot_Pump" => "water pump", "Loot_Television" => "television",
+            "Loot_Stove" => "electric stove", "Loot_Projector" => "projector", "Loot_Register" => "cash register", "Loot_Clock" => "grandfather clock",
+            "Loot_Bust" => "marble bust", "Loot_Strongbox" => "strongbox", "Loot_DrillPress" => "drill press", "Loot_SolderSet" => "soldering set",
+            "Loot_JewelCase" => "jeweler's case", _ => "mushrooms"
         };
 
         // The one in the hand: sell, put, use what.
@@ -363,10 +360,10 @@ namespace DebtHunt.World
 
         // --- mushrooms ----------------------------------------------------------------
 
-        // Forest mushrooms grow near the roads again every dawn. They are for the kettle, not for the bench.
+        // Forest mushrooms grow near the roads again every dawn, but never near the cabin: a cure is a walk.
         void Forage(int day)
         {
-            // Enough for one cure a day. The first ones grow near the cabin. Nobody has joined yet when a game is loaded.
+            // Enough for one cure a day. Nobody has joined yet when a game is loaded.
             int count=6+2*Mathf.Clamp(Mathf.Max(players.Count,data.crew),1,4);
             for(int i=0;i<count;i++)
             {
@@ -379,8 +376,7 @@ namespace DebtHunt.World
                     var side=Vector3.Cross(Vector3.up,road.points[j+1]-road.points[j-1]).normalized;
                     var p=road.points[j]+side*((rng.Next(2)*2-1)*(6+(float)rng.NextDouble()*9));
                     float away=Vector3.Distance(p,Home.transform.position);
-                    if(i<3 && away>150) continue;
-                    if(!Ground(p,out var floor) || away<24 ||
+                    if(!Ground(p,out var floor) || away<CampaignRules.MushroomsFrom ||
                         Physics.CheckSphere(floor+Vector3.up*.55f,.4f,~0,QueryTriggerInteraction.Ignore)) continue;
                     Place($"forage/{day}/{i}","ForestMushroom",floor,1+rng.Next(2));
                     break;

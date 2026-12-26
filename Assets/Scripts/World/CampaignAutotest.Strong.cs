@@ -32,17 +32,16 @@ namespace DebtHunt.World
         float perSecond=5;                                               // what a second of his time has been worth lately
         static readonly string[] nothing={};
 
-        int BenchFrom => Mathf.Max(1,(int)(perSecond*BenchTime/(.2f*CampaignRules.Blows*self.hand)));
+        int BenchFrom => Mathf.Max(1,(int)(perSecond*BenchTime/(2.5f*self.hand)));
 
         // What a thing is worth in his pocket: its price, twice on its day, and what the workbench adds if it is worth the seconds.
         float Net(string prefab)
         {
             if(nets.TryGetValue(prefab,out float v)) return v;
             bool gold=prefab=="Loot_GoldBar";
-            float one=gold ? State.StillOwed>0 ? CampaignRules.GoldCredit : Table(prefab) : Table(prefab)*(prefab==State.DoubleToday ? 2 : 1);
-            foreach(bool night in new[]{false,true})
-                if(State.Work(night) is var w && w.prefab==prefab && w.job is Job.Sell or Job.Trade or Job.Mast && !State.WorkDone(night) && !State.WorkFailed(night) && (!night || Day.IsNight)) one+=w.pay/(float)w.need;
-            float gain=CampaignRules.Mendable(prefab) ? one*.2f*CampaignRules.Blows*self.hand-perSecond*BenchTime : 0;
+            float one=gold ? State.StillOwed>0 ? CampaignRules.Raw("Loot_GoldBar") : Table(prefab) : Table(prefab);
+            if(State.WorkToday is var w && w.prefab==prefab && w.job is Job.Sell or Job.Mast && !State.WorkDone) one+=Wage(w)/w.need;
+            float gain=CampaignRules.CraftOf(prefab)!=CampaignRules.Craft.None ? (CampaignRules.Full(prefab)-one)*self.hand-perSecond*BenchTime : 0;
             return nets[prefab]=one+Mathf.Max(0,gain);
         }
         int Table(string prefab) => State.TestPrefabs.TryGetValue(prefab,out var model) && model.CanBeSold ? model.Value : 0;
@@ -54,7 +53,7 @@ namespace DebtHunt.World
             int far=Mathf.RoundToInt(Flat(spot.at,State.Home.transform.position)/50);
             if(chances.TryGetValue(((int)spot.kind,far),out var known)) return known;
             var all=new string[Casts][];
-            for(int k=0;k<Casts;k++) all[k]=CampaignRules.Finds(spot.kind,new System.Random(k*7919+(int)spot.kind*31),(far*50-60)/440f).Select(Real_).ToArray();
+            for(int k=0;k<Casts;k++) all[k]=CampaignRules.Hoards(k*7919+(int)spot.kind*31,new[]{spot.kind,spot.kind,spot.kind},new[]{far*50f,far*50f,far*50f})[0].Select(Real_).ToArray();
             return chances[((int)spot.kind,far)]=all;
         }
 
@@ -125,11 +124,7 @@ namespace DebtHunt.World
                 int marks=Marks(site).Count();
                 if(marks+crates.Count>0) Add("searches "+CampaignState.PlaceName(kind),site.transform.position,Mathf.Min(40,3+2.6f*marks+3.4f*crates.Count),SiteChances(kind,marks+crates.Count,old),()=>GoesTo(site));
             }
-            foreach(bool dark in new[]{false,true})
-            {
-                var w=State.Work(dark);
-                if(Asked(w,dark) && w.job!=Job.Case && Errand(w,dark) is Func<IEnumerator> go && State.WorkPlace(dark) is Vector3 at) Add("does the work of the "+(dark ? "night" : "day"),at,w.job==Job.Listen ? 24 : 2.5f,null,go,w.pay);
-            }
+            if(Asked(State.WorkToday) && Errand(State.WorkToday) is Func<IEnumerator> go && State.WorkPlace is Vector3 there_) Add("does the work of the day",there_,2.5f,null,go,Wage(State.WorkToday));
             foreach(string id in new[]{CampaignState.Crate,CampaignState.Pack})
                 if((int)State.Level(id)==1 && !looked.Contains(id) && !night && Day.PhaseProgress>.1f)
                     Add("looks for "+id,State.PoseOf(id).position,2.5f,id==CampaignState.Crate ? SiteChances(Kind.Storage,2,false) : Surely("Loot_OldTools"),()=>OpenFind(id),id==CampaignState.Crate ? 0 : 80);
@@ -138,7 +133,7 @@ namespace DebtHunt.World
             if(!State.SafeOpen)
                 for(int k=0;k<4;k++)
                     if(!State.DigitKnown(k) && Device(State.Home.Socket("note/"+(int)State.DigitAt(k))) is WorldDevice note && note && !looked.Contains(note.id))
-                        Add("looks for a number of the safe",note.transform.position,2.5f,null,()=>Learns(note),(State.StillOwed>0 ? CampaignRules.GoldCredit : Table("Loot_GoldBar"))*(1+numbers)/10f);
+                        Add("looks for a number of the safe",note.transform.position,2.5f,null,()=>Learns(note),(State.StillOwed>0 ? CampaignRules.Raw("Loot_GoldBar") : Table("Loot_GoldBar"))*(1+numbers)/10f);
             foreach(var bag in FindObjectsByType<DeathBackpack>(FindObjectsSortMode.None))
                 if(bag.StoredItemCount>0) Add("fetches his backpack",bag.transform.position,1.5f,null,()=>Empty(bag),bag.StoredItemCount*70);
         }
@@ -290,7 +285,6 @@ namespace DebtHunt.World
                 // The fence costs money. He knows that a shut door is enough, but not in the last night.
                 if(Day.CurrentDay>=CampaignRules.Nights)
                 {
-                    if(State.On(CampaignState.Choke)) { yield return Attend("clears the fuel line",State.Home.Socket("generator"),""); yield break; }
                     if(Engine() is IEnumerator fuel) { yield return fuel; yield break; }
                     if(Parcel() is LootItem parcel) { yield return Fetch(parcel,"a parcel"); yield break; }
                     if(Wanting(out int ware) && ware==0) { yield return Order(ware); yield break; }
@@ -341,7 +335,7 @@ namespace DebtHunt.World
             Lamp(false);
             doing="sits in the cabin";
             // As soon as the wolf has gone he may go out again. When there is nothing he lies down.
-            if(Lurks() || !State.Sleepy) { yield return Pause(2,"sits in the cabin"); yield break; }
+            if(Lurks() || Day.IsNight) { yield return Pause(2,"sits in the cabin"); yield break; }
             LookForPrizes();
             if(Outlook().first!=null) yield break;
             yield return Sleep("sits in the cabin");

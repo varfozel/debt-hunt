@@ -26,14 +26,32 @@ namespace DebtHunt.World
         internal bool CollectorHere => Visit is Call.Arriving or Call.Waiting;
         internal Call Visit => Meeting ? Call.None : Collector;
         internal int VisitDay => CollectorHere ? clock.CurrentDay : CampaignRules.NextVisit(clock.CurrentDay);
-        internal int DueNow => Mathf.Max(0,CampaignRules.Due(game.TargetDebt,VisitDay,World)-paidIn);
+        internal int DueNow => Mathf.Max(0,CampaignRules.Due(game.TargetDebt-Fines,VisitDay,World)+Fines-paidIn);
         internal int StillOwed => Mathf.Max(0,game.TargetDebt-paidIn);
+
+        // --- what things bring ----------------------------------------------------------------------
+
+        // Levels: a payment that was made in time, and what was earned after the debt.
+        const string InTime="paid/",OwnMoney="own";
+        internal float BuyerRate => CampaignRules.Rate((On(InTime+3) ? 1 : 0)+(On(InTime+5) ? 1 : 0));
+        internal int Price(string prefab,int mended) => CampaignRules.Paid(CampaignRules.Worth(prefab,mended),BuyerRate);
+
+        // What whoever stayed after paying has earned for himself.
+        internal int Own => (int)Level(OwnMoney);
+
+        // All money that comes in goes this way.
+        void Earn(int sum)
+        {
+            game.AddMoney(sum);
+            data.earned+=sum;
+            if(game.IsDebtPaid) SetLevel(OwnMoney,Own+sum);
+            dirty=true;
+        }
 
         void RestoreDebt()
         {
             paidIn=data.paidIn;
             strikes=data.strikes;
-            // A campaign that was paid in one piece under the first rules stays paid.
             if(game.IsDebtPaid) paidIn=game.TargetDebt;
             // What a friend adds who came during the day is due from dawn, not from the next time the game is opened.
             crew=data.crew;
@@ -41,7 +59,7 @@ namespace DebtHunt.World
             if(clock.CurrentDay==1 && !clock.IsNight) FixDebt();
             if(data.Finished) Recall(data.state);
             if(game.CurrentRunState==GameManager.RunState.DebtPaidDecision || data.Finished) clock.SetPaused(true);
-            else if(CampaignRules.IsVisit(clock.CurrentDay) && !clock.IsNight && !data.called)
+            else if(!game.IsDebtPaid && CampaignRules.IsVisit(clock.CurrentDay) && !clock.IsNight && !data.called)
             {
                 // He waits on from where he was. Loading a game gives nobody more time.
                 SetCall(data.waited>0 ? Call.Waiting : Call.Arriving);
@@ -62,7 +80,7 @@ namespace DebtHunt.World
                 data.extra+=more-(CampaignRules.Debt(count)-CampaignRules.Debt(data.crew));
                 data.crew=count;
                 if(!fresh && more>0 && game.CurrentRunState==GameManager.RunState.Playing)
-                    Say($"One more debtor, and the debt grows. From dawn it is ${CampaignRules.Debt(data.crew)+data.extra}.",9);
+                    Say($"One more debtor, and the debt grows. From dawn it is ${CampaignRules.Debt(data.crew)+data.extra+Fines}.",9);
             }
             CountRescues();
             crew=data.crew; // For the shop. The debt itself waits for dawn.
@@ -74,13 +92,19 @@ namespace DebtHunt.World
             // The radio sells the defibrillator in the last hunt, too.
             crew=data.crew;
             if(game.IsDebtPaid) return;
-            int total=CampaignRules.Debt(data.crew)+data.extra;
+            int total=CampaignRules.Debt(data.crew)+data.extra+Fines;
             if(total!=game.TargetDebt) game.SetDebt(total);
         }
 
         void DebtAtDawn(int day)
         {
             if(game.CurrentRunState!=GameManager.RunState.Playing || !CampaignRules.IsVisit(day)) return;
+            if(game.IsDebtPaid)
+            {
+                // Nobody comes any more. The days are over, and whoever stayed is asked once more: home, or the wolf.
+                if(day>=CampaignRules.LastMorning) Ask();
+                return;
+            }
             SetCall(Call.Arriving);
             Say(day==CampaignRules.LastMorning ? "The last morning. The collector is coming for the rest of the debt." :
                 DueNow==0 ? "The collector is coming. You owe him nothing today." : $"The collector is coming. Today he wants ${DueNow}.",9);
@@ -127,15 +151,14 @@ namespace DebtHunt.World
             dirty=true;
             if(game.CurrentRunState!=GameManager.RunState.Playing) return;
             int day=clock.CurrentDay;
-            var v=CampaignRules.Collect(game.TargetDebt,paidIn,game.CurrentMoney,day,strikes,World);
+            var v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,World);
             // Nobody loses for a few dollars while the goods lie in the yard.
             int goods=v.lost ? GoodsAtHome() : 0;
             if(goods>0)
             {
                 int short_=v.missing;
-                game.AddMoney(goods);
-                data.earned+=goods;
-                v=CampaignRules.Collect(game.TargetDebt,paidIn,game.CurrentMoney,day,strikes,World);
+                Earn(goods);
+                v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,World);
                 if(!v.lost) Say($"You were ${short_} short. The collector took the rest in goods.",9);
             }
             if(v.taken>0)
@@ -143,6 +166,7 @@ namespace DebtHunt.World
                 game.SpendMoney(v.taken);
                 paidIn+=v.taken;
             }
+            if(!v.lost && !v.strike) PaidInTime(day);
             if(v.cleared) Clear();
             else if(v.lost)
             {
@@ -160,14 +184,23 @@ namespace DebtHunt.World
                 $"The collector counted the money and left. At dawn of day {CampaignRules.NextVisit(day)} he wants another ${DueNow}.",10);
         }
 
-        // Only what is due. Whoever could pay everything at once would never see the later nights.
-        internal int PayAmount => Mathf.Min(DueNow,game.CurrentMoney);
+        // A payment in time. The buyer hears of it.
+        void PaidInTime(int day)
+        {
+            if(day>=CampaignRules.LastMorning || On(InTime+day)) return;
+            SetLevel(InTime+day,1);
+            if(paidIn<game.TargetDebt) Soon(9,"Paid in time. From today the buyer gives you a little more for everything.",8);
+        }
+
+        // Only what is due. Whoever could pay everything at once would never see the later nights. From the second visit on he takes the rest, too,
+        // but never by the same press.
+        internal int PayAmount => Mathf.Min(DueNow>0 ? DueNow : clock.CurrentDay>=CampaignRules.AllFrom ? StillOwed : 0,game.CurrentMoney);
 
         void PayIn(GameObject actor)
         {
-            if(game.IsDebtPaid) return;
+            if(game.IsDebtPaid) { Leave(actor); return; }
             int sum=PayAmount;
-            if(DueNow==0) { Tell(actor,"Nothing more is due before the next visit."); return; }
+            if(DueNow==0 && (sum<=0 || clock.CurrentDay<CampaignRules.AllFrom)) { Tell(actor,"Nothing more is due before the next visit."); return; }
             if(sum<=0)
             {
                 Tell(actor,"The cash box is empty. Sell what you find at the workbench.");
@@ -190,45 +223,62 @@ namespace DebtHunt.World
         void PayCollector(GameObject actor)
         {
             if(Collector!=Call.Waiting) return;
-            var inv=actor.GetComponent<PlayerInventory>();
-            if(Is(inv.SelectedItem,"Loot_GoldBar"))
-            {
-                inv.ServerConsume(inv.SelectedSlotIndex);
-                Track(actor,gold:CampaignRules.GoldCredit);
-                data.earned+=CampaignRules.GoldCredit;
-                Say($"The collector weighed the bar in his hand and nodded: ${CampaignRules.GoldCredit}.");
-                Credit(CampaignRules.GoldCredit);
-                return;
-            }
-            if(DueNow==0) { Tell(actor,"“You owe me nothing today.”"); return; }
+            if(PayAmount<=0 && DueNow==0) { Tell(actor,"“You owe me nothing today.”"); return; }
             PayIn(actor);
         }
 
         void Clear()
         {
             paidIn=game.TargetDebt;
+            if(CollectorHere) PaidInTime(clock.CurrentDay);
             if(Collector is Call.Arriving or Call.Waiting) SetCall(Call.Leaving);
+            game.SettleDebt();
+            Ask();
+        }
+
+        // Home or stay. The forest holds its breath while they talk about it.
+        void Ask()
+        {
             clock.SetPaused(true);
             hunt.Calm();
             SetWisp(Vector3.zero);
-            game.SettleDebt();
+            game.Ask(true);
             SaveNow();
+        }
+
+        // Whoever stayed for the money may still change his mind, at the table where he paid.
+        void Leave(GameObject actor)
+        {
+            if(game.CurrentRunState!=GameManager.RunState.Playing) return;
+            if(!Hosts(actor)) { Tell(actor,"The one who opened this campaign decides when you leave."); return; }
+            Ask();
         }
 
         // Only the owner of the campaign answers for everyone.
         internal void Decide(bool stay)
         {
             if(!ownsCampaign || game.CurrentRunState!=GameManager.RunState.DebtPaidDecision) return;
+            bool last=clock.CurrentDay>=CampaignRules.LastMorning;
             // Without a way through the forest there is no wolf to hunt.
-            if(!stay || !hunt.Ready)
+            if(!stay || last && !hunt.Ready)
             {
                 Finish(GameManager.RunState.Extracted);
                 SaveNow();
                 return;
             }
             clock.SetPaused(false);
-            Raise();
-            LastHunt();
+            if(last)
+            {
+                Raise();
+                LastHunt();
+            }
+            else
+            {
+                // The day goes on where it stood, or the night. What they earn now is their own.
+                game.Ask(false);
+                RestoreNight();
+                Say("The debt is paid, and you stay. What you earn from now on is yours. On the last morning you choose again.",10);
+            }
             SaveNow();
         }
     }

@@ -38,9 +38,12 @@ namespace DebtHunt.World
         // Its mark in the world and the way home: how large, how bright, from where on, and when both are the same place
         internal const float GoalMark=1.26f,GoalAway=15.5f,GoalPrompt=3.4f,HomeMark=1.06f,HomeDay=.96f,HomeTone=.80f,HomeFrom=35,HomeSame=22,HomeTall=4.5f;
 
+        // The card of the morning below the money, the parts above the generator
+        internal const float CardTop=148,CardWide=400,CardSize=17,CardTime=17,TinRise=132;
+
         // Work from the radio, below the words under the clock: a line for the day, a line for the dark
-        internal const float WorkDrop=11,WorkStep=25,WorkTall=22,WorkIcon=18,WorkIndent=24,WorkSpace=13,WorkStrike=1.6f,WorkSlide=14,
-            WorkShade=.45f,WorkMark=.86f,WorkTone=.72f,WorkAside=.52f,WorkAsideNight=.36f;
+        internal const float WorkDrop=11,WorkStep=25,WorkTall=22,WorkIcon=18,WorkIndent=24,WorkSpace=13,WorkSlide=14,
+            WorkShade=.45f,WorkMark=.86f,WorkTone=.72f,WorkAside=.52f;
 
         // Lower left: the body. The lamp stands after the hearts, the noise after the lamp.
         internal const float HeartSize=30,HeartStep=35,LampSize=30,LampLeft=88,NoiseSize=36,NoiseLeft=46;
@@ -69,9 +72,12 @@ namespace DebtHunt.World
         internal const float NodFar=8,NodTime=.26f,NodKey=1;
         internal const float SnareRing=50,SnareBack=.22f;
 
-        // Work of the hands: a ring around the point that fills while the key is held, and the needle over the workbench
-        internal const float ToilRing=84,ToilWords=78,BenchRing=206,BenchShare=.115f,BenchWords=140,BenchPip=18,BenchPips=35,BenchNeedle=4,BenchTitle=128,
-            BenchPunch=.07f,BenchShake=9,BenchStill=.32f,ToilLinger=.9f;
+        // Work of the hands: a ring around the point that fills while the key is held.
+        internal const float ToilRing=84,ToilWords=78,ToilLinger=.9f;
+        // At the workbench: an open ring for the tension with its three zones, a thin closed one inside it for the work. How much of the
+        // round the open one takes, its gaps, the words of the zones outside, the title above, prices and key below.
+        internal const float BenchRing=212,BenchShare=.115f,BenchSweep=.75f,BenchSeam=.006f,BenchInner=146,BenchZones=124,BenchTitle=139,BenchNumber=38,
+            BenchPrices=112,BenchWords=149,BenchPip=14,BenchPips=24,BenchPipDrop=36,BenchNeedle=4,BenchShake=9,BenchTremble=2.2f,BenchPriceSize=22;
 
         // Somebody speaks: lower third, and nothing else on the screen
         internal const float SpeechRise=72,SpeechWide=880,SpeechName=15,SpeechSize=26,SpeechDrop=40,SpeechGap=13,SpeechPlate=.86f,SpeechCorner=1.2f,
@@ -99,7 +105,7 @@ namespace DebtHunt.World
         // Things on the ground: how large near by and at the end of the range, how far above the thing, how far they may be moved up
         internal const int WareMost=6;
         internal const float WareFar=14,WareNight=8,WareSmall=6,WareSize=16,WarePrice=18.5f,WareIcon=22,WareTall=26,WareGap=6,WarePad=13,WarePlate=.66f,WareLift=34,
-            WareLarge=1.22f,WareLittle=.84f,WareMostLift=170,PipSize=5,PipStep=8;
+            WareLarge=1.22f,WareLittle=.84f,WareMostLift=170;
         // Small places nobody has searched, and the names of the big ones: metres, brightness, size
         internal const float AskFar=70,AskName=25,AskSame=3.5f,AskDone=2,AskTall=2.2f,AskTone=.92f,AskNight=.60f,AskLarge=1.08f,AskSmall=.86f,AskGlass=2.2f;
         internal const float PlaceFar=250,PlaceTall=7,PlaceSize=14.5f,PlaceTone=.82f,PlaceNight=.44f,PlaceRoom=17,RelicFar=120;
@@ -131,7 +137,7 @@ namespace DebtHunt.World
         internal const float WakeStart=9,WakeShort=4,WakeLong=6,RuleTime=10,WorldTime=12,NoteQuiet=6,UseTime=6,UseRest=1.8f,MarkTime=6,GlassTime=10,GainTime=2.6f,
             LastSeconds=30,AllFallenTime=7;                         // the last one as in CampaignState.Wiped
         internal const float LidLie=.4f,LidDoze=.9f,LidRise=.35f,LidStart=.12f;
-        internal const float WorkFresh=8,WorkDone=6,WorkFailed=4;
+        internal const float WorkFresh=8,WorkDone=6;
         internal const float GoalIn=.6f,GoalDone=1.3f,GoalOut=.32f,GoalCool=2.4f,GoalBreath=2.8f,GoalKnown=25,GoalQuiet=5,GoalHeard=1.6f,ToilStale=.5f;
         internal const float WorkFirst=26,WorkDawn=13,WorkPayday=20;    // when the radio speaks: after the first sale, after a dawn
 

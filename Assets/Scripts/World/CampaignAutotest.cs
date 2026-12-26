@@ -281,7 +281,8 @@ namespace DebtHunt.World
             "look" => Look(),
             "still" => Postcard(),
             "saves" => Saves(),
-            "life" => Life(),
+            "life" => Wounds(),
+            "week" => Life(),
             "income" => Income(),
             "spots" => SmallOnes(),
             "newcomer" => Newcomer(),
@@ -293,6 +294,7 @@ namespace DebtHunt.World
             "hunted" => Hunted(),
             "riches" => Riches(),
             "retrace" => Retrace(),
+            "goods" => Backbone(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)
         };
 

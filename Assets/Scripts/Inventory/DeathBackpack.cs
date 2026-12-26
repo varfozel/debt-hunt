@@ -70,6 +70,25 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
         SyncStoredCount();
     }
 
+    // A copy: whoever asks wants to take things out.
+    internal LootItem[] Contents()
+    {
+        CleanupNulls();
+        return storedItems.ToArray();
+    }
+
+    // He left the game and is back. The dead can be raised here again.
+    internal void Link(PlayerHealth owner)
+    {
+        if (ownerHealth != null)
+            ownerHealth.OnPlayerRespawned -= OwnerStands;
+        ownerHealth = owner;
+        owner.OnPlayerRespawned += OwnerStands;
+        spent = false;
+        if (IsNetworkActive && isServer)
+            syncedOwnerNetId = owner.netId;
+    }
+
     // Dawn or a friend has raised him. After his next death only the new bag may raise him.
     private void OwnerStands()
     {

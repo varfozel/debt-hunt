@@ -406,6 +406,23 @@ public class DayNightCycle : NetworkBehaviour
         BeginDay(currentDay + 1);
     }
 
+    // Everyone died by day.
+    internal void SkipToDusk()
+    {
+        if ((IsNetworkActive && !isServer) || isPermanentNight || isCycleFinished || isNight) return;
+        BeginNight();
+    }
+
+    // Hours that nobody sees. The day or the night does not end by it, that is what the two above are for.
+    internal void Advance(float seconds)
+    {
+        if (IsNetworkActive && !isServer) return;
+        phaseElapsed = Mathf.Clamp(phaseElapsed + seconds, 0f, Mathf.Max(0f, currentPhaseDuration - 0.01f));
+        if (!isServer) return;
+        syncedPhaseTimeRemaining = currentPhaseDuration - phaseElapsed;
+        syncedPhaseProgress = Mathf.Clamp01(phaseElapsed / currentPhaseDuration);
+    }
+
     internal void RestoreCampaign(DebtHunt.World.WorldCampaign save)
     {
         if (IsNetworkActive && !isServer) return;

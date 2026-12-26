@@ -2,41 +2,51 @@ using UnityEngine;
 
 namespace DebtHunt.World
 {
-    // Work of the hands of the player on this machine: hold E to search and dig, strike at the right moment at the workbench.
+    // Work of the hands of the player on this machine: hold E to search, dig and bolt; at the workbench hold it, listen, and ease off in time.
     // Only the machine of the one who works counts the seconds. What comes of it is up to the owner of the campaign.
     internal static class CampaignToil
     {
-        internal const int Blows=CampaignRules.Blows;
         internal static bool On { get; private set; }
-        internal static bool Bench { get; private set; }     // a ring with a needle instead of plain progress
-        internal static bool Hit { get; private set; }
         internal static string Words { get; private set; }="";
         internal static float Part { get; private set; }     // 0 to 1 while E is held
-        internal static float Needle { get; private set; }   // 0 to 1 round the ring, clockwise from the top
-        internal static float From { get; private set; }
-        internal static float To { get; private set; }
-        internal static float Struck { get; private set; }=-9; // Time.time of the last blow
-        internal static int Blow { get; private set; }
-        internal static int Good { get; private set; }
         internal static Vector3 At { get; private set; }
 
+        // At the workbench
+        internal static bool Bench { get; private set; }     // the ring with the tension instead of plain progress
+        internal static bool Steadies { get; private set; }  // he only holds the piece for a friend
+        internal static bool Pushes { get; private set; }
+        internal static float Tension { get; private set; }  // 0 to 100
+        internal static float Numb => strain?.Numb ?? 0;
+        internal static float Done { get; private set; }     // percent, as his own hands count it
+        internal static float Polish { get; private set; }
+        internal static int Cracks { get; private set; }
+        internal static float CrackedAt { get; private set; }=-9; // Time.time
+        internal static float MendedAt { get; private set; }=-9;
+        internal static string Piece { get; private set; }
+
+        internal static bool Surges => On && cue==CampaignSound.Surge;
+
         static string id,cue,finished,kept;
-        static float seconds,beat,lap,keptPart,keptAt;
-        static int laps;
+        static System.Action then;
+        static float seconds,beat,keptPart,keptAt,slow,normal,hot,report,since;
+        static int hearts;
+        static bool again;                                   // the key has to come up first
+        static CampaignRules.Strain strain;
         static Vector3 from;
 
         internal static void Forget()
         {
             Stop();
             finished=kept=null;
-            Struck=-9;
+            CrackedAt=MendedAt=-9;
         }
 
         static void Stop()
         {
-            On=Bench=false;
+            On=Bench=Steadies=Pushes=false;
             Words="";
-            Part=0;
+            Part=Tension=0;
+            slow=normal=hot=0;
         }
 
         // True once, when this very thing has just been worked to its end.
@@ -47,13 +57,15 @@ namespace DebtHunt.World
             return true;
         }
 
-        internal static void Begin(string device,string words,string sound,Vector3 where,float takes)
+        // Whoever gives an answer of his own is called at the end. Else it is as if the thing had been used.
+        internal static void Begin(string device,string words,string sound,Vector3 where,float takes,System.Action answer=null)
         {
             var me=PlayerHealth.LocalPlayer;
             if(On || !me) return;
             On=true;
             Bench=false;
             id=device;
+            then=answer;
             Words=words;
             cue=sound;
             At=where;
@@ -64,30 +76,43 @@ namespace DebtHunt.World
             Part=kept==device && Time.time<keptAt+6 ? keptPart : 0;
         }
 
-        internal static void BeginBench(string words,Vector3 where)
+        internal static void BeginBench(CampaignState state,string prefab,Vector3 where)
         {
             var me=PlayerHealth.LocalPlayer;
             if(On || !me) return;
             On=Bench=true;
             id=null;
-            Words=words;
+            Piece=prefab;
             At=where;
             from=me.transform.position;
-            Blow=Good=0;
-            Hit=true;
-            Struck=Time.time;   // The press that began it is no blow yet.
-            Zone();
+            hearts=me.CurrentHearts;
+            strain=new CampaignRules.Strain(Random.Range(0,int.MaxValue));
+            report=since=0;
+            CampaignState.Loaded(state.Word(CampaignState.OnBench),out int mended);
+            CampaignRules.Unpack(mended,out int done,out int polish,out int cracks);
+            Done=done;
+            Polish=polish;
+            Cracks=cracks;
+            again=false;
         }
 
-        // Every blow comes a little faster and wants to be a little more exact.
-        static void Zone()
+        // The owner of the campaign knows better, but his answer is a moment old: small differences are left alone.
+        static void Read(string word)
         {
-            lap=Blow switch { 0 => 1.9f, 1 => 1.6f, _ => 1.35f };
-            float wide=Blow switch { 0 => .17f, 1 => .145f, _ => .12f };
-            From=Random.Range(.38f,.96f-wide);
-            To=From+wide;
-            Needle=0;
-            laps=0;
+            CampaignState.Loaded(word,out int mended);
+            CampaignRules.Unpack(mended,out int done,out int polish,out int cracks);
+            if(done>=CampaignRules.Whole && Done<CampaignRules.Whole) Whole();
+            else if(Mathf.Abs(done-Done)>9 || Steadies || Done>=CampaignRules.Whole && Time.time>MendedAt+1.2f) Done=done;
+            if(Mathf.Abs(polish-Polish)>2 || Steadies) Polish=polish;
+            Cracks=Mathf.Max(Cracks,cracks);
+        }
+
+        // Whoever wants to polish it takes hold once more. Nobody slips from the last percent into a crack.
+        static void Whole()
+        {
+            Done=CampaignRules.Whole;
+            MendedAt=Time.time;
+            again=true;
         }
 
         // Every frame.
@@ -95,16 +120,16 @@ namespace DebtHunt.World
         {
             if(!On) return;
             var me=PlayerHealth.LocalPlayer;
-            if(!me || me.IsDead || CampaignMenu.Open || !state.Live || (me.transform.position-from).sqrMagnitude>(Bench ? 2.4f : 1.5f))
+            if(!me || me.IsDead || CampaignMenu.Open || !state.Live || (me.transform.position-from).sqrMagnitude>1.5f ||
+                Bench && me.CurrentHearts<hearts)
             {
                 Keep();
-                // Walking away from a bad blow does not make it undone.
-                bool begun=Bench && Blow>0 && me && !me.IsDead;
+                if(Bench) Leave(state);
                 Stop();
-                if(begun) state.Mended(Good);
                 return;
             }
-            if(Bench) { Hammer(state); return; }
+            hearts=me.CurrentHearts;
+            if(Bench) { Work(state,me); return; }
             if(!Input.GetKey(KeyCode.E) || state.On(id))
             {
                 Keep();
@@ -114,13 +139,16 @@ namespace DebtHunt.World
             Part=Mathf.Min(1,Part+Time.deltaTime/seconds);
             if(Time.time>=beat)
             {
-                beat=Time.time+.8f;
-                CampaignSound.At(cue,At,.8f,18);
+                beat=Time.time+(cue=="bench_bolt" ? 1.9f : .8f); // three turns of the wrench are one sound
+                if(cue!=CampaignSound.Surge) CampaignSound.At(cue,At,.8f,18); // That one is a single long breath, see CampaignSound.Toil.
             }
             if(Part<1) return;
-            string done=finished=id;
+            string done=id;
+            var answer=then;
             kept=null;
             Stop();
+            if(answer!=null) { answer(); return; }
+            finished=done;
             state.Use(done,me.gameObject);
         }
 
@@ -132,31 +160,73 @@ namespace DebtHunt.World
             keptAt=Time.time;
         }
 
-        static void Hammer(CampaignState state)
+        // What he has done until now is told, and that he is gone.
+        static void Leave(CampaignState state) => state.Toil(slow,normal,hot,0,false,true);
+
+        static void Work(CampaignState state,PlayerHealth me)
         {
-            if(Blow>=Blows)
+            string word=state.Word(CampaignState.OnBench);
+            // Sold, carried off by the wolf, or the current is gone.
+            if(word.Length==0 || CampaignState.Loaded(word,out _)!=Piece || !state.Powered) { Leave(state); Stop(); return; }
+            float dt=Time.deltaTime;
+            bool key=Input.GetKey(KeyCode.E);
+            if(!key) again=false;
+            uint number=CampaignState.Number(me);
+            bool steadies=state.Worker!=0 && state.Worker!=number;
+            if(steadies!=Steadies)
             {
-                if(Time.time<Struck+.6f) return;
-                Stop();
-                state.Mended(Good);
+                Steadies=steadies;
+                slow=normal=hot=0;
+                // The other one has let go: the work goes on in his hands.
+                if(!steadies) strain.Set(state.Level(CampaignState.Heat));
+            }
+            Read(word);
+            since+=dt;
+            if(Steadies)
+            {
+                Pushes=key;
+                Tension=Mathf.MoveTowards(Tension,state.Level(CampaignState.Heat),dt*90);
+                if(!key) { Leave(state); Stop(); return; }
+                if(since<report) return;
+                report=since+.4f;
+                state.Toil(0,0,0,0,false,false);
                 return;
             }
-            if(Time.time<Struck+.4f) return;
-            Needle+=Time.deltaTime/lap;
-            if(Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.E)) { Strike(state,Needle>=From && Needle<=To); return; }
-            if(Needle<1) return;
-            Needle-=1;
-            if(++laps>=2) Strike(state,false);
+            Pushes=key && !again && strain.Numb<=0;
+            if(Pushes)
+            {
+                float pace=CampaignRules.Pace(strain.Level);
+                if(strain.Level<CampaignRules.Slack) slow+=dt;
+                else if(strain.Level<CampaignRules.Taut) normal+=dt;
+                else hot+=dt;
+                if(Done>=CampaignRules.Whole) { if(strain.Level>=CampaignRules.Taut) Polish=Mathf.Min(CampaignRules.MostPolish,Polish+dt); }
+                else if((Done=Mathf.Max(1,Done)+dt*pace/CampaignRules.WorkFor(Piece)*100)>=CampaignRules.Whole)
+                {
+                    Whole();
+                    slow+=.1f; // his count and the owner's may be a hair apart
+                    Send(state,false);
+                }
+            }
+            bool cracks=strain.Step(dt,Pushes,state.Helper!=0);
+            Tension=strain.Level;
+            if(cracks)
+            {
+                CrackedAt=Time.time;
+                Cracks++;
+                Send(state,true);
+                return;
+            }
+            if(since>=report) Send(state,false);
+            if(key || Tension>0 || strain.Numb>0) return;
+            Leave(state);
+            Stop();
         }
 
-        static void Strike(CampaignState state,bool good)
+        static void Send(CampaignState state,bool crack)
         {
-            Hit=good;
-            Struck=Time.time;
-            if(good) Good++;
-            Blow++;
-            state.Clang(good);
-            if(Blow<Blows) Zone();
+            report=since+.4f;
+            state.Toil(slow,normal,hot,Tension,crack,false);
+            slow=normal=hot=0;
         }
     }
 }

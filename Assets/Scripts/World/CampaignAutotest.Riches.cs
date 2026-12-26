@@ -21,15 +21,10 @@ namespace DebtHunt.World
         static string Girdle(float far) => far<girdles[0] ? "0-120 m" : far<girdles[1] ? "120-250 m" : far<girdles[2] ? "250-400 m" : "over 400 m";
 
         // What somebody gets for it who knows the game: the collector pays more for gold than the workbench.
-        int Dollars(string prefab) => prefab=="Loot_GoldBar" ? CampaignRules.GoldCredit : State.TestPrefabs.TryGetValue(prefab,out var model) && model.CanBeSold ? model.Value : 0;
-        int AtBest(string prefab) => CampaignRules.Mendable(prefab) ? CampaignRules.Mended(Dollars(prefab),CampaignRules.Blows) : Dollars(prefab);
+        int Dollars(string prefab) => prefab=="Loot_GoldBar" ? CampaignRules.Raw("Loot_GoldBar") : State.TestPrefabs.TryGetValue(prefab,out var model) && model.CanBeSold ? model.Value : 0;
+        int AtBest(string prefab) => CampaignRules.CraftOf(prefab)!=CampaignRules.Craft.None ? CampaignRules.Full(prefab) : Dollars(prefab);
         string Real_(string prefab) => State.TestPrefabs.ContainsKey(prefab) ? prefab : CampaignRules.Stand(prefab);
-        List<string> InSpot(int i,int again=0)
-        {
-            var spot=State.Spots[i];
-            var rng=new System.Random(State.TestData.recipe.Stream(WorldRecipe.Domain.Spots,1+i,again));
-            return CampaignRules.Finds(spot.kind,rng,(Vector3.Distance(spot.at,State.Home.transform.position)-60)/440).Select(Real_).ToList();
-        }
+        List<string> InSpot(int i) => State.HoardOf(i).Select(Real_).ToList();
         string InCrate(WorldPoi site,int index)
         {
             var rng=new System.Random(State.TestData.recipe.Stream(WorldRecipe.Domain.Loot,(int)site.kind,index));
@@ -54,7 +49,7 @@ namespace DebtHunt.World
             yield return Wait(.5f);
             var home=State.Home.transform.position;
             if(troves.Count==0)
-                Note("prices: "+string.Join(", ",State.TestPrefabs.Where(p=>p.Value.CanBeSold).OrderByDescending(p=>p.Value.Value).Select(p=>$"{p.Key.Replace("Loot_","")} {p.Value.Value}{(CampaignRules.Mendable(p.Key) ? $" ({AtBest(p.Key)} fixed up)" : "")}")));
+                Note("prices: "+string.Join(", ",State.TestPrefabs.Where(p=>p.Value.CanBeSold).OrderByDescending(p=>p.Value.Value).Select(p=>$"{p.Key.Replace("Loot_","")} {p.Value.Value}{((CampaignRules.CraftOf(p.Key)!=CampaignRules.Craft.None) ? $" ({AtBest(p.Key)} fixed up)" : "")}")));
             int n=0;
             void Add(string kind,Vector3 at,string prefab,bool big)
             {
@@ -84,7 +79,7 @@ namespace DebtHunt.World
             // What would the best four things within a short walk bring?
             string Best4(float r) => string.Join("+",mine.Where(t=>t.far<r).OrderByDescending(t=>t.dollars).Take(4).Select(t=>t.dollars));
             Note($"{code}: ${mine.Sum(t=>t.dollars)} in {mine.Count(t=>t.dollars>0)} things for sale, {mine.Count(t=>t.thing=="Loot_GoldBar")} gold bars; the best four within 120 m {Best4(120)}, 250 m {Best4(250)}, 400 m {Best4(400)}; "+
-                $"double price on day 1 {State.DoubleToday}; {CampaignRules.Relics(1,1)} relics in the first night at ${Dollars(CampaignState.Relics)}; work by day {State.WorkText(false)} for {State.Work(false).pay}, by night {State.WorkText(true)} for {State.Work(true).pay}");
+                $"{CampaignRules.Relics(1,1)} relics in the first night at ${Dollars(CampaignState.Relics)}; work of the day: {State.WorkText} for {State.WorkPay}");
         }
 
         IEnumerator Treasury()

@@ -13,7 +13,8 @@ namespace DebtHunt.World
         internal const string Paid="Debt paid",MyPack="Your backpack";
         internal const string Exposed="It can't see a thing. Strike now",Snare="The trap has your boot",Glass="E: put them down",
             Bunk="E: get up",Others="Waiting for the others. {0} of {1} lying down";
-        internal const string Sum="${0} of ${1}",Count="{0} of {1}",Cabin="Cabin",Hold="Hold",Strike="Strike",Next="Next",Space="Space";
+        internal const string Sum="${0} of ${1}",Count="{0} of {1}",Cabin="Cabin",Hold="Hold",Ease="Let go",Mend="Hold to work",Polish="Hold to polish",Steady="Hold to steady it",Broken="Cracked",Shiny="+{0}%",
+            Half="x1/2",Once="x1",Twice="x2",Next="Next",Space="Space";
         internal const string RavenNight="You are a raven. Space: up. Shift: down. Left button: caw. Dawn in {0}:{1:00}.",
             RavenDay="You are a raven. Space: up. Shift: down. Left button: caw. You'll be back at dawn.",
             RavenLast="You are a raven. Space: up. Shift: down. Left button: caw. You're back in about a minute.";
@@ -27,12 +28,12 @@ namespace DebtHunt.World
             day>CampaignRules.Nights ? "THE LAST MORNING" : $"DAY {day}";
         internal const string Payday="COLLECTION DAY";
 
-        internal static string Bite(int level) => level switch
-        {
-            1 => "Bitten. You growl once a minute",
-            2 => "The bite is spreading. You growl twice a minute",
-            _ => "The bite burns. You growl three times a minute"
-        };
+        // 1: today's. 2: it was not treated before the dawn.
+        internal static string Bite(int level) => level<2 ? "You are bleeding. It smells you from 60 meters. A brew, a medkit or a ration stops it" :
+            "Still bleeding. One heart is all you have until it stops";
+
+        internal const string LastNight="LAST NIGHT";
+        internal static string Parts(int n) => n==1 ? "1 part" : n+" parts";
 
         // Collector: 0 away, 1 on the road, 2 waits, 3 leaves.
         internal static string Payment(int collector,int visit,int due,int owed)
@@ -43,13 +44,14 @@ namespace DebtHunt.World
             return visit>=CampaignRules.LastMorning ? $"${due} due by the last morning" : $"${due} due by dawn of day {visit}, ${owed} in all";
         }
 
-        // Low: the tank is empty before the night is over.
-        internal static string Generator(bool taken,bool on,int tank,bool low,int minutes)
+        // Low: the tank does not hold what the night will cost.
+        internal static string Generator(bool taken,bool on,int tank,bool low,int needs,bool night,bool bitten)
         {
-            if(taken) return "The collector has it until tomorrow";
-            if(!on) return tank<=0 ? "The tank is empty. The fence is dead" : "Switched off. The fence is dead";
-            if(low) return "Not enough fuel to last until dawn";
-            return minutes<1 ? "Less than a minute of fuel left" : $"Running. Fuel for {minutes} min";
+            if(taken) return "The collector has it. No fence and no bench tonight";
+            if(bitten) return "The fuel line is bitten through. The fence is dead";
+            if(night && !on) return tank<=0 ? "The tank is empty. The fence is dead" : "Switched off. The fence is dead";
+            if(low) return night ? $"Until dawn it needs {needs}. The tank holds {tank}" : $"Tonight needs {needs}. The tank holds {tank}";
+            return night ? "Enough until dawn" : $"Enough for tonight: {needs}";
         }
 
         internal static string Short(string prefab) => prefab switch
@@ -84,7 +86,7 @@ namespace DebtHunt.World
         {
             text=prefab switch
             {
-                "Medkit" => healthy ? "Gives back a heart. You're not hurt now" : "Get a heart back",
+                "Medkit" => healthy ? "Gives back a heart. You're not hurt now" : "Get a heart back and stop the bleeding",
                 "Flare" => "Throw it. Blinds a wolf nearby",
                 "HuntingWeapon" => "Fire. Only a blind wolf feels it",
                 "Defibrillator" => "Bring a friend back at their backpack",
@@ -92,10 +94,10 @@ namespace DebtHunt.World
                 "Loot_SwampArtifact" => "Throw it as bait. The wolf will go to it",
                 "Loot_MilitaryCase" => "Open it. It may be empty",
                 "Trap" => "Set the trap. It holds the wolf",
-                "Loot_ScrapMetal" => "Throw it to make a noise. Or wedge a shut door with it",
-                "Loot_OldTools" => "Throw them to make a noise. Or break a container's seal, or fix the truck",
-                "Loot_CopperCoil" => "Throw it to make a noise. Or fit it to the generator, the radio mast or the truck",
-                "Loot_GoldBar" => $"Throw it to make a noise. Or give it to the collector for ${CampaignRules.GoldCredit}. You can't run with it",
+                "Loot_ScrapMetal" => "Throw it to make a noise. Or take it apart for parts at the bench",
+                "Loot_OldTools" => "Throw them to make a noise. Or take them apart, break a seal, fix the truck",
+                "Loot_CopperCoil" => "Throw it to make a noise. Or take it apart, or mend the radio mast with it",
+                "Loot_GoldBar" => "Throw it to make a noise. It sells at the workbench. You can't run with it",
                 "Canister" => "For the generator, the sawmill or the truck",
                 "Loot_Boots" or "Loot_Antlers" or "Loot_Glasses" or "Loot_Coins" => "Throw them to make a noise. Or sell them at the workbench",
                 _ when prefab.StartsWith("Loot_",System.StringComparison.Ordinal) => "Throw it to make a noise. Or sell it at the workbench",

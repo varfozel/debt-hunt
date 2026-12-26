@@ -12,7 +12,7 @@ namespace DebtHunt.World
     // One reason to go to every place, and one price for it.
     public sealed partial class CampaignState
     {
-        internal const int CartSize=6;
+        internal const int CartSize=6; // Boards for one player. What this cart really holds is CartBoards
         const float SawTime=60,FireTime=100,LampTime=90,EngineTime=60;
         internal WorldPoi SiteOf(Kind kind) => Array.Find(Grid.locations,l=>l && l.kind==kind);
         internal static Transform Find(WorldPoi site,string prefix,int index=0) => FindAll(site,prefix).Skip(index).FirstOrDefault();
@@ -144,45 +144,14 @@ namespace DebtHunt.World
             foreach(var timer in data.running) Run(timer.id,timer.value);
         }
 
-        // --- dawn: the forest fills up again ---------------------------------------------------
+        // --- dawn --------------------------------------------------------------------------------
 
+        // The quiet places have their one service again. Nothing that was carried away comes back, but far out new mushrooms grow.
         void PlacesAtDawn(int day)
         {
             if(day<2) return;
             foreach(var key in new[]{Key(Kind.Shed,"taken"),Key(Kind.Camp,"burnt"),Key(Kind.Settlement,"cooked"),Key(Kind.Sawmill,"done"),Jam,SawPaid})
                 SetLevel(key,0);
-            int wanted=CampaignRules.Refill(players.Count);
-            var sockets=new List<(string id,WorldPoi site,int index)>();
-            foreach(var site in Grid.locations)
-            {
-                if(site.kind==Kind.Base) continue;
-                for(int i=0;i<site.loot.Length;i++)
-                {
-                    string id=site.Socket("loot/"+i);
-                    var at=site.transform.TransformPoint(site.loot[i]);
-                    if(!data.collected.Contains(id) || spawned.Any(s=>s.Value && !s.Value.IsInInventory && (s.Value.transform.position-at).sqrMagnitude<1) ||
-                        players.Values.Any(p=>p && Vector3.Distance(p.transform.position,at)<25)) continue;
-                    sockets.Add((id,site,i));
-                }
-            }
-            var rng=new System.Random(data.recipe.Stream(WorldRecipe.Domain.Loot,777,day));
-            for(int i=0;i<wanted && sockets.Count>0;i++)
-            {
-                int pick=rng.Next(sockets.Count);
-                var (id,site,index)=sockets[pick];
-                sockets.RemoveAt(pick);
-                Place(Again(id,day),Roll(site,index+1000*day),site.transform.TransformPoint(site.loot[index]));
-            }
-            // A few crates are full again, too. Their contents get a new number.
-            var empty=devices.Values.Where(d=>d.action==UseType.Chest && d.opened &&
-                !players.Values.Any(p=>p && Vector3.Distance(p.transform.position,d.transform.position)<25)).OrderBy(d=>d.id,StringComparer.Ordinal).ToList();
-            for(int i=0;i<Mathf.Max(1,wanted/2) && empty.Count>0;i++)
-            {
-                var crate=empty[rng.Next(empty.Count)];
-                empty.Remove(crate);
-                SetLevel(crate.id+"/refill",day);
-                Set(crate,false);
-            }
             // Only those nobody has picked. What a player laid down in the cabin is his.
             foreach(var old in spawned.Where(s=>s.Key.StartsWith("forage/") && s.Value && !data.collected.Contains(s.Key)).ToArray())
                 old.Value.OnSold();
@@ -197,6 +166,7 @@ namespace DebtHunt.World
             switch(device.action)
             {
                 case UseType.Shop: CampaignMenu.Show(CampaignMenu.Page.Shop); return true;
+                case UseType.Gate: case UseType.Door: case UseType.Generator: return Labours(device,actor);
                 case UseType.Map: CampaignMenu.Show(CampaignMenu.Page.Board); return true;
                 case UseType.Note: CampaignMenu.Read(Number(device.id)); return false;
                 case UseType.LadderUp:
@@ -207,6 +177,7 @@ namespace DebtHunt.World
                 case UseType.Safe when SafeOpen: CampaignMenu.Read(SafeNote); return true;
                 case UseType.Glass: return Peer(device,actor);
                 case UseType.Spot: return !Toiled(device,actor);
+                case UseType.Sale: return Labours(device,actor) || HandAtBench(device,actor); // a wrecked one is set right first
                 case UseType.Collector when Meeting: ListenOn(); return true;
                 default: return false;
             }
@@ -227,7 +198,7 @@ namespace DebtHunt.World
                 case UseType.Stove: UseStove(actor); break;
                 case UseType.Bunk: LieDown(actor); break;
                 case UseType.Collector: PayCollector(actor); break;
-                case UseType.Buyer: if(!SwapWith(actor)) Sell(actor,true); break;
+                case UseType.Buyer: if(!SellsCan(actor)) Sell(actor,true); break;
                 case UseType.Safe: UseSafe(device,actor); break;
                 case UseType.Find: UseFind(device,actor); break;
                 case UseType.Spot: UseSpot(device,actor); break;
@@ -253,7 +224,8 @@ namespace DebtHunt.World
                         return;
                     }
                     if(On(device.id)) { Tell(actor,"The saw is running, and it pays as long as it runs."); return; }
-                    if(On(Key(Kind.Sawmill,"done"))) { Tell(actor,"Everything is sawn for today. More logs come in the morning."); return; }
+                    if(!clock.IsNight) { Tell(actor,"Nobody pays for planks by day. The buyer's truck waits for the dark."); return; }
+                    if(On(Key(Kind.Sawmill,"done"))) { Tell(actor,"Everything is sawn for tonight."); return; }
                     if(held is not CanisterItem) { Tell(actor,"The engine is dry. It needs a fuel can."); return; }
                     Spend();
                     SetLevel(SawPaid,0);
@@ -279,8 +251,7 @@ namespace DebtHunt.World
                     break;
 
                 case UseType.Fire:
-                    // After dark more wood on a fire that still burns from the day is as good as lighting it.
-                    if(On(device.id) && !Wanted(CampaignRules.Job.Fire,true)) { RoastOn(actor); return; }
+                    if(On(device.id)) return;
                     if(World==WorldCondition.Downpour) { Tell(actor,"The wood is soaked through. It won't light in this rain."); return; }
                     if(On(Key(Kind.Camp,"burnt"))) { Tell(actor,"It has all burned down for today. There will be brushwood tomorrow."); return; }
                     Run(device.id,FireTime);
@@ -288,13 +259,12 @@ namespace DebtHunt.World
                     NoiseSystem.EmitNoise(at,90,"Fire");
                     hunt.Scare(at,8.5f);
                     Say("The fire is lit. The wolf won't step into its light, but it sees it from far away.",7);
-                    Worked(CampaignRules.Job.Fire);
                     break;
 
                 case UseType.Kitchen:
                     if(Wanted(CampaignRules.Job.Cook) && Is(held,"ForestMushroom"))
                     {
-                        int pot=Work(false).need;
+                        int pot=WorkToday.need;
                         if(!inv.ServerConsumeUnits("forest_mushroom",pot)) { Tell(actor,$"The pot takes {pot} mushrooms."); return; }
                         Sound("brew",at,.9f,14);
                         Worked(CampaignRules.Job.Cook,pot);
@@ -330,7 +300,7 @@ namespace DebtHunt.World
                     for(int i=0;i<things;i++)
                     {
                         var p=actor.transform.position-toward*.2f+Vector3.Cross(Vector3.up,toward)*((i-(things-1)*.5f)*.75f);
-                        Place(device.id+"/contents/"+i,wild ? i==0 ? "Loot_MilitaryCase" : i==1 ? "Loot_SwampArtifact" : "Loot_CopperCoil" :
+                        Place(device.id+"/contents/"+i,wild ? i==0 ? "Loot_SwampArtifact" : "Loot_CopperCoil" :
                             Roll(site,300+Number(device.id)*10+i),Ground(p,out var floor) ? floor : p);
                     }
                     if(wild) LetOut(front);
@@ -342,7 +312,6 @@ namespace DebtHunt.World
                     Run(device.id,LampTime);
                     NoiseSystem.EmitNoise(site.transform.position,160,"Lamp");
                     Say("The lamp on the tower is lit. It can be seen from everywhere, and the wolf sees it, too.",7);
-                    Worked(CampaignRules.Job.Lamp);
                     break;
 
                 case UseType.Truck: UseTruck(device,actor,inv); break;
@@ -354,8 +323,11 @@ namespace DebtHunt.World
         {
             var wolf=hunt ? hunt.Out.FirstOrDefault() : null;
             var place=Nearest(wolf ? wolf.transform.position : hunt ? hunt.Lair : Home.transform.position);
-            string text=$"tomorrow they pay double for {Goods(DoubleTomorrow)}. Right now the wolf is near the {PlaceName(place.kind).ToLowerInvariant()}.";
-            SetWord("radio",$"Day {clock.CurrentDay+1}: double for {Goods(DoubleTomorrow)}");
+            int most=0;
+            for(int i=1;i<=BigSites;i++) if(ValueLeft(i)>ValueLeft(most)) most=i;
+            string text=(most==0 ? "Nothing heavy is left out there." : $"The most is left {At(Grid.locations[most].kind)}: {PiecesLeft(most)} heavy pieces.")+
+                $" Right now the wolf is near the {PlaceName(place.kind).ToLowerInvariant()}.";
+            SetWord("radio",text);
             return text;
         }
 
@@ -393,7 +365,7 @@ namespace DebtHunt.World
             }
             var need=Missing(id);
             if(need.Length>0) { Tell(actor,"It won't start. It still needs: "+need+"."); return; }
-            if(clock.CurrentDay<3) { Tell(actor,"The collector's people still watch the road. The first chance is the night of day 3."); return; }
+            if(clock.CurrentDay<CampaignRules.EscapeFrom) { Tell(actor,$"The collector's people still watch the road. The first chance is the night of day {CampaignRules.EscapeFrom}."); return; }
             if(!clock.IsNight) { Tell(actor,"By day they would see you on the road. Leave after dark."); return; }
             if(Scattered(device.transform.position)) { Tell(actor,"Not everyone is here. Are you leaving your friends in the forest?"); return; }
             Run(id+"/run",EngineTime);
@@ -403,9 +375,9 @@ namespace DebtHunt.World
         }
 
         static string PartOf(LootItem item) =>
-            Is(item,"Loot_CopperCoil") ? "coil" : Is(item,"Loot_OldTools") ? "tools" : item is CanisterItem ? "fuel" : null;
+            item && CampaignRules.CraftOf(item.Prefab)==CampaignRules.Craft.Electric ? "power" : Is(item,"Loot_OldTools") ? "tools" : item is CanisterItem ? "fuel" : null;
 
-        internal string Missing(string truck) => string.Join(", ",new[]{("coil","copper coil"),("tools","old tools"),("fuel","fuel can")}
+        internal string Missing(string truck) => string.Join(", ",new[]{("power","something electric and heavy"),("tools","old tools"),("fuel","fuel can")}
             .Where(p=>!On(truck+"/"+p.Item1)).Select(p=>p.Item2));
 
         bool Scattered(Vector3 at) => players.Values.Any(p=>p && !p.GetComponent<PlayerHealth>().IsDead &&
@@ -438,29 +410,52 @@ namespace DebtHunt.World
             }
         }
         internal int CargoCount => Word("cart").Length==0 ? 0 : Word("cart").Split(';').Length;
+        internal int CartBoards => CampaignRules.CartRoom(crew);
+        // Taken boards. Asked every frame, counted when something was laid on or taken off.
+        internal int CargoBoards
+        {
+            get
+            {
+                string load=Word("cart");
+                if(ReferenceEquals(load,weighed)) return boards;
+                weighed=load;
+                boards=0;
+                if(load.Length>0) foreach(string word in load.Split(';')) boards+=CampaignRules.Boards(Loaded(word,out _));
+                return boards;
+            }
+        }
+        string weighed="";
+        int boards;
+        internal bool CartHome => scenery.Cart is Transform t && t && Fenced(t.position);
 
         void PublishCargo() => SetWord("cart",string.Join(";",cargo));
 
         void UseCart(GameObject actor,PlayerInventory inv)
         {
             var player=actor.GetComponent<PlayerController>();
-            if(pulled)
-            {
-                if(porter==player) LetGo(player);
-                return;
-            }
+            if(pulled && porter==player) { LetGo(player); return; }
             var item=inv.SelectedItem;
-            // The full cart can be pulled with full hands, too: there is no other place left for what he holds.
-            if(item && cargo.Count<CartSize)
+            // Also while a friend holds the shafts. A full cart can be pulled with something in the hand: there is no other place left for it.
+            if(item)
             {
-                if(item.StackCount>1) { Tell(actor,"Mushrooms are better off in your pocket."); return; }
-                if(OfTheNight(item)) { Tell(actor,"The relic won't lie still on the boards. You have to carry it."); return; }
-                cargo.Add(item.mended==0 ? Clean(item) : Clean(item)+"|"+item.mended);
-                inv.ServerConsume(inv.SelectedSlotIndex);
-                PublishCargo();
-                Sound("crate",cart.position+Vector3.up*.6f,.6f,14);
-                return;
+                int need=CampaignRules.Boards(item.Prefab),free=CartBoards-CargoBoards;
+                if(need<=free)
+                {
+                    if(item.StackCount>1) { Tell(actor,"Mushrooms are better off in your pocket."); return; }
+                    if(OfTheNight(item)) { Tell(actor,"The relic won't lie still on the boards. You have to carry it."); return; }
+                    cargo.Add(Written(item.Prefab,item.mended));
+                    inv.ServerConsume(inv.SelectedSlotIndex);
+                    PublishCargo();
+                    Sound("crate",cart.position+Vector3.up*.6f,.6f,14);
+                    return;
+                }
+                if(item.Heavy)
+                {
+                    Tell(actor,free==0 ? "The cart is full." : $"It takes {need} boards, and only {(free==1 ? "one is" : free+" are")} free.");
+                    return;
+                }
             }
+            if(pulled) return;
             porter=player;
             puller=player.netId;
             pulled=true;
@@ -478,25 +473,35 @@ namespace DebtHunt.World
             dirty=true;
         }
 
-        internal void Unload(GameObject actor)
+        // The one he looks at, below zero the last one. He says how many he saw: if a friend was quicker, it would be another one.
+        internal void Unload(GameObject actor,int index=-1)
         {
-            if(NetworkClient.active) CmdUnload();
-            else ExecuteUnload(actor);
+            int seen=CargoCount;
+            if(seen==0) return;
+            if(index<0 || index>=seen) index=seen-1;
+            if(NetworkClient.active) CmdUnload((byte)index,(byte)seen);
+            else ExecuteUnload(actor,index,seen);
         }
         [Command(requiresAuthority=false)]
-        void CmdUnload(NetworkConnectionToClient sender=null) { if(sender?.identity) ExecuteUnload(sender.identity.gameObject); }
+        void CmdUnload(byte index,byte seen,NetworkConnectionToClient sender=null) { if(sender?.identity) ExecuteUnload(sender.identity.gameObject,index,seen); }
 
-        void ExecuteUnload(GameObject actor)
+        void ExecuteUnload(GameObject actor,int index,int seen)
         {
             var t=scenery.Cart;
-            if(!ownsCampaign || !Live || !t || cargo.Count==0 || actor.GetComponent<PlayerHealth>().IsDead ||
+            if(!ownsCampaign || !Live || !t || cargo.Count!=seen || index>=seen || actor.GetComponent<PlayerHealth>().IsDead ||
                 Vector3.Distance(actor.transform.position,t.position)>4.5f) return;
-            string prefab=Loaded(cargo[^1],out int mended);
-            cargo.RemoveAt(cargo.Count-1);
+            string prefab=Loaded(cargo[index],out int mended);
+            var inv=actor.GetComponent<PlayerInventory>();
+            bool heavy=CampaignRules.Heavy(prefab);
+            if(heavy && inv.Carried) { Tell(actor,"Your arms are full. G puts it down."); return; }
+            if(!prefabs.ContainsKey(prefab)) return; // from a newer build. Better on the cart than nowhere
+            // Nobody lifts it with the shafts in his hands.
+            if(heavy) LetGo(actor.GetComponent<PlayerController>());
+            cargo.RemoveAt(index);
             PublishCargo();
             var p=actor.transform.position+actor.transform.right*.55f+actor.transform.forward*.5f;
-            var thing=Give(prefab,Ground(p,out var floor) ? floor : p);
-            if(thing) thing.mended=mended;
+            var thing=Give(prefab,Ground(p,out var floor) ? floor : p,1,mended);
+            if(heavy || inv.CanAcceptItem(thing)) inv.ServerTryAddItem(thing,inv.Pocket,out _);
             dirty=true;
         }
 
@@ -510,6 +515,7 @@ namespace DebtHunt.World
             return word.Substring(0,bar);
         }
 
+        // Heavy pieces are sold one by one on the bench, where the price stands before one decides. Only the collector takes them off the boards.
         int SellCart(Vector3 bench,List<(string what,int n)> sold=null)
         {
             var t=scenery.Cart;
@@ -518,8 +524,9 @@ namespace DebtHunt.World
             for(int i=cargo.Count-1;i>=0;i--)
             {
                 string prefab=Loaded(cargo[i],out int mended);
-                if(!prefabs.TryGetValue(prefab,out var model) || !model.CanBeSold || sold!=null && prefab==Gold) continue;
-                sum+=CampaignRules.Mended(model.Value,mended)*(prefab==DoubleToday ? 2 : 1);
+                if(!prefabs.TryGetValue(prefab,out var model) || CampaignRules.Raw(prefab)==0 ||
+                    sold!=null && (prefab==Gold || CampaignRules.CraftOf(prefab)!=CampaignRules.Craft.None)) continue; // broken pieces go over the bench
+                sum+=Price(prefab,mended);
                 sold?.Add((prefab,1));
                 cargo.RemoveAt(i);
             }
@@ -542,6 +549,8 @@ namespace DebtHunt.World
             TickListen(dt);
             TickFinds(dt);
             TickTraps(dt);
+            TickStock(dt);
+            TickPush(dt);
             if(pulled && porter)
             {
                 var at=porter.transform.position;
@@ -564,6 +573,25 @@ namespace DebtHunt.World
                 }
             }
         }
+        // A friend who walks behind the cart puts his shoulder to it. No key for it: whoever follows it that closely wants to help.
+        [SyncVar] bool shouldered;
+        float helped;
+        internal bool CartPushed => shouldered;
+        void TickPush(float dt)
+        {
+            helped=Mathf.Max(0,helped-dt);
+            if(pulled && players.Count>1 && scenery.Cart is Transform t && t)
+                foreach(var p in players.Values)
+                    if(p && p!=porter && !p.Carrying && Pushes(p,t) && !p.GetComponent<PlayerHealth>().IsDead && Moving(p)) helped=.6f;
+            bool now=pulled && helped>0;
+            if(shouldered!=now) shouldered=now;
+        }
+        // At the tailboard, not beside a wheel.
+        static bool Pushes(PlayerController who,Transform t)
+        {
+            var at=t.InverseTransformPoint(who.transform.position);
+            return at.z>1.1f && at.z<2.9f && Mathf.Abs(at.x)<1.1f;
+        }
         float sawNoise,jamAt=-1,jammed;
         internal string Jam => Key(Kind.Sawmill,"saw/jam");
         string SawPaid => Key(Kind.Sawmill,"saw/paid");
@@ -581,7 +609,7 @@ namespace DebtHunt.World
                 timers.Remove(saw);
                 SetLevel(Jam,0);
                 SetLevel(saw,0);
-                Say("Nobody freed the log. The saw has died for today.",7);
+                Say("Nobody freed the log. The saw has died for tonight.",7);
                 return;
             }
             if(sawNoise<=0)
@@ -605,11 +633,9 @@ namespace DebtHunt.World
         void PaySaw()
         {
             SetLevel(SawPaid,Level(SawPaid)+1);
-            game.AddMoney(CampaignRules.SawPart);
-            data.earned+=CampaignRules.SawPart;
+            Earn(CampaignRules.SawPart);
             if(Level(SawPaid)<CampaignRules.SawParts) return;
             Say($"Everything is sawn. That makes ${CampaignRules.SawPay}.",6);
-            Worked(CampaignRules.Job.Saw);
         }
 
         bool Moving(PlayerController p) { Hurrying(p); return strides.TryGetValue(p,out var s) && s.speed>.5f; }

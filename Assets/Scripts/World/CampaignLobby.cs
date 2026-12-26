@@ -66,7 +66,7 @@ namespace DebtHunt.World
                     string stem=Path.GetFileNameWithoutExtension(path);
                     if(int.TryParse(stem.Substring(prefix.Length),out int id) && stem==prefix+id) slips.Add(Read(id,File.GetLastWriteTime(path)));
                 }
-                slips.Sort((a,b)=>a.finished!=b.finished ? a.finished ? 1 : -1 : a.dated!=b.dated ? a.dated ? 1 : -1 : b.date.CompareTo(a.date));
+                slips.Sort((a,b)=>a.finished!=b.finished ? a.finished ? 1 : -1 : a.broken!=b.broken ? a.broken ? 1 : -1 : b.date.CompareTo(a.date));
             }
             catch(IOException) { trouble="The folder with your saved games can't be read."; }
             catch(UnauthorizedAccessException) { trouble="No access to your saved games. Check the permissions of the folder."; }
@@ -107,13 +107,13 @@ namespace DebtHunt.World
                     GameManager.RunState.Extracted => "PAID", GameManager.RunState.CompleteVictory => "WOLF KILLED",
                     GameManager.RunState.Escaped => "ESCAPED", GameManager.RunState.Defeated => "LOST", _ => null
                 };
-                // A world from before the debts grew. It can be played on, but nobody should land in it by pressing the first button.
-                slip.dated=slip.stamp==null && data.debt>0 && data.debt<CampaignRules.Debt(1,tier);
-                if(slip.dated)
-                {
-                    slip.stamp="OLD VERSION";
-                    slip.owes+=". Begun in an older version of the game";
-                }
+            }
+            catch(OldCampaignException e)
+            {
+                slip.broken=slip.dated=true;
+                slip.day="Older version";
+                slip.paid=e.Message;
+                slip.money="";
             }
             catch(Exception)
             {
@@ -156,7 +156,7 @@ namespace DebtHunt.World
             if(chosen!=null)
             {
                 world=chosen.world;
-                if(chosen.broken) issue="This save can't be read. Try another code.";
+                if(chosen.broken) issue=chosen.dated ? chosen.paid : "This save can't be read. Try another code.";
                 else if(chosen.finished) issue="This game is over. Try another code.";
             }
             else
@@ -269,7 +269,7 @@ namespace DebtHunt.World
 
             float pitch=Mathf.Lerp(64,56,t);
             y=Mathf.Lerp(y+size*1.42f+104,226,t);
-            var last=slips.Count>0 && !slips[0].finished && !slips[0].broken && !slips[0].dated ? slips[0] : null;
+            var last=slips.Count>0 && !slips[0].finished && !slips[0].broken ? slips[0] : null;
             if(last!=null)
             {
                 if(Nav(1,new Rect(x,y,440,pitch),"Continue")) Continue(session,last);
@@ -669,24 +669,25 @@ namespace DebtHunt.World
         {
             visits+" Each time he takes only what is due, and the rest waits for his next visit.",
             "Miss one payment and the collector takes the generator until the next dawn. Miss another and he takes everything.",
-            "While the generator runs, the wolf won't cross the fence. It can hear the generator from far away, though.",
-            $"A bitten player growls, a little more often every day, and the wolf hears it. A brew of {CampaignRules.MushroomsPerBrew} forest mushrooms cures the bite.",
-            "A copper coil can be sold, or it goes into the generator, the radio mast or the truck. The mast tells you what sells for double tomorrow.",
-            $"The sawmill pays {Money(CampaignRules.SawPay)} once a day, {Money(CampaignRules.SawPart)} at a time. The saw jams once, so somebody has to stay, and the whole forest hears it.",
-            "Every morning the radio offers a job, and from day 2 on one for the dark, too. Nobody has to do them. Both end at the next dawn.",
+            "The fence holds the wolf off as long as there is fuel, and every touch costs some. When a gate is torn, mend it before it comes back.",
+            $"As long as you bleed, the wolf can smell you. A brew of {CampaignRules.MushroomsPerBrew} forest mushrooms, a medkit or a ration in the Village stops it.",
+            "Scrap, old tools and coils are worth more as spare parts than as money. Take them apart at the bench.",
+            $"The sawmill pays {Money(CampaignRules.SawPay)} once a night, {Money(CampaignRules.SawPart)} at a time. The saw jams once, so somebody has to stay, and the whole forest hears it.",
+            "Every morning the radio offers a job for parts or fuel. Nobody has to do it. It ends at the next dawn.",
             "The safe in the cabin was Stepan's. Its four digits are pencilled on the notes at the Lookout, the Camp, the Shelter and the Woodshed.",
             "A bear trap holds the wolf for a few seconds, and you as well. Rusty ones lie in the grass near the Den and the Village.",
             "Ring the bell in the Village after dark, and the wolf comes to it from anywhere. Don't wait for it there.",
-            "Look through the binoculars at the Lookout. After that the map in the cabin shows where things lie today.",
+            "The map in the cabin shows how many heavy pieces are left at every place. What is far away is worth more.",
             "After dark you can listen in at the radio mast. Then all of you see where the wolf is.",
             "What you buy for the cabin stays there. The collector still wants all of his money.",
             "The swamp relic whispers, and the wolf comes for whoever carries it. Throw it far away from you, and it goes there instead.",
             "Blind the wolf with a flare, then use the shock spear. Without the flare it barely feels it.",
             "Walk past the crows, never run. The wolf hears them take off from far away.",
             "A light in the night that never sways is not your friend's flashlight.",
-            "Scrap metal wedges a shut door against one attack. Keep another piece at hand.",
-            "By day the wolf sleeps in its den, right beside the relics and the gold. Crouch there, and don't run.",
-            "Lie down on the bunk to let the hours run. Everybody has to lie down. At night it works after midnight and behind a live fence."
+            "A place that was searched stays empty. The real money is far away, heavy and broken.",
+            "Shine your flashlight in its eyes when it touches the wire. Twice, and it has to look for another gate.",
+            "By day the wolf sleeps under the ravens. From day 3 on that is where the most is left to fetch. Crouch there, and don't run.",
+            "It takes the best thing you have, and first of all what stands outside. Bring it in, or sell it before dark."
         };
         int hint;
         float bar,hintAge;

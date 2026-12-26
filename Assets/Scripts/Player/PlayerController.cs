@@ -43,6 +43,9 @@ public class PlayerController : NetworkBehaviour
     [SyncVar]
     private bool syncedIsCrouching;
 
+    [SyncVar]
+    private bool syncedCarrying;
+
     private CharacterController characterController;
     private Camera playerCamera;
     private PlayerCamera playerCameraController;
@@ -95,6 +98,14 @@ public class PlayerController : NetworkBehaviour
     internal static float LookSlow = 1f; // Through binoculars the hand has to be calm.
     internal bool Burdened;
     internal bool Pulling; // The shafts of the cart in both hands.
+    private bool carrying;
+    /// <summary>A heavy thing in both arms. True on every machine; what it is stands in NetworkPlayerSetup.Shown, as for everything he holds.</summary>
+    internal bool Carrying => IsNetworkActive && !isServer && !isLocalPlayer ? syncedCarrying : carrying;
+    internal void SetCarrying(bool now)
+    {
+        carrying = now;
+        if (isServer) syncedCarrying = now;
+    }
     internal bool Held; // A trap has his boot. He falls, looks around and goes nowhere.
     internal float NoiseScale = 1f;
     public bool IsAdrenalineActive => adrenalineTimer > 0f;
@@ -107,6 +118,7 @@ public class PlayerController : NetworkBehaviour
     public float CurrentCrouchOffsetY => currentCrouchOffsetY;
     internal float Stride => stride;
     internal float RunSpeed => runSpeed;
+    internal float WalkSpeed => walkSpeed;
     internal bool IsVaulting => vaulting;
     /// <summary>Speed across the view, for the lean of the head.</summary>
     internal float Sidestep => Vector3.Dot(planar, transform.right);
@@ -221,7 +233,7 @@ public class PlayerController : NetworkBehaviour
         bool hasMoveInput = stick != Vector2.zero;
 
         // Nobody runs backwards, nobody runs with a load.
-        bool wantsSprint = !isCrouching && hasMoveInput && stick.y > 0.35f && !Burdened && stagger <= 0f && Input.GetKey(KeyCode.LeftShift);
+        bool wantsSprint = !isCrouching && hasMoveInput && stick.y > 0.35f && !Burdened && !Carrying && stagger <= 0f && Input.GetKey(KeyCode.LeftShift);
         UpdateStamina(wantsSprint);
 
         Vector3 wish = Wish(stick, dt);
@@ -229,7 +241,7 @@ public class PlayerController : NetworkBehaviour
             planar = Vector3.zero;
         // While somebody speaks, the same key asks for his next sentence.
         jumpAsked = !busy && !Held && !CampaignTalk.On && Input.GetButtonDown("Jump") ? 0f : jumpAsked + dt;
-        if (jumpAsked < 0.13f && (sinceGround < 0.1f || cliff) && sinceJump > 0.35f && !Burdened && stagger <= 0f)
+        if (jumpAsked < 0.13f && (sinceGround < 0.1f || cliff) && sinceJump > 0.35f && !Burdened && !Carrying && stagger <= 0f)
         {
             jumpAsked = 9f;
             if (stick.y > 0.5f && TryVault(wish.sqrMagnitude > 0.01f ? wish.normalized : transform.forward))
@@ -433,7 +445,7 @@ public class PlayerController : NetworkBehaviour
     // Only what is low, thin and has room behind it. A sill has a wall above it and stays closed.
     private bool TryVault(Vector3 way)
     {
-        if (!isGrounded || isCrouching || Pulling || IsExhausted || currentStamina < VaultCost)
+        if (!isGrounded || isCrouching || Pulling || Carrying || IsExhausted || currentStamina < VaultCost)
             return false;
 
         const QueryTriggerInteraction solid = QueryTriggerInteraction.Ignore;
@@ -518,6 +530,21 @@ public class PlayerController : NetworkBehaviour
             EmitPlayerNoise(transform.position, jumpLandNoiseRadius * 0.7f, "PlayerLand");
     }
 
+    // Work that takes the breath: a shoulder against a door. False: there is none left.
+    internal bool Strain(float amount)
+    {
+        if (currentStamina <= 0f)
+            return false;
+        currentStamina = Mathf.Max(0f, currentStamina - amount);
+        staminaRegenDelayTimer = staminaRegenDelay;
+        if (currentStamina > 0f)
+            return true;
+        exhaustedTimer = exhaustedLockDuration;
+        spent = true;
+        PlayTiredBreathAudio();
+        return false;
+    }
+
     private void UpdateStamina(bool wantsSprint)
     {
         if (tiredBreathCooldown > 0f)
@@ -535,9 +562,7 @@ public class PlayerController : NetworkBehaviour
 
         if (isSprinting)
         {
-            // Adrenaline slightly reduces stamina burn so escaping the monster feels responsive
-            float drainScale = IsAdrenalineActive ? 0.55f : 1f;
-            currentStamina = Mathf.Max(0f, currentStamina - sprintStaminaDrainPerSecond * drainScale * Time.deltaTime);
+            currentStamina = Mathf.Max(0f, currentStamina - sprintStaminaDrainPerSecond * Time.deltaTime);
             staminaRegenDelayTimer = staminaRegenDelay;
 
             if (currentStamina <= 0.01f)

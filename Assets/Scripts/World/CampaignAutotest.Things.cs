@@ -19,7 +19,6 @@ namespace DebtHunt.World
             yield return Do("the cabin from outside",900,ShellAlbum());
             yield return Do("in the forest",900,ForestAlbum());
             yield return Do("the cabin at night",900,CabinAlbum(true));
-            yield return Do("the yard at night",900,YardAlbum());
             yield return Do("leave",300,LeaveIfInside());
         }
 
@@ -99,17 +98,5 @@ namespace DebtHunt.World
             yield return Before("t20_stove_in_the_village",State.Key(Kind.Settlement,"kitchen"),58,.8f);
         }
 
-        IEnumerator YardAlbum()
-        {
-            var home=State.Home.transform;
-            var gate=State.Scenery.Gates[0];
-            State.TestLevel(CampaignRules.Flood,1);
-            yield return Rest(2);
-            yield return Shoot("t40_yard_light",gate.position+gate.rotation*new Vector3(1.4f,1.7f,-1.5f),home.position+Vector3.up*2,64,.6f);
-            yield return Shoot("t41_yard_light_from_the_road",gate.position+gate.rotation*new Vector3(1.2f,1.7f,12),gate.position+Vector3.up*1.8f,58,.6f);
-            State.TestLevel(CampaignRules.Flood,0);
-            yield return Rest(2);
-            yield return Shoot("t42_without_it",gate.position+gate.rotation*new Vector3(1.4f,1.7f,-1.5f),home.position+Vector3.up*2,64,.6f);
-        }
     }
 }

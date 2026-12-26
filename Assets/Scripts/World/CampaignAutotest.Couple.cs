@@ -187,41 +187,51 @@ namespace DebtHunt.World
 
         // --- workbench --------------------------------------------------------------------------------------------------------------
 
+        // The guest works, the host sees every percent of it and holds the piece for him.
         IEnumerator HostBench()
         {
             friendGuarded=guarded=true;
             if(wolves==null) OpenTrack();
             Money(0);
-            Give(Coil);
-            int noise=Noise("Repair");
-            Flag("coil");
-            int worth=0;
-            yield return Meet("mended",120,t=>worth=int.Parse(t));
-            var item=State.TestItems.Values.FirstOrDefault(i=>Named(i,Coil) && i.IsInInventory);
-            Need("the coil is in his pocket",item);
-            Same("two good blows are written on it here, too",item.mended,2);
-            Same("the same price on both sides",State.Worth(item),worth);
-            Same("the blows were heard",Noise("Repair"),noise+CampaignRules.Blows);
+            Outfit();
+            State.TestLay("Loot_Television");
+            Flag("piece");
+            yield return Meet("begun",120);
+            yield return Soon("the host sees who works",5,()=>State.Worker!=0 && State.Worker!=Me.netId);
+            yield return AtAnvil();
+            CampaignKeys.Hold(KeyCode.E);
+            yield return Soon("he holds the piece for him",5,()=>State.Helper==Me.netId);
+            Flag("steadied");
+            yield return Meet("mended",240);
+            CampaignKeys.Rest();
+            CampaignKeys.On=false;
+            Check("it is mended here, too",Lies(out int done,out _,out _) && done>=CampaignRules.Whole,State.Word(CampaignState.OnBench));
             Flag("mended-seen");
             yield return Meet("mended-sold",60);
-            yield return Soon("the better price is in the box",10,()=>Bank.CurrentMoney==worth,()=>Bank.CurrentMoney);
+            Same("nothing lies on the bench",State.Word(CampaignState.OnBench),"");
+            Check("the better price is in the box",Bank.CurrentMoney>=CampaignRules.Full("Loot_Television")*7/10,Bank.CurrentMoney);
             friendGuarded=guarded=false;
         }
 
         IEnumerator GuestBench()
         {
-            yield return Meet("coil",60);
-            yield return Gets(Coil);
-            var item=Bag.SelectedItem;
-            int plain=State.Worth(item);
-            yield return Hammered(2,item);
-            CampaignKeys.On=false;
-            yield return Soon("two good blows are written on it",5,()=>item.mended==2,()=>item.mended);
-            Same("it is worth more",State.Worth(item),CampaignRules.Mended(item.Value,2)*(plain/Mathf.Max(1,item.Value)));
-            Flag("mended",State.Worth(item).ToString());
+            yield return Meet("piece",60);
+            yield return Soon("he sees the piece",5,()=>State.Word(CampaignState.OnBench).Length>0);
+            yield return AtAnvil();
+            CampaignKeys.Hold(KeyCode.E);
+            yield return Soon("he has begun",5,()=>State.Worker==Me.netId);
+            CampaignKeys.Hold(KeyCode.E,false);
+            Flag("begun");
+            for(float t=0;t<60 && !(Lies(out int d,out _,out _) && d>=CampaignRules.Whole);t+=8) yield return Mends("careful",8);
+            yield return Mends("careful",120);
+            Check("he saw that somebody helps",sawHelper);
+            Check("it is mended",Lies(out int done,out _,out _) && done>=CampaignRules.Whole,State.Word(CampaignState.OnBench));
+            Flag("mended");
             yield return Meet("mended-seen",60);
-            yield return Approach(Anvil);
-            yield return Soon("sold",10,()=>Count(Coil)==0);
+            yield return AtAnvil();
+            yield return PressR();
+            yield return Soon("sold",10,()=>State.Word(CampaignState.OnBench)=="");
+            CampaignKeys.On=false;
             Flag("mended-sold");
             Yard();
         }

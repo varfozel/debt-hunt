@@ -116,6 +116,8 @@ namespace DebtHunt.World
             Nests();
             Hares=new CampaignHares(state,root);
             Things();
+            Siege();
+            Benches();
             Spots();
             Effects();
             Weather=gameObject.AddComponent<CampaignWeather>();
@@ -220,11 +222,11 @@ namespace DebtHunt.World
             return (At(4.6f,-3.3f),Quaternion.LookRotation(-outward));
         }
 
+        readonly List<(Transform body,Vector3 hinge)> gateLeaves=new();
         void Leaf(Transform parent,Vector3 hinge,Vector3 along,bool flip)
         {
             var tip=Floor(hinge+along*2.75f+Vector3.up*2)+Vector3.down*.02f;
-            if(flip) Stretch(parent,tip,hinge);
-            else Stretch(parent,hinge,tip);
+            gateLeaves.Add((flip ? Stretch(parent,tip,hinge) : Stretch(parent,hinge,tip),hinge));
             var lamp=CampaignKit.Place("DH_STORM_LAMP_V01",parent,hinge+Vector3.up*1.86f,Quaternion.LookRotation(-along),1.15f);
             Lamp(lamp,Glow.Gate,new Color(1,.74f,.42f),9,2.2f);
         }

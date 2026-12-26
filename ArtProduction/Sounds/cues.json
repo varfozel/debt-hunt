@@ -548,7 +548,9 @@
   "Assets/Audio/Campaign/bench_miss_2.wav"
  ],
  "bench_done": [
-  "Assets/Audio/Campaign/bench_done.wav"
+  "Assets/Audio/Campaign/bench_done_1.wav",
+  "Assets/Audio/Campaign/bench_done_2.wav",
+  "Assets/Audio/Campaign/bench_done_3.wav"
  ],
  "relic_hum": [
   "Assets/Audio/Campaign/relic_hum.wav"
@@ -582,5 +584,101 @@
   "Assets/Audio/Campaign/step_dirt_4.wav",
   "Assets/Audio/Campaign/step_dirt_5.wav",
   "Assets/Audio/Campaign/step_dirt_6.wav"
+ ],
+ "bench_low": [
+  "Assets/Audio/Campaign/bench_low.wav"
+ ],
+ "bench_hot": [
+  "Assets/Audio/Campaign/bench_hot.wav"
+ ],
+ "hum_low": [
+  "Assets/Audio/Campaign/hum_low.wav"
+ ],
+ "bench_creak": [
+  "Assets/Audio/Campaign/bench_creak_1.wav",
+  "Assets/Audio/Campaign/bench_creak_2.wav",
+  "Assets/Audio/Campaign/bench_creak_3.wav"
+ ],
+ "bench_crack": [
+  "Assets/Audio/Campaign/bench_crack_1.wav",
+  "Assets/Audio/Campaign/bench_crack_2.wav",
+  "Assets/Audio/Campaign/bench_crack_3.wav"
+ ],
+ "bench_bolt": [
+  "Assets/Audio/Campaign/bench_bolt_1.wav",
+  "Assets/Audio/Campaign/bench_bolt_2.wav",
+  "Assets/Audio/Campaign/bench_bolt_3.wav"
+ ],
+ "parts_take": [
+  "Assets/Audio/Campaign/parts_take_1.wav",
+  "Assets/Audio/Campaign/parts_take_2.wav",
+  "Assets/Audio/Campaign/parts_take_3.wav"
+ ],
+ "carry_lift": [
+  "Assets/Audio/Campaign/carry_lift_1.wav",
+  "Assets/Audio/Campaign/carry_lift_2.wav",
+  "Assets/Audio/Campaign/carry_lift_3.wav"
+ ],
+ "carry_set": [
+  "Assets/Audio/Campaign/carry_set_1.wav",
+  "Assets/Audio/Campaign/carry_set_2.wav",
+  "Assets/Audio/Campaign/carry_set_3.wav"
+ ],
+ "carry_set_earth": [
+  "Assets/Audio/Campaign/carry_set_earth_1.wav",
+  "Assets/Audio/Campaign/carry_set_earth_2.wav",
+  "Assets/Audio/Campaign/carry_set_earth_3.wav"
+ ],
+ "cart_load_heavy": [
+  "Assets/Audio/Campaign/cart_load_heavy_1.wav",
+  "Assets/Audio/Campaign/cart_load_heavy_2.wav",
+  "Assets/Audio/Campaign/cart_load_heavy_3.wav"
+ ],
+ "wire_touch": [
+  "Assets/Audio/Campaign/wire_touch_1.wav",
+  "Assets/Audio/Campaign/wire_touch_2.wav",
+  "Assets/Audio/Campaign/wire_touch_3.wav"
+ ],
+ "post_snap": [
+  "Assets/Audio/Campaign/post_snap_1.wav",
+  "Assets/Audio/Campaign/post_snap_2.wav",
+  "Assets/Audio/Campaign/post_snap_3.wav"
+ ],
+ "line_bitten": [
+  "Assets/Audio/Campaign/line_bitten_1.wav",
+  "Assets/Audio/Campaign/line_bitten_2.wav",
+  "Assets/Audio/Campaign/line_bitten_3.wav"
+ ],
+ "surge": [
+  "Assets/Audio/Campaign/surge_1.wav",
+  "Assets/Audio/Campaign/surge_2.wav",
+  "Assets/Audio/Campaign/surge_3.wav"
+ ],
+ "surge_blow": [
+  "Assets/Audio/Campaign/surge_blow_1.wav",
+  "Assets/Audio/Campaign/surge_blow_2.wav",
+  "Assets/Audio/Campaign/surge_blow_3.wav"
+ ],
+ "drag": [
+  "Assets/Audio/Campaign/drag_1.wav",
+  "Assets/Audio/Campaign/drag_2.wav",
+  "Assets/Audio/Campaign/drag_3.wav"
+ ],
+ "door_lean": [
+  "Assets/Audio/Campaign/door_lean_1.wav",
+  "Assets/Audio/Campaign/door_lean_2.wav",
+  "Assets/Audio/Campaign/door_lean_3.wav"
+ ],
+ "claws_wall": [
+  "Assets/Audio/Campaign/claws_wall_1.wav",
+  "Assets/Audio/Campaign/claws_wall_2.wav",
+  "Assets/Audio/Campaign/claws_wall_3.wav"
+ ],
+ "rangers": [
+  "Assets/Audio/Campaign/rangers_1.wav",
+  "Assets/Audio/Campaign/rangers_2.wav"
+ ],
+ "noon": [
+  "Assets/Audio/Campaign/noon.wav"
  ]
 }

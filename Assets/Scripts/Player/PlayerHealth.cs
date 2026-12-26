@@ -17,6 +17,7 @@ public class PlayerHealth : NetworkBehaviour
     [SerializeField] private float adrenalineDuration = 3f;
     [SerializeField] private float adrenalineSpeedMultiplier = 1.4f;
     [SerializeField] private float hurtNoiseRadius = 10f;
+    private const float Fright = 1.25f; // Enough to get away from the same paw, never a reason to be bitten.
 
     [Header("Death & Respawn")]
     [SerializeField] private DeathBackpack deathBackpackPrefab;
@@ -181,6 +182,8 @@ public class PlayerHealth : NetworkBehaviour
         }
 
         int updated = Mathf.Max(0, CurrentHearts - amount);
+        if (updated <= 0 && DebtHunt.World.CampaignState.Active is { Spared: true })
+            updated = 1;
         currentHearts = updated;
         if (IsNetworkActive)
             syncedHearts = updated;
@@ -198,7 +201,7 @@ public class PlayerHealth : NetworkBehaviour
         adrenalineTimer = adrenalineDuration;
 
         if (playerController != null)
-            playerController.TriggerAdrenalineBoost(adrenalineSpeedMultiplier, adrenalineDuration);
+            playerController.TriggerAdrenalineBoost(Mathf.Min(adrenalineSpeedMultiplier, Fright), adrenalineDuration);
 
         if (IsNetworkActive && isServer)
             RpcNotifyHurtFeedback(invulnerabilityDuration, adrenalineDuration);
@@ -270,6 +273,8 @@ public class PlayerHealth : NetworkBehaviour
             syncedHearts = updated;
 
         OnHealthChanged?.Invoke(updated, maxHearts);
+        if (DebtHunt.World.CampaignState.Active != null)
+            DebtHunt.World.CampaignState.Active.Treated(this);
         return true;
     }
 
@@ -444,28 +449,40 @@ public class PlayerHealth : NetworkBehaviour
         Vector3 spawnPos = CalculateGroundPosition(transform.position);
         Quaternion spawnRot = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
 
+        if (DebtHunt.World.CampaignState.Active != null)
+            DebtHunt.World.CampaignState.Active.Shed(items, spawnPos);
+        DeathBackpack backpack = LayBag(deathBackpackPrefab, this, name, items, spawnPos, spawnRot);
+        lastDeathBackpack = backpack;
+
+        Debug.Log($"[PlayerHealth] Створено {backpack.name} із {items.Count} предметами у {spawnPos}.", backpack);
+    }
+
+    internal DeathBackpack BagModel => deathBackpackPrefab;
+
+    // Also for a bag out of a saved game, whose owner may not be here.
+    internal static DeathBackpack LayBag(DeathBackpack model, PlayerHealth owner, string called, List<LootItem> items, Vector3 at, Quaternion turn)
+    {
         DeathBackpack backpack;
-        if (deathBackpackPrefab != null)
+        if (model != null)
         {
-            backpack = Instantiate(deathBackpackPrefab, spawnPos, spawnRot);
+            backpack = Instantiate(model, at, turn);
         }
         else
         {
             GameObject fallbackObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            fallbackObj.transform.SetPositionAndRotation(spawnPos, spawnRot);
+            fallbackObj.transform.SetPositionAndRotation(at, turn);
             fallbackObj.transform.localScale = new Vector3(0.55f, 0.45f, 0.35f);
             backpack = fallbackObj.AddComponent<DeathBackpack>();
         }
 
-        backpack.name = $"DeathBackpack_{name}";
+        backpack.name = $"DeathBackpack_{called}";
 
-        if (IsNetworkActive && isServer && backpack.GetComponent<NetworkIdentity>() != null)
+        if (NetworkServer.active && backpack.GetComponent<NetworkIdentity>() != null)
             NetworkServer.Spawn(backpack.gameObject);
 
-        backpack.Initialize(this, items);
-        lastDeathBackpack = backpack;
-
-        Debug.Log($"[PlayerHealth] Створено {backpack.name} із {items.Count} предметами у {spawnPos}.", backpack);
+        if (owner != null) backpack.Initialize(owner, items);
+        else backpack.Initialize(called, items);
+        return backpack;
     }
 
     private static Vector3 CalculateGroundPosition(Vector3 origin)

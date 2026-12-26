@@ -68,6 +68,29 @@ namespace DebtHunt.EditorTools
             ("Assets/Art/Production/Variants/DH_STORM_LAMP_V01","",new(0,0,0),new(-.0855f,0,-.085f),new(.0855f,.414f,.085f),2740),
             ("Assets/Art/Production/Variants/DH_RATIONS_V01","",new(0,0,0),new(-.1651f,-.0020f,-.1131f),new(.1648f,.2050f,.1095f),2960),
             ("Assets/Art/Production/Variants/DH_RATIONS_V02","",new(0,0,0),new(-.1690f,-.0007f,-.1187f),new(.1690f,.2050f,.1187f),3518),
+            ("Assets/Prefabs/Loot/Loot_Generator","Visual",new(0,0,0),new(-0.3271f,-0.2309f,-0.2256f),new(0.3271f,0.2309f,0.2256f),4800),
+            ("Assets/Prefabs/Loot/Loot_ToolChest","Visual",new(0,0,0),new(-0.3187f,-0.1919f,-0.1599f),new(0.3187f,0.1919f,0.1599f),3799),
+            ("Assets/Prefabs/Loot/Loot_Pump","Visual",new(0,0,0),new(-0.3315f,-0.2187f,-0.1714f),new(0.3315f,0.2187f,0.1714f),4999),
+            ("Assets/Prefabs/Loot/Loot_Television","Visual",new(0,0,0),new(-0.2700f,-0.2056f,-0.2119f),new(0.2700f,0.2056f,0.2119f),1799),
+            ("Assets/Prefabs/Loot/Loot_Stove","Visual",new(0,0,0),new(-0.2010f,-0.3435f,-0.2591f),new(0.2010f,0.3435f,0.2591f),3799),
+            ("Assets/Prefabs/Loot/Loot_Projector","Visual",new(0,0,0),new(-0.3136f,-0.2767f,-0.1686f),new(0.3136f,0.2767f,0.1686f),4799),
+            ("Assets/Prefabs/Loot/Loot_Register","Visual",new(0,0,0),new(-0.2702f,-0.2796f,-0.2044f),new(0.2702f,0.2796f,0.2044f),4802),
+            ("Assets/Prefabs/Loot/Loot_Clock","Visual",new(0,0,0),new(-0.2315f,-0.2885f,-0.1520f),new(0.2315f,0.2885f,0.1520f),4299),
+            ("Assets/Prefabs/Loot/Loot_Bust","Visual",new(0,0,0),new(-0.1564f,-0.2962f,-0.1723f),new(0.1564f,0.2962f,0.1723f),4499),
+            ("Assets/Prefabs/Loot/Loot_Strongbox","Visual",new(0,0,0),new(-0.3890f,-0.2513f,-0.2110f),new(0.3890f,0.2513f,0.2110f),5000),
+            ("DH_BENCH_PRESS","",new(0,0,0),new(-.15f,0,-.2462f),new(.1604f,.8003f,.395f),5728),
+            ("DH_BENCH_SOLDER","",new(0,0,0),new(-.1347f,-.0047f,-.2869f),new(.1735f,.1782f,.0564f),5131),
+            ("DH_BENCH_JEWEL","",new(0,0,0),new(-.1455f,-.0001f,-.298f),new(.1397f,.2985f,.0918f),7178),
+            ("DH_PARTS_TIN_0","",new(0,0,0),new(-.1043f,0,-.0693f),new(.1043f,.0576f,.0693f),648),
+            ("DH_PARTS_TIN_1","",new(0,0,0),new(-.1043f,0,-.0693f),new(.1043f,.0576f,.0693f),7108),
+            ("DH_PARTS_TIN_2","",new(0,0,0),new(-.1284f,0,-.0722f),new(.1103f,.0716f,.0704f),6062),
+            ("DH_BENCH_WRECK","",new(0,0,0),new(-.5199f,-.0209f,-.4338f),new(.6599f,.0938f,.1875f),9620),
+            ("DH_LAMP_HOOK","",new(0,0,0),new(-.017f,-.03f,-.1333f),new(.017f,.12f,0),538),
+            ("DH_FUEL_LINE","",new(0,0,0),new(.3156f,-.0025f,-.818f),new(.7965f,1.078f,-.441f),1744),
+            ("DH_FUEL_LINE_BITTEN","",new(0,0,0),new(.1909f,-.0098f,-1.0291f),new(.8264f,1.078f,-.441f),3008),
+            ("Assets/Prefabs/Loot/Loot_DrillPress","Visual",new(0,0,0),new(-0.1435f,-0.3900f,-0.2995f),new(0.1435f,0.3900f,0.2995f),4554),
+            ("Assets/Prefabs/Loot/Loot_SolderSet","Visual",new(0,0,0),new(-0.1350f,-0.1110f,-0.0740f),new(0.1350f,0.1110f,0.0740f),4155),
+            ("Assets/Prefabs/Loot/Loot_JewelCase","Visual",new(0,0,0),new(-0.1395f,-0.1090f,-0.0845f),new(0.1395f,0.1090f,0.0845f),3846),
         };
 
         static readonly (string slot,string word,bool color)[] slots=
@@ -93,7 +116,13 @@ namespace DebtHunt.EditorTools
                 Looks(prefab);
                 Tiers(prefab);
                 foreach(var b in parts) Stands(prefab,b);
-                if(prefab.GetComponentsInChildren<Collider>(true).Length>0) odd.Add(parts.Key+" has colliders of its own, the scenery adds others");
+                if(parts.Key.StartsWith("Assets/Prefabs/Loot/",StringComparison.Ordinal))
+                {
+                    if(!prefab.GetComponent<LootItem>()) bad.Add(parts.Key+": no LootItem");
+                    if(!prefab.GetComponent<BoxCollider>()) bad.Add(parts.Key+": no collider");
+                    if(!prefab.GetComponent<Mirror.NetworkIdentity>()) bad.Add(parts.Key+": no NetworkIdentity");
+                }
+                else if(prefab.GetComponentsInChildren<Collider>(true).Length>0) odd.Add(parts.Key+" has colliders of its own, the scenery adds others");
             }
             if(File.Exists(Item)) Loot(); else odd.Add(Item+" is not there yet");
             if(odd.Count>0) Debug.LogWarning("[props] odd:\n"+string.Join("\n",odd));
@@ -124,7 +153,7 @@ namespace DebtHunt.EditorTools
                     {
                         if(!m.HasProperty(slot)) { odd.Add($"{m.name}: no {slot} in {m.shader.name}"); continue; }
                         var t=m.GetTexture(slot);
-                        if(!t) { bad.Add($"{m.name}: {slot} is empty"); continue; }
+                        if(!t) { (m.renderQueue>=3000 ? odd : bad).Add($"{m.name}: {slot} is empty"); continue; }
                         if(word!=null && !m.IsKeywordEnabled(word)) bad.Add($"{m.name}: {word} is off, {t.name} is not seen");
                         if(AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t)) is not TextureImporter i) { odd.Add($"{m.name}: {t.name} is not a picture file"); continue; }
                         if(slot=="_BumpMap" ? i.textureType!=TextureImporterType.NormalMap : i.sRGBTexture!=color)
@@ -168,12 +197,20 @@ namespace DebtHunt.EditorTools
             if(!part) { bad.Add(name+" is missing"); return; }
             var at=root.InverseTransformPoint(part.position);
             if((at-b.pivot).magnitude>.004f) bad.Add($"{name}: hinge at {at:F3} instead of {b.pivot:F3}");
-            var first=part.Find("Tier0");
-            var mesh=first && first.TryGetComponent<MeshFilter>(out var f) ? f.sharedMesh : null;
-            if(!mesh) { bad.Add(name+": no first tier"); return; }
-            var box=Space(mesh.bounds,first,root);
+            // A tier of several materials is several children: Tier0_bits, Tier0_press ...
+            var box=new Bounds();
+            int tris=0;
+            foreach(Transform first in part)
+            {
+                if(first.name!="Tier0" && !first.name.StartsWith("Tier0_",StringComparison.Ordinal)) continue;
+                var mesh=first.TryGetComponent<MeshFilter>(out var f) ? f.sharedMesh : null;
+                if(!mesh) continue;
+                var space=Space(mesh.bounds,first,root);
+                if(tris==0) box=space; else box.Encapsulate(space);
+                tris+=(int)(mesh.GetIndexCount(0)/3);
+            }
+            if(tris==0) { bad.Add(name+": no first tier"); return; }
             if((box.min-b.min).magnitude>.006f || (box.max-b.max).magnitude>.006f) bad.Add($"{name}: fills {box.min:F3} to {box.max:F3} instead of {b.min:F3} to {b.max:F3}");
-            int tris=(int)(mesh.GetIndexCount(0)/3);
             if(tris!=b.tris) odd.Add($"{name}: {tris} triangles instead of {b.tris}");
         }
 

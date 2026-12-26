@@ -125,7 +125,7 @@ namespace DebtHunt.World
         {
             if(Time.time<alarm) return;
             alarm=Time.time+35;
-            Near(door.transform.position,9,$"It's breaking the door. That takes it {(Hold(door)>30 ? "forty" : "twenty")} seconds.",6);
+            Near(door.transform.position,9,"It's breaking the door.",5);
         }
 
         internal void TowerShakes(Vector3 at)
@@ -136,28 +136,5 @@ namespace DebtHunt.World
         }
 
         internal void Stirs(Vector3 at) => Near(at,14,"It's stirring. Don't move.",3);
-
-        // --- the last hunt has no dawn -------------------------------------------------------------------
-
-        const float Carried=75;
-        readonly Dictionary<PlayerHealth,float> waiting=new();
-        void Return(float dt)
-        {
-            if(game.CurrentRunState!=GameManager.RunState.EndlessHunt) return;
-            foreach(var p in players.Values)
-            {
-                if(!p) continue;
-                var health=p.GetComponent<PlayerHealth>();
-                if(!health.IsDead) { waiting.Remove(health); continue; }
-                waiting.TryGetValue(health,out float t);
-                if((waiting[health]=t+dt)<Carried) continue;
-                waiting.Remove(health);
-                var pose=session.Spawn();
-                game.NotifyPlayerRevivedInField(health);
-                health.RespawnWithHearts(pose.position,pose.rotation,1);
-                Deliver("Flare");
-                Say($"The rangers carried {NameOf(p.gameObject)} back to the cabin.");
-            }
-        }
     }
 }

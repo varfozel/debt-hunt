@@ -253,6 +253,12 @@ public class GameManager : NetworkBehaviour
         OnDebtPaid?.Invoke();
     }
 
+    // Whoever stays after paying goes on with his days. On the last morning he is asked again.
+    internal void Ask(bool open)
+    {
+        if (!IsNetworkActive || isServer) SetRunState(open ? RunState.DebtPaidDecision : RunState.Playing);
+    }
+
     internal void BeginLastHunt()
     {
         if (!IsNetworkActive || isServer) SetRunState(RunState.EndlessHunt);

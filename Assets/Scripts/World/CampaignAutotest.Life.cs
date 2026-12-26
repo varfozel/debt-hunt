@@ -100,7 +100,7 @@ namespace DebtHunt.World
         float calm;
         string doing="";
         int pulse,hadHearts,hadThings;
-        readonly bool[] hadWork=new bool[2];
+        bool hadWork;
         Vector3 trod;
 
         void NewLeaf()
@@ -112,8 +112,7 @@ namespace DebtHunt.World
             foreach(var id in seen.Where(p=>!p.Value || p.Value.IsInInventory).Select(p=>p.Key).ToArray()) seen.Remove(id);
             if(!leaf.night) looked.Clear();
             NewLight();
-            hadWork[0]=State.WorkDone(false);
-            hadWork[1]=State.WorkDone(true);
+            hadWork=State.WorkDone;
         }
 
         void EndLeaf()
@@ -170,13 +169,13 @@ namespace DebtHunt.World
             if(Hunt.Out.Any(w=>w.IsChasingPlayer)) leaf.hunted+=dt;
             if(Hunt.Out.Any(w=>w.CurrentState==WerewolfState.Stalking)) leaf.circled+=dt;
             if(State.Lies(Me)) leaf.slept+=dt;
-            if(leaf.night && !State.On(CampaignState.Power) && !State.On(CampaignState.Hostage)) { leaf.dark+=dt; if(State.On(CampaignState.Choke)) leaf.choked+=dt; }
+            if(leaf.night && !State.On(CampaignState.Power) && !State.On(CampaignState.Hostage)) { leaf.dark+=dt; }
             if(Flat(at,State.Home.transform.position)<4.2f) leaf.indoors+=dt;
             int have=0;
             for(int i=0;i<PlayerInventory.SlotCount;i++) if(Bag.GetSlot(i)) have+=Bag.GetSlot(i).StackCount;
             if(have>hadThings) leaf.found+=have-hadThings;
             hadThings=have;
-            for(int i=0;i<2;i++) if(!hadWork[i] && State.WorkDone(i==1)) { hadWork[i]=true; leaf.jobs++; leaf.wages+=State.Work(i==1).pay; }
+            if(!hadWork && State.WorkDone) { hadWork=true; leaf.jobs++; }
             Lend();
             // Something new: money, a word on the screen, a blow, a thing in the pocket, or the wolf.
             int now=HashCode.Combine(Bank.CurrentMoney,said.Count,hearts,have);
@@ -291,7 +290,6 @@ namespace DebtHunt.World
             if(CampaignMenu.Open) CampaignMenu.Close();
             if(Body.IsDead) { yield return Pause(1,"dead"); yield break; }
             if(Threat() is WerewolfAI wolf) { yield return Escape(wolf); yield break; }
-            if(OnWatch && Circler()) { yield return StareDown(24); yield break; }
             if(CampaignTalk.On) { doing="listens to "+CampaignTalk.Who; CampaignKeys.Rest(); yield return Wait(.5f); yield break; }
             yield return Wait(self.wit);
             Glance();
@@ -299,7 +297,6 @@ namespace DebtHunt.World
             int goods=Wares();
             if(home)
             {
-                if(State.On(CampaignState.Choke)) { yield return Attend("clears the fuel line",State.Home.Socket("generator"),""); yield break; }
                 if(HasGold() && State.Visit==CampaignState.Call.Waiting && State.DueNow>0) { yield return Attend("gives the collector gold",State.Home.Socket("collector"),"Loot_GoldBar"); yield break; }
                 if(ToMend(out int broken)) { yield return Mend(broken); yield break; }
                 if(goods>0) { yield return Sell(); yield break; }
@@ -325,7 +322,7 @@ namespace DebtHunt.World
         // Whoever has nothing to do lies down. Then the hours run, unless somebody or something is at the fence.
         IEnumerator Sleep(string why)
         {
-            if(!State.CollectorHere && (!Day.IsNight || State.Sleepy && !State.On(CampaignState.Choke)))
+            if(!State.CollectorHere && !Day.IsNight)
             {
                 yield return Attend("lies down",State.Home.Socket("bunk"),"");
                 yield return Frames(4);
@@ -382,14 +379,11 @@ namespace DebtHunt.World
         float Price(LootItem item)
         {
             if(!item) return 0;
-            if(Named(item,"ForestMushroom")) return Body.CurrentHearts<2 || State.Work(false).job==Job.Cook && !State.WorkDone(false) ? 45*item.StackCount : 0;
-            if(Named(item,"Loot_GoldBar")) return CampaignRules.GoldCredit;
+            if(Named(item,"ForestMushroom")) return Body.CurrentHearts<2 || State.WorkToday.job==Job.Cook && !State.WorkDone ? 45*item.StackCount : 0;
+            if(Named(item,"Loot_GoldBar")) return CampaignRules.Raw("Loot_GoldBar");
             float worth=State.Worth(item);
-            foreach(bool night in new[]{false,true})
-            {
-                var w=State.Work(night);
-                if(w.prefab!=null && Named(item,w.prefab) && !State.WorkDone(night) && !State.WorkFailed(night) && w.job is Job.Sell or Job.Trade or Job.Mast) worth+=w.pay/(float)w.need;
-            }
+            var w=State.WorkToday;
+            if(w.prefab!=null && Named(item,w.prefab) && !State.WorkDone && w.job is Job.Sell or Job.Mast) worth+=Wage(w)/w.need;
             if(worth>0) return worth;
             return item is FlareItem ? 70 : item is MedkitItem ? 60 : item is CanisterItem ? 80 : item is HuntingWeaponItem ? 40 : item is AxeItem ? 90 : 0;
         }
@@ -461,7 +455,6 @@ namespace DebtHunt.World
             for(float t=0;t<seconds && Circler() is WerewolfAI him && !Body.IsDead;t+=Time.deltaTime) { FaceHim(him); yield return null; }
         }
 
-        bool OnWatch => bold && Day.IsNight && State.Work(true).job==Job.Watch && !State.WorkDone(true) && !State.WorkFailed(true);
 
         // Dazed by the light he is open. That is what the spear is for.
         WerewolfAI Dazed() => Count("HuntingWeapon")>0 ?
@@ -590,16 +583,10 @@ namespace DebtHunt.World
                 float marks=Marks(site).Count()*(old ? .16f : .85f)*(kind==Kind.Danger ? 190 : kind==Kind.Radio ? 150 : 75),crates=Unopened(site).Count()*(old ? 55 : 110);
                 // What the radio pays for something at this place comes on top, the way is the same.
                 float wages=0;
-                foreach(bool night in new[]{false,true})
-                    if(State.Work(night) is var w && (Kind)(int)w.place==kind && Asked(w,night) && Errand(w,night)!=null) wages+=w.pay;
+                if(State.WorkToday is var at && (Kind)(int)at.place==kind && Asked(at) && Errand(at)!=null) wages+=Wage(at);
                 if(marks+crates>0) Offer("searches "+CampaignState.PlaceName(kind)+(wages>0 ? " and does the work there" : ""),marks+crates+wages,site.transform.position,8+Marks(site).Count()*3+Unopened(site).Count()*4,()=>Search(site));
             }
-            foreach(bool night in new[]{false,true})
-            {
-                var w=State.Work(night);
-                if(!Asked(w,night)) continue;
-                if(Errand(w,night) is Func<IEnumerator> go && State.WorkPlace(night) is Vector3 at) Offer("does the work: "+State.WorkText(night),w.pay,at,w.job==Job.Listen ? 24 : 5,go);
-            }
+            if(Asked(State.WorkToday) && Errand(State.WorkToday) is Func<IEnumerator> go && State.WorkPlace is Vector3 there_) Offer("does the work: "+State.WorkText,Wage(State.WorkToday),there_,5,go);
             // He has been told about it.
             foreach(string id in new[]{CampaignState.Crate,CampaignState.Pack})
                 if(self.jobs && (int)State.Level(id)==1 && !looked.Contains(id) && !Day.IsNight && Day.PhaseProgress>.1f) Offer("looks for "+id,240,State.PoseOf(id).position,8,()=>OpenFind(id));
@@ -614,46 +601,20 @@ namespace DebtHunt.World
             return deed;
         }
 
-        readonly HashSet<(int day,bool night)> tried=new();
-        bool Asked(CampaignRules.Work w,bool night) => self.jobs && w.job!=Job.None && (!night || Day.IsNight) && !State.WorkDone(night) && !State.WorkFailed(night) && !tried.Contains((Day.CurrentDay,night));
+        readonly HashSet<int> tried=new();
+        // What the pay would cost in the shop, or bring at the bench.
+        static float Wage(CampaignRules.Work w) => w.can ? 70 : w.parts*8;
+        bool Asked(CampaignRules.Work w) => self.jobs && w.job!=Job.None && !State.WorkDone && !tried.Contains(Day.CurrentDay);
         // What the radio asks for and he can do now, with what he carries.
-        Func<IEnumerator> Errand(CampaignRules.Work w,bool night)
+        Func<IEnumerator> Errand(CampaignRules.Work w)
         {
-            Func<IEnumerator> By(string id,string prefab) => ()=>Labour(w,night,id,prefab);
+            Func<IEnumerator> By(string id,string prefab) => ()=>Labour(w,id,prefab);
             switch(w.job)
             {
                 case Job.Read: return By(State.Home.Socket("note/"+(int)w.place),"");
-                case Job.Trade when Count("Loot_SwampArtifact")>0: return By(State.Key(Kind.Shelter,"buyer"),"Loot_SwampArtifact");
                 case Job.Cook when Bag.CountUnits("forest_mushroom")>=w.need: return By(State.Key(Kind.Settlement,"kitchen"),"ForestMushroom");
                 case Job.Mast when Count("Loot_CopperCoil")>0: return By(State.Key(Kind.Radio,"mast"),"Loot_CopperCoil");
-                case Job.Lamp: return By(State.Key(Kind.Lookout,"lamp"),"");
-                case Job.Fire: return By(State.Key(Kind.Camp,"fire"),"");
-                case Job.Bell: return By(State.Key(Kind.Settlement,"bell"),"");
-                case Job.Saw when Count("Canister")>0: return By(State.Key(Kind.Sawmill,"saw"),"Canister");
-                case Job.Listen: return By(State.Key(Kind.Radio,"mast"),"");
-                case Job.Case: return ()=>Search(State.SiteOf((Kind)(int)w.place));
                 default: return null;                                    // the wolf comes to whoever is out there, and nobody pulls the cart alone
-            }
-        }
-
-        // It pays by the piece, and once a log gets stuck. He stays in earshot.
-        IEnumerator Sawing()
-        {
-            string saw=State.Key(Kind.Sawmill,"saw");
-            for(float t=0;t<130 && State.On(saw) && !Body.IsDead && !Threat();t+=Time.deltaTime)
-            {
-                doing="waits for the saw";
-                if(State.On(State.Jam))
-                {
-                    yield return Wait(self.wit);
-                    yield return Attend("frees the log",saw,"");
-                    if(halted!="") yield break;
-                    yield return Frames(3);
-                    continue;
-                }
-                if(Circler() is WerewolfAI him) FaceHim(him);
-                if(leaf!=null) leaf.idle+=Time.deltaTime;
-                yield return null;
             }
         }
 
@@ -668,15 +629,12 @@ namespace DebtHunt.World
             CampaignMenu.Close();
         }
 
-        IEnumerator Labour(CampaignRules.Work w,bool night,string id,string prefab)
+        IEnumerator Labour(CampaignRules.Work w,string id,string prefab)
         {
-            tried.Add((Day.CurrentDay,night));
-            yield return Attend("does the work of the "+(night ? "night" : "day"),id,prefab);
-            if(w.job==Job.Listen && State.On(State.ListenId))
-                for(float t=0;t<24 && State.On(State.ListenId) && !Threat();t+=Time.deltaTime) { doing="listens"; if(Circler() is WerewolfAI him) FaceHim(him); if(leaf!=null) leaf.idle+=Time.deltaTime; yield return null; }
-            if(w.job==Job.Saw) yield return Sawing();
+            tried.Add(Day.CurrentDay);
+            yield return Attend("does the work of the day",id,prefab);
             yield return Wait(.5f);
-            if(leaf!=null) leaf.job=w.job+(State.WorkDone(night) ? " done" : " not done, "+halted);
+            if(leaf!=null) leaf.job=w.job+(State.WorkDone ? " done" : " not done, "+halted);
             if(w.job!=Job.Read || !CampaignMenu.Open) yield break;
             yield return Pause(4,"reads");
             CampaignMenu.Close();
@@ -688,7 +646,7 @@ namespace DebtHunt.World
         {
             CampaignKeys.Rest();
             doing=why;
-            for(float t=0;t<seconds && (why=="dead" || !Threat() && !(AtHome && State.On(CampaignState.Choke)));t+=Time.deltaTime) { if(leaf!=null) leaf.idle+=Time.deltaTime; yield return null; }
+            for(float t=0;t<seconds && (why=="dead" || !Threat());t+=Time.deltaTime) { if(leaf!=null) leaf.idle+=Time.deltaTime; yield return null; }
         }
 
         string Broken() => Body.IsDead ? "dead" : Bank.CurrentRunState!=End.Playing ? "over" : Threat() ? "wolf" : "";
@@ -730,15 +688,15 @@ namespace DebtHunt.World
             Attend("brews mushrooms",State.Home.Socket("stove"),"ForestMushroom") : null;
         IEnumerator Bandage() { doing="uses a medkit"; if(Pick("Medkit")) { yield return null; Click(); } yield return Wait(1); }
 
-        // What is left of the night, and half of it with the better coil. Whoever fills up for a whole night at three in the morning pays the collector's money for it.
-        float NightNeeds => CampaignRules.FuelPerSecond*(State.On(CampaignRules.Flood) ? CampaignRules.FloodFuel : 1)*(State.On(CampaignState.Coil) ? .5f : 1)*
+        // What is left of the night. Whoever fills up for a whole night at three in the morning pays the collector's money for it.
+        float NightNeeds => CampaignRules.FuelPerSecond*
             (Day.IsNight ? Day.PhaseTimeRemaining : CampaignRules.NightLength(Day.CurrentDay))+8;
 
         IEnumerator Engine()
         {
             string set=State.Home.Socket("generator");
-            bool on=State.On(CampaignState.Power),saw=State.Work(true).job==Job.Saw && bold && !State.WorkDone(true);
-            if(Count("Canister")>0 && !saw && State.TestFuel<=CampaignRules.TankSize-CampaignRules.CanisterFuel+1) return Attend("fills the tank",set,"Canister");
+            bool on=State.On(CampaignState.Power);
+            if(Count("Canister")>0 && State.TestFuel<=CampaignRules.TankSize-CampaignRules.CanisterFuel+1) return Attend("fills the tank",set,"Canister");
             bool dusk=!Day.IsNight && Day.PhaseTimeRemaining<10 && Day.CurrentDay<=CampaignRules.Nights;
             if((Day.IsNight || dusk) && !on && State.TestFuel>1 && State.Strikes==0) return Attend("starts the generator",set,"");
             return !Day.IsNight && !dusk && on ? Attend("stops the generator",set,"") : null;
@@ -761,10 +719,8 @@ namespace DebtHunt.World
             else if(Body.CurrentHearts<2 && Count("Medkit")==0 && spare>=State.Price(1)) ware=1;
             else if(Count("Flare")==0 && spare>=State.Price(2)+(bold ? 0 : 120)) ware=2;
             else if(bold && Day.CurrentDay>1 && Count("HuntingWeapon")==0 && spare>=State.Price(3)+80) ware=3;
-            // What stays. The careful one makes the cabin safer, the bold one wants to know where things lie.
-            else if(Day.CurrentDay>2)
-                foreach(int i in bold ? new[]{3,0} : new[]{0,2})
-                    if(!State.On(CampaignRules.Fittings[i].id) && spare>=CampaignRules.Fittings[i].price+150) { ware=CampaignRules.Shop.Length+i; break; }
+            // What stays: the cans on the wire.
+            else if(Day.CurrentDay>2 && !State.Fitted(0) && spare>=CampaignRules.Fittings[0].price+150) ware=CampaignRules.Shop.Length;
             return ware>=0 && (ware>=CampaignRules.Shop.Length || State.Sold(ware) && !Full) && (orders.TryGetValue((Day.CurrentDay,Day.IsNight,ware),out int before) ? before : 0)<(ware==0 ? 3 : 1);
         }
         readonly Dictionary<(int day,bool night,int ware),int> orders=new(); // fuel can run short more than once in a long night

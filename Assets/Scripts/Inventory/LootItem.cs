@@ -25,7 +25,7 @@ public class LootItem : NetworkBehaviour, IInteractable
     [SyncVar(hook = nameof(OnSyncedInventoryChanged))]
     private bool syncedInInventory;
 
-    // Good blows at the workbench, each worth a fifth of the price. Below zero: it was tried, and nothing came of it.
+    // How far the work on it has come: CampaignRules.Pack(done, polish, cracks). 0: as it was found.
     [SyncVar]
     internal int mended;
 
@@ -50,16 +50,22 @@ public class LootItem : NetworkBehaviour, IInteractable
     protected bool IsNetworkActive => NetworkServer.active || NetworkClient.active;
 
     public string ItemName => itemName;
-    public int Value => value;
+    // The name of its prefab. Asking an object for its name makes a new string every time, so it is asked once.
+    private string prefab;
+    internal string Prefab => prefab ??= name.Replace("(Clone)", "");
+    // Fits no pocket, both arms carry it.
+    internal bool Heavy => DebtHunt.World.CampaignRules.Heavy(Prefab);
+    // One of them. The prices stand in CampaignRules.Goods, the number in the prefab counts no more.
+    public int Value => DebtHunt.World.CampaignRules.Worth(Prefab, mended);
     public LootRarity Rarity => rarity;
     public string ItemTypeId => string.IsNullOrEmpty(itemTypeId) ? itemName : itemTypeId;
     public int MaxStackSize => Mathf.Max(1, maxStackSize);
     public int StackCount => Mathf.Max(1, stackCount);
     public bool IsStackable => MaxStackSize > 1;
-    public int TotalValue => DebtHunt.World.CampaignRules.Mended(value, mended) * StackCount;
+    public int TotalValue => Value * StackCount;
     public bool IsInInventory => IsNetworkActive ? syncedInInventory : localInInventory;
     public uint OwnerNetId => syncedOwnerNetId;
-    public virtual bool CanBeSold => true;
+    public virtual bool CanBeSold => Value > 0;
 
     private void Awake()
     {
@@ -223,7 +229,9 @@ public class LootItem : NetworkBehaviour, IInteractable
     {
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && !localInv.CanAcceptItem(this))
-            return "Your pockets are full";
+            return localInv.Carried != null ? "Your arms are full. G puts it down" : Heavy ? "Let go of the cart first" : "Your pockets are full";
+        if (DebtHunt.World.CampaignState.Active != null && DebtHunt.World.CampaignState.Active.DescribeHeavy(this) is string told)
+            return told;
 
         string count = StackCount > 1 ? $" x{StackCount}" : "";
         string rare = rarity == LootRarity.Rare ? ", rare" : "";

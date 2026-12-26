@@ -38,9 +38,9 @@ namespace DebtHunt.World
                 state.DueNow==0 ? $"The payment for day {state.VisitDay} is covered." :
                 state.VisitDay>=CampaignRules.LastMorning ? $"{Money(state.DueNow)} due by the last morning." :
                 $"{Money(state.DueNow)} due by dawn of day {state.VisitDay}, {Money(game.TargetDebt-state.PaidIn)} in all.";
-            marketLine=prices.Contains(day) ? $"Double price today: {CampaignState.Name(state.DoubleToday)}." :
-                "Something sells for double today. Hold your loot up at the workbench to find out what.";
-            radioLine=prices.Contains(day+1) && !last ? $"Double price tomorrow: {CampaignState.Name(state.DoubleTomorrow)}." : "";
+            marketLine=state.BuyerRate<=1 ? "The buyer pays the plain price. Pay the collector in time, and he pays more." :
+                $"You pay in time, so the buyer pays {Mathf.RoundToInt(state.BuyerRate*100)-100}% more for everything.";
+            radioLine=state.Word("radio");
             if(page is Page.Board or Page.Journal) LearnWork();
             if(page==Page.Shop) LearnPurse();
             if(page==Page.Board) LearnPlaces();
@@ -94,7 +94,7 @@ namespace DebtHunt.World
             y+=8;
             Write(new Rect(x,y,700,40),"Quit to menu?",Face.Strong,28,Pale);
             y+=50;
-            y+=Para(x,y,600,!Networked ? "The game saves itself. Next time you start by the cabin." :
+            y+=Para(x,y,600,!Networked ? "The game saves itself. Next time you start where you stand." :
                 guest ? "Your friend's game goes on without you. Your things will wait until you come back." :
                 "The game saves itself, but it ends for your friends too. The world lives on your computer.",Face.Text,22,Muted)+34;
             if(Button(5,new Rect(x,y,250,62),"Quit",Look.Main)) Leave();
@@ -227,6 +227,8 @@ namespace DebtHunt.World
 
         int picked;
         const string night="One last night, without a dawn. ",blind="Blind the wolf with a flare first. Otherwise the spear barely scratches it. ",
+            own="Everything you earn until the morning of day 7 is your own. The nights go on as before. The table in the cabin lets you leave earlier, "+
+                "and on the last morning the wolf waits for whoever still wants it.",
             alone=night+"A spear and two flares will lie outside, by the crate. "+blind+"If you die, there is no morning.",
             together=night+"A spear and two flares for each of you will lie outside, by the crate. "+blind+
                 "Whoever dies is back at the cabin after about a minute, as long as somebody lives. If you are all dead, there is no morning.";
@@ -241,11 +243,12 @@ namespace DebtHunt.World
             Write(new Rect(x,y,all,34),"You owe nothing more, and the gate is open. What comes next is up to you.",Face.Text,23,Muted);
             y+=70;
             // Both cards are as tall as the longer text needs.
-            string stay=Networked ? together : alone;
+            bool final=state.Clock.CurrentDay>=CampaignRules.LastMorning;
+            string stay=!final ? own : Networked ? together : alone;
             float tall=Mathf.Max(390,174+Tall(stay,Face.Text,21,wide-80)+(CampaignProfile.Has(Perk.WolfFur) ? 44 : 96));
             if(Choose(1,new Rect(x,y,wide,tall),mine,Icon.Road,"Go home",
                 "You win and the game ends. The wolf stays in the forest, and the cabin waits for the next debtor.",Perk.QuietBoots)) picked=1;
-            if(Choose(2,new Rect(x+wide+gap,y,wide,tall),mine,Icon.Wolf,"Stay and kill the wolf",stay,Perk.WolfFur)) picked=2;
+            if(Choose(2,new Rect(x+wide+gap,y,wide,tall),mine,final ? Icon.Wolf : Icon.Coin,final ? "Stay and kill the wolf" : "Stay in the forest",stay,Perk.WolfFur)) picked=2;
             y+=tall+42;
             if(!mine)
             {
@@ -254,7 +257,7 @@ namespace DebtHunt.World
                 Write(new Rect(x+58,y,all-58,60),$"{who} decides. Talk it over while it is quiet.",Face.Text,24,Pale,TextAnchor.MiddleLeft);
                 return;
             }
-            if(!Button(3,new Rect(x,y,all,70),picked==0 ? "Choose one of the two" : picked==1 ? "Go home" : "Stay for the night",Look.Main,live:picked!=0,size:25)) return;
+            if(!Button(3,new Rect(x,y,all,70),picked==0 ? "Choose one of the two" : picked==1 ? "Go home" : final ? "Stay for the night" : "Stay in the forest",Look.Main,live:picked!=0,size:25)) return;
             state.Decide(picked==2);
         }
 
@@ -309,6 +312,8 @@ namespace DebtHunt.World
                     "The collector knows the license plate. Keep moving."),
                 _ when Hunted => ("THE LAST NIGHT",many ? "NEVER CAME BACK" : "LOST","The debt is paid, but the forest didn't let you go. The wolf was more patient than anyone. "+
                     "In the morning the collector will find the cabin empty and hang a new lock on the door."),
+                _ when Perished => (many ? "NOBODY LEFT" : "NOBODY CAME",many ? "NEVER CAME BACK" : "LOST","The rangers had come often enough. This time nobody carried you home. "+
+                    "The collector finds an empty cabin, takes what can be sold and looks for the next one to owe him."),
                 _ => ("THE DEBT REMAINS","LOST","The collector counts the money twice and closes his notebook. He takes the generator with him and leaves the gate open. "+
                     "Tonight something will come to the cabin, and it won't knock.")
             };
@@ -322,6 +327,7 @@ namespace DebtHunt.World
             facts.Add(("Days in the forest",card.day.ToString()));
             facts.Add(("Earned",Money(card.earned)));
             facts.Add(("Left in the cash box",Money(card.balance)));
+            if(state.Own>0) facts.Add((many ? "Earned for yourselves" : "Earned for yourself",Money(state.Own)));
             facts.Add(("Bites",card.hits.ToString()));
             facts.Add(("Bites cured",card.cured.ToString()));
             facts.Add(("Deaths",card.deaths.ToString()));

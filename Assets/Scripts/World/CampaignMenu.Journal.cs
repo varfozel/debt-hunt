@@ -68,8 +68,8 @@ namespace DebtHunt.World
                 int bite=state.Bite(p);
                 string whom=p==health ? "you" : "them",word=!p.IsDead ?
                     (p.CurrentHearts>=p.MaxHearts ? "Unhurt." : p.CurrentHearts+" of "+p.MaxHearts+" hearts.")+
-                    (bite>0 ? " Bitten. A brew on the cabin stove will cure it." : "") :
-                    dawn ? $"Dead until dawn. The rangers will carry {whom} to the cabin." :
+                    (bite>0 ? " Bleeding. A brew, a medkit or a ration stops it." : "") :
+                    dawn && state.Rescues>0 ? $"Dead. The rangers will carry {whom} to the cabin at {(state.Clock.IsNight ? "dawn" : "dusk")}." :
                     hunt ? $"Dead. The rangers carry {whom} back to the cabin after about a minute, as long as somebody lives." :
                     $"Dead. Only a defibrillator can bring {whom} back.";
                 crew.Add((state.NameOf(p.gameObject),word,id,p==health,p.IsDead));
@@ -112,7 +112,7 @@ namespace DebtHunt.World
                     // Nobody would try this by himself.
                     float end=area.y+Settings.Keys(area)+26;
                     Rule(area.x,end,area.width,.1f);
-                    Para(area.x,end+22,area.width,"Lie down on the bunk to let the hours run. Everybody has to lie down. At night it works after midnight and behind a live fence.",Face.Text,21,Muted);
+                    Para(area.x,end+22,area.width,"By day the bunk brings the dusk nearer. Everybody has to lie down. Nobody sleeps through a night here.",Face.Text,21,Muted);
                     break;
             }
         }

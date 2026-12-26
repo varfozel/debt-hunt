@@ -67,7 +67,8 @@ namespace DebtHunt.World
                     break;
                 case Phase.Falls:
                     if(!dead) { phase=Phase.Alive; CampaignHud.Fade(0,.4f); return; }
-                    if(since>=Dark) TakeOff();
+                    // With nobody left to watch over it stays dark: the rangers come, or it is over.
+                    if(since>=Dark && Friends()) TakeOff();
                     break;
                 case Phase.Flies:
                     if(dead) break;

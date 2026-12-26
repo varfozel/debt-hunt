@@ -64,7 +64,6 @@ namespace DebtHunt.World
         void OnDestroy()
         {
             Stop(false);
-            if(state) state.LevelChanged-=Heard;
             if(page==Page.Settings) Settings.Close();
             if(Voice==voice) Voice=null;
             foreach(var t in new[]{inkMap,waterMap,loop,hatch}) if(t) Destroy(t);
@@ -224,6 +223,7 @@ namespace DebtHunt.World
             if(was!=standing && page==was && was!=Page.None) Go(standing);
         }
 
+        bool Perished => card!=null && card.why=="dead";
         bool Hunted => card!=null ? card.why=="hunt" : hunted;
 
         void Reward(Run run)
@@ -231,7 +231,7 @@ namespace DebtHunt.World
             var perk=run switch
             {
                 Run.Extracted => Perk.QuietBoots, Run.Escaped => Perk.SpareCanister, Run.CompleteVictory => Perk.WolfFur,
-                Run.Defeated when !Hunted => Perk.FirstAid, _ => Perk.None
+                Run.Defeated when !Hunted && !Perished => Perk.FirstAid, _ => Perk.None
             };
             if(perk!=Perk.None) CampaignProfile.Unlock(perk);
             if(run==Run.Defeated) return;
@@ -249,25 +249,14 @@ namespace DebtHunt.World
         // Places he has been to, for the pencil marks on the map. A few campaigns back is far enough.
         const string SeenKey="DebtHunt.Seen";
         int seen;
-        readonly HashSet<int> prices=new();
-        string mast;
 
         void Remember()
         {
-            mast=state.Key(Kind.Radio,"mast");
-            prices.Add((int)state.Level(mast));
-            state.LevelChanged+=Heard;
             string mine=state.Grid.seed+":";
             foreach(string one in PlayerPrefs.GetString(SeenKey,"").Split(';'))
                 if(one.StartsWith(mine,StringComparison.Ordinal)) int.TryParse(one.Substring(mine.Length),out seen);
             // The same code begun once more is a new forest for its marks.
             if(state.Clock.CurrentDay==1 && !state.Clock.IsNight && state.Clock.PhaseProgress<.02f) seen=1;
-        }
-
-        // The mast speaks a day ahead. Who heard it yesterday still knows today.
-        void Heard(string id,float value)
-        {
-            if(id==mast && value>0) prices.Add((int)value);
         }
 
         void Wander()

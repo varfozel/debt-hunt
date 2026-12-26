@@ -394,20 +394,20 @@ namespace DebtHunt.World
 
         // --- the page -----------------------------------------------------------------------------------
 
-        static readonly string saw=$"A fuel can earns {Money(CampaignRules.SawPay)} a day. The saw jams once. The wolf hears it.";
+        static readonly string saw=$"A fuel can earns {Money(CampaignRules.SawPay)} after dark. The saw jams once. The wolf hears it.";
         static string About(Kind kind) => kind switch
         {
-            Kind.Base => "Generator, workbench, cash box, stove. The only place that holds at night.",
+            Kind.Base => "Generator, workbench, cash box, stove. The fence holds as long as there is fuel.",
             Kind.Sawmill => saw,
-            Kind.Radio => "A coil brings prices and warnings. After dark, listen for the wolf.",
-            Kind.Settlement => "Rations for a heart, a cart, and a bell that calls the wolf after dark.",
+            Kind.Radio => "With a coil it tells where the most is left. After dark, listen for the wolf.",
+            Kind.Settlement => "One ration a day closes a wound. A bell calls the wolf after dark.",
             Kind.Storage => "Tools or an axe open the containers.",
-            Kind.Danger => "Relics and gold. By day the wolf sleeps here.",
+            Kind.Danger => "A strongbox. The wolf sleeps here, at least at first.",
             Kind.Lookout => "Binoculars, and a lamp the wolf sees, too. It can't climb, but it can shake.",
-            Kind.Camp => "A fire keeps the wolf away while it burns. Mushrooms roast on it.",
-            Kind.Shelter => "The trader pays half for anything and swaps one thing a day.",
-            Kind.Truck => "Needs a coil, tools and a fuel can. Leaves at night, from day 3 on.",
-            _ => "Every morning a new axe hangs here."
+            Kind.Camp => "A fire keeps the wolf away while it burns.",
+            Kind.Shelter => "The trader pays half for what fits a pocket. He has a can of fuel.",
+            Kind.Truck => $"Needs a heavy electric piece, old tools and a fuel can. Leaves at night, from day {CampaignRules.EscapeFrom} on.",
+            _ => "An axe hangs here."
         };
 
         string[] doings=Array.Empty<string>();
@@ -428,15 +428,17 @@ namespace DebtHunt.World
                 {
                     Kind.Base => state.On(CampaignState.Hostage) ? "generator taken" : (state.On(CampaignState.Power) ? "power on" : "power off")+$", tank at {tank}%",
                     Kind.Sawmill => state.On(state.Key(Kind.Sawmill,"done")) ? "done for today" : "",
-                    Kind.Radio => (int)state.Level(mast)==day+1 ? "working" : "",
+                    Kind.Radio => (int)state.Level(state.Key(Kind.Radio,"mast"))==day+1 ? "working" : "",
                     Kind.Settlement => state.On(state.Key(Kind.Settlement,"cooked")) ? "no rations left today" : "",
                     Kind.Storage => Sealed() is var left && left>0 ? $"{left} sealed" : "all open",
-                    Kind.Danger => CampaignRules.SleepsInLair(day) && !state.Clock.IsNight ? "don't wake the wolf" : "",
+                    Kind.Danger => !state.Clock.IsNight && state.SleepsAt==0 ? "the wolf sleeps here" : "",
                     Kind.Camp => state.World==WorldCondition.Downpour ? "the wood is soaked" : state.On(state.Key(Kind.Camp,"burnt")) ? "no brushwood left" : "",
                     Kind.Truck => WayOut(day),
                     Kind.Shed => state.On(state.Key(Kind.Shed,"taken")) ? "axe taken" : "",
                     _ => ""
                 };
+                // Where the ravens circle.
+                if(i>0 && i==state.SleepsAt) doings[i]="the wolf sleeps here";
             }
             // Where the others are nobody knows, only who has come home.
             var cabin=state.Home.transform.position;
@@ -447,7 +449,7 @@ namespace DebtHunt.World
             hereLine=home switch { 1 => "you are here", 2 => $"you and {friend}", 3 => "three of you", _ => "all four of you" };
             LearnStock(places);
             if(picture==null) return;
-            for(int i=0;i<2;i++)
+            for(int i=0;i<target.Length;i++)
             {
                 bool open=errands[i].stand==Stand.Open && errands[i].at!=null;
                 Vector2 at=open ? OnMap(errands[i].at.Value) : nowhere;
@@ -460,31 +462,21 @@ namespace DebtHunt.World
 
         // --- where there is something to do or to carry home ---------------------------------------------
 
-        // A sun or a moon in red pencil and the pay. The cart may stand anywhere, so the place comes from the world and not from the list.
+        // A sun in red pencil and the pay.
         static readonly Vector2 nowhere=new(-1,-1);
-        readonly Vector2[] target={nowhere,nowhere};
-        readonly Rect[] flags=new Rect[2];
-        readonly int[] flagged={-1,-1};                                 // the place in the list, if it is one
+        readonly Vector2[] target={nowhere};
+        readonly Rect[] flags=new Rect[1];
+        readonly int[] flagged={-1};                                    // the place in the list, if it is one
 
-        // "1:3;4:2" is the number of a place and how many things lie there. The map of the rangers says it every morning,
-        // the binoculars on the tower say it once.
-        string stockWord;
+        // How many heavy pieces are left at every place.
+        string stockWord="";
         int[] stock=Array.Empty<int>();
-        bool stocked;
 
         void LearnStock(WorldPoi[] places)
         {
-            string word=state.Word("stock");
-            stocked=word.Length>0 || state.On(CampaignRules.Atlas);
-            if(word==stockWord && stock.Length==places.Length) return;
-            stockWord=word;
-            stock=new int[places.Length];
-            foreach(string one in word.Split(';'))
-            {
-                int colon=one.IndexOf(':');
-                if(colon<1 || !int.TryParse(one.Substring(0,colon),out int kind) || !int.TryParse(one.Substring(colon+1),out int n)) continue;
-                for(int i=0;i<places.Length;i++) if((int)places[i].kind==kind) stock[i]=Mathf.Clamp(n,0,9);
-            }
+            if(stock.Length!=places.Length) stock=new int[places.Length];
+            for(int i=0;i<places.Length;i++) stock[i]=Mathf.Clamp(state.PiecesLeft(i),0,9);
+            stockWord=string.Join(";",stock);
         }
 
         // What comes and goes over the finished map: first the red words, then the dots, and none of them where it could be
@@ -492,11 +484,11 @@ namespace DebtHunt.World
         readonly List<Rect> filled=new();
         Rect[] titles=Array.Empty<Rect>();                              // the names as they are drawn, with the check behind them
         float[] turns=Array.Empty<float>();                             // where the dots stand, seen from their place
-        (Picture,string,string,int,int,Vector2,Vector2) arranged;
+        (Picture,string,string,int,int,Vector2) arranged;
 
         void Arrange()
         {
-            var now=(picture,hereLine,stockWord,seen,errands[0].work.pay*1000+errands[1].work.pay,target[0],target[1]);
+            var now=(picture,hereLine,stockWord,seen,(int)errands[0].stand,target[0]);
             if(now.Equals(arranged)) return;
             arranged=now;
             int n=land.spots.Length;
@@ -511,7 +503,7 @@ namespace DebtHunt.World
             filled.Clear();
             hereBox=Beside(0,land.spots[0],Girth(0)+5,Wide(hereLine,Face.Hand,19)+12,26);
             filled.Add(hereBox);
-            for(int i=0;i<2;i++)
+            for(int i=0;i<target.Length;i++)
             {
                 flags[i]=default;
                 if(target[i]==nowhere) continue;
@@ -629,7 +621,7 @@ namespace DebtHunt.World
         string WayOut(int day)
         {
             string id=state.Key(Kind.Truck,"truck"),need=state.Missing(id);
-            return state.On(id+"/run") ? "the engine is warming up" : need.Length>0 ? "missing: "+need : day<3 ? "ready for the night of day 3" :
+            return state.On(id+"/run") ? "the engine is warming up" : need.Length>0 ? "missing: "+need : day<CampaignRules.EscapeFrom ? $"ready for the night of day {CampaignRules.EscapeFrom}" :
                 state.Clock.IsNight ? "ready, the engine needs a minute" : "ready, leave after dark";
         }
 
@@ -662,8 +654,7 @@ namespace DebtHunt.World
             if(took>0) y+=took+18;
             Remark(x,ref y,column,Icon.Coin,payLine);
             if(radioLine.Length>0) Remark(x,ref y,column,Icon.Mast,radioLine);
-            else if(prices.Contains(state.Clock.CurrentDay)) Remark(x,ref y,column,Icon.Mast,marketLine);
-            for(int i=0;i<2;i++) if(errands[i].stand==Stand.Open) Remark(x,ref y,column,i==0 ? Icon.Sun : Icon.Moon,errands[i].line);
+            if(errands[0].stand==Stand.Open) Remark(x,ref y,column,Icon.Sun,errands[0].line);
             y+=8;
             Rule(x,y,column);
             y+=10;
@@ -700,11 +691,8 @@ namespace DebtHunt.World
             Hint(x+column-Wide("Close",Face.Text,19)-56,foot-14,"E","Close");
             Sign(Icon.Check,new Rect(x,foot-24,20,20),Fade(Amber,.75f));
             Write(new Rect(x+30,foot-30,200,32),"You have been there.",Face.Text,17,Muted,TextAnchor.MiddleLeft);
-            if(stocked)
-            {
-                Round(new Rect(x+216,foot-18,8,8),4,Fade(Amber,.85f));
-                Write(new Rect(x+234,foot-30,200,32),"Something lies there.",Face.Text,17,Muted,TextAnchor.MiddleLeft);
-            }
+            Round(new Rect(x+216,foot-18,8,8),4,Fade(Amber,.85f));
+            Write(new Rect(x+234,foot-30,200,32),"A heavy piece is left.",Face.Text,17,Muted,TextAnchor.MiddleLeft);
             if(Event.current.type==EventType.Repaint) over=touched;
         }
 
@@ -768,7 +756,7 @@ namespace DebtHunt.World
                 return r;
             }
             Write(Slip(hereBox),hereLine,Face.Hand,19*k,Stamp,TextAnchor.MiddleCenter);
-            for(int i=0;i<2;i++)
+            for(int i=0;i<target.Length;i++)
             {
                 if(flags[i].width<=0) continue;
                 if(flagged[i]<0)
@@ -778,7 +766,7 @@ namespace DebtHunt.World
                     Sign(Icon.Cart,new Rect(p.x-14*k,p.y-14*k,28*k,28*k),Stamp);
                 }
                 var r=Slip(flags[i]);
-                Sign(i==0 ? Icon.Sun : Icon.Moon,new Rect(r.x+3*k,r.center.y-13*k,26*k,26*k),Stamp);
+                Sign(Icon.Sun,new Rect(r.x+3*k,r.center.y-13*k,26*k,26*k),Stamp);
                 Write(new Rect(r.x+33*k,r.y,r.width-33*k,r.height),errands[i].pay,Face.Hand,20*k,Stamp,TextAnchor.MiddleLeft);
             }
             var n=On(picture.north);

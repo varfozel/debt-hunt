@@ -49,11 +49,8 @@ namespace DebtHunt.World
             yield return Rest(2.2f);
             yield return Portrait("l02_safe_open",safe.position-safe.forward*1.45f+safe.right*.25f,safe.position+Vector3.up*.35f,.5f);
 
-            foreach(string id in new[]{CampaignRules.Braces,CampaignRules.Tins,CampaignRules.Flood}) State.TestLevel(id,1);
+            foreach(string id in new[]{CampaignRules.Tins}) State.TestLevel(id,1);
             yield return Frames(3);
-            var braces=Named("DH_BRACES_V01");
-            Note("braces "+(braces ? home.InverseTransformPoint(braces.position).ToString("0.00") : "none"));
-            if(braces) yield return Portrait("l03_braces",home.TransformPoint(.35f,.12f,-1.3f),braces.position+Vector3.up*1.1f,.5f);
             var tins=Named("DH_TINS_V01");
             if(tins) yield return Shoot("l04_tins",tins.TransformPoint(.9f,.75f,-2.6f),tins.position,58,.5f);
             yield return Shoot("l05_gable",home.TransformPoint(4,2.2f,-9),home.TransformPoint(0,2.6f,-3),50,.5f);

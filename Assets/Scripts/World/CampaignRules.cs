@@ -13,16 +13,20 @@ namespace DebtHunt.World
     public static partial class CampaignRules
     {
         public const int Nights=6, LastMorning=Nights+1;
-        // Seconds. A day has room for three or four ways into the forest and back, a night for one or two.
-        static readonly float[] days={420,390,360,330,300,270},nights={120,150,180,210,210,240};
+        // Counts the designs of the campaign. A saved game of another one cannot go on.
+        public const int Edition=3;
+        // Seconds. A day has room for one long way with the cart or two short ones, a night for one or two acts of the wolf, the last for three.
+        static readonly float[] days={480,480,450,420,390,360},nights={150,210,210,240,240,300};
         public static float DayLength(int day) => days[Math.Clamp(day,1,Nights)-1];
         public static float NightLength(int day) => nights[Math.Clamp(day,1,Nights)-1];
-        // The clock of the first day waits until something has been sold, but not for ever.
+        // The clock of the first day waits for as long as everybody is inside the fence, but not for ever.
         public const float Grace=240;
         // Eighteen seconds at a run, and five standing still to have them again.
         public const float Stamina=100,StaminaDrain=5.5f,StaminaGain=20,StaminaPause=.5f,StaminaSpent=1.2f;
-        public const int ReviveCost=150, GoldCredit=600, SawPay=180;
+        public const int ReviveCost=150, SawPay=180;
         public const int MushroomsPerBrew=3;
+        public const float MushroomsFrom=200;   // meters from the cabin
+        public const int EscapeFrom=5;          // the first night in which nobody watches the road
         public const float CollectorWait=75, DoorHold=20, TowerHold=40;
         // Nobody falls asleep in the first half of a night: that one belongs to the wolf.
         public const float Midnight=.5f;
@@ -31,21 +35,19 @@ namespace DebtHunt.World
         // Hearts of the wolf in the last hunt, for every player.
         public const float LastHealth=240;
         public const float TankSize=100, StartFuel=35, CanisterFuel=50, FuelPerSecond=.2f;
-        // A wolf at the wire makes the generator work harder, and every touch costs a gulp at once.
-        public const float FuelPerWolf=.4f, FuelPerTouch=1.5f;
 
-        // The first debt is a small one. Whoever has won once is good for more: every win makes the next debt a quarter bigger, up to twice as big.
-        static readonly int[] first={2600,4000,5200,6200},debts={4200,6200,8200,10000};
+        // The first debt is a small one. Whoever has won once is good for more, and every further win adds a tenth, four at most.
+        const int FirstDebt=2700,NextDebt=3200;
         public const int TopTier=5;
         // How often the owner of the campaign had won before. Belongs to the campaign and is set when it starts.
         public static int Tier=1;
         public static int Debt(int players) => Debt(players,Tier);
         public static int Debt(int players,int tier)
         {
-            int i=Math.Clamp(players,1,4)-1;
-            return tier<=0 ? first[i] : (int)Math.Round(debts[i]*(3+Math.Min(tier,TopTier))/200.0,MidpointRounding.AwayFromZero)*50;
+            double one=tier<=0 ? FirstDebt : NextDebt*(100+Raise(tier))/100.0;
+            return (int)Math.Round(one*Factor(players)/10,MidpointRounding.AwayFromZero)*10;
         }
-        public static int Raise(int tier) => 25*Math.Clamp(tier-1,0,TopTier-1); // in percent
+        public static int Raise(int tier) => 10*Math.Clamp(tier-1,0,TopTier-1); // in percent
 
         // Whoever joins later shares only the days that are left, and brings only that part of the bigger debt.
         public static int Joined(int before,int now,int day,bool night)
@@ -63,9 +65,22 @@ namespace DebtHunt.World
         {
             if(day>5) return debt;
             int percent=day<=3 ? 15 : 50;
-            if(world==WorldCondition.Greedy) percent+=day<=3 ? 10 : 20;
+            if(world==WorldCondition.Greedy) percent+=day<=3 ? 5 : 10;
             return (int)Math.Round(debt*percent/1000.0,MidpointRounding.AwayFromZero)*10;
         }
+
+        // From the visit of day 5 on he takes the whole rest, not only what is due.
+        public const int AllFrom=5;
+
+        // Who pays in time is worth more to the buyer. `kept` counts the payments that were made in time.
+        public static float Rate(int kept) => kept<=0 ? 1 : kept==1 ? 1.15f : 1.3f;
+        public static int Paid(int worth,float rate) => (int)Math.Round(worth*(double)rate,MidpointRounding.AwayFromZero);
+
+        // The generator is not quite empty in a forest without fuel, and a can costs a quarter more there.
+        public static float FuelAtStart(WorldCondition world) => world==WorldCondition.ShortFuel ? 20 : StartFuel;
+        public static int CanPrice(int price,WorldCondition world) => world==WorldCondition.ShortFuel ? (int)Math.Round(price*1.25/5,MidpointRounding.AwayFromZero)*5 : price;
+        // The radio sends one can a day, two to a bigger crew.
+        public static int CansADay(int players) => players>=3 ? 2 : 1;
 
         public struct Visit { public int taken,missing; public bool cleared,strike,lost; }
 
@@ -109,13 +124,6 @@ namespace DebtHunt.World
             return s;
         }
 
-        // Things that appear in the forest at every dawn after the first.
-        public static int Refill(int players)
-        {
-            int n=Math.Clamp(players,1,4);
-            return n<3 ? 1+n : 2*n;
-        }
-
         public static int RareChance(WorldPoiKind kind) => kind switch
         {
             WorldPoiKind.Danger => 35,
@@ -141,81 +149,107 @@ namespace DebtHunt.World
         }
 
         // What falls out of a case that was opened instead of sold.
-        public static string CaseContents(int roll) =>
-            roll<26 ? "Medkit" : roll<52 ? "Flare" : roll<74 ? "HuntingWeapon" : roll<90 ? "Loot_GoldBar" : null;
+        public static string CaseContents(int roll) => roll<35 ? "Medkit" : roll<70 ? "Flare" : roll<90 ? "HuntingWeapon" : null;
 
         public struct Ware { public string prefab,name,note; public int price; public bool team; }
         public static readonly Ware[] Shop=
         {
-            new() {prefab="Canister",name="Fuel can",note="Half a tank for the generator, or one run of the sawmill",price=80},
-            new() {prefab="Medkit",name="Medkit",note="Gives back one heart",price=60},
+            new() {prefab="Canister",name="Fuel can",note="Half a tank for the generator",price=70},
+            new() {prefab="Medkit",name="Medkit",note="Closes a wound and gives back a heart",price=100},
             new() {prefab="Flare",name="Flare",note="Blinds the wolf for a few seconds",price=70},
             new() {prefab="HuntingWeapon",name="Shock spear",note="Barely scratches the wolf. Once it is blind, every hit counts",price=150},
-            new() {prefab="Defibrillator",name="Defibrillator",note="Brings a friend back at their backpack",price=100,team=true},
+            new() {prefab="Defibrillator",name="Defibrillator",note="Brings a friend back at their backpack",price=200,team=true},
             new() {prefab="Trap",name="Bear trap",note="Lies on the ground and holds the wolf for a few seconds",price=60}
         };
 
-        // Bought once, for the cabin. Whoever invests has less for the collector.
-        public struct Fitting { public string id,name,note; public int price; }
-        public const string Braces="base/braces",Tins="base/tins",Flood="base/flood",Atlas="base/atlas";
+        // Bought once, for the cabin. A machine comes with the next dawn: whoever does not want to look for it pays for the way.
+        public struct Fitting { public string id,prefab,name,note; public int price; }
+        public const string Tins="base/tins";
         public static readonly Fitting[] Fittings=
         {
-            new() {id=Braces,name="Door braces",note="The cabin door holds out twice as long",price=100},
             new() {id=Tins,name="Cans on a wire",note="They rattle when the wolf comes near the fence",price=50},
-            new() {id=Flood,name="Yard light",note="The wolf keeps farther away. The generator burns a quarter more",price=140},
-            new() {id=Atlas,name="Ranger's map",note="Every morning the map shows where things lie",price=120}
+            new() {id="order/drill",prefab="Loot_DrillPress",name="Drill press",note="For metal: generators, pumps, tool chests",price=350},
+            new() {id="order/solder",prefab="Loot_SolderSet",name="Soldering set",note="For televisions, stoves, projectors",price=350},
+            new() {id="order/jewel",prefab="Loot_JewelCase",name="Jeweler's case",note="For clocks, busts, cash registers",price=350}
         };
+        // The trader has one can of his own, once.
+        public const int TraderCan=60;
 
         // --- small places in the forest --------------------------------------------------------------
 
-        struct Hoard { public string always; public string[] common,rare; }
-        static Hoard Of(string always,string common,string rare) =>
-            new Hoard {always=always,common=common.Split(' '),rare=rare.Split(' ')};
-        // Names of network items, "Loot_" left out where a name begins with a star.
+        // Nothing here is worth much: the money lies at the big sites. What the bench eats, what somebody left behind, what helps, what is fine.
+        enum Sort { Stuff, Junk, Help, Fine }
+        struct Hoard { public string always; public string[][] by; }
+        static Hoard Of(string always,string stuff,string junk,string help,string fine) =>
+            new Hoard {always=always,by=new[] {stuff.Split(' '),junk.Split(' '),help.Split(' '),fine.Split(' ')}};
+        // Names of network items, "Loot_" left out where a name begins with a star. The cheap ones stand first.
         static readonly Hoard[] hoards=
         {
-            /* Tent     */ Of(null,"*Boots *Lamp *Radio Flare Medkit *Brandy *Kettle","*Camera *Watch"),
-            /* Well     */ Of(null,"*Coins *Kettle *Brandy *Coins","*Candlestick *GoldBar *Watch"),
-            /* Grave    */ Of(null,"*Watch *Boots *Coins","*MilitaryCase *Candlestick *GoldBar"),
-            /* Trailer  */ Of(null,"*ScrapMetal *OldTools *CopperCoil Canister *Lamp","*MilitaryCase *Samovar"),
-            /* Freight  */ Of(null,"*OldTools *Radio *Kettle *ScrapMetal *Lamp","*Samovar *MilitaryCase"),
-            /* Hollow   */ Of(null,"*Coins *Brandy *Antlers","*Watch *SwampArtifact"),
-            /* Hide     */ Of(null,"*Antlers *Glasses Flare Trap","HuntingWeapon *Glasses"),
-            /* Table    */ Of(null,"*Kettle *Brandy *Lamp","*Samovar *Camera"),
-            /* Woodpile */ Of(null,"Axe *OldTools *Antlers *ScrapMetal","*Watch *Coins"),
-            /* Pole     */ Of("*CopperCoil","*ScrapMetal *OldTools","*CopperCoil"),
-            /* Shrine   */ Of(null,"*Coins *Candlestick","*GoldBar *Candlestick"),
-            /* Fuel     */ Of("Canister","*ScrapMetal *OldTools","Canister"),
-            /* Cart     */ Of(null,"*Boots *Kettle *Antlers *Lamp","*Violin *Samovar"),
-            /* Rock     */ Of(null,"Medkit *Radio *Brandy *Boots","*Watch *Camera"),
-            /* Cabinet  */ Of(null,"*Kettle *Candlestick *Lamp","*Violin *Samovar"),
-            /* Pack     */ Of(null,"Medkit Flare *Glasses *Boots","*Camera *Watch")
+            /* Tent     */ Of(null,"*ScrapMetal *OldTools","*Boots *Kettle *Lamp","Flare Medkit","*Glasses *Camera"),
+            /* Well     */ Of(null,"*ScrapMetal","*Kettle *Brandy","Flare","*Coins *Candlestick"),
+            /* Grave    */ Of(null,"*OldTools","*Boots *Brandy","Flare","*Coins *Watch"),
+            /* Trailer  */ Of(null,"*ScrapMetal *OldTools *CopperCoil","*Lamp *Radio","Flare Canister","*Samovar"),
+            /* Freight  */ Of(null,"*ScrapMetal *OldTools *CopperCoil","*Kettle *Radio","Flare Canister","*Samovar *Camera"),
+            /* Hollow   */ Of(null,"*ScrapMetal","*Brandy *Antlers","Flare","*Coins *Watch"),
+            /* Hide     */ Of(null,"*OldTools","*Boots *Antlers","Flare Trap HuntingWeapon","*Glasses"),
+            /* Table    */ Of(null,"*ScrapMetal","*Kettle *Brandy *Lamp","Medkit","*Candlestick *Samovar"),
+            /* Woodpile */ Of(null,"*ScrapMetal *OldTools","*Boots *Antlers","Axe","*Coins *Watch"),
+            /* Pole     */ Of("*CopperCoil","*ScrapMetal *OldTools","*Boots","Flare","*Glasses"),
+            /* Shrine   */ Of(null,"*ScrapMetal","*Brandy *Lamp","Medkit","*Coins *Candlestick"),
+            /* Fuel     */ Of("Canister","*ScrapMetal *OldTools","*Boots *Brandy","Flare","*Coins"),
+            /* Cart     */ Of(null,"*ScrapMetal *OldTools","*Boots *Kettle *Antlers *Lamp","Flare Axe","*Samovar *Violin"),
+            /* Rock     */ Of(null,"*OldTools","*Boots *Brandy *Radio","Medkit Flare","*Watch *Camera"),
+            /* Cabinet  */ Of(null,"*OldTools","*Kettle *Lamp","Medkit","*Candlestick *Violin"),
+            /* Pack     */ Of(null,"*OldTools *CopperCoil","*Boots *Radio","Medkit Flare","*Glasses *Camera")
         };
-        public const int SpotFinds=3;
+        public const float NearWoods=180;       // meters from the cabin. What lies nearer is poorer
+        public const int SpotFinds=2;
+        const int Double=30;                    // of a hundred places hold two things, the others one
+        static readonly int[] nearShare={50,40,5,5},farShare={49,37,10,4};     // of a hundred things: stuff, junk, help, fine
 
-        // One to three things. `far` is 0 at the cabin and 1 at the other end of the map: whoever goes farther finds better things.
-        public static List<string> Finds(SpotKind kind,Random rng,float far)
+        // What lies in all the small places of one forest. It is dealt from a deck and not thrown for every place anew, so no forest is rich
+        // and none is bare. The same numbers give the same things.
+        public static List<string>[] Hoards(int stream,IReadOnlyList<SpotKind> kinds,IReadOnlyList<float> meters)
         {
-            var h=hoards[(int)kind];
-            var list=new List<string>();
-            int roll=rng.Next(100),count=roll<25 ? 1 : roll<80 ? 2 : SpotFinds;
-            if(h.always!=null) list.Add(h.always);
-            while(list.Count<count)
+            var rng=new Random(stream);
+            var all=new List<string>[kinds.Count];
+            foreach(bool near in new[]{true,false})
             {
-                bool rare=rng.NextDouble()<.07+.2*Math.Clamp(far,0f,1f);
-                var from=rare ? h.rare : h.common;
-                string one=from[rng.Next(from.Length)];
-                // Never the same thing twice, unless there is nothing else to be had.
-                if(list.Contains(one) && rng.Next(8)!=0) continue;
-                list.Add(one);
+                var ring=new List<int>();
+                for(int i=0;i<all.Length;i++) if(meters[i]<NearWoods==near) ring.Add(i);
+                Shuffle(ring,rng);
+                int twice=(int)Math.Round(ring.Count*Double/100.0),draws=ring.Count+twice;
+                foreach(int i in ring) if(hoards[(int)kinds[i]].always!=null) draws--;
+                var deck=new List<Sort>();
+                var share=near ? nearShare : farShare;
+                for(int s=0,sum=0;s<share.Length;s++)
+                {
+                    sum+=share[s];
+                    while(deck.Count<(int)Math.Round(draws*sum/100.0)) deck.Add((Sort)s);
+                }
+                Shuffle(deck,rng);
+                for(int n=0,card=0;n<ring.Count;n++)
+                {
+                    var hoard=hoards[(int)kinds[ring[n]]];
+                    var list=all[ring[n]]=new List<string>();
+                    if(hoard.always!=null) list.Add(Prefab(hoard.always));
+                    while(list.Count<(n<twice ? 2 : 1))
+                    {
+                        var sort=deck[card++];
+                        var from=hoard.by[(int)sort];
+                        // The poor things are the common ones. Whoever goes far may hope for all of the fine ones alike.
+                        int pick=rng.Next(from.Length);
+                        if(near || sort is Sort.Stuff or Sort.Junk) pick=Math.Min(pick,rng.Next(from.Length));
+                        list.Add(Prefab(from[pick]));
+                    }
+                }
             }
-            for(int i=0;i<list.Count;i++) if(list[i][0]=='*') list[i]="Loot_"+list[i].Substring(1);
-            return list;
+            return all;
         }
+        static string Prefab(string name) => name[0]=='*' ? "Loot_"+name.Substring(1) : name;
 
         // Worth the walk: these make another sound when they fall out.
-        public static bool Precious(string prefab) => prefab is "Loot_GoldBar" or "Loot_MilitaryCase" or "Loot_SwampArtifact" or "Loot_Violin" or
-            "Loot_Samovar" or "Loot_Candlestick" or "Loot_Camera" or "Loot_Watch" or "HuntingWeapon";
+        public static bool Precious(string prefab) => prefab=="HuntingWeapon" || Raw(prefab)>=50;
 
         // What a find becomes in a build that has no model of it yet.
         public static string Stand(string prefab) => prefab is "Loot_Violin" or "Loot_Samovar" or "Loot_Candlestick" or "Loot_Camera" or "Loot_Watch" ?
@@ -224,19 +258,15 @@ namespace DebtHunt.World
         // --- the night outside and the night at the workbench ------------------------------------------
 
         // Glowing relics, one more for every friend.
-        public static int Relics(int day,int players) => 2+Math.Clamp(players,1,4)+(day>=4 ? 1 : 0);
+        public static int Relics(int day,int players) => Math.Clamp((day+2)/2,1,3)+Math.Clamp(players,1,4)-1;
         // How far from the cabin they lie. The first night is short and forgiving.
         public static (float from,float to) RelicRing(int day) => day<=1 ? (60,150) : day==2 ? (75,220) : (90,320);
-        // Every good blow at the workbench adds a fifth of the price.
-        public const int Blows=3;
-        public static int Mended(int value,int good) => value+value*Math.Clamp(good,0,Blows)/5;
-        public static bool Mendable(string prefab) => prefab.StartsWith("Loot_",StringComparison.Ordinal) &&
-            prefab is not ("Loot_GoldBar" or "Loot_MilitaryCase" or "Loot_SwampArtifact");
 
-        // --- work the radio offers ---------------------------------------------------------------
+        // --- work the radio offers ----------------------------------------------------------------
 
-        public enum Job { None, Sell, Haul, Read, Trade, Cook, Mast, Lamp, Fire, Saw, Watch, Case, Listen, Bell, Power }
-        public struct Work { public Job job; public string prefab; public WorldPoiKind place; public int need,pay; }
+        public enum Job { None, Sell, Read, Cook, Mast }
+        // It pays in what the cabin needs: a fuel can, or parts.
+        public struct Work { public Job job; public string prefab; public WorldPoiKind place; public int need,parts; public bool can; }
 
         // The four quiet places. There is not much to carry away, but somebody wrote down a number.
         public static readonly WorldPoiKind[] Quiet={WorldPoiKind.Lookout,WorldPoiKind.Camp,WorldPoiKind.Shelter,WorldPoiKind.Shed};
@@ -260,60 +290,18 @@ namespace DebtHunt.World
             // The first errand is a short way, and not to the tower, which may stand beside the den.
             int near=Array.IndexOf(quiet,first);
             (quiet[0],quiet[near])=(quiet[near],quiet[0]);
-            if(day==1) return new Work {job=Job.Read,place=quiet[0],need=1,pay=110};
-            var goods=new[]
-            {
-                new Work {job=Job.Sell,prefab="Loot_ScrapMetal",need=3,pay=90},
-                new Work {job=Job.Sell,prefab="Loot_OldTools",need=3,pay=120},
-                new Work {job=Job.Sell,prefab="Loot_CopperCoil",need=2,pay=120}
-            };
-            Shuffle(goods,rng);
+            if(day==1) return new Work {job=Job.Read,place=quiet[0],need=1,parts=2};
             var all=new[]
             {
-                goods[0], goods[1],
-                new Work {job=Job.Haul,place=WorldPoiKind.Settlement,need=4,pay=170},
-                new Work {job=Job.Trade,prefab="Loot_SwampArtifact",place=WorldPoiKind.Shelter,need=1,pay=250},
-                new Work {job=Job.Cook,prefab="ForestMushroom",place=WorldPoiKind.Settlement,need=4,pay=130},
-                new Work {job=Job.Mast,prefab="Loot_CopperCoil",place=WorldPoiKind.Radio,need=1,pay=240},
-                new Work {job=Job.Read,place=quiet[1],need=1,pay=150}
+                new Work {job=Job.Sell,prefab="Loot_ScrapMetal",need=3,can=true},
+                new Work {job=Job.Sell,prefab="Loot_OldTools",need=2,can=true},
+                new Work {job=Job.Cook,prefab="ForestMushroom",place=WorldPoiKind.Settlement,need=4,can=true},
+                new Work {job=Job.Mast,prefab="Loot_CopperCoil",place=WorldPoiKind.Radio,need=1,can=true},
+                new Work {job=Job.Read,place=quiet[1],need=1,parts=2}
             };
             Shuffle(all,rng);
             return all[day-2];
         }
-
-        // From the second night on. In the siege everybody is at home, so the work is at home, too.
-        public static Work ByNight(int stream,int day,WorldCondition world,bool bell=true)
-        {
-            if(day<2 || day>Nights) return default;
-            if(Rule(day)==NightRule.Siege) return new Work {job=Job.Power,place=WorldPoiKind.Base,need=1,pay=250};
-            var rng=new Random(stream^0x2f6e2b1);
-            var hide=new[]{WorldPoiKind.Danger,WorldPoiKind.Storage,WorldPoiKind.Sawmill,WorldPoiKind.Settlement};
-            var all=new List<Work>
-            {
-                new Work {job=Job.Lamp,place=WorldPoiKind.Lookout,need=1,pay=260},
-                new Work {job=Job.Saw,place=WorldPoiKind.Sawmill,need=1,pay=150},
-                new Work {job=Job.Watch,need=20,pay=240},
-                new Work {job=Job.Case,prefab="Loot_MilitaryCase",place=hide[rng.Next(hide.Length)],need=1,pay=160},
-                new Work {job=Job.Listen,place=WorldPoiKind.Radio,need=1,pay=260}
-            };
-            if(world!=WorldCondition.Downpour) all.Add(new Work {job=Job.Fire,place=WorldPoiKind.Camp,need=1,pay=170});
-            if(bell) all.Add(new Work {job=Job.Bell,place=WorldPoiKind.Settlement,need=1,pay=180});
-            Shuffle(all,rng);
-            return all[day-2];
-        }
-
-        // --- the trader's swap ------------------------------------------------------------------------
-
-        public struct Swap { public string want,give; public int count; }
-        static readonly Swap[] swaps=
-        {
-            new() {want="Loot_ScrapMetal",give="Medkit",count=1},
-            new() {want="Loot_OldTools",give="Flare",count=2},
-            new() {want="Loot_CopperCoil",give="HuntingWeapon",count=1},
-            new() {want="Loot_SwampArtifact",give="Canister",count=3},
-            new() {want="Loot_MilitaryCase",give="Loot_GoldBar",count=1}
-        };
-        public static Swap SwapOf(int stream,int day) => swaps[(int)(((uint)stream/11+(uint)day*3u)%(uint)swaps.Length)];
 
         // Four digits, never the same one four times and never a year.
         public static int[] Code(int stream)
@@ -326,16 +314,8 @@ namespace DebtHunt.World
         }
 
         public const int SawPart=60,SawParts=3; // SawPay in all.
-        public const float FloodFuel=1.25f,FloodReach=9;
         public const float TrapWolf=4.5f,TrapPlayer=3;
         public const int WildTraps=5,Traps=16;
-
-        public static readonly string[] Valuables=
-            {"Loot_ScrapMetal","Loot_OldTools","Loot_CopperCoil","Loot_SwampArtifact","Loot_MilitaryCase"};
-
-        // The radio mast announces it a day ahead. Gold and mushrooms never double.
-        public static string DoublePrice(int stream,int day) =>
-            Valuables[(int)(((uint)stream/7+(uint)day*2u)%(uint)Valuables.Length)];
 
         // The offset leaves the world of the first screen, 8651, without a condition.
         public static WorldCondition Condition(int stream) => (WorldCondition)((((uint)stream>>3)+6)%7);
@@ -379,7 +359,7 @@ namespace DebtHunt.World
             WorldCondition.FullMoon => "You can see at night without a flashlight, but the wolf is faster and sees farther.",
             WorldCondition.Fog => "Nothing can be seen past thirty meters. The wolf sees no more than you, but it hears better.",
             WorldCondition.Downpour => "Rain muffles footsteps. Campfires will not light.",
-            WorldCondition.ShortFuel => "The generator is empty, and a fuel can costs twice as much.",
+            WorldCondition.ShortFuel => "The tank is almost empty, and a fuel can costs a quarter more.",
             WorldCondition.Pack => "Two wolves from the first night on.",
             WorldCondition.Greedy => "The first two payments are bigger.",
             _ => "No special conditions."

@@ -4,10 +4,10 @@ using UnityEngine;
 namespace DebtHunt.World
 {
     // The first morning. The collector stands in the yard and says whose money it was, how it is earned and when he comes for it.
-    // The clock of that day waits until something has been sold.
+    // The clock of that day waits while everybody is still inside the fence.
     public sealed partial class CampaignState
     {
-        const string Met="first/met";
+        const string Met="first/met",Waited="first/waited";
         internal const string FirstSale="first/sale";
         const float Stood=60;       // As if he had been standing there for a minute: no drive, no walk from the cab.
         const float Earshot=30;
@@ -15,7 +15,6 @@ namespace DebtHunt.World
         internal bool Meeting => clock && clock.CurrentDay==1 && !clock.IsNight && Collector==Call.Waiting;
         internal float MeetingTime => CallTime-Stood;
 
-        bool holds;
         float grace;
         string[] speech;
 
@@ -28,9 +27,8 @@ namespace DebtHunt.World
                 callSince=Now-Stood;
                 farewell=false;
             }
-            if(On(FirstSale)) return;
-            holds=true;
-            clock.SetPaused(true);
+            grace=Level(Waited);
+            TickGrace(0);
         }
 
         // What he has to say depends on whether he knows you.
@@ -42,15 +40,16 @@ namespace DebtHunt.World
             return speech=CampaignRules.Tier<=0 ? new[]
             {
                 $"So you're the {(many ? "ones" : "one")} who borrowed ${debt} from my boss. And now you have nothing to pay with.",
-                "People left this forest in a hurry, and they left everything behind. Find it, bring it to the workbench in the cabin, sell it.",
+                "People left this forest in a hurry. What fits a pocket is worth nothing. What is heavy and broken pays, once it is mended.",
+                "Take the cart, bring it to the cabin, mend it at the bench. The farther out it stands, the better it is.",
                 $"That money is mine. At dawn of day 3 I come for the first ${due}. All of it by the last morning, and you walk free.",
                 "Come up short once, and I take the generator. Twice, and you stay here for good.",
-                "One more thing. When it gets dark, be behind that door. The last one didn't listen."
+                "One more thing. When it gets dark, something comes for the best you have. Keep the fence alive. The last one didn't."
             } : new[]
             {
                 $"You again. You paid the last time, so the boss trusts you with more: ${debt}.",
-                $"Same rules. Find it, sell it at the workbench. At dawn of day 3 I come for the first ${due}, the rest by the last morning.",
-                "And be behind that door when it gets dark. It remembers you, too."
+                $"Same rules. Haul it, mend it, sell it. At dawn of day 3 I come for the first ${due}, the rest by the last morning.",
+                "And keep the fence alive when it gets dark. It remembers you, too."
             };
         }
 
@@ -71,11 +70,24 @@ namespace DebtHunt.World
 
         void TickGrace(float dt)
         {
-            if(!holds || !session.Playing) return;
+            if(clock.CurrentDay!=1 || clock.IsNight || game.CurrentRunState!=GameManager.RunState.Playing || !clock.IsPaused && grace>=CampaignRules.Grace) return;
+            bool all=grace<CampaignRules.Grace;
+            foreach(var p in players.Values) all&=!p || InYard(p.transform.position);
+            if(clock.IsPaused!=all) clock.SetPaused(all);
+            if(!all || !session.Playing) return;
             grace+=dt;
-            if(!On(FirstSale) && grace<CampaignRules.Grace) return;
-            holds=false;
-            if(game.CurrentRunState==GameManager.RunState.Playing) clock.SetPaused(false);
+            // Loading the game gives nobody more time.
+            if(grace>=Level(Waited)+10) SetLevel(Waited,Mathf.Floor(grace));
+        }
+
+        // Only the one whose campaign it is decides for all.
+        static bool Hosts(GameObject actor) => !Networked || actor && actor.GetComponent<NetworkIdentity>().isLocalPlayer;
+
+        // Inside the fence, wherever its gates are.
+        bool InYard(Vector3 p)
+        {
+            p-=Home.transform.position;
+            return p.x*p.x+p.z*p.z<scenery.Ring*scenery.Ring;
         }
 
         void SoldSomething()
@@ -114,7 +126,7 @@ namespace DebtHunt.World
             if(!ownsCampaign) return;
             if(Collector!=Call.None && clock.CurrentDay==1) call=(int)Call.None;
             SetLevel(Met,1);
-            holds=false;
+            grace=CampaignRules.Grace;
             SetLevel(FirstSale,1);
             if(game.CurrentRunState==GameManager.RunState.Playing) clock.SetPaused(false);
         }

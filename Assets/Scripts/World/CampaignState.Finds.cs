@@ -5,10 +5,10 @@ using Kind=DebtHunt.World.WorldPoi.Kind;
 
 namespace DebtHunt.World
 {
-    // What lies in the forest for a day only, and what goes wrong at night.
+    // What lies in the forest for a day only, and the radio that talks at night.
     public sealed partial class CampaignState
     {
-        internal const string Crate="find/crate",Pack="find/pack",Choke="base/choke";
+        internal const string Crate="find/crate",Pack="find/pack";
         const int Closed=1,Emptied=2;
         static readonly string[] supplies={"Flare","Medkit","Canister","Trap","Flare","Axe"};
 
@@ -17,7 +17,6 @@ namespace DebtHunt.World
         // Something new on the days that have time for it. The last two are too short.
         void FindsAtDawn(int day)
         {
-            SetLevel(Choke,0);
             SetLevel(Pack,0);
             SetLevel(Crate,0);
             if(day is <2 or >5 || game.CurrentRunState!=GameManager.RunState.Playing) return;
@@ -103,18 +102,17 @@ namespace DebtHunt.World
             {
                 Sound("crate",pose.position+Vector3.up*.5f,1,45);
                 NoiseSystem.EmitNoise(pose.position,24,"Crate");
-                for(int i=0;i<2;i++) Place(Again($"{id}/contents/{i}",day),Roll(SiteOf(Kind.Storage),900+day*7+i),Spot(i,3));
+                for(int i=0;i<2;i++) Place(Again($"{id}/contents/{i}",day),CampaignRules.Crated(rng.Next(100),rng.Next(6)),Spot(i,3));
                 Place(Again(id+"/contents/2",day),supply,Spot(2,3));
                 Tell(actor,"It has his name on it. Now it has yours.",6);
                 return;
             }
             int cash=(4+rng.Next(9))*10;
             Sound("strap",pose.position+Vector3.up*.4f,.8f,14);
-            game.AddMoney(cash);
-            data.earned+=cash;
+            Earn(cash);
             Track(actor,gold:cash);
             Place(Again(id+"/contents/0",day),supply,Spot(0,2));
-            Place(Again(id+"/contents/1",day),rng.Next(2)==0 ? "Loot_SwampArtifact" : "Loot_OldTools",Spot(1,2));
+            Place(Again(id+"/contents/1",day),rng.Next(2)==0 ? "Loot_CopperCoil" : "Loot_OldTools",Spot(1,2));
             Tell(actor,$"A wet envelope with ${cash} in it, and a debt slip. Same lender, older date.",8);
         }
 
@@ -146,29 +144,18 @@ namespace DebtHunt.World
             Sound("caw",at+Vector3.up*1.5f,.9f,170);
         }
 
-        // --- the generator chokes, the radio talks ----------------------------------------------------------------
+        // --- the radio talks ---------------------------------------------------------------------------------------
 
-        float choke=float.PositiveInfinity,talk=float.PositiveInfinity;
+        float talk=float.PositiveInfinity;
 
         void TroubleAtDusk(int day)
         {
             float night=clock.CurrentPhaseDuration;
-            choke=day>=3 && CampaignRules.Rule(day)!=NightRule.Siege ? Random.Range(.3f,.75f)*night : float.PositiveInfinity;
             talk=day>=2 ? Random.Range(.25f,.8f)*night : float.PositiveInfinity;
         }
 
         void TickTrouble(float dt)
         {
-            if((choke-=dt)<=0)
-            {
-                choke=float.PositiveInfinity;
-                if(On(Power))
-                {
-                    Switch(false,"choke");
-                    SetLevel(Choke,1);
-                    Say("The generator coughs and dies. The fuel line is clogged. Somebody has to go out and clear it.",9);
-                }
-            }
             if((talk-=dt)>0) return;
             talk=12;
             var set=scenery.Radio ? scenery.Radio.position : Home.transform.position;

@@ -45,6 +45,8 @@ namespace DebtHunt.World
         HudIcon goalPicture;
         int goalHave=-1,goalNeed=-1;
         bool goalHurry,goalHome;
+        // What is done is gray and pale.
+        static readonly Color spent=new(.70f,.78f,.80f,.72f);
         float goesSince=-9,goalPastAt=-99,goalNext,spokeAt=-99,goalWarm,goalHot,goalCut,goalTall=HudLook.GoalTall,goalRoom,goalPart,goalWide;
         Vector2 goalStands;
         Color goalTone=Color.clear;
@@ -290,11 +292,13 @@ namespace DebtHunt.World
             Vector3 me=player.transform.position,home=state.Home ? state.Home.transform.position : me;
             var place=state.Aim.at;
             float away=Flat(home,me),shows=0;
-            bool leads=goes==Goes.Here && place.HasValue && HudMarks.Level<HudMarks.None,same=leads && Flat(place.Value,home)<HudLook.HomeSame;
+            bool leads=goes==Goes.Here && place.HasValue && HudMarks.Level<HudMarks.None,same=leads && !state.Aim.via.HasValue && Flat(place.Value,home)<HudLook.HomeSame;
             if(leads)
             {
-                goalSign.at=place.Value;
-                float far=Vector3.Distance(place.Value,me);
+                // With the cart the mark stands at the next bend of the road, and the number tells how far the road still is.
+                goalSign.at=state.Aim.via ?? place.Value;
+                goalSign.way=state.Aim.via.HasValue ? state.Aim.way : 0;
+                float far=Vector3.Distance(goalSign.at,me);
                 // Near by it hovers above the thing. Far away the thing is smaller than the sign.
                 goalSign.lift=Mathf.Lerp(HudLook.MarkLift,0,Mathf.InverseLerp(6,60,far));
                 goalSign.size=HudLook.GoalMark*(1-.07f*Breath());

@@ -87,18 +87,6 @@ namespace DebtHunt.World
             }
         }
 
-        void Fell(PlayerHealth victim)
-        {
-            data.deaths++;
-            Track(victim.gameObject,deaths:1);
-            // After the last morning there is no dawn that brings anybody back. In the last hunt the rangers come by themselves.
-            bool dawn=game.CurrentRunState==GameManager.RunState.Playing && clock.CurrentDay<CampaignRules.LastMorning,
-                hunt=game.CurrentRunState==GameManager.RunState.EndlessHunt;
-            Say(players.Count>1 ? NameOf(victim.gameObject)+(dawn ? " is dead. The rangers will carry them to the cabin at dawn." :
-                hunt ? " is dead. The rangers will carry them to the cabin in about a minute. Stay alive until then." :
-                " is dead. Only a defibrillator can bring them back.") : dawn ? "You are dead. The rangers will find you at dawn." : "You are dead.",7);
-        }
-
         [Serializable] public sealed class Card
         {
             public int state,day,earned,balance,hits,deaths,cured;
@@ -125,7 +113,7 @@ namespace DebtHunt.World
                 hits=data.hits,deaths=data.deaths,cured=data.cured,
                 // Profile keys stay with the owner of the campaign.
                 crew=data.deeds.Select(d=>new Deeds {name=d.name,noise=d.noise,walked=d.walked,gold=d.gold,bites=d.bites,deaths=d.deaths}).ToArray(),
-                why=clock.IsPermanentNight ? "hunt" : ""
+                why=clock.IsPermanentNight ? "hunt" : On(Perished) ? "dead" : ""
             };
             SetWord("card",JsonUtility.ToJson(card));
         }

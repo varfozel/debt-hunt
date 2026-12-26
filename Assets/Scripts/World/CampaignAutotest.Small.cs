@@ -34,7 +34,6 @@ namespace DebtHunt.World
                 yield return Do($"{code}: half way he lets go",60,LetsGo());
                 yield return Do($"{code}: every one is searched",1500,SearchAll());
                 yield return Do($"{code}: left and entered again",900,SmallAgain());
-                yield return Do($"{code}: the next mornings",900,FreshAgain());
                 yield return Do($"{code}: leave",120,LeaveIfInside());
             }
             yield return Do("what they are worth",20,SmallWorth());
@@ -522,46 +521,6 @@ namespace DebtHunt.World
             Same("their things still lie there",State.TestItems.Count(p=>p.Value && p.Key.StartsWith("spot/",StringComparison.Ordinal)),lying);
             int shown=Enumerable.Range(0,State.Spots.Count).Count(i=>Device(SpotId(i)) && Device(SpotId(i)).transform.Find("After") is Transform after && after && after.gameObject.activeInHierarchy==!State.Searched(i));
             Same("each looks the way it is",shown,0);
-        }
-
-        // Somebody has been there: near the cabin a few are worth a look again, every morning.
-        IEnumerator FreshAgain()
-        {
-            guarded=true;
-            var home=State.Home.transform.position;
-            var days=new List<int>();
-            while(Day.CurrentDay<CampaignRules.LastMorning)
-            {
-                var searched=new HashSet<int>(Enumerable.Range(0,State.Spots.Count).Where(State.Searched));
-                yield return NextLight();
-                yield return Frames(3);
-                var fresh=searched.Where(i=>!State.Searched(i)).ToArray();
-                days.Add(fresh.Length);
-                foreach(int i in fresh)
-                {
-                    float far=Flat(State.Spots[i].at,home);
-                    if(far is <38 or >231) Check("only near the cabin",false,$"{Small(i,State.Spots[i])}, {far:0} m",false);
-                }
-                foreach(int i in fresh)
-                {
-                    if(Reach(Device(SpotId(i)),out var spot,3)==0) continue;
-                    var had=new HashSet<string>(State.TestItems.Keys);
-                    EmptyPockets();
-                    Warp(spot.foot);
-                    Look(spot.aim);
-                    yield return Frames(2);
-                    var work=new Labours();
-                    yield return HoldE(i,spot.aim,9,work);
-                    yield return Wait(.9f);
-                    var found=Contents(i,had);
-                    Check($"day {Day.CurrentDay}: {Small(i,State.Spots[i])} gives something again",work.done && found.Length is >=1 and <=4,$"done {work.done}, {found.Length} things");
-                    if(i%2==0) foreach(var item in found) { Press(item); yield return Frames(2); EmptyPockets(); }
-                }
-                Warp(Doorstep());
-            }
-            CampaignKeys.On=false;
-            Note("fresh again at dawn: "+string.Join(" ",days));
-            Check("three to five every morning",days.All(n=>n is >=3 and <=5),string.Join(" ",days));
         }
 
         // Straight to the next morning, whatever the collector thinks of it.

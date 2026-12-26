@@ -9,7 +9,7 @@ namespace DebtHunt.World
     // Nights with their own rule, the bite, death, the last hunt and the two small tricks of the forest.
     public sealed partial class CampaignState
     {
-        float hum,wiped,crowRest,wispRest;
+        float hum,crowRest,wispRest;
         readonly Dictionary<PlayerController,float> growls=new();
 
         void RestoreNight()
@@ -22,11 +22,11 @@ namespace DebtHunt.World
                 hunt.Night(clock.CurrentDay,false,FedTonight);
                 // The dusk draws what goes wrong tonight, and the file does not know it. It is drawn again: what would be over by now is over.
                 Evening();
+                RestoreSiege();
                 TroubleAtDusk(clock.CurrentDay);
                 RelicsAtDusk(clock.CurrentDay);
                 float gone=clock.PhaseProgress*clock.CurrentPhaseDuration;
                 knock=knock>gone ? knock-gone : float.PositiveInfinity;
-                choke=choke>gone && !On(Choke) ? choke-gone : float.PositiveInfinity;
                 talk=talk>gone ? talk-gone : float.PositiveInfinity;
             }
             else hunt.Day(clock.CurrentDay);
@@ -38,49 +38,38 @@ namespace DebtHunt.World
             if(day==1) { if(Collector==Call.Waiting) EndMeeting(); }
             else if(CollectorHere) Settle();
             if(game.CurrentRunState!=GameManager.RunState.Playing) return;
+            // Before the wolves set out: they ask where everybody is.
+            if(passing || !Nobody()) CarryHome();
             bool fed=Feed(day);
             hunt.Night(day,false,fed);
             Say(CampaignRules.Dusk(day),10);
             if(fed) Soon(11,CampaignRules.Rule(day)==NightRule.Siege ? "One of them found what you left in the den and stays there. The other one is coming." :
                 "It found what you left in its den. Tonight it stays close to home.",8);
             wispRest=25;
+            SiegeAtDusk(day,fed);
             Evening();
             TroubleAtDusk(day);
-            WorkAtDusk(day);
             FindsAtDusk();
             RelicsAtDusk(day);
             if(day<=2) Soon(fed ? 17 : 9,"Something glows between the trees. Relics come up at night, and by dawn they are dust.",8);
         }
 
-        void NightIsOver(int day)
-        {
-            hunt.Day(day);
-            SetWisp(Vector3.zero);
-            foreach(var p in players.Values)
-            {
-                if(!p) continue;
-                int bite=Bite(p);
-                if(bite is <=0 or >2) continue; // It does not get worse than that.
-                SetLevel(BiteId(p),bite+1);
-                Tell(p.gameObject,"The bite is spreading. The growling is louder than yesterday.",6);
-            }
-        }
-
         void TickNight(float dt)
         {
             Growl(dt);
+            Bleed(dt);
             Later();
             Wiped(dt);
             Return(dt);
             Crows(dt);
             if(!clock.IsNight) return;
+            TickSiege(dt*clock.Haste);
             Midnight();
             Wisp(dt);
             Relic(dt);
             Pull(dt);
             Knock(dt*clock.Haste);
             CampaignVoice.Haunt(dt*clock.Haste);
-            TickWork(dt);
             TickTrouble(dt*clock.Haste);
             Tins(dt);
             // The generator keeps them out and tells them where the cabin is.
@@ -90,18 +79,6 @@ namespace DebtHunt.World
         }
 
         // --- bite ---------------------------------------------------------------------
-
-        internal void Bitten(PlayerHealth victim)
-        {
-            if(!victim) return;
-            data.hits++;
-            Track(victim.gameObject,bites:1);
-            if(victim.IsDead) return;
-            var id=BiteId(victim);
-            if(Level(id)>=1) return;
-            SetLevel(id,1);
-            Tell(victim.gameObject,"The wolf bit you. You can feel where it is, but you growl back. A brew on the cabin stove will cure it.",11);
-        }
 
         void Growl(float dt)
         {
@@ -119,31 +96,6 @@ namespace DebtHunt.World
                 }
                 growls[p]=left;
             }
-        }
-
-        // --- death --------------------------------------------------------------------
-
-        // Nobody waits for an empty forest. The night ends a few seconds after the last heart.
-        void Wiped(float dt)
-        {
-            if(players.Count==0 || players.Values.Any(p=>p && !p.GetComponent<PlayerHealth>().IsDead)) { wiped=0; return; }
-            wiped+=dt;
-            if(wiped<7) return;
-            wiped=0;
-            // The last hunt may well begin on the last morning, so it is asked first.
-            if(game.CurrentRunState==GameManager.RunState.EndlessHunt)
-            {
-                clock.SetPaused(true);
-                hunt.Calm();
-                Finish(GameManager.RunState.Defeated);
-                return;
-            }
-            // He counts what is in the box before the day is skipped. After the last morning there is no dawn.
-            if(CollectorHere) Settle();
-            if(game.CurrentRunState!=GameManager.RunState.Playing || clock.CurrentDay>=CampaignRules.LastMorning) return;
-            // Nobody kept the generator running through a night that nobody saw the end of.
-            if(Level(NightWork+Over)==0) SetLevel(NightWork+Over,2);
-            clock.SkipToDawn();
         }
 
         internal void WolfBeaten(WerewolfAI wolf)

@@ -39,38 +39,27 @@ namespace DebtHunt.World
             var held=inv.SelectedItem;
             string id=device.id;
             int tank=Mathf.CeilToInt(Level(Fuel));
+            if(DescribeSiege(device,inv) is string siege) return siege;
             switch(device.action)
             {
                 case UseType.Payment:
-                    if(game.IsDebtPaid) return "The debt is paid";
+                    if(game.IsDebtPaid) return "[E] Leave the forest. You owe nothing more";
                     if(DueNow==0) return $"Nothing is due before the next visit. ${StillOwed} of the debt left";
                     if(PayAmount<=0) return "The cash box is empty. Sell what you find at the workbench";
                     return CollectorHere ? $"[E] Pay in ${PayAmount}. The collector is waiting for ${DueNow}" :
                         $"[E] Pay in ${PayAmount}. ${DueNow} still due by day {VisitDay}";
 
-                case UseType.Sale:
-                {
-                    int sum=Offered(inv,false,out bool all)+(all ? CartWorth(inv.transform.position) : 0);
-                    if(sum<=0) return "Workbench. Sell what you find here";
-                    if(all) return $"[E] Sell everything{(HasGold(inv) ? " but the gold" : "")}: ${sum}";
-                    if(Is(held,Gold)) return $"[E] Sell the gold bar: ${sum}. The collector gives ${CampaignRules.GoldCredit}";
-                    return $"[E] Sell {Named(Clean(held))}: ${sum}{(Is(held,DoubleToday) ? ", double today" : "")}{DescribeMending(held,sum)}";
-                }
+                case UseType.Sale: return DescribeBench(inv);
 
                 case UseType.Buyer:
                 {
                     int sum=Offered(inv,true,out bool all);
-                    if(SwapOpen && Is(held,SwapToday.want) && !(Wanted(CampaignRules.Job.Trade) && SwapToday.want=="Loot_SwampArtifact"))
-                        return $"[E] Swap {Named(Clean(held))} for {SwapGift}";
-                    if(sum<=0 && SwapOpen) return $"Trader. Half price for everything. Today he swaps {SwapText}";
-                    return sum<=0 ? "Trader. Takes everything at half price" : all ? $"[E] Sell everything{(HasGold(inv) ? " but the gold" : "")} for ${sum}" : $"[E] Sell {Named(Clean(held))} for ${sum}";
+                    if(sum<=0 && TraderCan) return $"[E] Buy his only fuel can: ${CampaignRules.TraderCan}. For what fits a pocket he pays half";
+                    return sum<=0 ? "Trader. He pays half for what fits a pocket" : all ? $"[E] Sell everything{(HasGold(inv) ? " but the gold" : "")} for ${sum}" : $"[E] Sell {Named(Clean(held))} for ${sum}";
                 }
 
                 case UseType.Door:
-                    if(On(id+"/broken")) return "The door is broken. It will be fixed at dawn";
-                    if(device.opened) return "[E] Close";
-                    if(On(id+"/prop")) return "[E] Open. The door is wedged";
-                    return Is(held,"Loot_ScrapMetal") ? "[E] Wedge the door with scrap metal" : "[E] Open";
+                    return device.opened ? "[E] Close" : "[E] Open";
 
                 case UseType.Chest: return device.opened ? "Empty" : "[E] Open the crate";
 
@@ -83,12 +72,10 @@ namespace DebtHunt.World
                 case UseType.Bunk: return DescribeBunk();
 
                 case UseType.Generator:
-                    if(On(Choke)) return "[E] Clear the fuel line";
                     if(held is CanisterItem && On(Power) && fuelShown>CampaignRules.TankSize-10) return $"The tank is full: {tank}%";
                     if(fuelShown<=CampaignRules.TankSize-10 && CanSlot(inv)>=0) return $"[E] Pour in the fuel can. Tank at {tank}%";
-                    if(Is(held,"Loot_CopperCoil") && !On(Coil)) return "[E] Fit the coil. The generator will need half the fuel";
                     if(On(Power)) return $"[E] Stop the generator. Tank at {tank}%";
-                    return tank<=0 ? "The tank is empty. You need a fuel can" : $"[E] Start the generator. Tank at {tank}%";
+                    return tank<=0 ? "The tank is empty. You need a fuel can" : $"[E] Start the generator. Tank at {tank}%, tonight needs {TonightNeeds}";
 
                 case UseType.Shop: return "[E] Radio: order supplies";
                 case UseType.Map: return "[E] Look at the map";
@@ -98,48 +85,43 @@ namespace DebtHunt.World
                 {
                     int need=CampaignRules.MushroomsPerBrew-(CampaignProfile.Chosen==Perk.Herbalist ? 1 : 0),have=inv.CountUnits("forest_mushroom");
                     if(have<need) return $"Stove. A brew takes {need} mushrooms, you have {have}";
-                    if(Bite(inv)>0) return "[E] Make a brew and heal the bite";
+                    if(Bite(inv)>0) return "[E] Make a brew. It stops the bleeding";
                     var body=inv.GetComponent<PlayerHealth>();
-                    return body.CurrentHearts<body.MaxHearts ? "[E] Make a brew. Gives back a heart" : "Stove. A brew heals wounds and bites";
+                    return body.CurrentHearts<body.MaxHearts ? "[E] Make a brew. Gives back a heart" : "Stove. A brew closes wounds";
                 }
 
                 case UseType.Collector:
                     if(Meeting) return "";
                     if(Collector!=Call.Waiting) return "";
-                    if(Is(held,"Loot_GoldBar")) return $"[E] Hand over the gold bar. He credits ${CampaignRules.GoldCredit}";
                     if(DueNow<=0) return "The collector. You owe him nothing today";
                     return PayAmount>0 ? $"[E] Pay ${PayAmount}. He is waiting for ${DueNow}" : $"He is waiting for ${DueNow}. The cash box is empty";
 
                 case UseType.Saw:
                     if(On(Jam)) return "[E] Free the log";
                     if(On(id)) return $"The saw is running. ${CampaignRules.SawPart} every twenty seconds";
-                    if(On(Key(Kind.Sawmill,"done"))) return "Everything is sawn for today";
+                    if(!clock.IsNight) return "Saw. It pays after dark only";
+                    if(On(Key(Kind.Sawmill,"done"))) return "Everything is sawn for tonight";
                     return held is CanisterItem ? $"[E] Fill it up and start it. ${CampaignRules.SawPay} for a minute, and the whole forest will hear" :
                         "Saw. It needs a fuel can";
 
                 case UseType.Fire:
-                    if(On(id) && Wanted(CampaignRules.Job.Fire,true)) return "[E] Put more wood on the fire. It can be seen from far away";
-                    if(On(id)) return Is(held,"ForestMushroom") ? "[E] Roast two mushrooms. Gives back a heart" : "The fire is burning";
+                    if(On(id)) return "The fire is burning";
                     if(World==WorldCondition.Downpour) return "The wood is soaked through";
                     return On(Key(Kind.Camp,"burnt")) ? "No more brushwood today" : "[E] Light the fire. It can be seen from far away";
 
                 case UseType.Kitchen when Wanted(CampaignRules.Job.Cook) && Is(held,"ForestMushroom"):
                 {
-                    var w=Work(false);
+                    var w=WorkToday;
                     int units=inv.CountUnits("forest_mushroom");
-                    return units<w.need ? $"The pot takes {w.need} mushrooms, you have {units}" : $"[E] Put {w.need} mushrooms in the pot. Pays ${w.pay}";
+                    return units<w.need ? $"The pot takes {w.need} mushrooms, you have {units}" : $"[E] Put {w.need} mushrooms in the pot. Pays {WorkPay}";
                 }
 
                 case UseType.Kitchen:
                     if(On(Key(Kind.Settlement,"cooked"))) return "No rations left today";
                     var health=inv.GetComponent<PlayerHealth>();
-                    return health.CurrentHearts<health.MaxHearts ? "[E] Eat. Gives back a heart" : "Rations. For the wounded only";
+                    return health.CurrentHearts<health.MaxHearts || Bite(inv)>0 ? "[E] Eat. Gives back a heart and stops the bleeding" : "Rations. For the wounded only";
 
-                case UseType.Cart:
-                    if(CartTaken) return CartPuller==inv.transform ? "[E] Let go of the cart" : "Somebody is pulling the cart";
-                    if(held && held.StackCount<2 && CargoCount<CartSize) return $"[E] Put {Named(Clean(held))} on the cart ({CargoCount} of {CartSize})";
-                    if(held && CargoCount<CartSize) return "Mushrooms are better off in your pocket";
-                    return CargoCount>0 ? $"[E] Pull the cart ({CargoCount} of {CartSize}). R takes a thing off" : "[E] Pull the cart";
+                case UseType.Cart: return DescribeCart(inv,held);
 
                 case UseType.Axe: return "[E] Take the axe";
 
@@ -164,7 +146,7 @@ namespace DebtHunt.World
                     if(part!=null && !On(id+"/"+part)) return $"[E] Use {Named(Clean(held))} on the truck";
                     string need=Missing(id);
                     if(need.Length>0) return "Truck. It still needs: "+need;
-                    return clock.CurrentDay<3 ? "The truck runs. The road is watched until the night of day 3" :
+                    return clock.CurrentDay<CampaignRules.EscapeFrom ? $"The truck runs. The road is watched until the night of day {CampaignRules.EscapeFrom}" :
                         !clock.IsNight ? "The truck runs. By day they would see you. Leave after dark" : "[E] Start it and go. Everyone has to be close";
                 }
 
@@ -192,7 +174,7 @@ namespace DebtHunt.World
             foreach(string word in Word("cart").Split(';'))
             {
                 string name=Loaded(word,out int mended);
-                if(name!=Gold && prefabs.TryGetValue(name,out var model) && model.CanBeSold) sum+=CampaignRules.Mended(model.Value,mended)*(name==DoubleToday ? 2 : 1);
+                if(name!=Gold && CampaignRules.CraftOf(name)==CampaignRules.Craft.None && prefabs.TryGetValue(name,out var model) && model.CanBeSold) sum+=Price(name,mended);
             }
             return sum;
         }
@@ -218,11 +200,11 @@ namespace DebtHunt.World
         }
 
         // The wolf touched the live wire: everyone sees it, the generator pays for it.
-        internal void Zapped(Vector3 at)
+        internal void Zapped(Vector3 at,float costs=0)
         {
-            Sound("zap",at+Vector3.up,1,90);
+            Sound(Cue("wire_touch","zap"),at+Vector3.up,1,90);
             startled=6;
-            fuel=Mathf.Max(0,fuel-CampaignRules.FuelPerTouch);
+            Burn(costs);
             if(isServer) RpcZap(at);
             else scenery.Zap(at);
         }
