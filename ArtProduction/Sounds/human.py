@@ -124,8 +124,8 @@ def spoken(said, near=None):
     """every way an ear could write down the last syllables: with the first, the second or both parts of a gliding vowel; h as a soft or a hard one"""
     out = []
     for pick in ((0,), (1,), (0, 1)):
-        t = ''.join(' ' if c == ' ' else (CYR[c] if near is None else near.get(c, CYR[c]))
-            +''.join(VOW[q] for q in ([v, w][j] for j in pick) if q)[:1 if v == w else 2] for c, v, w in said)
+        t = ''.join(' ' if c == ' ' else (CYR[c] if near is None else near.get(c, CYR[c]))+''.join(VOW[q]
+            for q in ([v, w][j] for j in pick) if q)[:1 if v == w else 2] for c, v, w in said)
         out += [t, t.replace('х', 'г')]
     return out
 
@@ -360,9 +360,9 @@ TABLE = {
     **many('breath', breath, (1, 2, 3), -20),
     **many('growl', growl_man, (1, 2, 3), -16),
     'radio': lambda: save('radio', radio(), -19),
-    **{f'whisper_{j}': (lambda j=j, a=a: save(f'whisper_{j}', whisper(*a), -21)) for j,
-        a in enumerate(((1, 70), (1, 10), (3, 150)), 1)},
-    **{f'caw_{j}': (lambda j=j, a=a: save(f'caw_{j}', caw(*a), -15)) for j, a in enumerate(((1, 0), (1, 30), (3, 30)),
-        1)},
+    **{f'whisper_{j}': (lambda j=j, a=a: save(f'whisper_{j}', whisper(*a), -21))
+        for j, a in enumerate(((1, 70), (1, 10), (3, 150)), 1)},
+    **{f'caw_{j}': (lambda j=j, a=a: save(f'caw_{j}', caw(*a), -15))
+        for j, a in enumerate(((1, 0), (1, 30), (3, 30)), 1)},
     **many('crows', crows, (1, 2), -14)
 }

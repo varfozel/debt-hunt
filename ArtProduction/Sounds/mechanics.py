@@ -608,8 +608,9 @@ def speech(T, r, f0, first, second, L=MAN, tired=.2, rate=4.8):
             c = r.choice(list('sztkhfxmmii'), p=[.09, .08, .13, .12, .04, .05, .09, .13, .09, .09, .09])
             v = r.choice(list('aoeuix'), p=[.24, .2, .18, .12, .13, .13])
             u = v if r.random() < .6 else 'x'
-            me.append(next(((q, a, b) for q in (c, 'x', 'm', 'k', 'i', 'f') for a,
-                b in ((v, u), ('x', v), ('e', 'x'), ('o', 'e')) if not said_word(me[-3:]+[(q, a, b)])), (c, v, u)))
+            me.append(next(((q, a, b) for q in (c, 'x', 'm', 'k', 'i', 'f')
+                for a, b in ((v, u), ('x', v), ('e', 'x'), ('o', 'e')) if not said_word(me[-3:]+[(q, a, b)])),
+                (c, v, u)))
         return list(zip(me, stress))
     one, two = phrase(first), phrase(second)
     for q, (p, drop) in enumerate(((one, .0), (two, .03), (one, .09))):

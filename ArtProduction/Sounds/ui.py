@@ -55,8 +55,8 @@ def message():
     n = N(1.3)
     e = curve([(0, 0), (.10, 1), (.45, .5), (1.3, 0)], n)
     t = np.arange(n)/SR
-    x = sum(np.sin(2*np.pi*f*t*(1+.0004*k)+k)*g for k,
-        (f, g) in enumerate(((hz(57), 1.), (hz(64), .5), (hz(69), .20))))
+    x = sum(np.sin(2*np.pi*f*t*(1+.0004*k)+k)*g
+        for k, (f, g) in enumerate(((hz(57), 1.), (hz(64), .5), (hz(69), .20))))
     y = .20*x*e+.10*svf(white(n, r), 880, 5, 'bp')*e
     put(y, blow(r, board(r, 330, 1500, 7, .07, -.5, .08), .005, .2), .002, .55)
     return dry(lp(y, 2200, 1), r, 1.25, .12)

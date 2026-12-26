@@ -267,8 +267,8 @@ def saw():
         m = N(d)
         e = curve([(0, 0), (.18, .8), (.5, 1), (d-.5, .95), (d-.08, .7), (d, 0)], m)
         kn = np.ones(m)
-        [np.multiply(kn, 1+r.uniform(.2, .5)*np.exp(-((np.arange(m)/SR-c)/.12)**2), kn) for c in r.uniform(.8, d-.8,
-            3)]
+        [np.multiply(kn, 1+r.uniform(.2, .5)*np.exp(-((np.arange(m)/SR-c)/.12)**2), kn)
+            for c in r.uniform(.8, d-.8, 3)]
         put(cut, e*kn, s)
     sp = lp(12.4*(1-.17*np.minimum(cut, 1.4)), 2.2, 1, True)*(1+.004*wander(n, 1.5, r, True))
     rev = np.cumsum(sp)/SR

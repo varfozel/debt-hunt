@@ -516,8 +516,7 @@ def step(kind, i, seed=0):
         y = lp(y, 5000, 1)*.6
         g_ = leaves(.4, r, 1500, 1400, 6200, e**1.2)
         put(y, k1(g_), 0, .5)
-        put(y,
-            k1(sum(modes(lp(leaves(.4, r, 700, 900, 5200, e**1.4), 6000, 1), *board(r, q, q*5, 14, .16, -.1, .05))
+        put(y, k1(sum(modes(lp(leaves(.4, r, 700, 900, 5200, e**1.4), 6000, 1), *board(r, q, q*5, 14, .16, -.1, .05))
             for q in (700, 1300))), 0, .55)
         put(y, k1(bp(white(n, r), 700, 4200, 1)*e**1.5*np.clip(1+.8*wander(n, 75, r), 0, 3)), 0, .42)
     if kind == 'stone':
@@ -581,8 +580,8 @@ TABLE = {
     **many('distant', distant, (1, 2, 3, 4, 5, 6), -22),
     'heart': lambda: save('heart', heart(), -17),
     **many('step_mud', step_mud, (1, 2, 3, 4, 5, 6), -21),
-    **{f'step_{k}_{i}': (lambda k=k, i=i: save(f'step_{k}_{i}', step(k, i), -21)) for k in KINDS for i in range(1,
-        7)},
-    **{f'bird_{j}': (lambda j=j, b=b: save(f'bird_{j}', bird(b), -22)) for j,
-        b in enumerate('1 2 4 6 7 8 9 10'.split(), 1)}
+    **{f'step_{k}_{i}': (lambda k=k, i=i: save(f'step_{k}_{i}', step(k, i), -21)) for k in KINDS
+        for i in range(1, 7)},
+    **{f'bird_{j}': (lambda j=j, b=b: save(f'bird_{j}', bird(b), -22))
+        for j, b in enumerate('1 2 4 6 7 8 9 10'.split(), 1)}
 }

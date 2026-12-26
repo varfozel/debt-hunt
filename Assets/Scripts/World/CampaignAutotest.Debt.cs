@@ -141,17 +141,68 @@ namespace DebtHunt.World
         {
             // After a step that took its time he may stand there already.
             Check("the collector is on his way or here",State.Collector is Call.Arriving or Call.Waiting,State.Collector);
-            yield return Until("he stops at the gate",16,()=>State.Collector==Call.Waiting,()=>State.Collector);
+            yield return Until("he stops at the gate",State.Scenery.DriveTime+5,()=>State.Collector==Call.Waiting,()=>State.Collector);
             yield return Frames(3);
             var truck=State.Scenery.Truck;
             Check("his truck stands there",truck.gameObject.activeInHierarchy && Vector3.Distance(truck.position,State.Scenery.TruckStop)<3,truck.position);
+        }
+
+        // The man himself. The list of things only knows his truck, but he answers to E as well.
+        Transform Himself()
+        {
+            string id=State.Home.Socket("collector");
+            var truck=Device(id);
+            return FindObjectsByType<WorldDevice>(FindObjectsInactive.Include,FindObjectsSortMode.None).Where(d=>d.id==id && d!=truck).Select(d=>d.transform).FirstOrDefault();
+        }
+
+        string SticksIn(Transform man)
+        {
+            var at=man.position;
+            var found=Physics.OverlapCapsule(at+Vector3.up*.45f,at+Vector3.up*1.5f,.2f,~0,QueryTriggerInteraction.Ignore).Where(c=>c is not TerrainCollider &&
+                !c.transform.IsChildOf(man) && !c.transform.IsChildOf(State.Scenery.Truck) && !c.GetComponentInParent<PlayerController>()).Select(c=>c.name);
+            return string.Join(", ",found);
+        }
+
+        // He climbs out of the cab, walks round the bumper and waits there for whoever owes him money.
+        IEnumerator HeGetsOut()
+        {
+            yield return Until("he opens the door of his truck",3,()=>Himself() && Himself().gameObject.activeInHierarchy);
+            var man=Himself();
+            if(!man) yield break;
+            var from=man.position;
+            bool early=State.CallTime<1;
+            string way="";
+            while(State.Collector==Call.Waiting && State.CallTime<2.7f)
+            {
+                if(way.Length==0 && SticksIn(man) is {Length:>0} thing) way=$"{thing} at {man.position:0.0}";
+                yield return null;
+            }
+            Check("nothing is in his way",way.Length==0,way);
+            var at=man.position;
+            if(early) Check("he comes on foot",Flat(from,at)>1,$"{Flat(from,at):0.0} m");
+            State.Ground(at+Vector3.up,out var floor);
+            Around("he stands on the ground",at.y-floor.y,0,.1);
+            yield return Wait(1);
+            Check("he waits in one place",Flat(man.position,at)<.1f,Flat(man.position,at));
+            var skill=man.GetComponentInChildren<Animator>();
+            if(Check("he can move",skill && skill.runtimeAnimatorController))
+                foreach(string act in new[]{"Walk","Nod","Take","Leave"}) Check("he knows how to: "+act,skill.HasState(0,Animator.StringToHash(act)));
         }
 
         IEnumerator HeLeaves()
         {
             yield return Until("he counts and leaves",CampaignRules.Wait(Day.CurrentDay)+4,()=>State.Collector!=Call.Waiting,()=>State.Collector);
             if(!State.Live) yield break;
-            yield return Until("he is gone",16,()=>State.Collector==Call.None,()=>State.Collector);
+            var man=Himself();
+            if(man && man.gameObject.activeInHierarchy && State.Collector==Call.Leaving)
+            {
+                Vector3 from=man.position,stop=State.Scenery.Truck.position;
+                Same("he has nothing more to say",Ask(State.Home.Socket("collector")),"");
+                yield return Until("he gets into his truck again",State.Scenery.WalkTime+2,()=>!man || !man.gameObject.activeInHierarchy);
+                if(man) Check("on foot",Flat(from,man.position)>1,$"{Flat(from,man.position):0.0} m");
+                Check("the truck has waited for him",Flat(State.Scenery.Truck.position,stop)<.6f,Flat(State.Scenery.Truck.position,stop));
+            }
+            yield return Until("he is gone",State.Scenery.WalkTime+State.Scenery.DriveTime+5,()=>State.Collector==Call.None,()=>State.Collector);
             yield return Frames(3);
             Check("the road is empty",!State.Scenery.Truck.gameObject.activeInHierarchy);
         }
@@ -173,6 +224,7 @@ namespace DebtHunt.World
             yield return Collector();
             int due=CampaignRules.Due(Bank.TargetDebt,3,State.World);
             Same("the first sum",State.DueNow,due-100);
+            yield return HeGetsOut();
             Money(due+300);
             FreeHand();
             // From every side of his truck, not only from the middle.

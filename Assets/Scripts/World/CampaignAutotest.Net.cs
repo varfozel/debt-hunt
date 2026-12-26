@@ -173,7 +173,9 @@ namespace DebtHunt.World
             yield return Rest(1);
             Look(spot.aim);
             var eye=Eye.transform;
-            Need("the prompt shows",Focus()==thing,target.name);
+            // Two things may answer to one name, as the collector and his truck do.
+            var seen=Focus();
+            Need("the prompt shows",seen==thing || seen is WorldDevice a && thing is WorldDevice b && a.id==b.id,target.name);
             thing.Interact(Me.gameObject);
             yield return Rest(.1f);
         }
