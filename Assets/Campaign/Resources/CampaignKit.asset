@@ -113,6 +113,10 @@ MonoBehaviour:
   - name: brew
     clips:
     - {fileID: 8300000, guid: 5499c9b697c6421bbd4a33d0a4550a64, type: 3}
+  - name: cab_door
+    clips:
+    - {fileID: 8300000, guid: c6274697ff664a499b9532ee7a74da7a, type: 3}
+    - {fileID: 8300000, guid: 9fdec1deb61745f3a76d192793bce938, type: 3}
   - name: canopy
     clips:
     - {fileID: 8300000, guid: 5e99d386a5cf412e826b8f6f770d140a, type: 3}

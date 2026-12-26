@@ -87,7 +87,7 @@ namespace DebtHunt.Art
             // Empty hands swing below the picture. They come up in a run or a fall.
             public void Rest(out Vector3 place, out Vector3 thumb, out float fingers)
             {
-                place = new Vector3(side * .25f, -.42f, .36f);
+                place = new Vector3(side * .25f, -.475f, .36f);
                 thumb = new Vector3(side * -.55f, .62f, .55f).normalized;
                 fingers = .38f;
             }
@@ -436,7 +436,7 @@ namespace DebtHunt.Art
                 {
                     right.Rest(out at, out axis, out curl);
                     elbow = right.rest;
-                    at.y += .15f * sprint + .13f * air;
+                    at.y += .205f * sprint + .185f * air;
                 }
                 right.at = Vector3.Lerp(right.at, at, follow);
                 right.axis = Vector3.Slerp(right.axis, axis, follow);
@@ -472,7 +472,7 @@ namespace DebtHunt.Art
             // Left hand: the torch, the shaft of the spear or nothing.
             left.Rest(out at, out axis, out curl);
             elbow = left.rest;
-            at.y += .15f * sprint + .13f * air;
+            at.y += .205f * sprint + .185f * air;
             float up = Ease(lit);
             if (lit > 0)
             {
