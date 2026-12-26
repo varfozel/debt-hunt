@@ -29,9 +29,11 @@ namespace DebtHunt.World
                     case 2:
                         yield return Do("night 2: whoever carries one is called on",400,Calls(now));
                         yield return Do("night 2: money at the bench",120,SoldByNight());
-                        yield return Do("night 2: left and entered again",900,GlowsAgain());
                         break;
-                    case 3: yield return Do("night 3: the cart will not have it",120,NotOnTheCart()); break;
+                    case 3:                                              // the first night with two of them
+                        yield return Do("night 3: left and entered again",900,GlowsAgain());
+                        yield return Do("night 3: the cart will not have it",120,NotOnTheCart());
+                        break;
                     case 4: yield return Do("night 4: in the pack of a dead man",200,InThePack()); break;
                 }
                 yield return Must($"dawn {now+1}: dust",300,Dust_(now));

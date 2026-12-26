@@ -57,7 +57,8 @@ namespace DebtHunt.World
             Sound(Cue("paper","crate"),scenery.SlipSpot,.8f,10);
             int least=SlipWorth(near),most=far==Want.None ? least : SlipWorth(far);
             if(least>most) (least,most)=(most,least);
-            Soon(6,$"{(far==Want.None ? "A slip lies" : "Two slips lie")} on the table in the cabin. Bring what it says by his next visit and he takes {(least==most ? $"${least}" : $"${least} or ${most}")} off the debt.",10);
+            string text=$"{(far==Want.None ? "A slip lies" : "Two slips lie")} on the table in the cabin. Bring what it says by his next visit and he takes {(least==most ? $"${least}" : $"${least} or ${most}")} off the debt.";
+            if(passing || clock.CurrentDay==1) Soon(6,text,10); else Then(text);
         }
 
         // Whether this forest still has it, and how far it is by road.
@@ -99,7 +100,7 @@ namespace DebtHunt.World
             SetLevel(SlipTaken,(int)want);
             SetLevel(SlipTable,0);
             Sound(Cue("paper","crate"),scenery.SlipSpot,.8f,10);
-            Say($"{NameOf(actor)} took the slip. He wants {Rules.Slip(want).wants} {ByWhen}.",9);
+            Say($"{(Networked ? NameOf(actor) : "You")} took the slip. He wants {Rules.Slip(want).wants} {ByWhen}.",9);
             if(want is Want.Proof or Want.Bedding) MarkBed();
             if(want==Want.Proof && prefabs.ContainsKey("Loot_Camera"))
             {
@@ -150,7 +151,8 @@ namespace DebtHunt.World
             int back=paidIn-game.TargetDebt;
             if(back>0) { game.AddMoney(back); paidIn=game.TargetDebt; }
             Sound(Cue("paper","crate"),Home.transform.position+Vector3.up,.9f,25);
-            Say(want==Want.Generator ? $"The generator is back in its place. ${off} off the debt." : $"He takes {Rules.Slip(want).the}. ${off} off the debt.",9);
+            string text=want==Want.Generator ? $"The generator is back in its place. ${off} off the debt." : $"He takes {Rules.Slip(want).the}. ${off} off the debt.";
+            if(Collector!=Call.None && !Meeting) Then(text); else Say(text,9);
             dirty=true;
             if(paidIn>=game.TargetDebt && CollectorHere) Clear();
             return true;
@@ -164,16 +166,17 @@ namespace DebtHunt.World
         }
 
         // After he has counted, so a promise never makes anybody lose. Once the debt is settled only what is left in the box can still pay for it.
-        void SlipBroken(bool lost,bool settled)
+        // What he says to it comes back.
+        string SlipBroken(bool lost,bool settled)
         {
             var want=Promised;
-            if(want==Want.None || SlipBy!=clock.CurrentDay) return;
+            if(want==Want.None || SlipBy!=clock.CurrentDay) return "";
             SetLevel(SlipTaken,0);
             SetLevel(SlipGot,0);
             Happens(Tale.Broken,null,Rules.Slip(want).the);
-            if(lost) return;
+            if(lost) return "";
             int more=Rules.SlipPenalty(WholeDebt);
-            string text=$"He wanted {Rules.Slip(want).the}, and it is not here. A promise is a promise. Five percent.";
+            string text=$"He wanted {Rules.Slip(want).the}. A promise is a promise.";
             if(settled)
             {
                 more=Mathf.Min(more,game.CurrentMoney);
@@ -182,11 +185,14 @@ namespace DebtHunt.World
             }
             else
             {
+                // It is spread over the payments that are left, like the debt itself.
+                int before=DueNow;
                 Alter(more);
-                text+=$" That is ${more} more.";
+                int soon=DueNow-before;
+                text+=$" ${more} more{(soon<=0 ? "" : soon>=more ? " "+ByVisit : soon*2==more ? ", half of it "+ByVisit : $", ${soon} of it "+ByVisit)}.";
             }
-            Say(text,10);
             dirty=true;
+            return text;
         }
 
         // Is it here, inside the fence? Then it is his.
@@ -531,7 +537,7 @@ namespace DebtHunt.World
             if(want==Want.None) return device.action==UseType.Haul ? "" : null;
             var slip=Rules.Slip(want);
             if(want==Want.Bedding) return "[E] Hold: pull out what it sleeps on. It may wake up";
-            if(Where(want)==Standing && Fenced(device.transform.position)) return $"He takes {slip.the} when he comes. Until then the wolf wants it, too";
+            if(Where(want)==Standing && Fenced(device.transform.position)) return $"He takes it when he comes. Until then the wolf wants it too";
             int need=Rules.Boards(slip.word);
             if(Loosens(device,want)) return $"[E] Hold: work {slip.the} loose. Takes {need} boards";
             return CartBeside(Middle(device)) ? $"He wants {slip.the}. The cart needs {need} free boards" : $"He wants {slip.the}. Too heavy to carry: bring the cart";

@@ -216,9 +216,12 @@ namespace DebtHunt.World
         }
 
         // The yard, as long as he is not through: behind the wire during an act, and between the acts always. In the last hunt only the wire counts.
+        internal bool Learning => !state.ComesAgain;
         internal bool Barred(Vector3 p) => Flat(p)<ring+2 && (state.Clock.IsPermanentNight ? powered && !state.AnyTorn : !state.Breached);
 
         internal bool Housed(Vector3 p) => state.Indoors(p);
+        internal bool AtHome(Vector3 p) => Flat(p)<ring+8;
+        internal bool KeepsOut(WerewolfAI wolf,Vector3 p) => Flat(p)<ring && !state.LetsIn(wolf);
         internal bool Spares(PlayerHealth who) => state.Spares(who);
 
         // A room with its door shut. The way in leads through the door.
@@ -307,6 +310,13 @@ namespace DebtHunt.World
                 }
                 return lair;
             }
+            // Gone for tonight: then nobody sees him behind the wire any more, as long as nobody comes out to him.
+            if(!final && state.On(CampaignState.GoneTonight) && Farthest()<ring+4)
+                for(int i=0;i<12;i++)
+                {
+                    var p=home+Quaternion.Euler(0,Random.value*360,0)*Vector3.forward*Random.Range(95f,140f);
+                    if(Settle(p,out var hit)) return hit;
+                }
             // Everybody is at home: round the cabin, out of the light, until the next act.
             if(!final && Farthest()<ring+4)
                 for(int i=0;i<8;i++)

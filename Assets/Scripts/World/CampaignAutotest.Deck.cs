@@ -416,7 +416,8 @@ namespace DebtHunt.World
                 var tv=State.TestGive(Tv,Me.transform.position+Me.transform.forward);
                 tv.mended=Rules.Pack(100,0,0);
                 tv.Interact(Me.gameObject);
-                yield return Frames(3);
+                // A prompt is asked for anew every .12 s, and not of game time: that runs ahead here.
+                for(float t=Time.unscaledTime;Time.unscaledTime<t+.2f;) yield return null;
                 Need("it is in his arms",Bag.Carried==tv);
                 Check("the mast wants it",State.Prompt(set).Contains("Wire up"),State.Prompt(set));
                 Use(mast);

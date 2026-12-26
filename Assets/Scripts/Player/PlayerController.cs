@@ -481,7 +481,9 @@ public class PlayerController : NetworkBehaviour
             if (drop > 0.35f || floor.normal.y < 0.7f)
                 continue;
             Vector3 foot = floor.point + Vector3.up * 0.06f;
-            if (Physics.CheckCapsule(foot + Vector3.up * (body + 0.02f), foot + Vector3.up * (Stand - body), body * 0.92f, ~0, solid))
+            // A little less at the feet because of slopes, but all of him has to fit: two things close together would squeeze him.
+            if (Physics.CheckCapsule(foot + Vector3.up * (body + 0.02f), foot + Vector3.up * (Stand - body), body * 0.92f, ~0, solid) ||
+                Physics.CheckCapsule(foot + Vector3.up * (body + 0.17f), foot + Vector3.up * (Stand - body), body * 1.04f, ~0, solid))
                 continue;
             Vector3 from = feet + Vector3.up * (height + 0.5f), to = new Vector3(foot.x, from.y, foot.z);
             if (Physics.SphereCast(from, 0.32f, (to - from).normalized, out _, (to - from).magnitude, ~0, solid))

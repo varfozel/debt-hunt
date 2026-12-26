@@ -96,10 +96,10 @@ namespace DebtHunt.World
                     }
                 }
                 any|=item!=null;
-                float goal=Time.time<s.until ? 1 : i==now ? Quiet(HudLook.RestHeld) : s.item ? Quiet(HudLook.RestSlot) : HudLook.RestEmpty;
+                float goal=Time.time<s.until ? 1 : i==now && !inventory.Stowed ? Quiet(HudLook.RestHeld) : s.item ? Quiet(HudLook.RestSlot) : HudLook.RestEmpty;
                 s.shown=Mathf.MoveTowards(s.shown,goal,dt/(goal>s.shown ? .2f : 1.1f));
                 if(s.group.alpha!=s.shown) s.group.alpha=s.shown;
-                s.chosen=Mathf.MoveTowards(s.chosen,i==now ? 1 : 0,dt*7);
+                s.chosen=Mathf.MoveTowards(s.chosen,i==now && !inventory.Stowed ? 1 : 0,dt*7);
                 Dim(s.plate,s.chosen);
                 Dim(s.line,s.chosen);
             }
@@ -313,6 +313,8 @@ namespace DebtHunt.World
         {
             // Nobody opens a door with his boot in the iron, or with his hands in the earth.
             bool busy=Held(dead,dt)|Toils(dead,dt);
+            // The ring that goes out stands where the words will be.
+            busy|=prompt.Shown<=0 && (toil.Shown>.12f || bench.Shown>.12f);
             string words=!dead && !busy && !lies && source.gameObject.activeSelf ? source.text : "";
             // What he has just finished is offered for a moment longer, until the campaign has heard of it.
             if(toilPart>=1 && Time.time<toilDone+HudLook.ToilStale && words==asked) words="";

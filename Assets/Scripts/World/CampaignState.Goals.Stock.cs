@@ -53,7 +53,9 @@ namespace DebtHunt.World
                 if(item && !item.IsInInventory && CampaignRules.MachineFor(item.Prefab)!=Craft.None && Fenced(item.transform.position)) Own(item.Prefab);
 
             waits=hope=mendedHome=0;
-            int soon=0;
+            int soon=On(Line) && !On(Hostage) ? LineParts : 0;
+            needs+=soon;
+            if(Broken) { soon++; needs++; }
             int raw=0,rawest=0;
             void Count_(string prefab,int mended,bool home)
             {

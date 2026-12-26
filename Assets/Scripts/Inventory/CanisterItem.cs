@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>Half a tank for the generator, one shift of the sawmill or a full tank of the old truck.</summary>
+/// <summary>Three quarters of a tank for the generator, one shift of the sawmill or a full tank of the old truck.</summary>
 public class CanisterItem : LootItem
 {
     public override bool CanBeSold => false;

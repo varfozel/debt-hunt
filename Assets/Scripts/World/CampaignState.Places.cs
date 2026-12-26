@@ -539,7 +539,7 @@ namespace DebtHunt.World
                 string prefab=Loaded(cargo[i],out int mended);
                 if(!prefabs.TryGetValue(prefab,out var model) || CampaignRules.Raw(prefab)==0 ||
                     sold!=null && (prefab==Gold || CampaignRules.CraftOf(prefab)!=CampaignRules.Craft.None || SlipWants(prefab,mended))) continue; // broken pieces go over the bench
-                if(sold!=null && CampaignRules.Heavy(prefab) && !TakeInVan()) continue;
+                if(sold!=null && CampaignRules.Heavy(prefab) && !TakeInVan(prefab)) continue;
                 sum+=Price(prefab,mended);
                 sold?.Add((prefab,1));
                 cargo.RemoveAt(i);
@@ -660,7 +660,8 @@ namespace DebtHunt.World
         {
             if(id==Key(Kind.Sawmill,"saw"))
             {
-                while(!On(Jam) && Level(SawPaid)<CampaignRules.SawParts) PaySaw();
+                // Dawn cuts a shift short: what is not sawn is not paid.
+                while(clock.IsNight && !On(Jam) && Level(SawPaid)<CampaignRules.SawParts) PaySaw();
                 SetLevel(Jam,0);
                 return;
             }

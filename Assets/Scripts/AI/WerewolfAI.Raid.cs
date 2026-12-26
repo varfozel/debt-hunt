@@ -25,6 +25,55 @@ public partial class WerewolfAI
     internal bool Directed => fetches || currentState is WerewolfState.Prowling or WerewolfState.Leaping or WerewolfState.Recoiling
         or WerewolfState.Fetching or WerewolfState.Seizing or WerewolfState.Carrying;
 
+    /// <summary>The quiet one of two. He is after the goods: whoever keeps three meters from his way and from what he wants is let alone.</summary>
+    internal bool thief;
+    private const float Aside = 3f;
+    private bool InHisWay(Vector3 p) => Vector3.Distance(p, transform.position) <= Aside ||
+        (fetches && Flat(p - errand) <= Aside && Flat(errand - transform.position) <= 8f);
+
+    // Before every bite in the yard he can be heard for two seconds, from where he is.
+    private const float Fair = 2f;
+    private float warnedAt = -99f;
+    private bool holds;
+    private void Warn()
+    {
+        if (Time.time - warnedAt > 10f) warnedAt = Time.time;
+    }
+    private bool TooSoon(Vector3 prey) => den != null && Time.time < warnedAt + Fair && den.AtHome(prey);
+    // Coming in at a gate that is torn already he has no sign. So he says it now.
+    internal void Growls()
+    {
+        warnedAt = Time.time;
+        BroadcastSound(SoundGrowl, 1f);
+    }
+
+    // He has torn the gate and stands in the gap. For that moment he has eyes for nobody.
+    private float haltsUntil;
+    internal bool Halted => Time.time < haltsUntil;
+    internal void Halts(float seconds)
+    {
+        haltsUntil = Time.time + seconds;
+        BroadcastSound(SoundGrowl, 1f);
+    }
+
+    /// <summary>A blow that costs no heart.</summary>
+    internal void Blow(Vector3 at)
+    {
+        RotateTowardsPosition(at, 30f);
+        BroadcastSound(SoundSnarl, 1f);
+        TriggerAttackAnimation();
+    }
+
+    /// <summary>Where the noise was that he goes after.</summary>
+    internal bool Seeks(out Vector3 at)
+    {
+        at = heardAt;
+        return currentState == WerewolfState.Investigate && seeks;
+    }
+    private Vector3 heardAt;
+    private bool seeks;
+    internal float TestWarned => Time.time - warnedAt;
+
     internal string InJaws => jaws ?? "";
     internal bool TestSquints => squints;
     internal Transform TestHeld => held3D;
@@ -256,6 +305,7 @@ public partial class WerewolfAI
     private void GoFetching()
     {
         fetches = true;
+        stares = 0f;
         seized = carries = false;
         currentState = WerewolfState.Fetching;
         arrivedAtDestination = false;
@@ -288,15 +338,29 @@ public partial class WerewolfAI
         return best;
     }
 
+    private float stares;
+
     private void UpdateFetching()
     {
         // One bite or one thing. Whoever is in the same room or stands in the way is bitten.
         if (TryDetectAnyPlayer(out PlayerHealth detected, out string reason) && !den.Barred(detected.transform.position) &&
             (den.Housed(detected.transform.position) == den.Housed(transform.position) || Vector3.Distance(detected.transform.position, transform.position) < 4f))
         {
+            // In the very first night he stands and looks for a moment, so that a newcomer sees what comes at him.
+            if (den.Learning && den.Housed(detected.transform.position) && (stares += Time.deltaTime) < 0.5f)
+            {
+                agent.isStopped = true;
+                RotateTowardsPosition(detected.transform.position, 7f);
+                return;
+            }
             fetches = false;
             EnterChase(detected, reason);
             return;
+        }
+        if (stares > 0f)
+        {
+            stares = 0f;
+            agent.isStopped = false;
         }
         if (agent.pathPending)
             return;

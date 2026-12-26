@@ -240,7 +240,7 @@ namespace DebtHunt.World
             Hold("Canister");
             Use(machine);
             yield return null;
-            Around("half a tank out of a canister",State.TestFuel,CampaignRules.CanisterFuel,.5);
+            Around("a can in an empty tank",State.TestFuel,CampaignRules.CanisterFuel,.5);
             Same("the canister is used",Count("Canister"),0);
             Hold("Canister");
             Use(machine);
@@ -525,8 +525,9 @@ namespace DebtHunt.World
             State.Unload(Me.gameObject);
             yield return Frames(2);
             Same("one thing unloaded",State.CargoCount,1);
-            var dropped=State.TestItems.Values.FirstOrDefault(i=>Named(i,"Loot_OldTools") && !i.IsInInventory && Flat(i.transform.position,Feet)<2);
-            Check("it lies beside the cart",dropped);
+            // A small thing goes into the pocket, and beside the cart when that is full.
+            Check("he has it, or it lies beside the cart",Enumerable.Range(0,PlayerInventory.SlotCount).Any(i=>Bag.GetSlot(i)) || Bag.Carried ||
+                State.TestItems.Values.Any(i=>i && !i.IsInInventory && Flat(i.transform.position,Feet)<2));
             int money=Bank.CurrentMoney;
             EmptyPockets();
             Use(State.Home.Socket("sale"));

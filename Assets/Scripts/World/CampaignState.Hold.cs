@@ -64,7 +64,8 @@ namespace DebtHunt.World
             {
                 case UseType.Gate: return On(device.id) ? device.id : null;
                 case UseType.Door: return On(device.id+"/broken") ? DoDoor+":"+device.id : null;
-                case UseType.Sale: return On(Wrecked) ? DoBench : null;
+                // Without the parts for it he can still sell and take things off: that may be all he has for the collector.
+                case UseType.Sale: return On(Wrecked) && (Parts>=Rules.MendBench.parts || Word(OnBench).Length==0 && Offered(inv,false,out _)<=0) ? DoBench : null;
                 case UseType.Generator:
                     if(On(Hostage)) return null;
                     if(On(Line)) return DoLine;

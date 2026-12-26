@@ -136,8 +136,8 @@ namespace DebtHunt.World
         void InYard()
         {
             var cart=State.Scenery.Cart;
-            foreach(float x in new[]{1.9f,-1.9f,2.4f,-2.4f})
-                if(State.Ground(cart.TransformPoint(x,0,.5f),out var floor) && CampaignState.Clear(floor,.45f)) { Warp(floor); Look(cart.position+cart.forward*.5f+Vector3.up*.7f); return; }
+            foreach(float z in new[]{.5f,-.6f,1.4f}) foreach(float x in new[]{1.9f,-1.9f,2.4f,-2.4f})
+                if(State.Ground(cart.TransformPoint(x,0,z),out var floor) && CampaignState.Clear(floor,.45f)) { Warp(floor); Look(cart.position+cart.forward*.5f+Vector3.up*.7f); return; }
             Need("room beside the cart",false);
         }
 
@@ -159,7 +159,9 @@ namespace DebtHunt.World
             Me.transform.rotation*=Quaternion.Euler(0,180,0);
             Check("G puts it down",Bag.DropSelectedItem() && !Bag.Carried && At(tv),tv.transform.position);
             yield return Frames(3);
-            Check("the arms are free",!Me.Carrying && Bag.SelectedItem==pocket);
+            Check("the arms are free, and stay so",!Me.Carrying && !Bag.SelectedItem && Bag.GetSlot(slot)==pocket);
+            Bag.SelectSlot(slot);
+            Check("what he chooses is in his hand",Bag.SelectedItem==pocket);
             Check("it lies beside him, not in him",Flat(tv.transform.position,Feet) is >.55f and <2.6f,Flat(tv.transform.position,Feet));
             Check("he can lift it again",Reach(tv,out _)>0,Why(tv));
             tv.OnSold();
@@ -331,6 +333,13 @@ namespace DebtHunt.World
             Flag("goods-seen");
             yield return Meet("goods-down",60);
             Check("he has put it down",!Friend.GetComponent<PlayerInventory>().Carried && !Friend.GetComponent<PlayerController>().Carrying);
+            Check("the host knows that his hands are empty",Friend.GetComponent<PlayerInventory>().Stowed);
+            Flag("goods-free");
+            yield return Meet("goods-chosen",60);
+            yield return Soon("the host sees him choose",5,()=>!Friend.GetComponent<PlayerInventory>().Stowed);
+            Flag("goods-away");
+            yield return Meet("goods-stowed",60);
+            yield return Soon("the host sees his hands empty again",5,()=>Friend.GetComponent<PlayerInventory>().Stowed);
             Bag.ServerConsume(PlayerInventory.Arms);
             InYard();
             Barrow.Interact(Me.gameObject);
@@ -371,7 +380,15 @@ namespace DebtHunt.World
             Bag.DropSelectedItem();
             yield return Soon("put down",15,()=>!Bag.Carried && !Me.Carrying);
             yield return Rest(.5f);
+            Check("his hands are empty",Bag.Stowed && !Bag.SelectedItem);
             Flag("goods-down");
+            yield return Meet("goods-free",60);
+            Bag.SelectSlot(1);
+            Check("he chooses",!Bag.Stowed);
+            Flag("goods-chosen");
+            yield return Meet("goods-away",60);
+            Bag.Stow();
+            Flag("goods-stowed");
             yield return Meet("goods-pull",60);
             Flag("goods-behind");
             for(double from=Real;Real<from+7 && Me && (Real<from+1 || session.Playing && State && State.CartTaken);)

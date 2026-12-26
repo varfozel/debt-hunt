@@ -68,7 +68,7 @@ namespace DebtHunt.World
             Day.ForceStartNight();
             yield return Frames(3);
             Body.TakeDamage(1);
-            Same("one heart",Body.CurrentHearts,1);
+            yield return Soon("one heart",1,()=>Body.CurrentHearts==1,()=>Body.CurrentHearts);
             yield return Wait(3.3f);
             Body.TakeDamage(1);
             Check("the last heart is left to him in the first night",!Body.IsDead && Body.CurrentHearts==1,Body.CurrentHearts);

@@ -1693,6 +1693,11 @@ public partial class WerewolfAI : NetworkBehaviour
     {
         if (reason != "relic")
             scent = 0f;
+        // Soon after an act the yard and the cabin have their peace, torn wire or not. What he hears in there he listens to from outside.
+        if (den != null && !resting && !mortal && den.KeepsOut(this, worldPos))
+            worldPos = den.Perimeter(transform.position);
+        heardAt = worldPos;
+        seeks = den != null;
         Vector3 target = SampleNavMeshPoint(worldPos, 8f, worldPos);
         investigateTarget = target;
         lastKnownPlayerPos = target; // For the door in between.
@@ -1725,6 +1730,7 @@ public partial class WerewolfAI : NetworkBehaviour
         {
             attackWindup = 0f;
             BroadcastSound(SoundRoar, 0.95f);
+            Warn();
             Debug.LogWarning($"[WerewolfAI] ПОГОНЯ за {target.name}! Виявлено ({reason})!", this);
         }
 
@@ -1774,6 +1780,7 @@ public partial class WerewolfAI : NetworkBehaviour
         }
 
         BroadcastSound(SoundRoar, 0.92f);
+        Warn();
         Debug.LogWarning($"[WerewolfAI] ТРИВОГА / ТЕЛЕГРАФ ({reason}) — завмираю з риком на {stateTimer:F2} с перед ривком!", this);
     }
 
@@ -2123,6 +2130,18 @@ public partial class WerewolfAI : NetworkBehaviour
         Vector3 playerPos = playerTr.position;
         float distToPlayer = Vector3.Distance(transform.position, playerPos);
 
+        if (holds)
+        {
+            holds = false;
+            agent.isStopped = false;
+        }
+        // Out of his way again. The thing he has come for is worth more to him.
+        if (thief && attackWindup <= 0f && distToPlayer > Aside + 1f)
+        {
+            EnterPatrol();
+            return;
+        }
+
         bool hasDirectLOS = HasLineOfSightToPlayer(playerTr);
         if (hasDirectLOS)
             seesFrame = Time.frameCount;
@@ -2150,6 +2169,14 @@ public partial class WerewolfAI : NetworkBehaviour
 
         if (distToPlayer <= Mathf.Min(attackRange, touch) && hasDirectLOS && !targetPlayerHealth.IsInvulnerable)
         {
+            if (TooSoon(playerPos)) // He stands before him and growls. One step back is still a way out.
+            {
+                holds = true;
+                agent.isStopped = true;
+                growlTimer = Mathf.Min(growlTimer, 0.5f);
+                RotateTowardsPosition(playerPos, 9f);
+                return;
+            }
             if (den == null)
             {
                 PerformAttack();
@@ -2239,7 +2266,7 @@ public partial class WerewolfAI : NetworkBehaviour
         for (int k = 0; k < 12 && !open; k++)
             open = IsRayUnobstructed(transform.position + Vector3.up * (0.6f + 0.7f * (k / 4)), at + Vector3.up * (0.25f + 0.45f * (k % 4)), near.transform);
         // Where no line at all is free, there is a wall between them. Farther than his claws reach he needs longer, he has to lean over.
-        if (!open || den.Shut(at) || cornered < (least <= attackRange ? 1.5f : 3f))
+        if (!open || TooSoon(at) || den.Shut(at) || cornered < (least <= attackRange ? 1.5f : 3f))
             return false;
 
         cornered = 0f;
@@ -3250,6 +3277,8 @@ public partial class WerewolfAI : NetworkBehaviour
     {
         detectedPlayer = null;
         reason = null;
+        if (Halted)
+            return false;
 
         float closestDist = float.MaxValue;
 
@@ -3259,6 +3288,8 @@ public partial class WerewolfAI : NetworkBehaviour
             if (candidate == null || candidate.IsDead)
                 continue;
 
+            if (thief && !resting && !mortal && !InHisWay(candidate.transform.position))
+                continue;
             // The yard has its peace until an act has opened it.
             if (den != null && !resting && !mortal && (den.Barred(candidate.transform.position) || den.Spares(candidate)))
                 continue;

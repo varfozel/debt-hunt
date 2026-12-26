@@ -36,7 +36,9 @@ public class PlayerInventory : NetworkBehaviour
     private bool HasLocalControl => !IsNetworkActive || isLocalPlayer;
 
     public int SelectedSlotIndex => slots[Arms] != null ? Arms : selectedSlotIndex;
-    public LootItem SelectedItem => slots[SelectedSlotIndex];
+    public LootItem SelectedItem => Stowed && slots[Arms] == null ? null : slots[SelectedSlotIndex];
+    // After a heavy thing his hands stay empty until he chooses something. What the pocket holds is still there.
+    internal bool Stowed { get; private set; }
     internal LootItem Carried => slots[Arms];
     // The pocket his hand returns to when the arms are free again.
     internal int Pocket => selectedSlotIndex;
@@ -348,7 +350,7 @@ public class PlayerInventory : NetworkBehaviour
             item.SetInInventoryAuthoritative(true, netId);
 
             if (HasLocalControl)
-                item.AttachToLocalHolder(EnsureHoldPoint(), emptySlot == SelectedSlotIndex);
+                item.AttachToLocalHolder(EnsureHoldPoint(), ReferenceEquals(item, SelectedItem));
 
             fullyConsumed = true;
             addedAny = true;
@@ -436,7 +438,7 @@ public class PlayerInventory : NetworkBehaviour
             instance.SetInInventoryAuthoritative(true, netId);
 
             if (HasLocalControl)
-                instance.AttachToLocalHolder(EnsureHoldPoint(), emptySlot == SelectedSlotIndex);
+                instance.AttachToLocalHolder(EnsureHoldPoint(), ReferenceEquals(instance, SelectedItem));
 
             remaining -= stackForSlot;
             addedToInventory += stackForSlot;
@@ -464,13 +466,35 @@ public class PlayerInventory : NetworkBehaviour
         if (index < 0 || index >= SlotCount || slots[Arms] != null)
             return;
 
-        if (selectedSlotIndex == index)
+        if (selectedSlotIndex == index && !Stowed)
             return;
 
         selectedSlotIndex = index;
+        Stowed = false;
         if (isLocalPlayer && !isServer && IsNetworkActive) CmdSelectSlot((byte)index);
         RefreshHeldVisuals();
         OnSelectedSlotChanged?.Invoke(selectedSlotIndex);
+    }
+
+    /// <summary>What he holds goes back into the pocket.</summary>
+    internal void Stow()
+    {
+        if (Stowed || slots[Arms] != null)
+            return;
+        Stowed = true;
+        if (isLocalPlayer && !isServer && IsNetworkActive) CmdStow();
+        RefreshHeldVisuals();
+        OnSelectedSlotChanged?.Invoke(selectedSlotIndex);
+    }
+
+    [Command]
+    private void CmdStow() => Stow();
+
+    // The key of the thing he holds puts it away.
+    private void Press(int index)
+    {
+        if (index == selectedSlotIndex && SelectedItem != null) Stow();
+        else SelectSlot(index);
     }
 
     [Command]
@@ -484,12 +508,14 @@ public class PlayerInventory : NetworkBehaviour
         if (slots[Arms] != null)
         {
             Vector3 ahead = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
-            if (IsNetworkActive && !isServer) CmdPutDown(ahead);
-            else PutDown(ahead);
+            // The place he sees marked is the place he means.
+            int place = DebtHunt.World.CampaignScenery.Shown;
+            if (IsNetworkActive && !isServer) CmdPutDown(ahead, (sbyte)place);
+            else PutDown(ahead, place);
             return true;
         }
 
-        LootItem item = slots[selectedSlotIndex];
+        LootItem item = SelectedItem;
         if (item == null)
             return false;
 
@@ -513,21 +539,24 @@ public class PlayerInventory : NetworkBehaviour
     }
 
     [Command]
-    private void CmdPutDown(Vector3 ahead)
+    private void CmdPutDown(Vector3 ahead, sbyte place)
     {
-        if (ahead.sqrMagnitude > 0.9f && ahead.sqrMagnitude < 1.1f && !GetComponent<PlayerHealth>().IsDead) PutDown(ahead);
+        if (ahead.sqrMagnitude > 0.9f && ahead.sqrMagnitude < 1.1f && !GetComponent<PlayerHealth>().IsDead) PutDown(ahead, place);
     }
 
     // Server or solo. Before his feet, or beside him, or nowhere: then he keeps it.
-    private void PutDown(Vector3 ahead)
+    private void PutDown(Vector3 ahead, int place)
     {
         LootItem item = slots[Arms];
         if (item == null)
             return;
-        if (DebtHunt.World.CampaignState.Room(transform, ahead, item, out Vector3 at, out Quaternion turn))
+        DebtHunt.World.CampaignState state = DebtHunt.World.CampaignState.Active;
+        Vector3 at;
+        Quaternion turn;
+        if (state != null ? state.SetDown(transform, ahead, place, item, out at, out turn) : DebtHunt.World.CampaignState.Room(transform, ahead, item, out at, out turn))
             LetFall(at, turn);
-        else if (DebtHunt.World.CampaignState.Active != null)
-            DebtHunt.World.CampaignState.Active.NoRoom(gameObject);
+        else if (state != null)
+            state.NoRoom(gameObject);
     }
 
     /// <summary>Server or solo: he dies or leaves. The heavy thing stays here, whether there is room for it or not.</summary>
@@ -781,7 +810,7 @@ public class PlayerInventory : NetworkBehaviour
             }
 
             if (resolved != null && HasLocalControl)
-                resolved.AttachToLocalHolder(EnsureHoldPoint(), i == SelectedSlotIndex);
+                resolved.AttachToLocalHolder(EnsureHoldPoint(), ReferenceEquals(resolved, SelectedItem));
         }
 
         if (changed)
@@ -819,7 +848,8 @@ public class PlayerInventory : NetworkBehaviour
             return;
 
         LootItem prev = slots[index];
-        if (prev == newItem)
+        // On a guest the thing may be destroyed before he looks: then it equals null, and his arms would stay full for ever.
+        if (ReferenceEquals(prev, newItem))
             return;
 
         if (prev != null)
@@ -831,7 +861,12 @@ public class PlayerInventory : NetworkBehaviour
             newItem.OnStackChanged += HandleSlotItemStackChanged;
 
         if (index != Arms)
+        {
+            // What he picks up with this hand is in it.
+            if (index == selectedSlotIndex && prev == null && slots[Arms] == null) Stowed = false;
             return;
+        }
+        if (newItem == null) Stowed = true;
         // What the hand held goes away, or comes out again.
         RefreshHeldVisuals();
         if (TryGetComponent(out PlayerController legs))
@@ -909,10 +944,10 @@ public class PlayerInventory : NetworkBehaviour
 
     private void HandleSlotSelectionInput()
     {
-        if (Input.GetKeyDown(KeyCode.Alpha1)) SelectSlot(0);
-        else if (Input.GetKeyDown(KeyCode.Alpha2)) SelectSlot(1);
-        else if (Input.GetKeyDown(KeyCode.Alpha3)) SelectSlot(2);
-        else if (Input.GetKeyDown(KeyCode.Alpha4)) SelectSlot(3);
+        if (Input.GetKeyDown(KeyCode.Alpha1)) Press(0);
+        else if (Input.GetKeyDown(KeyCode.Alpha2)) Press(1);
+        else if (Input.GetKeyDown(KeyCode.Alpha3)) Press(2);
+        else if (Input.GetKeyDown(KeyCode.Alpha4)) Press(3);
 
         float scroll = Input.GetAxis("Mouse ScrollWheel");
         if (scroll > 0.01f)
@@ -1044,7 +1079,7 @@ public class PlayerInventory : NetworkBehaviour
         for (int i = 0; i < slots.Length; i++)
         {
             if (slots[i] != null)
-                slots[i].SetHeldVisualActive(i == SelectedSlotIndex && HasLocalControl);
+                slots[i].SetHeldVisualActive(ReferenceEquals(slots[i], SelectedItem) && HasLocalControl);
         }
     }
 

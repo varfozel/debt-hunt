@@ -95,7 +95,8 @@ namespace DebtHunt.World
             var hull=Hull;
             float r=hull.radius;
             int n=Physics.OverlapCapsuleNonAlloc(p+Vector3.up*(r+.1f),p+Vector3.up*(hull.height-r),r*.86f,around,~0,QueryTriggerInteraction.Ignore);
-            for(int i=0;i<n;i++) if(!Mine(around[i]) && !around[i].GetComponentInParent<LootItem>()) return "inside "+Whole(around[i]);
+            for(int i=0;i<n;i++) if(!Mine(around[i]) && !around[i].GetComponentInParent<LootItem>())
+                return "inside "+Whole(around[i])+FormattableString.Invariant($" ({around[i].GetType().Name}, {around[i].bounds.size:0.0} at {around[i].bounds.center:0.0})");
             return "";
         }
 
@@ -615,6 +616,9 @@ namespace DebtHunt.World
                 if(height is >=.42f and <=1.35f)
                     for(int a=0;a<4;a++) low.Add(p+Quaternion.Euler(0,a*90,0)*Vector3.forward*(wide+.75f));
             yield return null;
+            // The outermost stones lie on the bank that nobody gets up ("the edge of the forest" tries it). Behind them the map ends, and he is brought back.
+            float rim=session.Grid.size*.5f-10;
+            low.RemoveAll(p=>Mathf.Max(Mathf.Abs(p.x),Mathf.Abs(p.z))>rim);
             Measure("sides of low rocks and logs",low.Count);
             int skip=Mathf.Max(1,low.Count/2400);
             yield return SweepOver("forest",low.Where((_,i)=>i/4%skip==0),8,2);
@@ -868,6 +872,11 @@ namespace DebtHunt.World
             guarded=true;
             Hunt.Calm();
             float half=session.Grid.size*.5f;
+            // The word is said once for each time he comes near, and he may stand near from the step before.
+            // The log leaves out a line that is the same as the last one: so another one in between.
+            Warp(Doorstep());
+            CampaignHud.Say("To the edge.",1);
+            yield return Frames(3);
             int over=0,all=0,told=said.Count;
             for(int side=0;side<4;side++)
                 for(int k=-2;k<=2;k++)

@@ -30,7 +30,7 @@ namespace DebtHunt.World
                     if(!Physics.Raycast(chest+way*reach,Vector3.down,out var under,2.2f,~0,QueryTriggerInteraction.Ignore) ||
                         under.normal.y<.8f || Mathf.Abs(under.point.y-feet.y)>.75f || under.collider.GetComponentInParent<LootItem>()) continue;
                     turn=Quaternion.FromToRotation(Vector3.up,under.normal)*Quaternion.LookRotation(way);
-                    if(!Vacant(under.point,turn,half,who,item.transform)) continue;
+                    if(!Vacant(under.point,turn,half,who,item.transform) || Active && Active.InWay(under.point,turn,item)) continue;
                     at=under.point+Vector3.up*rest;
                     return true;
                 }
@@ -72,7 +72,7 @@ namespace DebtHunt.World
             int need=held ? CampaignRules.Boards(held.Prefab) : 0,taken=CargoBoards,room=CartBoards;
             if(held && taken+need<=room)
                 return held.StackCount>1 ? "Mushrooms are better off in your pocket" :
-                    $"[E] Put {Named(held.Prefab)} on the cart ({taken} of {room}){(need>1 ? $". It takes {need} boards" : "")}{(held.Heavy ? "" : "\nEmpty your hand to pull it")}";
+                    $"[E] Put {Named(held.Prefab)} on the cart ({taken} of {room}){(need>1 ? $". It takes {need} boards" : "")}{(held.Heavy ? "" : $"\n[{inv.Pocket+1}] Empty your hand to pull it")}";
             if(held && held.Heavy) return $"No room on the cart. {taken} of {room} boards are taken";
             if(CartTaken) return "Somebody is pulling the cart. Walk behind it and push";
             return CargoCount==0 ? "[E] Pull the cart" : $"[E] Pull the cart ({taken} of {room}). R takes {Named(Loaded(Word("cart").Split(';')[Mathf.Min(scenery.Aimed(),CargoCount-1)],out _))} off";

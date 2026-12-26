@@ -134,7 +134,7 @@ namespace DebtHunt.World
         {
             NightRule.First => "It comes to the fence",
             NightRule.Light => "It sees a flashlight from twice as far",
-            NightRule.Pair => "A second wolf is out there",
+            NightRule.Pair => "The second wolf is quiet. It comes for your goods",
             NightRule.Hearing => "It hears twice as far",
             NightRule.Loner => "It follows whoever is farthest out",
             NightRule.Silence => "It makes no sound. Watch your lamp",

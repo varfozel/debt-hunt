@@ -41,7 +41,7 @@ namespace DebtHunt.World
             {
                 float edge=State.Grid.size*.5f-45;
                 if(Mathf.Abs(p.x)>edge || Mathf.Abs(p.z)>edge || !State.Ground(p,out var floor) || ways.Any(w=>Flat(w,floor)<45)) return;
-                if(Hunt.Ready && Flat(floor,Hunt.Lair)<45) return;        // the den is no place for a walk
+                if((State.Owner ? Hunt.Ready : Lair_!=Vector3.zero) && Flat(floor,Lair_)<45) return;        // the den is no place for a walk
                 ways.Add(floor);
                 been.Add(false);
             }

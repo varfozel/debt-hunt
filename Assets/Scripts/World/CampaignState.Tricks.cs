@@ -12,6 +12,16 @@ namespace DebtHunt.World
         // What was to be said tonight is not said in the morning: whoever sleeps skips the hours in between.
         int PhaseNow => clock ? clock.CurrentDay*2+(clock.IsNight ? 1 : 0) : 0;
         void Soon(float delay,string text,float seconds=9) => soon.Add((Time.time+delay,text,seconds,PhaseNow));
+        // What belongs to his visit is said one after the other, each as long as it takes to read it.
+        float thenFrom;
+        void Then(string text)
+        {
+            if(passing || text.Length==0) return;
+            float seconds=Mathf.Max(4,1.6f+text.Length/18f),at=Mathf.Max(Time.time,thenFrom);
+            thenFrom=at+seconds+.7f;
+            if(at<=Time.time) Say(text,seconds); else Soon(at-Time.time,text,seconds);
+        }
+
         void Later()
         {
             for(int i=soon.Count-1;i>=0;i--)

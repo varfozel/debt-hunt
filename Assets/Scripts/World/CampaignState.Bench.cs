@@ -73,17 +73,34 @@ namespace DebtHunt.World
                     Parts<CampaignRules.PartsFor(hand) ? $"Bolting it on takes {Counted(CampaignRules.PartsFor(hand))}. The tin holds {Parts}" :
                     $"[E] Hold to bolt the {Name(hand)} to the bench. Takes {Counted(CampaignRules.PartsFor(hand))}";
             if(CampaignRules.CraftOf(hand)!=Craft.None)
-                return lies!=null ? $"[E] Swap it for the {Name(lies)} on the bench" : $"[E] Put the {Name(hand)} on the bench";
+                return lies!=null ? $"[E] Put the {Name(hand)} on the bench. The {Name(lies)} makes room" : $"[E] Put the {Name(hand)} on the bench";
             if(Pocketed(hand))
             {
                 int parts=CampaignRules.PartsIn(hand)*held.StackCount;
-                return $"[E] Sell {Named(hand)}: ${Worth(held)}"+(parts>0 ? $"\n[R] Take it apart: {Counted(parts)}" : "")+
-                    (lies!=null ? $"\nEmpty your hand to work on the {Name(lies)}" : "");
+                return Both(word)+$"[E] Sell {Named(hand)}: ${Worth(held)}"+(parts>0 ? $"\n[R] Take it apart: {Counted(parts)}" : "");
             }
-            if(held && Worth(held)>0) return $"[E] Sell {Named(hand)}: ${Worth(held)}";
+            if(held && Worth(held)>0) return (held.Heavy ? "" : Both(word))+$"[E] Sell {Named(hand)}: ${Worth(held)}";
             if(lies!=null) return DescribePiece(word);
             int sum=Offered(inv,false,out bool all)+(all ? CartWorth(inv.transform.position) : 0);
             return sum>0 ? $"[E] Sell everything in your pockets: ${sum}" : $"Workbench. {Counted(Parts)} in the tin. Bring something heavy";
+        }
+
+        // He holds something from a pocket, and a piece lies here: the long press is for the piece.
+        string Both(string word)
+        {
+            if(!Workable(word,PlayerHealth.LocalPlayer)) return "";
+            string prefab=Loaded(word,out int mended);
+            CampaignRules.Unpack(mended,out int done,out _,out _);
+            bool other=worker!=0 && worker!=Number(PlayerHealth.LocalPlayer);
+            return $"[E] Hold to {(other ? "steady" : done>=CampaignRules.Whole ? "polish" : "mend")} the {Name(prefab)}\n";
+        }
+
+        bool Workable(string word,PlayerHealth who)
+        {
+            if(word.Length==0 || !who) return false;
+            string prefab=Loaded(word,out int mended);
+            CampaignRules.Unpack(mended,out int done,out int polish,out _);
+            return worker!=0 && worker!=Number(who) || Refusal(prefab,done).Length==0 && (done<CampaignRules.Whole || polish<CampaignRules.PolishFor(prefab));
         }
 
         string DescribePiece(string word)
@@ -91,13 +108,17 @@ namespace DebtHunt.World
             string prefab=Loaded(word,out int mended);
             CampaignRules.Unpack(mended,out int done,out int polish,out int cracks);
             int now=Price(prefab,mended),then=Price(prefab,CampaignRules.Pack(CampaignRules.Whole,polish,cracks));
-            string crack=cracks>0 ? ", cracked" : "",sell=VanRoom>0 ? $"\n[R] Sell it: ${now}. The van takes {VanRoom} more today{(SlipWants(prefab,mended) ? ". The collector wants this one" : "")}" : "\n"+VanShut.TrimEnd('.'),why=Refusal(prefab,done);
-            string head=done>=CampaignRules.Whole ? $"{Title(prefab)}{crack}. Mended, ${now}" :
-                done>0 ? $"{Title(prefab)}{crack}. {done}% done, now ${now}, mended ${then}" : $"{Title(prefab)}{crack}. As found ${now}, mended ${then}";
+            string crack=cracks>0 ? ", cracked" : "",wants=SlipWants(prefab,mended) ? ". The collector wants this one" : "",
+                sell=!VanFits(prefab) ? "\n"+VanWhy(prefab).TrimEnd('.') : CampaignRules.VanPlaces(prefab) is >1 and var places ? $"\n[R] Sell {Named(prefab)}, ${now}. It fills {Few(places)} places of the van{wants}" :
+                $"\n[R] Sell it: ${now}. The van takes {VanRoom} more today{wants}",why=Refusal(prefab,done);
+            bool box=prefab==CampaignRules.Strongbox;
+            string whole=box ? "open" : "mended";
+            string head=done>=CampaignRules.Whole ? $"{Title(prefab)}{crack}. {(box ? "Open" : "Mended")}, ${now}" :
+                done>0 ? $"{Title(prefab)}{crack}. {done}% done, now ${now}, {whole} ${then}" : $"{Title(prefab)}{crack}. As found ${now}, {whole} ${then}";
             if(worker!=0 && PlayerHealth.LocalPlayer && worker!=Number(PlayerHealth.LocalPlayer)) return head+"\n[E] Hold to steady it";
-            if(done>=CampaignRules.Whole) return head+(polish<CampaignRules.MostPolish && Powered ? "\n[E] Take it. Hold to polish it" : "\n[E] Take it")+sell;
+            if(done>=CampaignRules.Whole) return head+(polish<CampaignRules.PolishFor(prefab) && Powered ? "\n[E] Take it. Hold to polish it" : "\n[E] Take it")+sell;
             if(why.Length>0) return head+"\n"+why+"\n[E] Take it back"+sell;
-            return head+$"\n[E] Hold to mend it{(done==0 ? $". Takes {Counted(CampaignRules.PartsFor(prefab))}" : "")}"+sell;
+            return head+$"\n[E] Hold to {(box ? "drill it open" : "mend it")}{(done==0 ? $". Takes {Counted(CampaignRules.PartsFor(prefab))}" : "")}"+sell;
         }
 
         // --- the keys ------------------------------------------------------------------------------------------
@@ -115,12 +136,10 @@ namespace DebtHunt.World
                 CampaignToil.Begin(bench.id,"Bolt it to the bench",Cue("bench_bolt","repair"),at,CampaignRules.WorkFor(hand));
                 return true;
             }
-            if(hand!=null && (CampaignRules.Heavy(hand) || Worth(held)>0) || word.Length==0) return false;
-            string prefab=Loaded(word,out int mended);
-            CampaignRules.Unpack(mended,out int done,out int polish,out _);
-            bool other=worker!=0 && worker!=Number(actor.GetComponent<PlayerHealth>());
-            if(!other && (Refusal(prefab,done).Length>0 || polish>=CampaignRules.MostPolish)) return false;
-            CampaignToil.BeginBench(this,prefab,at);
+            if(hand!=null && CampaignRules.Heavy(hand) || !Workable(word,actor.GetComponent<PlayerHealth>())) return false;
+            string prefab=Loaded(word,out _);
+            if(Worth(held)>0) CampaignToil.Weigh(bench.id,prefab,at);
+            else CampaignToil.BeginBench(this,prefab,at);
             return true;
         }
 
@@ -164,7 +183,7 @@ namespace DebtHunt.World
             if(Working) { Tell(actor,"Somebody is working on it."); return; }
             string prefab=Loaded(word,out _);
             int sum=Price(prefab,mended);
-            if(!TakeInVan()) { Tell(actor,VanShut); return; }
+            if(!TakeInVan(prefab)) { Tell(actor,VanWhy(prefab)); return; }
             Lay("");
             Earn(sum);
             Track(actor,gold:sum);
@@ -214,7 +233,7 @@ namespace DebtHunt.World
                 inv.ServerConsume(inv.SelectedSlotIndex);
                 Lay(piece);
                 Sound(Cue("carry_set","crate"),at,.7f,14);
-                if(word.Length>0) IntoArms(inv,word);
+                if(word.Length>0) Aside(inv,word);
                 return;
             }
             if(word.Length>0 && !(held && Worth(held)>0))
@@ -247,6 +266,19 @@ namespace DebtHunt.World
             Lay("");
             IntoArms(inv,word);
             dirty=true;
+        }
+
+        // What lay there goes to the wall. Only when no place is free he has it in his arms.
+        void Aside(PlayerInventory inv,string word)
+        {
+            string prefab=Loaded(word,out int mended);
+            var at=scenery.BenchTop;
+            if(!prefabs.TryGetValue(prefab,out var model) || Nearest_(model,at,false,99) is var k && k<0) { IntoArms(inv,word); return; }
+            Pose_(k,model,out var stands,out Quaternion turn);
+            var thing=Give(prefab,stands-Vector3.up*Rest(model),1,mended);
+            if(!thing) return;
+            thing.DropToWorldAuthoritative(stands,turn);
+            thing.Fall(at);
         }
 
         void IntoArms(PlayerInventory inv,string word)
@@ -316,7 +348,7 @@ namespace DebtHunt.World
                 pushed=Now;
                 if(done<CampaignRules.Whole)
                     labour=Mathf.Min(CampaignRules.Whole,labour+(slow*CampaignRules.Pace(0)+normal+hot*CampaignRules.Pace(CampaignRules.Taut))/CampaignRules.WorkFor(prefab)*100);
-                else shine=Mathf.Min(CampaignRules.MostPolish,shine+hot);
+                else shine=Mathf.Min(CampaignRules.PolishFor(prefab),shine+hot);
                 float noisy=drills ? all : hot;
                 hushed+=all-noisy;
                 rang+=noisy;
@@ -352,7 +384,7 @@ namespace DebtHunt.World
             if(finished)
             {
                 Sound("bench_done",at,.9f,22);
-                Say($"The {Name(prefab)} is mended. ${Price(prefab,CampaignRules.Pack(CampaignRules.Whole,0,cracks))}.",5);
+                Say($"The {Name(prefab)} is {(drills ? "open" : "mended")}. ${Price(prefab,CampaignRules.Pack(CampaignRules.Whole,0,cracks))}.",5);
             }
             dirty=true;
             if(ends) Release();

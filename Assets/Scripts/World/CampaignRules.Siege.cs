@@ -9,15 +9,23 @@ namespace DebtHunt.World
         static int Night(int day) => Math.Clamp(day,1,Nights)-1;
         public static int Acts(int day) => acts[Night(day)];
         public static float FirstSign(int day) => firstSign[Night(day)];
-        public static float QuietAfter(int day) => day>=Nights ? 20 : 30;
+        // The acts lie over the whole night, or its second half is without danger. Seconds after dusk of the sign of act k, from 0, of n.
+        // "roll": -1 to 1, out of the seed of the world. At least QuietAfter between two of them, and no sign later than LastSign before dawn.
+        public const float SignMoves=12,LastSign=70,NightEnd=45;
+        public static float QuietAfter(int day) => day>=Nights ? 15 : 25;
+        public static float SignAt(int k,int n,float first,float night,double roll) =>
+            k<=0 ? first : Math.Min(night-LastSign,first+k*(night-first-NightEnd)/Math.Max(1,n)+(float)roll*SignMoves);
         // Fuel for a whole night: the engine, every touch of the wire, one surge, and some work at the bench.
         public static int NightFuel(int day) => nightFuel[Night(day)];
 
         // Seconds of one act. The sign, then three touches of the wire, then the gate. ActLength: when nobody does anything.
         public const float TouchFirst=15,TouchEvery=13,TearAfter=11,TearAt=52,ActLength=84;
         public const int Touches=3;
-        // The second wolf keeps quiet: no crows, and one touch late, then its gate gives way in the same moment.
-        public const float QuietTouch=41;
+        // The second wolf keeps quiet: one crow instead of many, and one touch. Its gate gives way while the loud one is still being held off at
+        // the second gate, so somebody alone has to choose which of the two to hold.
+        public const float QuietTouch=30,QuietSign=4;
+        // In the gap it stands and growls. So long everybody has to get inside and shut the door.
+        public const float InTheGap=2.5f;
         // Goods draw it: what the heavy things at home are worth as they stand at dusk.
         public const int PoorHome=250,RichHome=1200,ExtraVisits=3;
         public static int Acts(int day,int home) => home>RichHome ? Acts(day)+1 : home<PoorHome ? Math.Max(1,Acts(day)-1) : Acts(day);

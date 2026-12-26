@@ -91,7 +91,7 @@ namespace DebtHunt.World
 
         void TickGrace(float dt)
         {
-            if(clock.CurrentDay!=1 || clock.IsNight || game.CurrentRunState!=GameManager.RunState.Playing || !clock.IsPaused && grace>=CampaignRules.Grace) return;
+            if(TestStill || clock.CurrentDay!=1 || clock.IsNight || game.CurrentRunState!=GameManager.RunState.Playing || !clock.IsPaused && grace>=CampaignRules.Grace) return;
             bool all=grace<CampaignRules.Grace;
             foreach(var p in players.Values) all&=!p || InYard(p.transform.position);
             if(clock.IsPaused!=all) clock.SetPaused(all);

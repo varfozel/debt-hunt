@@ -239,6 +239,9 @@ namespace DebtHunt.World
             var changed=Differences(before,Snapshot());
             Check("saved in the middle of the visit",changed.Count==0,string.Join("; ",changed));
             yield return Collector();
+            // Nothing is missing any more. He does not let anybody wait for the end of his patience.
+            Check("he expects nothing",!State.Awaited,State.Awaiting);
+            yield return Until("he counts for ten seconds and drives off",State.Scenery.DriveTime+CampaignRules.CollectorCounts+3,()=>State.Collector!=Call.Waiting && State.Collector!=Call.Arriving,()=>State.Collector);
             yield return HeLeaves();
             Same("no strike",State.Strikes,0);
             before=Snapshot();
@@ -425,6 +428,7 @@ namespace DebtHunt.World
         IEnumerator Mended_()
         {
             Same("the van takes two",State.VanRoom,CampaignRules.VanHolds(1,1));
+            Check("a strongbox needs three places",!State.TakeInVan(CampaignRules.Strongbox) && State.VanRoom==2,State.VanRoom);
             Check("one",State.TakeInVan() && State.VanRoom==1,State.VanRoom);
             Check("two, and no third",State.TakeInVan() && !State.TakeInVan(),State.VanRoom);
             Day.ForceStartNight();

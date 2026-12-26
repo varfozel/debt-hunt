@@ -14,9 +14,17 @@ namespace DebtHunt.World
         internal void TestAct(int gate) { Begin(true); foreach(var r in raids) if(r.phase!=Idle && r.loud && gate>=0) { r.gate=gate; Phase(r,Sign); } }
         internal string TestRaid => string.Join(" / ",Array.ConvertAll(raids,r=>$"{r.phase} gate {r.gate} t {r.clock:0} touches {r.touches} held {r.held} {(r.wolf ? r.wolf.CurrentState+" "+Vector3.Distance(r.wolf.transform.position,Home.transform.position).ToString("0")+" m" : "")}"));
         internal int TestVisits => visits;
+        internal void TestStray(bool may) { if(may) { begun=Mathf.Min(begun,planned-1); mains=Mathf.Max(1,mains); breath=0; rest=300; } else breath=60; }
+        internal (int planned,int begun,int mains,int extras,float rest,float breath) TestPlan
+        { get => (planned,begun,mains,extras,rest,breath); set => (planned,begun,mains,extras,rest,breath)=value; }
+        internal void TestRages() { Rages(); }
+        internal string TestSmashed { get => Word(Smashed); set => SetWord(Smashed,value); }
+        internal string TestHours { get { var all=new string[main]; for(int k=0;k<main;k++) all[k]=Hour(k,FedTonight).ToString("0"); return string.Join(" ",all); } }
         internal void TestTier(int tier) { data.tier=tier; bittenAtHome.Clear(); foreach(var p in players.Values) SetLevel(BiteId(p)+AtHomeToo,0); }
         // As if every act of tonight were over.
         internal void TestQuiet() { foreach(var r in raids) if(r.phase!=Idle) Finish(r,false); begun=planned; visits=Mathf.Max(1,visits); }
+        // And as if somebody had hung the door again.
+        internal void TestRepose() { TestQuiet(); if(HomeDoor is WorldDevice door && door.opened) { SetLevel(door.id+"/broken",0); Set(door,true); } }
     }
 
     // The acts of the night. acts: every night with nobody lifting a finger. hands: every answer once. sitting: crouched in the forest.
@@ -99,11 +107,13 @@ namespace DebtHunt.World
             yield return Frames(3);
             HaveCurrent();
             float t=0,span=Day.PhaseTimeRemaining;
+            var hours=new NightHours(this);
             int act=0,hits=State.TestData.hits,acts=0,gates=0;
             string line="";
             while(Day.IsNight && t<span+5 && !Body.IsDead)
             {
                 t+=Time.deltaTime;
+                hours.Watch();
                 int now=(int)State.Level(CampaignState.Act);
                 if(now!=act)
                 {
@@ -118,6 +128,7 @@ namespace DebtHunt.World
             string took=State.Word(CampaignState.Took);
             int lost=State.TestData.hits-hits;
             Note($"night {night}: acts{line} | took '{took}' | bites {lost} | gates torn {gates} | fuel left {State.TestFuel:0} | line {State.On(CampaignState.Line)} bench {State.On(CampaignState.Wrecked)}");
+            hours.Tell(night,Body.IsDead);
             Measure($"night {night}: fuel used",100-State.TestFuel);
             Check($"night {night}: the cabin was visited",State.TestVisits>0 || lost>0,State.TestRaid);
             if(night>1) { playedNights++; if(took!="" || lost>0) lostNights++; }
@@ -175,6 +186,8 @@ namespace DebtHunt.World
         {
             Quick();
             yield return Must("start",900,Enter(report.seed));
+            yield return Do("no open sleeve",1500,Sleeves());
+            if(Environment.GetEnvironmentVariable("DH_ONLY")=="arms") yield break;
             yield return Must("night 2",200,NightFor(2));
             yield return Do("a lamp in its eyes",200,LampHolds());
             yield return Do("the surge",200,SurgeThrows());
@@ -182,9 +195,12 @@ namespace DebtHunt.World
             yield return Do("the line is mended",60,Mends(()=>State.TestLevel(CampaignState.Power,0),CampaignState.Line,State.Home.Socket("generator"),6));
             yield return Do("the bench is mended",60,Mends(null,CampaignState.Wrecked,State.Home.Socket("sale"),20,3));
             yield return Do("the door is mended",60,Mends(null,State.Home.Socket("door")+"/broken",State.Home.Socket("door"),8));
+            yield return Do("the door holds nobody",60,NeverHolds());
             yield return Do("a shoulder against the door",300,Leans());
             yield return Do("one bite a night in the cabin",300,OneBite());
             yield return Do("two of us and nobody does anything",300,TwoThings());
+            yield return Do("a torn gate and a hammer",400,FollowsNoise());
+            yield return Do("what friends do not defend breaks",60,Shatters());
             yield return Do("in the middle of an act: leave and come back",600,ComesBack());
             yield return Do("the rest of a night nobody sees",60,Unseen());
         }
@@ -243,8 +259,9 @@ namespace DebtHunt.World
         // The next act as it would come by itself: the wolf has nothing else on its mind.
         IEnumerator NextAct(int gate)
         {
-            yield return Until("the wolf is free again",90,()=>State.Level(CampaignState.Act)>0 || Hunt.Upright(null).Idles,()=>State.TestRaid);
-            if(State.Level(CampaignState.Act)==0) State.TestAct(gate);
+            yield return Until("the wolf is free again",90,()=>State.Level(CampaignState.Act)>0 || Hunt.Upright(null) is WerewolfAI w && w.Idles,()=>State.TestRaid);
+            // It may just be after somebody or on its way home. Then once more, until the act has really begun.
+            for(int i=0;i<40 && State.Level(CampaignState.Act)==0;i++) { State.TestAct(gate); if(State.Level(CampaignState.Act)==0) yield return Wait(1); }
         }
 
         IEnumerator SurgeThrows()
@@ -269,6 +286,44 @@ namespace DebtHunt.World
             yield return Press(Device(id),seconds+.6f);
             Check("it is whole",!State.On(level),level);
             Same("parts left",State.Parts,1);
+        }
+
+        // The corner between the open leaf and the wall was a trap, and so was the leaf that fell shut on somebody.
+        IEnumerator NeverHolds()
+        {
+            var door=State.HomeDoor;
+            State.TestQuiet();
+            foreach(var w in Hunt.Out.ToArray()) w.Release();
+            State.TestLoad();
+            if(State.On(door.id+"/broken")) State.TestLevel(door.id+"/broken",0);
+            if(!door.opened) State.Use(door.id,Me.gameObject);
+            yield return Wait(1.5f);
+            Vector3 foot=door.ClosedAt,inside=door.Inward,right=Vector3.Cross(Vector3.up,inside),leaf=door.GetComponent<Collider>().bounds.center;
+            leaf.y=foot.y;
+            var behind=right*Mathf.Sign(Vector3.Dot(leaf-foot,right));
+            Need("the door stands open",door.opened,leaf-foot);
+
+            Warp(leaf+behind*.42f);
+            yield return Frames(2);
+            yield return Strides(leaf-behind*3,1.2f);
+            Check("out of the corner behind the open leaf",Vector3.Dot(Feet-leaf,behind)<-.3f,FormattableString.Invariant($"{Vector3.Dot(Feet-leaf,behind):0.00} m from the leaf"));
+
+            Warp(foot);
+            yield return Frames(2);
+            State.Use(door.id,Me.gameObject);
+            yield return Wait(1.2f);
+            Check("it falls shut on him",!door.opened);
+            yield return Strides(foot+inside*4,1);
+            Check("and does not hold him",Vector3.Dot(Feet-foot,inside)>.8f,FormattableString.Invariant($"{Vector3.Dot(Feet-foot,inside):0.00} m inside"));
+            yield return Strides(foot-inside*4,1.6f);
+            Check("shut, it lets nobody through",Vector3.Dot(Feet-foot,inside)>.2f,FormattableString.Invariant($"{Vector3.Dot(Feet-foot,inside):0.00} m inside"));
+        }
+        IEnumerator Strides(Vector3 to,float seconds)
+        {
+            CampaignKeys.On=true;
+            for(float t=0;t<seconds;t+=Time.deltaTime) { Look(to+Vector3.up*1.6f); CampaignKeys.Stick=Vector2.up; yield return null; }
+            CampaignKeys.Rest();
+            CampaignKeys.On=false;
         }
 
         IEnumerator Leans()
@@ -324,9 +379,66 @@ namespace DebtHunt.World
             Same("no second bite",State.TestData.hits,hits+1);
             yield return Until("it gets away with it",90,()=>State.Level(CampaignState.Act)==0,()=>State.TestRaid);
             Check("and it is written down",State.Word(CampaignState.Took).Contains("Loot_Register"),State.Word(CampaignState.Took));
+            // And his arms are no safe place either.
+            Inside();
+            EmptyPockets();
+            var tv=State.TestGive("Loot_Television",Me.transform.position+Me.transform.forward*.8f);
+            tv.mended=CampaignRules.Pack(CampaignRules.Whole,0,0);
+            yield return Frames(3);
+            tv.Interact(Me.gameObject);
+            yield return Wait(.3f);
+            Need("the television is in his arms",Bag.Carried is LootItem held && held.Prefab=="Loot_Television",Bag.Carried ? Bag.Carried.name : "nothing");
+            int hearts=Body.CurrentHearts;
+            hits=State.TestData.hits;
+            yield return NextAct(-1);
+            yield return Until("it knocks it out of his arms",120,()=>!Bag.Carried,()=>State.TestRaid);
+            yield return Until("and takes it",60,()=>State.Word(CampaignState.Took).Contains("Loot_Television"),()=>State.TestRaid);
+            Check("without a heart",State.TestData.hits==hits && Body.CurrentHearts==hearts,$"{hearts} -> {Body.CurrentHearts}");
+            yield return Until("it is gone with it",90,()=>State.Level(CampaignState.Act)==0,()=>State.TestRaid);
         }
 
-        // A friend costs one thing more, and what lies on the bench gets a crack.
+        // Between two acts, a torn gate and a hammer: it comes in, takes what it has heard and goes. Right after an act it stays outside.
+        IEnumerator FollowsNoise()
+        {
+            HaveCurrent();
+            var plan=State.TestPlan;
+            State.TestQuiet();
+            State.TestLoad("Loot_Television");
+            State.TestBench("Loot_Register");
+            State.TestLevel(CampaignState.GateId(0),1);
+            Hunt.Fence();
+            Inside();
+            yield return Until("the wolf has nothing to do",90,()=>Hunt.Upright(null) is WerewolfAI w && w.Idles,()=>State.TestRaid);
+            var wolf=Hunt.Upright(null);
+            var bench=State.Scenery.BenchTop;
+            State.TestStray(false);
+            wolf.Appear(Hunt.Front(0));
+            wolf.Told(bench);
+            Check("soon after an act it only listens",!wolf.Seeks(out var at) || !State.Fenced(at),$"{at}");
+            float t=Time.time;
+            while(Time.time<t+12) { Check_(!State.Fenced(wolf.transform.position),"it stays outside"); yield return null; }
+            int acts=State.TestVisits;
+            State.TestStray(true);
+            wolf.Told(bench);
+            string said="",told="";
+            bool Told() { said=State.Aim.text ?? ""; if(said.StartsWith("It is inside")) told=said; return true; }
+            yield return Until("it is inside",90,()=>{ if(State.Level(CampaignState.Act)==0) wolf.Told(bench); return State.Level(CampaignState.Act)==5; },()=>State.TestRaid);
+            Quick(0); // The goal is chosen four times in a second of the clock on the wall.
+            yield return Until("it takes what it has heard",60,()=>Told() && State.Word(CampaignState.OnBench)=="",()=>State.TestRaid);
+            for(int i=0;i<20 && told=="" && State.Level(CampaignState.Act)>0;i++) { Told(); yield return null; }
+            Quick();
+            Check("the screen says so",told!="",said);
+            Same("the television stays",State.CargoCount,1);
+            Same("one act",State.TestVisits,acts+1);
+            yield return Until("the act ends",90,()=>State.Level(CampaignState.Act)==0,()=>State.TestRaid);
+            for(int i=0;i<State.Scenery.Gates.Count;i++) State.TestLevel(CampaignState.GateId(i),0);
+            Hunt.Fence();
+            State.TestPlan=plan;
+        }
+        bool wrong_;
+        void Check_(bool fine,string what) { if(!fine && !wrong_) Check(what,false,State.TestRaid); wrong_|=!fine; }
+
+        // A friend costs one thing more.
         IEnumerator TwoThings()
         {
             State.TestFriends=1;
@@ -336,13 +448,37 @@ namespace DebtHunt.World
             Inside();
             yield return NextAct(-1);
             yield return Until("the register is gone",120,()=>State.CargoCount==0,()=>State.TestRaid);
-            yield return Until("the television has a crack",120,()=>State.Word(CampaignState.OnBench).Contains("|"),()=>State.TestRaid);
-            CampaignRules.Unpack(int.Parse(State.Word(CampaignState.OnBench).Split('|')[1]),out _,out _,out int cracks);
-            Same("one crack",cracks,1);
+            yield return Until("it comes back for the television",120,()=>State.Word(CampaignState.OnBench)=="",()=>State.TestRaid);
             yield return Until("the act ends",90,()=>State.Level(CampaignState.Act)==0,()=>State.TestRaid);
-            Same("one thing is gone",State.Word(CampaignState.Took).Split(';',StringSplitOptions.RemoveEmptyEntries).Length-before.Split(';',StringSplitOptions.RemoveEmptyEntries).Length,1);
+            Same("two things are gone",State.Word(CampaignState.Took).Split(';',StringSplitOptions.RemoveEmptyEntries).Length-before.Split(';',StringSplitOptions.RemoveEmptyEntries).Length,2);
             State.TestFriends=0;
         }
+
+        IEnumerator Shatters()
+        {
+            string whole="|"+CampaignRules.Pack(CampaignRules.Whole,0,0),kept=State.TestSmashed;
+            int Cracks(string word) { CampaignState.Loaded(word,out int state); CampaignRules.Unpack(state,out _,out _,out int n); return n; }
+            string Floor() => string.Join(";",LootItem.All.Where(i=>i && !i.IsInInventory && i.Prefab=="Loot_Register" && i.mended!=0 && State.Indoors(i.transform.position)).Select(i=>i.Prefab+"|"+i.mended));
+            State.TestLoad();
+            State.TestSmashed="";
+            State.TestBench("Loot_Television"+whole);
+            var piece=State.Put("Loot_Register"+whole,Inside_());
+            yield return Frames(4);
+            Need("a mended register stands in the cabin",piece && State.Indoors(piece.transform.position),Floor());
+            State.TestFriends=0;
+            State.TestRages();
+            Check("alone nothing breaks",State.TestSmashed=="" && Cracks(State.Word(CampaignState.OnBench))==0,State.TestSmashed);
+            State.TestFriends=1;
+            State.TestRages();
+            yield return Frames(4);
+            Same("one friend, one crack",Cracks(State.Word(CampaignState.OnBench))+Floor().Split(';').Sum(w=>w=="" ? 0 : Cracks(w)),1);
+            Check("the morning tells it",State.MorningText().Contains("broke the "),State.MorningText());
+            for(int i=0;i<3;i++) { State.TestRages(); yield return Frames(4); }
+            Check("two cracks are the end of both",State.Word(CampaignState.OnBench)=="" && Floor()=="",State.Word(CampaignState.OnBench)+" / "+Floor()+" / "+State.TestSmashed);
+            State.TestFriends=0;
+            State.TestSmashed=kept;
+        }
+        Vector3 Inside_() => State.HomeDoor.ClosedAt+State.HomeDoor.Inward*2.6f+Vector3.up*.3f;
 
         IEnumerator ComesBack()
         {

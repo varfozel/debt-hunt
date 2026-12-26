@@ -532,6 +532,7 @@ namespace DebtHunt.World
         // A shut door is a respite, not a hiding place.
         IEnumerator FoundInside()
         {
+            State.TestRepose();
             foreach(var wolf in Hunt.Out.ToArray()) yield return Peace(wolf);
             var door=Device(State.Home.Socket("door"));
             Need("the door is shut",!door.opened);
@@ -550,7 +551,7 @@ namespace DebtHunt.World
                 yield return null;
             }
             Check("they come to the door of whoever stays inside",prey,$"after {t:0} s: "+string.Join(", ",Hunt.Out.Select(How)));
-            Check("not at once, there is time to breathe",t>60,$"{t:0} s");
+            Check("not at once, there is time to breathe",t>CampaignRules.FirstSign(Day.CurrentDay),$"{t:0} s");
             Same("one of them at the door, not both",most,1);
             Check("the door gives way in the end",State.On(door.id+"/broken") && door.opened,$"after {t:0} s");
         }
@@ -558,6 +559,7 @@ namespace DebtHunt.World
         // It has heard voices. Whoever opens has called the wolf to the doorstep.
         IEnumerator KnockAtDoor()
         {
+            State.TestRepose();
             var wolf=Wolf;
             yield return Peace(wolf);
             var door=Device(State.Home.Socket("door"));
@@ -688,6 +690,7 @@ namespace DebtHunt.World
 
         IEnumerator Lured()
         {
+            State.TestRepose();
             var wolf=Wolf;
             yield return Peace(wolf);
             yield return Clearing(40);

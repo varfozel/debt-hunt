@@ -38,8 +38,14 @@ namespace DebtHunt.World
         // moss and grass below. Judged on the screen: a table seven metres ahead has to be seen, and it is still a wood under a heavy sky.
         const float WoodEye=.80f,WoodSky=.10f,WoodSide=.14f,WoodGround=.34f;
 
+        const float Puffs=9;                                // seconds of one gust
+        static float puff;
+        internal static float Breeze { get; private set; }
+        internal static void Puff() => puff=1;
+
         internal void Setup(CampaignState campaign,CampaignScenery forest)
         {
+            puff=Breeze=0;
             state=campaign;
             scenery=forest;
             look=CampaignLook.Active;
@@ -111,17 +117,21 @@ namespace DebtHunt.World
             hour.ground*=1+WoodGround*wood;
             hour.exposure+=WoodEye*wood;
 
+            // One gust in a still forest: the crowns bend, and for some seconds a cloud lies before the sun.
+            if(puff>0) { puff=Max(0,puff-dt/Puffs); Breeze=.5f*Pow(Sin(PI*puff),2); }
+            else Breeze=0;
+            hour.exposure-=.3f*Breeze;
             float gust=.6f+.8f*PerlinNoise(Time.time*.11f,3.3f);
-            blow+=dt*(1+1.7f*Storm*gust);
+            blow+=dt*(1+1.7f*(Storm+Breeze)*gust);
             drift+=dt*.004f*(1+2.2f*Storm);
             Lightning(at,dark);
             Heaven(hour,night,p);
             Water(hour.cover,dt);
-            Shader.SetGlobalVector(Wind,new Vector4(Storm*gust,blow,1,0));
+            Shader.SetGlobalVector(Wind,new Vector4((Storm+Breeze)*gust,blow,1,0));
             Room();
 
             bool swamp=night && map.Damp(at)>.8f;
-            air.Step(look,eye,Storm,Max(Mist,swamp ? .5f : 0),new Vector2(.93f,.37f)*(.5f+2.2f*Storm*gust),dt);
+            air.Step(look,eye,Storm,Max(Mist,swamp ? .5f : 0),new Vector2(.93f,.37f)*(.5f+2.2f*(Storm+Breeze)*gust),dt);
             var q=room.MultiplyPoint3x4(at);
             eyes.Look(look,hour,eye,dark,Max(Abs(q.x),Max(Abs(q.y),Abs(q.z)))<1,!night && p>.6f || night && (p<.2f || p>.8f) || Storm>.05f && Storm<.95f,dt);
             // Last, because nothing else waits for the grass.

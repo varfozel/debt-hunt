@@ -69,7 +69,10 @@ namespace DebtHunt.World
         readonly Dictionary<PlayerHealth,int> bittenAtHome=new();
         internal bool Spares(PlayerHealth who)
         {
-            if(data.tier>1 || !who || !clock.IsNight || clock.IsPermanentNight || !Indoors(who.transform.position)) return false;
+            if(data.tier>1 || !who || !clock.IsNight || clock.IsPermanentNight) return false;
+            // The first night of all: when its visit is over it lets everybody go, so the glow in the forest can be fetched.
+            if(clock.CurrentDay==1 && On(GoneTonight)) return true;
+            if(!Indoors(who.transform.position)) return false;
             if(!bittenAtHome.TryGetValue(who,out int day)) bittenAtHome[who]=day=(int)Level(BiteId(who)+AtHomeToo);
             return day==clock.CurrentDay;
         }
@@ -271,7 +274,7 @@ namespace DebtHunt.World
             for(int i=0;i<n;i++)
                 if(crowd[i] is not TerrainCollider && !crowd[i].GetComponentInParent<LootItem>()) return false;
             foreach(var other in PlayerHealth.AllPlayers)
-                if(other && !other.IsDead && (other.transform.position-foot).sqrMagnitude<.5f) return false;
+                if(other && !other.IsDead && (other.transform.position-foot).sqrMagnitude<1) return false;  // an arm's length
             return true;
         }
 
@@ -492,9 +495,30 @@ namespace DebtHunt.World
             if(saved==null || saved.stood==0 || saved.hearts>0 && saved.stood!=Half || !Grid.At(saved.at)) return false;
             pose=new Pose(saved.at,Quaternion.Euler(0,saved.turn,0));
             Physics.SyncTransforms();
-            if(saved.hearts>0 && !Standable(saved.at+Vector3.up*.05f)) return false;
             pose.position+=Vector3.up*.05f;
-            return true;
+            return saved.hearts<=0 || Standable(pose.position) || StandsNear(saved.at,out pose.position);
+        }
+
+        // Up at a railing, under a log, where a friend stands by now: beside it. Leaving the game must not be the short way home.
+        bool StandsNear(Vector3 at,out Vector3 foot)
+        {
+            bool Try(Vector3 p,float up,float down,bool open,out Vector3 stands)
+            {
+                stands=p;
+                if(!Physics.Raycast(p+Vector3.up*up,Vector3.down,out var floor,up+down,~0,QueryTriggerInteraction.Ignore) || floor.normal.y<.7f) return false;
+                stands=floor.point+Vector3.up*.05f;
+                // Not through a wall, as long as there is another place.
+                return Standable(stands) && !(open && Physics.Linecast(at+Vector3.up*.9f,stands+Vector3.up*.9f,~0,QueryTriggerInteraction.Ignore));
+            }
+            for(int pass=0;pass<2;pass++)
+                for(float far=.25f;far<=6;far+=far<2 ? .25f : .5f)
+                    for(int i=0;i<16;i++)
+                        if(Try(at+Quaternion.Euler(0,i*22.5f,0)*Vector3.forward*far,1,1.4f,pass==0,out foot)) return true;
+            for(float far=0;far<=40;far+=far<6 ? .75f : 2)
+                for(int i=0;i<16;i++)
+                    if(Ground(at+Quaternion.Euler(0,i*22.5f,0)*Vector3.forward*far,out var soil) && !Steep(soil) && Try(soil,1,1.4f,false,out foot)) return true;
+            foot=at;
+            return false;
         }
     }
 }

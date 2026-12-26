@@ -34,9 +34,44 @@ namespace DebtHunt.World
         static CampaignRules.Strain strain;
         static Vector3 from;
 
+        // With a thing from the pocket in his hand a short press at the bench sells it, and a long one is for the piece that lies there.
+        const float Short=.25f;
+        static string weighs,meant;
+        static float weighed;
+
+        internal static void Weigh(string bench,string prefab,Vector3 where)
+        {
+            if(On || weighs!=null) return;
+            weighs=bench;
+            meant=prefab;
+            At=where;
+            weighed=0;
+        }
+
+        static void Weigh(CampaignState state)
+        {
+            var me=PlayerHealth.LocalPlayer;
+            string bench=weighs;
+            if(!me || me.IsDead || CampaignMenu.Open || !state.Live) { weighs=null; return; }
+            if(!Input.GetKey(KeyCode.E))
+            {
+                weighs=null;
+                finished=bench;
+                state.Use(bench,me.gameObject);
+                return;
+            }
+            if((weighed+=Time.deltaTime)<Short) return;
+            weighs=null;
+            string word=state.Word(CampaignState.OnBench);
+            if(word.Length==0 || CampaignState.Loaded(word,out _)!=meant) return;
+            me.GetComponent<PlayerInventory>().Stow();
+            BeginBench(state,meant,At);
+        }
+
         internal static void Forget()
         {
             Stop();
+            weighs=null;
             finished=kept=null;
             CrackedAt=MendedAt=-9;
         }
@@ -119,6 +154,7 @@ namespace DebtHunt.World
         // Every frame.
         internal static void Tick(CampaignState state)
         {
+            if(weighs!=null) Weigh(state);
             if(!On) return;
             var me=PlayerHealth.LocalPlayer;
             if(!me || me.IsDead || CampaignMenu.Open || !state.Live || (me.transform.position-from).sqrMagnitude>1.5f ||
@@ -208,12 +244,13 @@ namespace DebtHunt.World
                 if(strain.Level<CampaignRules.Slack) slow+=dt;
                 else if(strain.Level<CampaignRules.Taut) normal+=dt;
                 else hot+=dt;
-                if(Done>=CampaignRules.Whole) { if(strain.Level>=CampaignRules.Taut) Polish=Mathf.Min(CampaignRules.MostPolish,Polish+dt); }
+                if(Done>=CampaignRules.Whole) { if(strain.Level>=CampaignRules.Taut) Polish=Mathf.Min(CampaignRules.PolishFor(Piece),Polish+dt); }
                 else if((Done=Mathf.Max(1,Done)+dt*pace/CampaignRules.WorkFor(Piece)*100)>=CampaignRules.Whole)
                 {
                     Whole();
                     slow+=.1f; // his count and the owner's may be a hair apart
                     Send(state,false);
+                    if(CampaignRules.PolishFor(Piece)==0) { Leave(state); Stop(); return; } // it is open, the hands come off by themselves
                 }
             }
             bool cracks=strain.Step(dt,Pushes,state.Helper!=0);

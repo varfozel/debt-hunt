@@ -55,7 +55,7 @@ namespace DebtHunt.World
             TroubleAtDusk(day);
             FindsAtDusk();
             RelicsAtDusk(day);
-            if(day<=2) Soon(fed ? 17 : 9,"Something glows between the trees. Relics come up at night, and by dawn they are dust.",8);
+            if(day<=2) Soon(fed ? 17 : 9,"Something glows between the trees: a relic. It sells for $"+CampaignRules.Raw("Loot_SwampArtifact")+", and at dawn it is dust.",8);
         }
 
         void TickNight(float dt)
@@ -168,6 +168,7 @@ namespace DebtHunt.World
 
         // --- will-o'-the-wisp ---------------------------------------------------------------
 
+        const string WispDay="wisp/day";
         [SyncVar] Vector3 wisp;
         internal Vector3 WispAt => wisp;
         void SetWisp(Vector3 at) { if(wisp!=at) wisp=at; }
@@ -178,6 +179,7 @@ namespace DebtHunt.World
             if(game.CurrentRunState!=GameManager.RunState.Playing || clock.CurrentDay<2) return;
             if(wisp==Vector3.zero)
             {
+                if((int)Level(WispDay)==clock.CurrentDay) return; // It guards one relic a night.
                 if((wispRest-=dt)>0) return;
                 wispRest=20;
                 var lonely=players.Values.Where(p=>p && !p.GetComponent<PlayerHealth>().IsDead &&
@@ -205,6 +207,7 @@ namespace DebtHunt.World
                 var spot=wisp;
                 SetWisp(Vector3.zero);
                 wispRest=90;
+                SetLevel(WispDay,clock.CurrentDay);
                 if(Ground(spot,out var floor)) Give("Loot_SwampArtifact",floor);
                 Sound("whisper",spot,.9f,25);
                 return;

@@ -51,13 +51,19 @@ namespace DebtHunt.World
             frames=30;
             yield return Must("start",900,Enter(report.seed));
             yield return Must("the game listens to the keys of the test",60,Keyboard());
-            foreach(var site in session.Grid.locations.Where(l=>l).ToArray())
+            // Nobody pays here, and a campaign that is lost holds everybody's feet: the clock stands. On the first morning the game winds it itself.
+            yield return Must("day 2",300,Tomorrow());
+            Day.SetPaused(true);
+            int day=Day.CurrentDay;
+            string only=Argument("-dhplace");                           // "-dhplace Radio": one kind of place and nothing else
+            foreach(var site in session.Grid.locations.Where(l=>l && (only==null || l.kind.ToString()==only)).ToArray())
             {
                 string name=CampaignState.PlaceName(site.kind);
                 yield return Do($"{name}: once around",900,Round(site,name));
                 yield return Do($"{name}: what he climbs over",900,Climbs(site,name));
                 yield return Do($"{name}: how high he gets",900,Goat(site,name));
             }
+            if(only!=null) yield break;
             yield return Do("through the windows",600,Windows());
             yield return Do("fences, logs and rocks in the forest",1200,ForestClimbs());
             yield return Do("along every road, running",1800,Roads(true));
@@ -65,6 +71,7 @@ namespace DebtHunt.World
             yield return Do("the edge of the forest",600,Rim());
             yield return Do("wild keys",2400,Wild(1500));
             yield return Do("summary",10,Summary());
+            Check("the clock stood still all the time",Day.IsPaused && Day.CurrentDay==day,$"day {Day.CurrentDay}, it was {day}",false);
         }
 
         // Only the edge of the map. With --seed, because the world of the first screen is baked into the scene and shows changes of the generator late.

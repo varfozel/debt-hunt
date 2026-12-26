@@ -29,6 +29,7 @@ namespace DebtHunt.World
             int i=Array.IndexOf(all,name);
             return i>=0 && i+1<all.Length ? all[i+1] : fallback;
         }
+        // "-dhsaves guest1": a folder of his own for the saved games. "-dhprofile guest1": settings, wins and pass of his own (CampaignAutotest.Keys.cs).
         static int Argument(string name,int fallback) =>
             int.TryParse(Argument(name),NumberStyles.Integer,CultureInfo.InvariantCulture,out int n) ? n : fallback;
 
@@ -141,7 +142,7 @@ namespace DebtHunt.World
         };
         // Warnings that mean a missing part of the game.
         static readonly string[] grave=
-            {"Nothing to use as","CampaignKit has no","CampaignKit is missing","No network item","Hunt disabled","is damaged","referenced script"};
+            {"Nothing to use as","CampaignKit has no","CampaignKit is missing","No network item","Hunt disabled","is damaged","is held by another program","referenced script"};
 
         void Heard(string text,string stack,LogType type) { lock(gate) heard.Enqueue((type,text,stack)); }
 
@@ -267,6 +268,8 @@ namespace DebtHunt.World
             "random" => Muddle(),
             "host" => Host(),
             "join" => Join(),
+            "party" => Party(),
+            "duo" => Duo(),
             "perf" => Perf(),
             "brawl" => Fight(),
             "woods" => Woods(),
@@ -293,11 +296,13 @@ namespace DebtHunt.World
             "finds" => Hoard(),
             "resume" => Resumes(),
             "balance" => Balance(),
+            "road" => RoadDays(),
             "hunted" => Hunted(),
             "riches" => Riches(),
             "chart" => Chart(),
             "retrace" => Retrace(),
             "goods" => Backbone(),
+            "store" => Stores(),
             "acts" => Acts(),
             "hands" => Answers(),
             "guard" => Guard(),
@@ -305,6 +310,7 @@ namespace DebtHunt.World
             "orders" => Orders(),
             "deck" => Cards_(),
             "legacy" => Legacy(),
+            "cheat" => Cheats(),
             "campaign" => Campaigns(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)
         };
@@ -324,7 +330,7 @@ namespace DebtHunt.World
             report.started=DateTime.Now.ToString("s");
             report.batch=Application.isBatchMode;
             report.seed=Argument("-dhseed",Home);
-            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" or "saves" ? 3600 : scenario is "walk" or "income" or "balance" or "hunted" or "campaign" ? 9000 : 2400);
+            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" or "saves" ? 3600 : scenario is "walk" or "income" or "balance" or "road" or "hunted" or "campaign" ? 9000 : 2400);
             Application.runInBackground=true;
             Application.logMessageReceivedThreaded+=Heard;
             Write($"{scenario}: game {report.game}, Unity {report.unity}, {report.graphics}, {report.device}");
@@ -354,6 +360,7 @@ namespace DebtHunt.World
             if(session) English("the menu while it works",session.Message);
             Clock();
             Watching();
+            Feet_();
             if(living) Diarist();
             if(keeps_ && living) Keeps_();
             if(reading) Reader();
@@ -438,6 +445,7 @@ namespace DebtHunt.World
             try { plan.Dispose(); } catch(Exception e) { Write("cleanup: "+e.Message); }
             Drain();
             PutBack();
+            FeetDone();
             Measure("longest standstill",freeze,"s");
             report.finished=true;
             report.passed=report.failed==0 && report.errors==0;

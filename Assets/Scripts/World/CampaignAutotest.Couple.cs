@@ -28,6 +28,7 @@ namespace DebtHunt.World
         IEnumerator HostMeets()
         {
             friendGuarded=guarded=true;
+            State.TestStill=false;
             EmptyPockets();
             Strip(Friend);
             // As on the first morning, only that the friend is there already.
@@ -56,6 +57,7 @@ namespace DebtHunt.World
             yield return Meet("first-sale",120,t=>worth=int.Parse(t));
             yield return Soon("the host knows of the sale",5,()=>State.On(CampaignState.FirstSale),()=>worth);
             State.TestSkipMeeting();
+            State.TestStill=true;
             Day.SetPaused(true);
             Money(0);
             // The tools at the door are wanted once more later.
@@ -260,16 +262,17 @@ namespace DebtHunt.World
             yield return Rest(2.5f);
             Flag("glow",Glimmer());
             yield return Meet("glow-seen",60);
-            var wolf=Wolf;
             Hunt.Calm();
             yield return Meet("carries",90);
+            Roused();
+            yield return Soon("the howl is over",20,()=>Wolf && Wolf.CurrentState!=WerewolfState.Howling);
+            var wolf=Wolf;
             Check("he carries one of the night",Tonight().Any(p=>p.Value.IsInInventory));
             bool set=false;
             for(int a=0;a<24 && !set;a++) set=Bring(wolf,Friend.transform.position+Quaternion.Euler(0,a*15,0)*Vector3.forward*85) && Flat(wolf.transform.position,Friend.transform.position) is >60 and <110;
             if(Check("he stands far enough away",set,How(wolf)))
                 yield return Soon("the wolf is called to the guest",25,()=>wolf.CurrentState is WerewolfState.Lured or WerewolfState.Investigate or WerewolfState.Alert or WerewolfState.Chase or WerewolfState.Stalking,()=>How(wolf));
             Hunt.Calm();
-            Away(wolf);
             Flag("called");
             int worth=0;
             yield return Meet("relic-sold",90,t=>worth=int.Parse(t));
@@ -281,7 +284,7 @@ namespace DebtHunt.World
             crumbles.Invoke(State,null);
             yield return Rest(1);
             Same("no relic is left",Tonight().Length,0);
-            Flag("dust");
+            Flag("dust",Glimmer());                                      // what somebody may find by day stays
             yield return Meet("dust-seen",60);
             State.TestLevel(CampaignState.BiteId(Friend),0);
             Unbitten();
@@ -315,14 +318,25 @@ namespace DebtHunt.World
             Yard();
             int since=said.Count;
             Flag("keeps-one");
-            yield return Meet("dust",60);
+            yield return Meet("dust",60,t=>text=t);
             yield return Soon("it is dust in his pocket",10,()=>Count(CampaignState.Relics)==0);
             Check("he is told so",said.Count>since);
-            Same("nothing glows any more in the forest",AllRelics().Length,0);
+            Same("the same is left in the forest",Glimmer(),text);
             Flag("dust-seen");
         }
 
         // --- the open door --------------------------------------------------------------------------------------------------------
+
+        // Nothing heavy at home that somebody would have to bring inside.
+        void Bare()
+        {
+            foreach(var i in LootItem.All.ToArray()) if(i && !i.IsInInventory && CampaignRules.Heavy(i.Prefab) && State.Fenced(i.transform.position)) i.OnSold();
+            State.TestBench("");
+            State.TestLoad();
+        }
+
+        // Whoever was sent to its lair for an earlier chapter comes out again.
+        void Roused() { if(!Hunt.Out.Any()) Hunt.Night(Day.CurrentDay); }
 
         IEnumerator HostHolds()
         {
@@ -331,6 +345,9 @@ namespace DebtHunt.World
             Money(0);
             // As long as a relic glows out there, the night has something better to offer than a door.
             crumbles?.Invoke(State,null);
+            Bare();
+            Roused();
+            State.TestQuiet();
             yield return PowerOn();
             var door=Device(State.Home.Socket("door"));
             yield return Meet("in-the-yard",60);

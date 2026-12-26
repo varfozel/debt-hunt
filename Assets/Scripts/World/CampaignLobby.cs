@@ -54,15 +54,17 @@ namespace DebtHunt.World
 
         static int Fresh() => UnityEngine.Random.Range(100000,1000000);
 
+        float again=float.MaxValue;         // a file that somebody else is holding is looked at once more
         void Refresh()
         {
+            again=float.MaxValue;
             slips.Clear();
             trouble=null;
             Owed();
             string prefix=$"world-v{WorldRecipe.Version}-";
             try
             {
-                foreach(string path in Directory.EnumerateFiles(Application.persistentDataPath,prefix+"*.json"))
+                foreach(string path in Directory.EnumerateFiles(WorldCampaign.Folder,prefix+"*.json"))
                 {
                     string stem=Path.GetFileNameWithoutExtension(path);
                     if(int.TryParse(stem.Substring(prefix.Length),out int id) && stem==prefix+id) slips.Add(Read(id,File.GetLastWriteTime(path)));
@@ -87,7 +89,7 @@ namespace DebtHunt.World
             var slip=new Slip {seed=seed,date=date,code="World "+seed,when=When(date)};
             try
             {
-                var data=WorldCampaign.ReadSlot(seed,grid);
+                var data=WorldCampaign.ReadSlot(seed,grid,true);
                 int day=Mathf.Clamp(data.day,1,CampaignRules.Nights);
                 int tier=data.tier>0 ? data.tier-1 : data.debt>0 ? 1 : CampaignProfile.Wins;
                 int debt=data.debt>0 ? data.debt : CampaignRules.Debt(1,tier),paid=data.paid ? debt : Mathf.Min(data.paidIn,debt);
@@ -112,6 +114,14 @@ namespace DebtHunt.World
                 slip.day="Older version";
                 slip.paid=e.Message;
                 slip.money="";
+            }
+            catch(IOException e)
+            {
+                slip.broken=slip.dated=true;
+                slip.day="Not now";
+                slip.paid=e.Message;
+                slip.money="";
+                again=Time.unscaledTime+1;
             }
             catch(Exception)
             {
@@ -168,7 +178,11 @@ namespace DebtHunt.World
         void Delete(Slip slip)
         {
             string path=WorldCampaign.PathFor(slip.seed);
-            try { foreach(string tail in new[]{"",".bak",".tmp"}) File.Delete(path+tail); }
+            try
+            {
+                foreach(string tail in new[]{"",".bak",".tmp"}) File.Delete(path+tail);
+                for(int i=1;i<=WorldCampaign.DamagedKept;i++) File.Delete(path+WorldCampaign.DamagedTail+i);
+            }
             catch(Exception e) when(e is IOException or UnauthorizedAccessException) { Debug.LogWarning("Save not deleted: "+e.Message); }
             Refresh();
             Check();
@@ -179,6 +193,7 @@ namespace DebtHunt.World
         public void Draw(WorldExplorer session,bool busy,string message,bool failed)
         {
             session.useGUILayout=false;
+            if(!busy && Time.unscaledTime>again) { Refresh(); Check(); }
             if(!Begin(100+(busy ? failed ? 20 : 10 : (int)page))) return;
             TabWalks=true;
             Air(session,busy);

@@ -9,7 +9,7 @@ namespace DebtHunt.World
         internal const string Beast="Wolf",Crate="Crate",Crows="Crows";
         internal const string Cash="CASH",Machine="GENERATOR",Wolf="WOLF",Double="x2",You="You";
         // What the clock counts to. The number alone reads as an hour of the morning.
-        internal const string UntilDark="until dark",UntilDawn="until dawn",UntilSale="until dark, starts with your first sale";
+        internal const string UntilDark="until dark",UntilDawn="until dawn",UntilSale="until dark. It waits while you are home";
         internal const string Paid="Debt paid",MyPack="Your backpack";
         internal const string Exposed="It can't see a thing. Strike now",Snare="The trap has your boot",Glass="E: put them down",
             Bunk="E: get up",Others="Waiting for the others. {0} of {1} lying down";
@@ -38,23 +38,32 @@ namespace DebtHunt.World
         internal static string Parts(int n) => n==1 ? "1 spare part" : n+" spare parts";
 
         // Collector: 0 away, 1 on the road, 2 waits, 3 leaves.
-        internal static string Payment(int collector,int visit,int due,int owed)
+        internal static string Payment(int collector,int visit,int due,int owed,string wants)
         {
             if(collector==1) return due>0 ? $"The collector is coming. Have ${due} ready" : "The collector is coming. The payment is ready";
-            if(collector==2) return due>0 ? $"The collector is waiting for ${due}" : "The collector is counting the money";
+            if(collector==2) return due>0 ? $"The collector is waiting for ${due}" : wants!=null ? $"He is waiting for {wants}" : "The collector is counting the money";
             if(due<=0) return $"Payment made. ${owed} of the debt left";
             return visit>=CampaignRules.LastMorning ? $"${due} due by the last morning" : $"${due} due by dawn of day {visit}, ${owed} in all";
         }
 
         // Low: the tank does not hold what the night will cost.
-        internal static string Generator(bool taken,bool on,int tank,bool low,int needs,bool night,bool bitten)
+        internal static string Generator(bool taken,bool on,int tank,bool low,int needs,bool night,bool bitten,bool can)
         {
             if(taken) return "The collector has it. No fence and no bench tonight";
             if(bitten) return "The fuel line is bitten through. The fence is dead";
-            if(night && !on) return tank<=0 ? "The tank is empty. The fence is dead" : "Switched off. The fence is dead";
+            if(night && !on) return tank<=0 ? can ? "The fence is dead. Pour the can into the generator" : "The tank is empty. The fence is dead" : "Switched off. The fence is dead";
+            if(low && can) return night ? $"Pour the can. Until dawn it needs {needs}, the tank holds {tank}" : $"Pour the can. Tonight needs {needs}, the tank holds {tank}";
             if(low) return night ? $"Until dawn it needs {needs}. The tank holds {tank}" : $"Tonight needs {needs}. The tank holds {tank}";
             return night ? "Enough until dawn" : $"Enough for tonight: {needs}";
         }
+
+        // What stays of the rule of the night when its two lines are gone: what the wolf does, not what the night is called.
+        internal static string Reminder(NightRule rule) => rule switch
+        {
+            NightRule.Light => "It sees lamps from afar", NightRule.Pair => "Two wolves tonight", NightRule.Hearing => "It hears twice as far",
+            NightRule.Loner => "It follows whoever is out there", NightRule.Silence => "It makes no sound", NightRule.Hunger => "More relics, a keener nose",
+            NightRule.Wire => "It goes for the fuel line", NightRule.Voices => "It asks to be let in", NightRule.Siege => "They come to the cabin", _ => ""
+        };
 
         internal static string Short(string prefab) => prefab switch
         {

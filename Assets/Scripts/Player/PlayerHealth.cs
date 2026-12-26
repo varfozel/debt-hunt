@@ -197,6 +197,10 @@ public class PlayerHealth : NetworkBehaviour
             return;
         }
 
+        // The blow knocks a heavy thing out of his arms. It lies at his feet, what is in the pockets stays there.
+        if (TryGetComponent(out PlayerInventory arms))
+            arms.ServerLetFall();
+
         invulnerabilityTimer = invulnerabilityDuration;
         adrenalineTimer = adrenalineDuration;
 

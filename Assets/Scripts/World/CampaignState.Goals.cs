@@ -40,6 +40,9 @@ namespace DebtHunt.World
             shownCash=Mathf.Min(shownCash,game.CurrentMoney);
             var me=PlayerHealth.LocalPlayer;
             var next=me && !me.IsDead && Live && session.Playing && !Dozing ? Choose(me) : new Goal("","",HudIcon.Mark);
+            // Hands that are at work are not called away, and the same way to the cart does not get two names.
+            if(aim.id=="bolt" && CampaignToil.On && ActNow<2 && next.id!="") return;
+            if(aim.id=="fetch" && next.id=="fetch/cart" && aim.at is Vector3 shown && (shown-cartAt).sqrMagnitude<4 && Time.unscaledTime-shownAt<20) return;
             if(next.id!=aim.id)
             {
                 if(aim.id!="" && me && !me.IsDead)
@@ -53,6 +56,7 @@ namespace DebtHunt.World
                 shownParts=Parts;
                 slipShown=SlipStep;
             }
+            if(next.id!=aim.id || next.text!=aim.text) Track(next);
             aim=next;
         }
 
@@ -157,7 +161,7 @@ namespace DebtHunt.World
         internal bool NextToLoad()
         {
             var inv=PlayerInventory.LocalInventory;
-            if(!inv || inv.SelectedItem) return false;
+            if(!inv || inv.SelectedItem || inv.Stowed) return false; // After a heavy one the hands stay free for the shafts.
             int next=CargoBoards<CartBoards ? ToLoad(true) : -1;
             if(next>=0) inv.SelectSlot(next);
             return true;
@@ -208,6 +212,21 @@ namespace DebtHunt.World
                 if(item is CanisterItem && !item.IsInInventory && item.isActiveAndEnabled && AtHome(item.transform.position)) return item;
             return null;
         }
+        // A can in his pockets or somewhere at home. Asked by the screen, twice in a second at most.
+        internal bool CanHere
+        {
+            get
+            {
+                if(Time.unscaledTime<canAsked) return canHere;
+                canAsked=Time.unscaledTime+.5f;
+                var inv=PlayerInventory.LocalInventory;
+                canHere=Can();
+                for(int i=0;inv && !canHere && i<PlayerInventory.SlotCount;i++) canHere=inv.GetSlot(i) is CanisterItem;
+                return canHere;
+            }
+        }
+        bool canHere;
+        float canAsked;
         static readonly int kitWare=Array.FindIndex(CampaignRules.Shop,w=>w.prefab=="Medkit");
         static readonly int canWare=Array.FindIndex(CampaignRules.Shop,w=>w.prefab=="Canister");
 
@@ -229,7 +248,7 @@ namespace DebtHunt.World
                 string leaves=Collector==Call.Waiting ? "He won't wait long" : "He is on his way";
                 if(cash>=due) return new("pay/now",$"Pay the collector ${due}",HudIcon.Coin,table,leaves,due,due,true);
                 // Nobody sells with a stove in his arms.
-                if(arms) return Fenced(here) && VanRoom>0 && Word(OnBench).Length==0 ? new("lay",$"Lay {Named(arms.Prefab)} on the bench and sell it",HudIcon.Hammer,bench,$"The collector wants ${due}. {leaves}",0,0,true) :
+                if(arms) return Fenced(here) && VanFits(arms.Prefab) && !Barred("lay") && (benchWord.Length==0 || Mended(arms.Prefab+"|"+arms.mended) && !Mended(benchWord) && !SlipOnBench) ? new("lay",$"Lay {Named(arms.Prefab)} on the bench and sell it",HudIcon.Hammer,bench,$"The collector wants ${due}. {leaves}",0,0,true) :
                     new("lay","Put it down. G",HudIcon.Pack,null,$"The collector wants ${due}. {leaves}",0,0,true);
                 if(cash<due && Fenced(here) && Sells(bench) is {id: not null} sale) return sale;
                 if(worth>0) return new("sell/now",$"Sell what you carry: ${worth}",HudIcon.Coin,bench,$"The collector wants ${due}. {leaves}",0,0,true);
@@ -237,8 +256,10 @@ namespace DebtHunt.World
                 if(cash+mendedHome>=due) return Day(me,here);
                 // A few dollars are missing, and the nearest place may have them.
                 if(due-cash<=80 && free>0 && Small(here,CollectorLeft,Device("door",1.1f)) is {} quick) return new(quick.id,quick.text,quick.icon,quick.at,$"${due-cash} short. {leaves}",0,0,true);
+                // He takes every dollar, but no fuel.
+                if(cash<due && clock.CurrentDay<CampaignRules.LastMorning && fuelLack>0 && Orders()) return new("dry",$"Order a fuel can on the radio: ${Price(canWare)}",HudIcon.Can,Device("radio",.4f),$"${due-cash} short. What you buy now he cannot take");
                 if(cash>0) return new("pay/now",$"Pay the collector ${Mathf.Min(cash,due)}",HudIcon.Coin,table,cash<due ? $"${due-cash} short. Sell what you have" : leaves,Mathf.Min(cash,due),due,true);
-                if(PriceOnBench()>0 && VanRoom>0 && !SlipOnBench && pressed) return new("sell/bench",$"Sell {Named(benchPrefab)}: ${PriceOnBench()}",HudIcon.Coin,bench,$"The collector wants ${due}. {leaves}",0,0,true);
+                if(PriceOnBench()>0 && VanFits(benchPrefab) && !SlipOnBench && pressed) return new("sell/bench",$"Sell {Named(benchPrefab)}: ${PriceOnBench()}",HudIcon.Coin,bench,$"The collector wants ${due}. {leaves}",0,0,true);
                 // There is nothing to give him, and the day is too short to stand and wait for it.
             }
             return clock.IsNight ? Dark(me,here) : Day(me,here);
@@ -256,21 +277,21 @@ namespace DebtHunt.World
                 if(!item || item.IsInInventory || !item.isActiveAndEnabled || !Is(item,Relics)) continue;
                 var at=item.transform.position;
                 float way=Vector3.Distance(here,at);
-                if(way<near && (item==glowing || Vector3.Distance(at,door)<Brave) && way+Vector3.Distance(at,door)<(item==glowing && !AtHome(here) ? 5.2f*(left-2) : 3.2f*(left-12))) { near=way; best=item; }
+                if(way<near && (item==glowing || Vector3.Distance(at,door)<(On(GoneTonight) && clock.CurrentDay==1 && data.tier<=1 ? 130 : Brave)) && way+Vector3.Distance(at,door)<(item==glowing && !AtHome(here) ? 5.2f*(left-2) : 3.2f*(left-12))) { near=way; best=item; }
             }
             return glowing=best;
         }
 
         // The nearest place nobody has searched, and preferably one that does not lead away from the cabin. He sticks to one until another
         // is much nearer. With the cart it is better one beside a road.
-        int NextSpot(Vector3 here,bool parts=false)
+        int NextSpot(Vector3 here,bool parts=false,bool drums=false)
         {
             var home=Home.transform.position;
             var barrow=scenery.Cart;
             bool rolling=barrow && CargoBoards<CartBoards && (CartTaken || CargoBoards>0) && (barrow.position-here).sqrMagnitude<20*20;
-            float Way(int i) => Vector3.Distance(here,Spots[i].at)+.3f*Vector3.Distance(home,Spots[i].at)+(rolling && !Wayside(i) ? 70 : 0)+
+            float Way(int i) => Vector3.Distance(here,Spots[i].at)+.3f*Vector3.Distance(home,Spots[i].at)+(rolling && !drums && !Wayside(i) ? 70 : 0)+
                 // Drums hold a can for certain, and nothing else.
-                (Spots[i].kind==SpotKind.Fuel ? parts ? 400 : fuelLack>0 ? -90 : 90 : 0);
+                (Spots[i].kind==SpotKind.Fuel ? drums ? -300 : parts ? 400 : fuelLack>0 ? -90 : 90 : 0);
             int best=-1;
             float near=float.MaxValue;
             for(int i=0;i<Spots.Count;i++)
@@ -279,7 +300,7 @@ namespace DebtHunt.World
                 float d=Way(i);
                 if(d<near) { near=d; best=i; }
             }
-            if(target>=0 && target<Spots.Count && !Searched(target) && !(parts && Spots[target].kind==SpotKind.Fuel) && Way(target)<near+28) return target;
+            if(target>=0 && target<Spots.Count && !Searched(target) && !(parts && Spots[target].kind==SpotKind.Fuel) && !(drums && Spots[target].kind!=SpotKind.Fuel) && Way(target)<near+28) return target;
             return target=best;
         }
 

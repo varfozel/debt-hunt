@@ -120,9 +120,33 @@ namespace DebtHunt.World
                 swing=goal;
                 speed=Mathf.Abs(speed)>1.2f ? -speed*.2f : 0;
                 if(obstacle) obstacle.enabled=!opened;
-                if(speed==0 && shake==0) enabled=false;
+                if(speed==0 && shake==0 && Yields()) enabled=false;
             }
+            else Yields();
             Swing(swing+Mathf.Abs(Mathf.Sin(Time.time*47))*.035f*shake*shake);
+        }
+
+        // Only a shut door stops a person. An open leaf made a corner with the wall and whatever stood on the floor, and nobody came out of it.
+        // The eyes still find it. False: it cannot be done yet.
+        bool Yields()
+        {
+            if(!TryGetComponent<BoxCollider>(out var box)) return true;
+            bool lets=opened || swing!=0;
+            if(box.isTrigger==lets) return true;
+            if(Time.time<settled || !lets && Within(box)) return false; // The paths of the wolf are made with the leaf as it stands. And nobody is shut into the wood.
+            box.isTrigger=lets;
+            return true;
+        }
+        bool Within(BoxCollider box)
+        {
+            const float Wide=.36f;
+            foreach(var p in PlayerHealth.AllPlayers)
+            {
+                if(!p || p.IsDead) continue;
+                var at=transform.InverseTransformPoint(p.transform.position+Vector3.up)-box.center;
+                if(Mathf.Abs(at.x)<box.size.x*.5f+Wide && Mathf.Abs(at.z)<box.size.z*.5f+Wide && Mathf.Abs(at.y)<box.size.y*.5f+1) return true;
+            }
+            return false;
         }
 
         // Claws hit the wood: the leaf jumps in its lock.
@@ -149,7 +173,7 @@ namespace DebtHunt.World
             topple=0;
             if(!broken) { swing=opened ? 1 : 0; speed=0; Swing(swing); }
             enabled=true;
-            if(TryGetComponent<Collider>(out var box)) box.isTrigger=broken; // Nobody stumbles over it, but it can be hung again.
+            if(broken && TryGetComponent<Collider>(out var box)) box.isTrigger=true; // Nobody stumbles over it, but it can be hung again. Hung, it goes by Yields.
             if(pair) pair.Fallen(broken);
         }
 

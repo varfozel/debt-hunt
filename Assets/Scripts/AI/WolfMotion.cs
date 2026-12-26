@@ -13,7 +13,7 @@ internal sealed class WolfMotion
     internal static int Rays;                              // Rays of the last frame, for the tests.
     private static int early;                              // ... of them those for the body, ahead of the Animator
 
-    private const float Sight = 60f, Blend = 0.15f, Up = 0.6f, Down = 0.9f;
+    private const float Sight = 60f, Blend = 0.15f, Up = 0.6f, Down = 0.9f, Astray = 0.8f, Missed = 1.5f;
 
     private sealed class Limb
     {
@@ -388,19 +388,19 @@ internal sealed class WolfMotion
         if (!Watched(root.position))
         {
             if (weight > 0f)
-            {
-                weight = crawl = creeping = 0f;
-                planeKnown = tailKnown = poseKnown = beatKnown = false;
-                foreach (Limb l in legs) Loose(l);
-                foreach (Limb l in arms) { Loose(l); l.printed = false; }
-                model.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-            }
+                Lay();
             marked = false;
             return;
         }
         // Out of sight the Animator writes no bones. Nothing may be added twice.
         if (marked && spine[1].localRotation.Equals(mark))
             return;
+        // Nobody saw him for a while, and he has walked on. What was known of the ground belongs to another place:
+        // the old slope, laid along the whole way, once hung him five metres over the fence.
+        Vector3 missed = root.position - planeAt;
+        missed.y = 0f;
+        if (planeKnown && missed.magnitude > Mathf.Max(Missed, 14f * dt))
+            Lay();
 
         weight = Mathf.MoveTowards(weight, 1f, dt / Blend);
         hold = Mathf.MoveTowards(hold, own ? 0f : 1f, dt / Blend);
@@ -592,6 +592,16 @@ internal sealed class WolfMotion
         return level + rise * (dx * ahead.x + dz * ahead.z) + tip * (dx * right.x + dz * right.z);
     }
 
+    // As the clip has him, on his root. Everything that he knew of the ground he learns anew.
+    private void Lay()
+    {
+        weight = crawl = creeping = 0f;
+        planeKnown = tailKnown = poseKnown = beatKnown = false;
+        foreach (Limb l in legs) Loose(l);
+        foreach (Limb l in arms) { Loose(l); l.printed = false; }
+        model.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+    }
+
     // The lie of the land under him, from two rays a frame, before and behind, then right and left.
     private void Plane(Vector3 at, Vector3 ahead, Vector3 right, float dt)
     {
@@ -604,7 +614,7 @@ internal sealed class WolfMotion
             fall = Vector3.zero;
         }
         else
-            level += Vector3.Dot(at - planeAt, fall);
+            level = Mathf.Clamp(level + Vector3.Dot(at - planeAt, fall), at.y - Astray, at.y + Astray); // The root stands on the ground, whatever the slope says.
         planeAt = at;
         rise = Vector3.Dot(fall, ahead);
         tip = Vector3.Dot(fall, right);
@@ -616,8 +626,14 @@ internal sealed class WolfMotion
             Vector3 way = pair == 0 ? ahead * Before : right * Aside, c = at + soon;
             float y0 = LevelAt(at, ahead, right, c.x + way.x, c.z + way.z), y1 = LevelAt(at, ahead, right, c.x - way.x, c.z - way.z);
             bool a = Floor(c.x + way.x, c.z + way.z, first ? at.y : y0, out float ya, out _), b = Floor(c.x - way.x, c.z - way.z, first ? at.y : y1, out float yb, out _);
-            if (!a && !b)
+            if (!a && !b) // The rays begin at the level. If that is wrong they find nothing, and he would never come down again.
+            {
+                level += (at.y - level) * kLevel;
+                fall *= 1f - k;
+                rise *= 1f - k;
+                tip *= 1f - k;
                 continue;
+            }
             if (!a) ya = yb;
             if (!b) yb = ya;
             float slant = Mathf.Clamp((ya - yb) * 0.5f / way.magnitude, -0.8f, 0.8f);
@@ -625,7 +641,7 @@ internal sealed class WolfMotion
             fall = ahead * rise + right * tip;
             // Seen from here, not from where he will be.
             float here = (ya + yb) * 0.5f - rise * Vector3.Dot(soon, ahead) - tip * Vector3.Dot(soon, right);
-            level += (Mathf.Clamp(here, at.y - 0.8f, at.y + 0.8f) - level) * (first && pair == 1 ? 0.5f : first ? 1f : kLevel);
+            level += (Mathf.Clamp(here, at.y - Astray, at.y + Astray) - level) * (first && pair == 1 ? 0.5f : first ? 1f : kLevel);
         }
         planeKnown = true;
     }

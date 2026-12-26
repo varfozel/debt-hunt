@@ -530,9 +530,11 @@ namespace DebtHunt.World
             MoveWisp();
             MoveRelics();
             MoveCrows(view);
+            MoveStrays(view);
             Hares.Step(view,Time.deltaTime);
             MoveThings(view);
             MoveBench();
+            MoveStore();
             if((slow-=Time.deltaTime)>0) return;
             slow=.4f;
             ShowCargo();
@@ -920,11 +922,13 @@ namespace DebtHunt.World
             cargo.Clear();
             if(cartShown.Length==0) return;
             Bare();
-            foreach(string word in cartShown.Split(';'))
+            var sizes=new List<Bounds>();
+            var words=cartShown.Split(';');
+            foreach(string word in words)
             {
                 var source=state.Look(CampaignState.Loaded(word,out _));
                 // An empty place in the list, so that the numbers stay those of the words.
-                if(!source) { cargo.Add(null); continue; }
+                if(!source) { cargo.Add(null); sizes.Add(default); continue; }
                 var thing=Instantiate(source,Cart);
                 thing.name="Cargo";
                 foreach(var c in thing.GetComponentsInChildren<Collider>()) Destroy(c);
@@ -934,13 +938,24 @@ namespace DebtHunt.World
                 var b=LocalBounds(thing.transform);
                 b.center=Vector3.Scale(b.center,thing.transform.localScale);
                 b.size=Vector3.Scale(b.size,thing.transform.localScale);
+                cargo.Add(thing);
+                sizes.Add(b);
+            }
+            // The tallest first, to the end away from the shafts: whoever pulls sees over the rest.
+            var order=new int[words.Length];
+            for(int i=0;i<order.Length;i++) order[i]=i;
+            System.Array.Sort(order,(a,b)=>Mathf.Abs(sizes[a].size.y-sizes[b].size.y)>.01f ? sizes[b].size.y.CompareTo(sizes[a].size.y) : a.CompareTo(b));
+            foreach(int i in order)
+            {
+                if(!cargo[i]) continue;
+                var thing=cargo[i];
+                var b=sizes[i];
                 var middle=Stow(b.size,out bool across);
                 var turn=Quaternion.Euler(0,across ? 90 : 0,0);
                 // The shaft of the saw blade reaches over the side boards, the blade itself stands between them.
-                if(word==CampaignRules.BladeWord && middle.y-b.size.y*.5f<Boards+.01f) middle.y=BedFloor+b.size.y*.5f;
+                if(words[i]==CampaignRules.BladeWord && middle.y-b.size.y*.5f<Boards+.01f) middle.y=BedFloor+b.size.y*.5f;
                 thing.transform.localRotation=turn;
                 thing.transform.localPosition=middle-turn*b.center;
-                cargo.Add(thing);
             }
         }
 
@@ -958,7 +973,7 @@ namespace DebtHunt.World
                 }
         }
 
-        // The lowest place where it stands firmly, near the axle rather than at the end. Answers with the middle of the thing, in meters of the cart.
+        // The lowest place where it stands firmly, near the axle rather than at the end; what is tall at the far end. Answers with the middle of the thing, in meters of the cart.
         static Vector3 Stow(Vector3 size,out bool across)
         {
             across=false;
@@ -976,7 +991,7 @@ namespace DebtHunt.World
                         if(top>=best) continue;
                         int firm=0;
                         for(int j=z;j<z+d;j++) for(int i=x;i<x+w;i++) if(heap[j*Wide+i]>top-.05f) firm++;
-                        float cost=top+.6f*(1-firm/(float)(w*d))+.0005f*Mathf.Abs(BedZ+(z+d*.5f)*Square-.39f);
+                        float cost=top+.6f*(1-firm/(float)(w*d))+(size.y>.55f ? .08f*(1.3f-(BedZ+(z+d*.5f)*Square)) : .0005f*Mathf.Abs(BedZ+(z+d*.5f)*Square-.39f));
                         if(cost>=best) continue;
                         best=cost;
                         floor=top;

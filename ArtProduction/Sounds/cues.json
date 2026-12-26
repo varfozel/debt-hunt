@@ -680,5 +680,10 @@
  ],
  "noon": [
   "Assets/Audio/Campaign/noon.wav"
+ ],
+ "shutter": [
+  "Assets/Audio/Campaign/shutter_1.wav",
+  "Assets/Audio/Campaign/shutter_2.wav",
+  "Assets/Audio/Campaign/shutter_3.wav"
  ]
 }

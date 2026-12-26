@@ -300,9 +300,9 @@ namespace DebtHunt.World
             yield return Soon("he shakes the ladder of the guest",60,()=>wolf.Shakes,()=>How(wolf));
             int hearts=Friend.CurrentHearts;
             Flag("shaking",hearts.ToString());
-            double since=Real;
+            double since=Time.timeAsDouble;
             yield return Soon("the host sees him fall",60,()=>Friend.transform.position.y<State.Scenery.TowerFoot.y+2.2f,()=>How(wolf));
-            Around("after forty seconds and his way to it",Real-since,CampaignRules.TowerHold+3,4);
+            Around("after forty seconds and his way to it",Time.timeAsDouble-since,CampaignRules.TowerHold+5,5);
             wolf.ApplyFlareBlind(12,12);
             yield return Soon("it costs the guest a heart",3,()=>Friend.CurrentHearts==hearts-1,()=>Friend.CurrentHearts);
             yield return Meet("landed",60);

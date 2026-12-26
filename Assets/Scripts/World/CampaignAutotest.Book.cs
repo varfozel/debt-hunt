@@ -125,7 +125,7 @@ namespace DebtHunt.World
             if(Body.IsDead) return "dead";
             if(CampaignTalk.On && State.Meeting) return "the talk";
             if(State.Lies(Me)) return "asleep";
-            string now=reading && page!=null ? "goal "+page.id : doing;
+            string now=(reading && page!=null ? "goal "+page.id : doing) ?? "";
             if(now==wasDoing && spending is not ("dead" or "the talk" or "asleep")) return spending;
             wasDoing=now;
             bool Does(string with) => now.StartsWith(with,StringComparison.Ordinal);
@@ -207,7 +207,7 @@ namespace DebtHunt.World
             var home=State.Home.transform.position;
             float ring=State.Scenery.Ring;
             bool inside=!Body.IsDead && Indoors(Feet),near=false;
-            foreach(var w in Hunt.Out)
+            foreach(var w in Prowling_)
             {
                 var at=w.transform.position;
                 float d=Flat(at,home);

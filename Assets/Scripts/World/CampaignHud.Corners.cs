@@ -134,7 +134,7 @@ namespace DebtHunt.World
         Block title;
         RectTransform titleRow;
         TextMeshProUGUI titleBig,titleSmall;
-        float titleSince=-99;
+        float titleSince=-99,heralded=-99;
 
         void BuildTitle()
         {
@@ -156,7 +156,7 @@ namespace DebtHunt.World
             titleBig.color=Of(last ? HudLook.Blow : HudLook.Light);
             titleSmall.text=last ? "" : night ? state.Foretold ? CampaignRules.Title(CampaignRules.Rule(day)).ToUpperInvariant() : "" :
                 CampaignRules.IsVisit(day) ? HudWords.Payday : "";
-            titleSince=Time.time;
+            titleSince=heralded=Time.time;
         }
 
         void Title(float dt)
@@ -164,6 +164,12 @@ namespace DebtHunt.World
             // Nobody writes a title over somebody who speaks.
             if(hush>0 && title.Shown<=0) titleSince=Time.time;
             float t=Time.time-titleSince-HudLook.StampWait;
+            // Nor over the ring his hands are working in. When they rest it is still news, or it is not and nobody misses it.
+            if(CampaignToil.On && t<HudLook.StampTime)
+            {
+                if(title.Shown<=0 && Time.time<heralded+HudLook.StampLate) titleSince=Time.time;
+                t=-1;
+            }
             bool on=t>0 && t<HudLook.StampTime;
             if(!on && title.Shown<=0) return;
             title.Step(on ? 1 : 0,dt,1.1f,1.5f);
@@ -202,11 +208,11 @@ namespace DebtHunt.World
             float age=Time.time-noteSince;
             if(topic==Topic.World && age>HudLook.WorldTime && wanted==Topic.World) Tell(night && !last && state.Foretold ? Topic.Rule : Topic.None);
             // The old words go out before the new ones come, and those do not say the same while the title still says it.
-            bool heralded=title.Shown>0 || Time.time<titleSince+HudLook.StampWait+HudLook.StampTime;
+            bool stamped=title.Shown>0 || Time.time<titleSince+HudLook.StampWait+HudLook.StampTime;
             // As long as the first morning stands there is one thing to learn at a time, and it is not what the moon does. After that
             // it waits for a quiet moment: what kind of forest this is will be true all week.
             bool busy=stands || wanted==Topic.World && (lines.Count>0 || Time.time<spoken+HudLook.NoteQuiet);
-            if(wanted!=topic && note.Shown<=0 && (wanted==Topic.None || !heralded && !busy))
+            if(wanted!=topic && note.Shown<=0 && (wanted==Topic.None || !stamped && !busy))
             {
                 topic=wanted;
                 noteSince=Time.time;
@@ -218,22 +224,31 @@ namespace DebtHunt.World
             bool full=topic!=Topic.None && age<(topic==Topic.Rule ? HudLook.RuleTime : HudLook.WorldTime);
             moreShown=Mathf.MoveTowards(moreShown,full ? 1 : 0,dt/.9f);
             if(noteMore.alpha!=moreShown) noteMore.alpha=moreShown;
+            if(moreShown<=0 && topic==Topic.Rule && !reminded)
+            {
+                reminded=true;
+                noteTitle.text=HudWords.Reminder(CampaignRules.Rule(day));
+            }
             float tall=Mathf.Lerp(19,noteTall,Ease(moreShown));
             if(!Mathf.Approximately(noteBar.sizeDelta.y,tall)) noteBar.sizeDelta=new Vector2(HudLook.NoteBar,tall);
             // It stands below the goal, however tall that is.
             if(note.rect.anchoredPosition.y!=-goalRoom) note.rect.anchoredPosition=new Vector2(0,-goalRoom);
             // The lines about the work stand in its place. They step aside first.
             bool crowded=workSeen && workTop<HudLook.NoteDrop+goalRoom+Room()-5;
-            note.Step(lies || wanted!=topic || topic==Topic.None || (crowded && note.Shown<=0) ? 0 : full ? 1 : Quiet(HudLook.RestClock),dt,.5f,.7f);
+            note.Step(lies || wanted!=topic || topic==Topic.None || (crowded && note.Shown<=0) ? 0 : full ? 1 :
+                // The first night has no rule to remember, only a name.
+                topic==Topic.Rule && CampaignRules.Rule(day)==NightRule.First ? 0 : Quiet(HudLook.RestClock),dt,.5f,.7f);
         }
 
         float noteTall;
+        bool reminded;
 
         // What the note takes away from the lines below it. They follow when its words are gone, not while they fade.
         float Room() => topic==Topic.None || (wanted!=topic && note.Shown<=0) ? 0 : (moreShown>0 ? noteTall : 19)+HudLook.WorkDrop;
 
         void Words(string title,string more)
         {
+            reminded=false;
             noteTitle.text=title;
             noteText.text=more;
             noteTall=24+HudLook.NoteGap+noteText.GetPreferredValues(HudLook.NoteWide,0).y-4;
@@ -247,6 +262,7 @@ namespace DebtHunt.World
         int money=int.MinValue,due=-1,owed=-1,visit=-1,waits=-1;
         CampaignState.Call collector;
         bool paid,warned,gained;
+        string wants;
         float gainUntil;
         // What turns Light into the other colours when it is multiplied.
         static readonly Color warmth=new(1,.74f,.39f),alarm=new(1,.62f,.51f);
@@ -297,7 +313,8 @@ namespace DebtHunt.World
 
             var call=state.Visit;
             bool clear=game.IsDebtPaid || (game.TargetDebt>0 && state.StillOwed<=0),late=state.Strikes>0;
-            if(call!=collector || clear!=paid || state.DueNow!=due || state.StillOwed!=owed || state.VisitDay!=visit || late!=warned)
+            string awaiting=state.Awaiting;
+            if(awaiting!=wants || call!=collector || clear!=paid || state.DueNow!=due || state.StillOwed!=owed || state.VisitDay!=visit || late!=warned)
             {
                 if(visit>=0) cash.block.Wake(HudLook.WakeLong);
                 collector=call;
@@ -306,12 +323,12 @@ namespace DebtHunt.World
                 due=state.DueNow;
                 owed=state.StillOwed;
                 visit=state.VisitDay;
-                payment.text=paid ? HudWords.Paid : HudWords.Payment((int)call,visit,due,owed);
+                payment.text=paid ? HudWords.Paid : HudWords.Payment((int)call,visit,due,owed,wants=awaiting);
                 // After one empty hand the next one is the end.
                 payment.color=Of(paid || collector is CampaignState.Call.Arriving or CampaignState.Call.Waiting ? HudLook.Amber :
                     warned && due>0 ? HudLook.Alarm : HudLook.Muted);
             }
-            bool waiting=!paid && collector==CampaignState.Call.Waiting;
+            bool waiting=!paid && collector==CampaignState.Call.Waiting && state.Awaited;
             if(countdown.enabled!=waiting)
             {
                 countdown.enabled=waiting;
@@ -327,7 +344,7 @@ namespace DebtHunt.World
                 {
                     waits=whole;
                     countdown.SetText("{0}",whole);
-                    cash.arc.color=countdown.color=Of(whole<=20 && due>0 ? HudLook.Alarm : HudLook.Amber);
+                    cash.arc.color=countdown.color=Of(whole<=20 ? HudLook.Alarm : HudLook.Amber);
                 }
                 cash.Fill(left/state.CollectorWaits);
             }
@@ -341,13 +358,14 @@ namespace DebtHunt.World
             if(line!=paymentGroup.alpha) paymentGroup.alpha=line;
             if(line<=0) return;
             Back(paymentPatch,payment.preferredWidth,HudLook.LineSize*1.3f,dt);
-            if(!paid && !(warned && due>0) && collector is not (CampaignState.Call.Arriving or CampaignState.Call.Waiting)) Bright(payment);
+            // Small words at night need the light more than the large sum does.
+            if(!paid && !(warned && due>0) && collector is not (CampaignState.Call.Arriving or CampaignState.Call.Waiting)) payment.color=Of(HudLook.Light);
         }
 
         // --- generator ----------------------------------------------------------------------
 
         TextMeshProUGUI duty;
-        bool atHome,working,taken,scarce,dry,warns;
+        bool atHome,working,taken,scarce,dry,warns,pours;
         int tank=-1,minutes=-1,tonight=-1;
 
         void BuildMachine()
@@ -371,17 +389,17 @@ namespace DebtHunt.World
                 int needs=state.TonightNeeds;
                 // Not while the last hunt goes on: there is no dawn to reach. The tank is counted in whole percents, four seconds
                 // each, so near the border the answer waits for a clear difference.
-                bool low=!last && !gone && now+(scarce ? -1 : 1)<needs,empty=!gone && now<=0;
+                bool low=!last && !gone && now+(scarce ? -1 : 1)<needs,empty=!gone && now<=0,can=low && state.CanHere;
                 int whole=on ? (int)(lasts/60) : -1;
                 // By day a cold machine is nothing to be afraid of. What it means is said when the dark is near.
                 // What the coming night needs is worth knowing all day, as long as the tank does not hold it.
                 bool soon=night || last || low && state.On(CampaignState.FirstMend) || timed && state.Clock.PhaseTimeRemaining<HudLook.TankWarns;
-                if(now!=tank || on!=working || gone!=taken || low!=scarce || empty!=dry || whole!=minutes || soon!=warns || soon && needs!=tonight)
+                if(now!=tank || on!=working || gone!=taken || low!=scarce || empty!=dry || whole!=minutes || soon!=warns || can!=pours || soon && needs!=tonight)
                 {
                     if(tank>=0 && (on!=working || gone!=taken || now>tank || low!=scarce || soon && !warns && !on)) machine.block.Wake(HudLook.WakeLong);
-                    tank=now; working=on; taken=gone; scarce=low; dry=empty; minutes=whole; warns=soon; tonight=needs;
+                    tank=now; working=on; taken=gone; scarce=low; dry=empty; minutes=whole; warns=soon; pours=can; tonight=needs;
                     machine.number.SetText(HudWords.Percent,gone ? 0 : now);
-                    duty.text=soon || gone ? HudWords.Generator(gone,on,now,low,needs,night,state.On(CampaignState.Line)) : "";
+                    duty.text=soon || gone ? HudWords.Generator(gone,on,now,low,needs,night,state.On(CampaignState.Line),can) : "";
                     bool danger=night && (!on || now<=HudLook.TankAlarm);
                     var tone=danger ? HudLook.Alarm : low || !on ? HudLook.Amber : HudLook.Muted;
                     duty.color=Of(tone);
@@ -535,7 +553,8 @@ namespace DebtHunt.World
                     bite.Wake(HudLook.WakeStart);
                 }
             }
-            biteTextShown=Mathf.MoveTowards(biteTextShown,Time.time<biteTextUntil ? 1 : 0,dt*1.2f);
+            // The first bite is told in a whole sentence. The same words need not stand twice.
+            biteTextShown=Mathf.MoveTowards(biteTextShown,Time.time<biteTextUntil && !(depth==1 && Speaks) ? 1 : 0,dt*1.2f);
             if(biteWords.alpha!=biteTextShown) biteWords.alpha=biteTextShown;
             bite.Step(depth>0 ? HudLook.RestBite : 0,dt);
         }

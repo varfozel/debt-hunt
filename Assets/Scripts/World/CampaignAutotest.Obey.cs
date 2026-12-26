@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using UnityEngine;
 
 namespace DebtHunt.World
@@ -69,7 +70,8 @@ namespace DebtHunt.World
                 if(Flat(at,door)>far) { far=Flat(at,door); corner=at; }
             }
             Lamp(false);
-            if(Flat(Feet,corner)>1.2f && Flat(Feet,door)<far-1) yield return March(corner,1,Heed,8);
+            if(goal.at is Vector3 shown) corner=State.Ground(shown,out var under) ? under : shown;
+            if(Flat(Feet,corner)>.7f) yield return March(corner,.6f,Heed,6);
             CampaignKeys.Rest();
             CampaignKeys.Hold(KeyCode.LeftControl);
             for(float t=0;t<20 && State.Aim.id==goal.id && !Body.IsDead;t+=Time.deltaTime) yield return null;
@@ -102,7 +104,8 @@ namespace DebtHunt.World
             OpenHand();
             // What stands on the cart is asked for with R, what stands on the ground with E.
             bool cart=State.Scenery.Cart && goal.at is Vector3 at && Flat(at,State.Scenery.Cart.position)<.6f;
-            var thing=cart ? Barrow_ : Marked(goal.at ?? Feet,out _);
+            // He takes the thing the line names, not the bed beside it.
+            var thing=cart ? Barrow_ : goal.at is Vector3 there ? (Component)State.TestItems.Values.Where(i=>i && !i.IsInInventory && Vector3.Distance(i.transform.position,there)<1.2f).OrderBy(i=>Vector3.Distance(i.transform.position,there)).FirstOrDefault() ?? Marked(there,out _) : Marked(Feet,out _);
             if(!thing) { page.tries++; page.pressed+="nothing to lift there; "; yield return March(goal.at ?? Feet,2,Heed,120); yield break; }
             // The line names the thing. He looks at that one, and what he looks at comes off.
             if(cart && Named_(goal.text) is int nth and >=0)
@@ -115,6 +118,13 @@ namespace DebtHunt.World
             page.pressed+=(cart ? "R at the cart; " : $"lifts {thing.name.Replace("(Clone)","")}; ");
             yield return Wait(.7f);
             if(!Loaded_ && State.Aim.id==goal.id) page.tries++;
+            if(!cart && thing && !Loaded_ && page.tries is 3 or 6 && State.Aim.id==goal.id && Reach(thing,out var free)>0)
+            {
+                Write("SQUEEZED he is put before the thing, the floor of the cabin is too full for his feet");
+                Warp(free.foot);
+                Look(free.aim);
+                yield return Frames(4);
+            }
         }
 
         // Which of the things on the cart the line speaks of. The best to mend when it names none.
@@ -142,6 +152,14 @@ namespace DebtHunt.World
             page.pressed+=cart ? "E at the cart; " : bench ? "E at the bench; " : "G; ";
             yield return Wait(.7f);
             if(Loaded_) page.tries++;
+            // The feet of the test do not find a way between what stands on the floor. Then it puts him before the bench, and says so.
+            if(bench && Loaded_ && page.tries is 3 or 6 && State.Aim.id==goal.id && Reach(Anvil,out var free)>0)
+            {
+                Write("SQUEEZED he is put before the bench, the floor of the cabin is too full for his feet");
+                Warp(free.foot);
+                Look(free.aim);
+                yield return Frames(4);
+            }
         }
 
         IEnumerator Bolts(CampaignState.Goal goal)
@@ -178,6 +196,13 @@ namespace DebtHunt.World
             yield return Wait(.9f);
             if(empty && Bank.CurrentMoney>money && soldBy==0 && mendedBy>0) { soldBy=(int)told; Write($"      the first mended piece is sold after {Clocked(told)}, day {Day.CurrentDay}: ${Bank.CurrentMoney-money}"); }
             if(Bank.CurrentMoney==money && State.Parts==parts) page.tries++;
+            if(Bank.CurrentMoney==money && State.Parts==parts && page.tries is 3 or 6 && State.Aim.id==goal.id && Reach(Anvil,out var free)>0)
+            {
+                Write("SQUEEZED he is put before the bench, the floor of the cabin is too full for his feet");
+                Warp(free.foot);
+                Look(free.aim);
+                yield return Frames(4);
+            }
         }
 
         void OpenHand()

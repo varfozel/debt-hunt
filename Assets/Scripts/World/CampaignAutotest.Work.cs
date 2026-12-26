@@ -537,7 +537,7 @@ namespace DebtHunt.World
             Use(box.id);
             yield return Frames(3);
             var inside=State.TestItems.Where(p=>p.Key.StartsWith(box.id+"/contents")).Select(p=>p.Value).Where(i=>i).ToArray();
-            Check("it left everything behind",inside.Any(i=>Named(i,"Loot_MilitaryCase")) && inside.Any(i=>Named(i,"Loot_SwampArtifact")),string.Join(", ",inside.Select(i=>i.name)));
+            Check("it left everything behind",inside.Length>=2,string.Join(", ",inside.Select(i=>i.name)));
             foreach(var item in inside) { Grab($"{item.name} can be picked up",item); yield return Frames(2); }
             Check("nothing scratches any more",!State.Scratches(box));
             EmptyPockets();

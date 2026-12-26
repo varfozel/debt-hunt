@@ -149,12 +149,12 @@ namespace DebtHunt.World
                 return true;
             }
             foreach(var item in LootItem.All)
-                if(item && !item.IsInInventory && Fenced(item.transform.position) && Better(item.Prefab,item.mended))
+                if(item && !item.IsInInventory && Fenced(item.transform.position) && !Beyond(item.transform.position) && Better(item.Prefab,item.mended))
                 {
                     word=Written(item.Prefab,item.mended);
                     at=item.transform.position;
                 }
-            if(CartHome)
+            if(CartHome && !Beyond(CartLoad))
                 foreach(string load in cargo)
                     if(Better(Loaded(load,out int mended),mended))
                     {
@@ -162,7 +162,7 @@ namespace DebtHunt.World
                         at=CartLoad;
                     }
             string bench=Word("bench");
-            if(onBench && bench.Length>0 && devices.TryGetValue(Home.Socket("sale"),out var table) && Better(Loaded(bench,out int done),done))
+            if(onBench && bench.Length>0 && devices.TryGetValue(Home.Socket("sale"),out var table) && !Beyond(OnTop(table)) && Better(Loaded(bench,out int done),done))
             {
                 word=bench;
                 at=OnTop(table);

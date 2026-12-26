@@ -30,6 +30,7 @@ New clips go to `out/`, so you can listen first. Only `--install` touches the pr
 | `nature.py` | fire, rain, thunder, wind, forest beds, branches, birds, distant calls, heartbeat, the player's steps |
 | `places.py` | what hands do at the small places in the forest (search, dig, winch, crowbar, cans, cable), what falls out, the workbench at night, relics, the slip of goals, the hare |
 | `toil.py` | the work at the bench (two loops whose pitch the game bends), heavy things, the wire, the surge, the bitten line, the door, waking by rangers or at noon |
+| `finish.py` | not a source: evens out finished clips that stood apart from their group or began late; run it last |
 | `music.py` | menu, dread, chase, siege, last hunt, stingers, endings, quiet pieces |
 | `ui.py` | clicks and pages of the interface |
 | `archive.py` | the files with old names in `Assets/Audio/Music`, `SFX` and `Field`, for the scenes in `Scenes/Archive` and for `Prefabs/Werewolf.prefab` |

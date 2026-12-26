@@ -37,22 +37,31 @@ namespace DebtHunt.World
             yield return Pair("bench",300,HostBench());
             yield return Pair("cart",400,HostCart());
             yield return Pair("goods",300,HostGoods());
+            yield return Pair("row",300,HostRow_());
+            yield return Pair("clocks",120,BothClocks(true));
+            yield return Pair("arms",400,HostArms());
+            yield return Pair("anvil",400,HostAnvil());
+            yield return Pair("goals",200,HostTwoGoals());
             yield return Pair("slips",300,HostSlips());
+            yield return Pair("road",240,HostRoad());
             yield return Pair("throw",240,HostSeesThrow());
             yield return Pair("trap",300,HostSeesTrap());
             yield return Pair("safe",500,HostSeesSafe());
-            yield return Pair("saw",300,HostSaws());
             yield return Pair("look",300,HostStaysBlind());
             yield return Pair("fall",300,HostRevives());
             yield return Pair("wolves",300,HostWolves());
             yield return Pair("tower",300,HostTower());
+            yield return Pair("saw",300,HostSaws());
             yield return Pair("dark",500,HostInTheDark());
             yield return Pair("relics",400,HostRelics());
             yield return Pair("siege",900,HostSiege());
+            yield return Pair("stands",700,HostStands());
+            yield return Pair("gone",120,GoneBoth(true));
             yield return Pair("hold",240,HostHolds());
             yield return Pair("dawn",240,HostDawn());
             yield return Pair("crate",300,HostSeesFind(CampaignState.Crate));
             yield return Pair("bunk",240,HostLiesDown());
+            yield return Pair("eve",240,HostEve());
             yield return Pair("collector",300,HostCollector());
             yield return Pair("pack",300,HostSeesFind(CampaignState.Pack));
             yield return Pair("fifth",240,HostFifth());
@@ -84,22 +93,31 @@ namespace DebtHunt.World
             yield return Pair("bench",300,GuestBench());
             yield return Pair("cart",400,GuestCart());
             yield return Pair("goods",300,GuestGoods());
+            yield return Pair("row",300,GuestRow_());
+            yield return Pair("clocks",120,BothClocks(false));
+            yield return Pair("arms",400,GuestArms());
+            yield return Pair("anvil",400,GuestAnvil());
+            yield return Pair("goals",200,GuestTwoGoals());
             yield return Pair("slips",300,GuestSlips());
+            yield return Pair("road",240,GuestRoad());
             yield return Pair("throw",240,GuestThrows());
             yield return Pair("trap",300,GuestTraps());
             yield return Pair("safe",500,GuestOpensSafe());
-            yield return Pair("saw",300,GuestSaws());
             yield return Pair("look",300,GuestLooks());
             yield return Pair("fall",300,GuestFalls());
             yield return Pair("wolves",300,GuestWolves());
             yield return Pair("tower",300,GuestTower());
+            yield return Pair("saw",300,GuestSaws());
             yield return Pair("dark",500,GuestInTheDark());
             yield return Pair("relics",400,GuestRelics());
             yield return Pair("siege",900,GuestSiege());
+            yield return Pair("stands",700,GuestStands());
+            yield return Pair("gone",120,GoneBoth(false));
             yield return Pair("hold",240,GuestLate());
             yield return Pair("dawn",240,GuestDawn());
             yield return Pair("crate",300,GuestFinds(CampaignState.Crate,3));
             yield return Pair("bunk",240,GuestLiesDown());
+            yield return Pair("eve",240,GuestEve());
             yield return Pair("collector",300,GuestCollector());
             yield return Pair("pack",300,GuestFinds(CampaignState.Pack,2));
             yield return Pair("fifth",240,GuestFifth());
@@ -115,28 +133,31 @@ namespace DebtHunt.World
         // --- the string between two tins ------------------------------------------------------------------------
 
         string Shared => Argument("-dhshared",folder);
-        string Other => scenario=="host" ? "join" : "host";
-        bool Twosome => scenario is "host" or "join";
+        string Other => scenario=="host" ? "join" : scenario=="join" ? "host" : "s0";
+        static readonly int seat=Argument("-dhseat",0);                 // in a game of three or four: 0 opens it, the others come in this order
+        static string Role => scenario is "party" or "duo" ? "s"+seat : scenario;
+        bool Twosome => scenario is "host" or "join" or "party" or "duo";
         int visit;
 
         void ClearFlags()
         {
             Directory.CreateDirectory(Shared);
-            foreach(var old in Directory.GetFiles(Shared,scenario+".*.flag")) File.Delete(old);
+            foreach(var old in Directory.GetFiles(Shared,Role+".*.flag")) File.Delete(old);
         }
 
         void Flag(string name,string text="ok")
         {
-            string path=Path.Combine(Shared,$"{scenario}.{name}.flag");
+            string path=Path.Combine(Shared,$"{Role}.{name}.flag");
             File.WriteAllText(path+".new",text);
             if(File.Exists(path)) File.Delete(path);
             File.Move(path+".new",path);
             Write($"flag  {name}: {(text.Length>90 ? text.Substring(0,90) : text)}");
         }
 
-        IEnumerator Meet(string name,float seconds=60,Action<string> read=null)
+        IEnumerator Meet(string name,float seconds=60,Action<string> read=null) => MeetOf(Other,name,seconds,read);
+        IEnumerator MeetOf(string who,string name,float seconds=60,Action<string> read=null)
         {
-            string path=Path.Combine(Shared,$"{Other}.{name}.flag"),over=Path.Combine(Shared,$"{Other}.over.flag");
+            string path=Path.Combine(Shared,$"{who}.{name}.flag"),over=Path.Combine(Shared,$"{who}.over.flag");
             double from=Real,look=0;
             while(true)
             {
@@ -147,7 +168,7 @@ namespace DebtHunt.World
                     if(File.Exists(path)) break;
                     if(gone || Real-from>seconds)
                     {
-                        Check($"the other side says '{name}'",false,gone ? "it has already ended" : $"not within {seconds:0} s");
+                        Check($"{(scenario is "host" or "join" ? "the other side" : who)} says '{name}'",false,gone ? "it has already ended" : $"not within {seconds:0} s");
                         throw new Halt(name);
                     }
                 }
@@ -189,7 +210,10 @@ namespace DebtHunt.World
         IEnumerator Approach(Component target)
         {
             Need("there is something to press",target);
-            Need("it can be reached",Reach(target,out var spot)>0,$"{target.name} at {target.transform.position:0.0}");
+            // What has only just come to a stop needs a moment.
+            Stance spot=default;
+            for(double end=Real+6;Reach(target,out spot)==0 && Real<end;) yield return Rest(.5f);
+            Need("it can be reached",Reach(target,out spot)>0,$"{target.name} at {target.transform.position:0.0}, "+Why(target));
             var thing=target.GetComponentInParent<IInteractable>();
             Warp(spot.foot);
             yield return Rest(1);
@@ -238,6 +262,7 @@ namespace DebtHunt.World
             SignForTwo();
             yield return Enter(report.seed,true,"host");
             Check("this side owns the campaign",State.Owner && State.isServer && NetworkServer.active);
+            State.TestStill=true;
             Day.SetPaused(true);                                         // the first day is shorter than what two people try out on it
             Same("alone at first",PlayerHealth.AllPlayers.Count,1);
             Same("debt for one",Bank.TargetDebt,CampaignRules.Debt(1));
@@ -263,7 +288,7 @@ namespace DebtHunt.World
             yield return Meet("in"+visit,900);
             Same("two people",PlayerHealth.AllPlayers.Count,2);
             Check("nobody stands inside the other",Vector3.Distance(Friend.transform.position,Me.transform.position)>.9f,$"{Vector3.Distance(Friend.transform.position,Me.transform.position):0.0} m");
-            Same("two of them owe more",Bank.TargetDebt,CampaignRules.Debt(2)+State.TestData.extra);
+            Same("two of them owe more",Bank.TargetDebt,CampaignRules.Debt(2)+State.TestData.extra+State.Fines);
             Check("he has a name",State.NameOf(Friend.gameObject).Length>1,State.NameOf(Friend.gameObject));
             Flag("welcome"+visit);
         }
@@ -302,7 +327,7 @@ namespace DebtHunt.World
             Flag("stand",Put(Me.transform.position));
             Vector3 there=default;
             yield return Meet("stand",60,t=>there=Point(t));
-            Around("the friend stands where he says",Vector3.Distance(Friend.transform.position,there),0,.5);
+            yield return Soon("the friend stands where he says",3,()=>Vector3.Distance(Friend.transform.position,there)<.5f,()=>Vector3.Distance(Friend.transform.position,there));
             Check("he has a body",Friend.GetComponentsInChildren<Renderer>().Any(r=>r.enabled && r.bounds.size.y>.9f),
                 string.Join(", ",Friend.GetComponentsInChildren<Renderer>().Take(6).Select(r=>$"{r.name} {r.enabled}")));
             Check("his eyes are not mine",Friend.GetComponentsInChildren<Camera>().All(c=>!c.enabled) && Friend.GetComponentsInChildren<AudioListener>().All(c=>!c.enabled));
@@ -424,7 +449,7 @@ namespace DebtHunt.World
             var corners=new List<Vector3>();
             Need("there is a way",Route(Feet,Doorstep(),corners));
             yield return Tow(corners,18);
-            Check("it follows",Flat(cart.position,from)>8,$"{Flat(cart.position,from):0.0} m");
+            Check("it follows",Flat(cart.position,from)>1.5f && Flat(cart.position,Feet)<4.5f,$"{Flat(cart.position,from):0.0} m from where it stood, {Flat(cart.position,Feet):0.0} m behind him");
             yield return Rest(1.5f);
             Flag("pulled",Put(cart.position));
             yield return Meet("saw-it",60);
@@ -599,7 +624,8 @@ namespace DebtHunt.World
             Day.SetPaused(false);
             yield return Meet("standing2",60);
             Money(500);
-            int day=Day.CurrentDay;
+            int day=Day.CurrentDay,tier=State.TestData.tier,debt=Bank.TargetDebt,left=State.Rescues;
+            State.TestTier(2);                                          // the first night of a newcomer spares his last heart
             for(int i=0;i<3 && !(Body.IsDead && Friend.IsDead);i++)
             {
                 if(!Friend.IsDead) Friend.TakeDamage(1);
@@ -607,16 +633,18 @@ namespace DebtHunt.World
                 yield return Rest(3.3f);
             }
             Need("both are dead",Body.IsDead && Friend.IsDead);
+            State.TestTier(tier);
             Flag("both-dead");
             yield return Soon("dawn does not wait",14,()=>Day.CurrentDay==day+1 && !Day.IsNight,()=>$"day {Day.CurrentDay}");
             yield return Rest(2.5f);
             Check("both are alive",!Body.IsDead && !Friend.IsDead);
-            Same("it costs twice",Bank.CurrentMoney,500-2*CampaignRules.ReviveCost);
-            Check("nobody got up inside the other",Vector3.Distance(Friend.transform.position,Me.transform.position)>.9f,
+            Same("it costs twice, on the next payment",Bank.TargetDebt,debt+2*CampaignRules.ReviveCost);
+            Same("and two rescues",State.Rescues,left-2);
+            Check("nobody got up inside the other",Vector3.Distance(Friend.transform.position,Me.transform.position)>Hull.radius*2,
                 $"{Vector3.Distance(Friend.transform.position,Me.transform.position):0.00} m between them");
             Check("he stands at the cabin",Flat(Friend.transform.position,State.Home.transform.position)<24,Friend.transform.position);
             Day.SetPaused(true);
-            Flag("morning",Day.CurrentDay.ToString());
+            Flag("morning",$"{Day.CurrentDay} {State.Rescues} {Bank.TargetDebt} {State.DueNow}");
         }
 
         IEnumerator GuestDawn()
@@ -625,11 +653,13 @@ namespace DebtHunt.World
             yield return Rest(1);
             Flag("standing2");
             yield return Meet("both-dead",60);
-            int day=0;
-            yield return Meet("morning",60,t=>day=int.Parse(t));
-            Same("the same day",Day.CurrentDay,day);
+            string told="";
+            yield return Meet("morning",60,t=>told=t);
+            yield return Rest(1);
+            Same("the same day, rescues, debt and payment",$"{Day.CurrentDay} {State.Rescues} {Bank.TargetDebt} {State.DueNow}",told);
             Check("it is light",!Day.IsNight);
-            Check("alive with two hearts",!Body.IsDead && Body.CurrentHearts==2,Body.CurrentHearts);
+            Check("alive with one heart",!Body.IsDead && Body.CurrentHearts==1,Body.CurrentHearts);
+            yield return Soon("the dark card goes",15,()=>!CampaignDark.On && Me.IsMovementEnabled);
             Check("he can walk",Me.IsMovementEnabled && Hull.enabled);
             yield return Rest(1);
             Check("he stands on the ground",Standing(out var why),why);
@@ -705,9 +735,10 @@ namespace DebtHunt.World
             Strip(Friend);
             foreach(var prefab in new[]{"Loot_ScrapMetal","Loot_CopperCoil"})
                 Need(prefab+" for the friend",State.TestHand(Friend.GetComponent<PlayerController>(),prefab));
+            Need("a stove for his arms",State.TestHand(Friend.GetComponent<PlayerController>(),"Loot_Stove"));
             Friend.TakeDamage(1);
             yield return Rest(1);
-            int items=State.TestItems.Values.Count(i=>i),since=said.Count;
+            int items=State.TestItems.Values.Count(i=>i),since=said.Count,heavies=Heavies();
             Flag("packed");
             yield return Meet("leaving",60);
             yield return Soon("he is gone",150,()=>PlayerHealth.AllPlayers.Count==1);
@@ -716,17 +747,22 @@ namespace DebtHunt.World
             var file=Snapshot();
             var guest=file.survivors.FirstOrDefault(s=>s.key!="owner");
             Check("his things are in the file",guest!=null && guest.items.Count>=2 && guest.hearts==1,guest==null ? "no guest" : $"{guest.items.Count} things, {guest.hearts} hearts");
-            Same("the debt stays",Bank.TargetDebt,CampaignRules.Debt(2)+State.TestData.extra);
+            var stove=Heavy("Loot_Stove");
+            Check("what was in his arms lies here",stove && Flat(stove.transform.position,State.Home.transform.position)<120 && Heavies()==heavies,$"{Heavies()} heavy things, before {heavies}");
+            Same("the debt stays",Bank.TargetDebt,CampaignRules.Debt(2)+State.TestData.extra+State.Fines);
             Flag("come-back");
             yield return Meet("back",600);
             Same("two people again",PlayerHealth.AllPlayers.Count,2);
             Same("nothing doubled and nothing lost",State.TestItems.Values.Count(i=>i),items);
+            Same("and nothing in his arms",Lifted(Friend),"");
+            Same("the heavy things are the same",Heavies(),heavies);
         }
 
         IEnumerator GuestReturns()
         {
             yield return Meet("packed",60);
             yield return Soon("two things in the pockets, one heart",10,()=>Count("Loot_ScrapMetal")>=1 && Count("Loot_CopperCoil")>=1 && Body.CurrentHearts==1);
+            yield return Soon("and a stove in his arms",10,()=>Lifted(Body).StartsWith("Loot_Stove"));
             string before=Pockets();
             int day=Day.CurrentDay;
             Flag("leaving",before);
@@ -734,9 +770,11 @@ namespace DebtHunt.World
             yield return Meet("come-back",200);
             yield return Enter(report.seed,false,"join",Address);
             yield return Soon("the same pockets",15,()=>Pockets()==before,()=>$"{before} became {Pockets()}");
-            Same("one heart",Body.CurrentHearts,1);
+            yield return Soon("one heart",1,()=>Body.CurrentHearts==1,()=>Body.CurrentHearts);
             Same("the same day",Day.CurrentDay,day);
+            Check("his arms are empty, he can lift again",!Bag.Carried && !Me.Carrying);
             yield return Rest(1);
+            Check("the stove lies there",Heavy("Loot_Stove"));
             Check("stands on the ground",Standing(out var why),why);
             Flag("back");
         }
@@ -744,6 +782,8 @@ namespace DebtHunt.World
         IEnumerator HostEnds()
         {
             State.TestLevel("note/3",1);
+            State.TestLay(Tv+"|"+CampaignRules.Pack(55,0,1));
+            State.TestLoad(Clockwork+"|"+CampaignRules.Pack(100,7,0),"Loot_Pump","Loot_Stove","Loot_ScrapMetal");
             // The cart somewhere else, so that a guest who comes later has something to be told.
             string id=State.Key(Kind.Settlement,"cart");
             EmptyPockets();
@@ -769,7 +809,7 @@ namespace DebtHunt.World
 
         static string World(CampaignState state) => string.Join("\n",state.LevelIds.Where(l=>state.Level(l)!=0 && !l.StartsWith("bite/") && l!=CampaignState.Fuel)
             .OrderBy(l=>l,StringComparer.Ordinal).Select(l=>FormattableString.Invariant($"{l} {state.Level(l):0.##}")));
-        string Around() => FormattableString.Invariant($"day {Day.CurrentDay} night {Day.IsNight} money {Bank.CurrentMoney} debt {Bank.TargetDebt} paid {State.PaidIn} strikes {State.Strikes} cargo {State.CargoCount}\n")+
+        string Around() => FormattableString.Invariant($"day {Day.CurrentDay} night {Day.IsNight} money {Bank.CurrentMoney} debt {Bank.TargetDebt} paid {State.PaidIn} strikes {State.Strikes} cargo {State.CargoCount}\ncart {State.Word("cart")}\nbench {State.Word(CampaignState.OnBench)}\n")+
             "open "+string.Join(" ",State.devices.Values.Where(d=>d.opened).Select(d=>d.id).OrderBy(d=>d,StringComparer.Ordinal))+"\n"+World(State);
         static string Ground() => string.Join("\n",FindObjectsByType<LootItem>(FindObjectsSortMode.None).Where(i=>!i.IsInInventory)
             .Select(i=>FormattableString.Invariant($"{i.name.Replace("(Clone)","")} {i.transform.position.x:0} {i.transform.position.z:0}")).OrderBy(l=>l,StringComparer.Ordinal));

@@ -56,7 +56,8 @@ namespace DebtHunt.World
                 ("walking at seven metres behind his back",7*far,180f,3f,false,false),
                 ("walking at seven metres beside him",7*far,95f,2f,false,false),
                 ("ducked at five metres, walking",5*far,0f,1.5f,true,false),
-                ("ducked at three metres",3f,0f,0f,true,true)
+                ("ducked, outside his reach",State.DuckReach+1.2f,0f,0f,true,false),
+                ("ducked, within his reach",State.DuckReach*.7f,0f,0f,true,true)
             })
             {
                 if(low && !CampaignKeys.Listened) { Note("not tried without DHTEST: "+name); continue; }

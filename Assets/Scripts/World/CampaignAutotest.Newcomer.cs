@@ -553,6 +553,7 @@ namespace DebtHunt.World
             for(int i=2;i<real.Count;i++)
                 if(real[i].id==real[i-2].id && real[i].id is not ("sign" or "wire") && real[i-1].end=="replaced" && real[i-2].end=="replaced" && real[i-1].lasted<12) restless.Add($"{Clocked(real[i-1].at)} {real[i-2].id} > {real[i-1].id} ({real[i-1].lasted:0.0} s) > {real[i].id}");
             Check("no goal goes to and fro",restless.Count==0,string.Join("; ",restless.Take(8)));
+            Check("the goals never went round in a circle",State.Loops==0,$"{State.Loops} times: {State.LoopNames}");
             // One with hurry may push it aside at once.
             var short_=real.Where((p,i)=>p.lasted<1.2f && p.end=="replaced" && i<real.Count-2 && !real[i+1].hurry).Select(p=>$"{Clocked(p.at)} {p.id} {p.lasted:0.0} s").ToArray();
             Check("every goal can be read before it goes",short_.Length==0,string.Join(", ",short_.Take(8)));

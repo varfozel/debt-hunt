@@ -79,6 +79,7 @@ namespace DebtHunt.World
         // Called with every new day. What the night has done is known a moment later.
         void CardOfTheDay(bool first)
         {
+            morning.Rest();
             morningAt=!night && !last && day>1 && day<=CampaignRules.LastMorning ? Time.time+(first ? 2.5f : 1.6f) : -1;
             // The state may have spoken of the sum a moment before the clock was read.
             if(morningAt>0) foreach(var l in lines) if(OnCard(l.said)) l.left=l.alpha=0;

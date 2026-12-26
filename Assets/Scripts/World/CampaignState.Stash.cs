@@ -74,6 +74,8 @@ namespace DebtHunt.World
             {
                 var p=at+Quaternion.Euler(0,i*137.5f,0)*Vector3.forward*(.17f*Mathf.Sqrt(i));
                 if(!Physics.Raycast(p+Vector3.up*.6f,Vector3.down,out var hit,2.5f,~0,QueryTriggerInteraction.Ignore) || hit.normal.y<.9f) continue;
+                // Not on what is carried away again, or it hangs in the air afterwards.
+                if(hit.collider.GetComponentInParent<LootItem>() || hit.collider.GetComponentInParent<PlayerHealth>()) continue;
                 if(!any) { floor=hit.point; any=true; }
                 if(hit.point.y>floor.y+.12f || Physics.CheckSphere(hit.point+Vector3.up*.23f,.2f,~0,QueryTriggerInteraction.Ignore)) continue;
                 return hit.point;

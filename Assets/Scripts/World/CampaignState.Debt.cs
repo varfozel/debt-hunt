@@ -2,6 +2,7 @@ using System;
 using DebtHunt.Art;
 using Mirror;
 using UnityEngine;
+using Want=DebtHunt.World.CampaignRules.Want;
 
 namespace DebtHunt.World
 {
@@ -26,7 +27,24 @@ namespace DebtHunt.World
         internal bool CollectorHere => Visit is Call.Arriving or Call.Waiting;
         internal Call Visit => Meeting ? Call.None : Collector;
         internal int VisitDay => CollectorHere ? clock.CurrentDay : CampaignRules.NextVisit(clock.CurrentDay);
+        // He still expects something: money, or what was promised for today. Without it nobody has to stand there and wonder.
+        internal bool Awaited => DueNow>0 || Awaiting!=null;
+        internal string Awaiting => !Meeting && Promised!=Want.None && SlipBy==clock.CurrentDay ? CampaignRules.Slip(Promised).the : null;
         internal int DueNow => Mathf.Max(0,CampaignRules.Due(game.TargetDebt-Fines,VisitDay,Signed)+Fines-paidIn);
+        // Whoever has paid early reads about the one after it.
+        internal string Ahead
+        {
+            get
+            {
+                for(int day=VisitDay+1;day<=CampaignRules.LastMorning;day++)
+                {
+                    if(!CampaignRules.IsVisit(day)) continue;
+                    int due=CampaignRules.Due(game.TargetDebt-Fines,day,Signed)+Fines-paidIn;
+                    if(due>0) return $"${due} due by dawn of day {day}";
+                }
+                return "The next payment is covered";
+            }
+        }
         internal int StillOwed => Mathf.Max(0,game.TargetDebt-paidIn);
 
         // --- what things bring ----------------------------------------------------------------------
@@ -131,7 +149,13 @@ namespace DebtHunt.World
                 // The last morning ends with him, not with the clock.
                 if(clock.CurrentDay>=CampaignRules.LastMorning) clock.SetPaused(true);
             }
-            else if(Collector==Call.Waiting && time>=CollectorWaits) Settle();
+            else if(Collector==Call.Waiting)
+            {
+                // Nothing is missing any more: he counts and drives off. His time is only cut short, so loading the game gives nobody more of it.
+                float early=CollectorLeft-CampaignRules.CollectorCounts;
+                if(early>0 && time>=scenery.WalkTime+.5f && !Awaited && session.Playing) callSince-=early;
+                else if(time>=CollectorWaits) Settle();
+            }
             else if(Collector==Call.Leaving)
             {
                 // He walks back to his truck first.
@@ -167,16 +191,18 @@ namespace DebtHunt.World
                 int short_=v.missing;
                 Earn(goods);
                 v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,Signed);
-                if(!v.lost) Say($"You were ${short_} short. The collector took the rest in goods.",9);
+                if(!v.lost) Then($"You were ${short_} short. The collector took the rest in goods.");
             }
             if(v.taken>0)
             {
                 game.SpendMoney(v.taken);
                 paidIn+=v.taken;
             }
-            if(!v.lost && !v.strike) PaidInTime(day);
-            SlipBroken(v.lost,v.cleared);
-            if(v.cleared) Clear();
+            // One sentence after the other: what was paid and what comes next, the promise, the prices, the new slips.
+            string better=v.lost || v.strike ? "" : PaidInTime(day),next=v.lost || v.cleared || v.strike ? "" : DueNow==0 ? "The collector counted the money and left. The next payment is already covered." :
+                $"The collector counted the money and left. {(VisitDay>=CampaignRules.LastMorning ? "On the last morning" : $"At dawn of day {VisitDay}")} he wants another ${DueNow}.";
+            string broken=SlipBroken(v.lost,v.cleared);
+            if(v.cleared) { Then(broken); Clear(); }
             else if(v.lost)
             {
                 clock.SetPaused(true);
@@ -188,20 +214,30 @@ namespace DebtHunt.World
                 strikes=1;
                 Happens(Tale.Missed,null,"$"+v.missing);
                 TakeGenerator();
-                Say($"${v.missing} short. The collector took the generator until tomorrow. Next time he takes everything.",12);
+                Then($"${v.missing} short. The collector took the generator until tomorrow. Next time he takes everything.");
+                Then(broken);
+                if(day==CampaignRules.VanGrows) Then($"From today the buyer's van takes {CampaignRules.VanHolds(day,crew)} heavy pieces a day.");
             }
-            else Say(DueNow==0 ? "The collector counted the money and left. The next payment is already covered." :
-                $"The collector counted the money and left. At dawn of day {CampaignRules.NextVisit(day)} he wants another ${DueNow}.",10);
+            else
+            {
+                Then(next);
+                Then(broken);
+                Then(better);
+            }
             if(day<CampaignRules.LastMorning) LaySlips(CampaignRules.NextVisit(day));
         }
 
-        // A payment in time. The buyer hears of it.
-        void PaidInTime(int day)
+        // When the next money is due, as a part of a sentence.
+        string ByVisit => VisitDay>=CampaignRules.LastMorning ? "by the last morning" : $"by dawn of day {VisitDay}";
+
+        // A payment in time. The buyer hears of it, and what he says to it comes back.
+        string PaidInTime(int day)
         {
-            if(day>=CampaignRules.LastMorning || On(InTime+day)) return;
+            if(day>=CampaignRules.LastMorning || On(InTime+day)) return "";
             SetLevel(InTime+day,1);
             if(game.CurrentMoney<=CampaignRules.Tight) Happens(Tale.Narrow,null,"$"+game.CurrentMoney);
-            if(paidIn<game.TargetDebt) Soon(9,"Paid in time. From today the buyer gives you a little more for everything.",8);
+            return paidIn>=game.TargetDebt ? "" : "Paid in time. From today the buyer gives you a little more for everything"+
+                (day==CampaignRules.VanGrows ? $", and his van takes {CampaignRules.VanHolds(day,crew)} heavy pieces a day." : ".");
         }
 
         // Only what is due. Whoever could pay everything at once would never see the later nights. From the second visit on he takes the rest, too,
@@ -228,8 +264,10 @@ namespace DebtHunt.World
             paidIn=Mathf.Min(game.TargetDebt,paidIn+sum);
             Sound("coins",Home.transform.position+Vector3.up,.9f,30);
             if(paidIn>=game.TargetDebt) Clear();
+            else if(CollectorHere) Then(DueNow==0 ? $"The payment for day {VisitDay} is covered. ${paidIn} of ${game.TargetDebt} paid in so far." :
+                $"${sum} paid in. The collector is waiting for another ${DueNow}.");
             else if(DueNow==0) Say($"The payment for day {VisitDay} is covered. ${paidIn} of ${game.TargetDebt} paid in so far.");
-            else Say(CollectorHere ? $"${sum} paid in. The collector is waiting for another ${DueNow}." : $"${sum} paid in. ${DueNow} still due by dawn of day {VisitDay}.");
+            else Say($"${sum} paid in. ${DueNow} still due by dawn of day {VisitDay}.");
             dirty=true;
         }
 
@@ -243,7 +281,7 @@ namespace DebtHunt.World
         void Clear()
         {
             paidIn=game.TargetDebt;
-            if(CollectorHere) { PaidInTime(clock.CurrentDay); SlipBroken(false,true); }
+            if(CollectorHere) { PaidInTime(clock.CurrentDay); Then(SlipBroken(false,true)); }
             if(Collector is Call.Arriving or Call.Waiting) SetCall(Call.Leaving);
             SlipsVoid();
             game.SettleDebt();

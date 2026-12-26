@@ -206,7 +206,7 @@ namespace DebtHunt.World
                 else benchNumber.SetText(HudWords.Percent,polishes ? 100 : part);
                 int done=Mathf.Min(CampaignRules.Whole,Mathf.FloorToInt(CampaignToil.Done)),polish=Mathf.FloorToInt(CampaignToil.Polish);
                 int now=state.Price(benchPiece,CampaignRules.Pack(done,polish,cracks)),
-                    then=state.Price(benchPiece,CampaignRules.Pack(CampaignRules.Whole,polishes ? CampaignRules.MostPolish : 0,cracks));
+                    then=state.Price(benchPiece,CampaignRules.Pack(CampaignRules.Whole,polishes ? CampaignRules.PolishFor(benchPiece) : 0,cracks));
                 if(now!=benchWorth || then!=benchFull) Prices(benchWorth=now,benchFull=then);
             }
             string act=CampaignToil.Steadies ? HudWords.Steady : CampaignToil.Pushes && CampaignToil.Tension>=CampaignRules.Creaks ? HudWords.Ease :

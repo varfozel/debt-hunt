@@ -164,28 +164,93 @@ namespace DebtHunt.World
         public WorldCondition Condition => CampaignRules.Condition(recipe.Stream(WorldRecipe.Domain.Condition));
         public bool Finished => state is not (GameManager.RunState.Playing or GameManager.RunState.DebtPaidDecision
             or GameManager.RunState.EndlessHunt);
-        public static string PathFor(int seed) => System.IO.Path.Combine(Application.persistentDataPath,
+        // Two games on one computer, as in the self-test with a guest, keep apart what they save: -dhsaves NAME is a folder inside the usual one.
+        public static string Folder => folder??=Apart();
+        static string folder;
+        static string Apart()
+        {
+            string all=Application.persistentDataPath;
+            var words=Environment.GetCommandLineArgs();
+            int at=Array.IndexOf(words,"-dhsaves");
+            string name=at>=0 && at+1<words.Length ? System.IO.Path.GetFileName(words[at+1]) : "";
+            if(name.Length==0 || name.Trim('.').Length==0) return all;
+            return System.IO.Directory.CreateDirectory(System.IO.Path.Combine(all,name)).FullName;
+        }
+        public static string PathFor(int seed) => System.IO.Path.Combine(Folder,
             $"world-v{WorldRecipe.Version}-{seed}.json");
 
+        // Another program may hold a file for a moment: a virus scanner, a backup, a second game on this computer. That passes, damage does not.
+        public const float Patience=1;
+        public const string DamagedTail=".damaged";
+        public const int DamagedKept=9;
+        public static bool Passing(Exception e) => e is UnauthorizedAccessException || e is System.IO.IOException
+            and not (System.IO.FileNotFoundException or System.IO.DirectoryNotFoundException or System.IO.PathTooLongException) && (e.HResult&0xffff) is not (39 or 112);   // a full disk
+
+        static void Patiently(float seconds,Action act)
+        {
+            var since=System.Diagnostics.Stopwatch.StartNew();
+            while(true)
+            {
+                try { act(); return; }
+                catch(Exception e) when(Passing(e) && since.Elapsed.TotalSeconds<seconds) { System.Threading.Thread.Sleep(25); }
+            }
+        }
+
+        // Whoever reads leaves the file free for everybody else.
+        static string Text(string path,float seconds)
+        {
+            string text="";
+            Patiently(seconds,()=>
+            {
+                using var file=new System.IO.FileStream(path,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.ReadWrite|System.IO.FileShare.Delete);
+                using var reader=new System.IO.StreamReader(file);
+                text=reader.ReadToEnd();
+            });
+            return text;
+        }
+
         // The previous file stays beside the new one. A crash or a full disk never leaves an empty campaign.
-        public static void Write(string path,string json)
+        // Without patience the caller has to come back by himself.
+        public static void Write(string path,string json,float seconds=Patience) => Patiently(seconds,()=>
         {
             string fresh=path+".tmp";
             System.IO.File.WriteAllText(fresh,json);
             if(System.IO.File.Exists(path)) System.IO.File.Replace(fresh,path,path+".bak");
             else System.IO.File.Move(fresh,path);
+        });
+
+        // The next save would write over it. Somebody may still want to look at it.
+        static void Keep(string path)
+        {
+            try
+            {
+                string bad=Text(path,0);
+                for(int i=1;i<=DamagedKept;i++)
+                {
+                    string beside=path+DamagedTail+i;
+                    if(!System.IO.File.Exists(beside)) { System.IO.File.Copy(path,beside); return; }
+                    if(System.IO.File.ReadAllText(beside)==bad) return;
+                }
+            }
+            catch(Exception e) { Debug.LogWarning("The damaged file could not be kept: "+e.Message); }
         }
 
-        public static WorldCampaign ReadSlot(int seed,WorldGrid grid)
+        // The lobby only looks: it neither waits nor keeps anything, and shows the previous copy until the file is free.
+        public static WorldCampaign ReadSlot(int seed,WorldGrid grid,bool look=false)
         {
             WorldCampaign data;
             string path=PathFor(seed);
-            try { data=Load(System.IO.File.ReadAllText(path)); }
+            float seconds=look ? 0 : Patience;
+            try { data=Load(Text(path,seconds)); }
             catch(Exception e) when(e is not OldCampaignException && System.IO.File.Exists(path+".bak"))
             {
-                Debug.LogWarning($"Campaign {seed} is damaged ({e.Message}), reading the previous copy.");
-                data=Load(System.IO.File.ReadAllText(path+".bak"));
+                bool busy=Passing(e);
+                if(!look) Debug.LogWarning(busy ? $"Campaign {seed} is held by another program ({e.Message}), reading the previous copy." :
+                    $"Campaign {seed} is damaged ({e.Message}), reading the previous copy.");
+                data=Load(Text(path+".bak",seconds));
+                if(!busy && !look) Keep(path);
             }
+            catch(Exception e) when(Passing(e)) { throw new System.IO.IOException("Another program is using this saved game. Try again in a moment.",e); }
             if(data.recipe.seed!=seed) throw new InvalidOperationException("The world code doesn't match the name of the saved game.");
             if(data.recipe.Problem(grid) is string error) throw new InvalidOperationException(error);
             return data;

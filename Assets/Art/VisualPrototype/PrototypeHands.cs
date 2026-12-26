@@ -353,7 +353,31 @@ namespace DebtHunt.Art
             bool away = stow >= 1;
             if (space.gameObject.activeSelf == away) space.gameObject.SetActive(!away);
             if (!away) Pose(dt);
+            if (!away) Ends();
+            if (!away) Posed?.Invoke(this);
         }
+
+        // The last word on every pose: where a sleeve is cut is never seen.
+        void Ends()
+        {
+            if (!view) view = GetComponent<Camera>();
+            float tall = 1.05f * Mathf.Tan((view ? view.fieldOfView : 60) * .5f * Mathf.Deg2Rad), wide = tall * Mathf.Max(1.78f, view ? view.aspect : 1.78f);
+            float near = (view ? view.nearClipPlane : .03f) / Size;
+            left.arm?.Hide(space.localRotation, wide, tall, near);
+            right.arm?.Hide(space.localRotation, wide, tall, near);
+        }
+
+        // For the tests: after every frame in which the arms were drawn.
+        internal static System.Action<PrototypeHands> Posed;
+        internal bool Rim(int side, Vector3[] cut, out Vector3 elbow, out Vector3 wrist)
+        {
+            elbow = wrist = default;
+            var arm = side < 0 ? left.arm : right.arm;
+            if (!arm.Real()) return false;
+            arm.Rim(cut, out elbow, out wrist);
+            return true;
+        }
+        internal string Doing => $"load {load:0.00} hoist {hoist:0.00} leave {leave:0.00} task {task:0.00} {work} reach {reach:0.00} toss {toss:0.00} use {use:0.00} chop {chop:0.00} run {run:0.00} air {air:0.00} lean {leaning:0.00} lit {lit:0.00} stow {stow:0.00} thing {(held ? held.name : "-")}";
 
         void Clicks()
         {
@@ -693,7 +717,8 @@ namespace DebtHunt.Art
             Over(right, r);
 
             void Over(Hand hand, CampaignLabor.Palm p) =>
-                hand.arm.Over(place + way * p.at, way * p.Fist, 32, p.curl, Ease(load));
+                hand.arm.Bear(place + way * p.at, Near(place + way * p.at), way * p.Fist, p.curl,
+                    Ease(load) * (1 - Mathf.InverseLerp(1.5f, 2.1f, (place + way * p.at).magnitude)));
         }
 
         // --- work -----------------------------------------------------------------------------------------
@@ -939,6 +964,7 @@ namespace DebtHunt.Art
         }
 
         readonly Transform space, upper, lower, palm;
+        readonly Transform sleeve;                           // the upper arm hangs in it and can become longer
         readonly Quaternion chest, upperRest, lowerRest, palmRest, socketTurn;
         readonly Vector3 shoulder, socketAt, home, palmSide, straight, toThumb, slants;
         readonly float thick, thin, grow, along, across;
@@ -978,6 +1004,9 @@ namespace DebtHunt.Art
             upperRest = Quaternion.Inverse(Quaternion.LookRotation(elbow - shoulder, bend)) * (inside * upper.rotation);
             lowerRest = Quaternion.Inverse(Quaternion.LookRotation(wrist - elbow, bend)) * (inside * lower.rotation);
             palmRest = Quaternion.Inverse(lower.rotation) * palm.rotation;
+            boneLine = Quaternion.Inverse(inside * upper.rotation) * (elbow - shoulder).normalized;
+            boneAside = Vector3.Cross(boneLine, Mathf.Abs(boneLine.x) < .7f ? Vector3.right : Vector3.up).normalized;
+            boneUp = Vector3.Cross(boneLine, boneAside);
             var back = Quaternion.Inverse(inside * palm.rotation);
             socketTurn = back * (inside * socket.rotation);
             socketAt = back * (space.InverseTransformPoint(socket.position) - wrist);
@@ -990,6 +1019,13 @@ namespace DebtHunt.Art
             float oblique = Vector3.Angle(inside * socket.forward, wrist - elbow) * Mathf.Deg2Rad;
             along = Mathf.Cos(oblique);
             across = Mathf.Sin(oblique);
+
+            // The forearm leaves the upper arm, so that this one can be drawn out of the picture without changing anything in it.
+            sleeve = new GameObject(side + " sleeve").transform;
+            sleeve.SetParent(upper.parent, false);
+            lower.SetParent(upper.parent, true);
+            upper.SetParent(sleeve, true);
+            upper.localPosition = Vector3.zero;
 
             // Which way a finger closes depends on the exporter. The right way brings its tip into the fist.
             if (bones.TryGetValue(side + "MiddleProximal", out var knuckle) && bones.TryGetValue(side + "MiddleDistal", out var tip))
@@ -1161,13 +1197,16 @@ namespace DebtHunt.Art
             Close(curl, round, closed);
         }
 
-        // On top of the pose this arm has just taken: a hand that lies exactly so on something. The elbow finds its own way.
-        internal void Over(Vector3 fist, Quaternion grip, float swing, float curl, float way)
+        // Both arms around something heavy. What stands on the ground or over there is further away than an arm is long: then the arm comes up
+        // from below, to a place nearer to the eye on the same line of sight.
+        internal void Bear(Vector3 fist, Vector3 near, Quaternion grip, float curl, float way)
         {
             if (way <= 0) return;
             var into = new Stance {hand = grip * Quaternion.Inverse(socketTurn)};
-            Solve(fist, into.hand, swing, out into.lean, out into.first, out into.second, out into.bone, out into.line, out float twist, out _, out _);
+            Solve(fist, into.hand, 32, out into.lean, out into.first, out into.second, out into.bone, out into.line, out float twist, out _, out _);
             Wring(ref into, twist);
+            float far = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.03f, .16f, into.lean.magnitude));
+            if (far > 0) into = Between(into, Risen(near, grip, new Vector3(-side * .16f, .68f, .7f), new Vector3(-side * .05f, .85f, .5f)), far, far);
             Goes(into, curl, way);
         }
 
@@ -1175,29 +1214,38 @@ namespace DebtHunt.Art
         // before the eye, where it would be as thick as a leg. The shoulder gives way, and that nobody sees.
         internal void Rise(Vector3 fist, Quaternion grip, Vector3 line, Vector3 bone, float curl, float way)
         {
-            if (way <= 0) return;
+            if (way > 0) Goes(Risen(fist, grip, line, bone), curl, way);
+        }
+
+        Stance Risen(Vector3 fist, Quaternion grip, Vector3 line, Vector3 bone)
+        {
             // The wrist takes only a part of the angle between hand and forearm, the hand turns by the rest.
             var fingers = grip * Vector3.down;
             grip = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(fingers, line), .4f) * grip;
             var into = new Stance {hand = grip * Quaternion.Inverse(socketTurn), line = line.normalized, bone = bone.normalized};
             var elbow = fist - into.hand * socketAt - into.line * thin;
             into.lean = elbow - into.bone * thick - shoulder;
-            Goes(Whole(into), curl, way);
+            return Whole(into);
         }
 
         void Goes(Stance into, float curl, float way)
         {
-            if (way < 1)
-            {
-                into.lean = Vector3.Lerp(now.lean, into.lean, way);
-                into.bone = Vector3.Slerp(now.bone, into.bone, way);
-                into.line = Vector3.Slerp(now.line, into.line, way);
-                into.first = Along(Quaternion.Slerp(now.first, into.first, way), upperRest, into.bone);
-                into.second = Along(Quaternion.Slerp(now.second, into.second, way), lowerRest, into.line);
-                into.hand = Quaternion.Slerp(now.hand, into.hand, way);
-            }
+            // The arm turns while the hand is still below the picture: no hand comes in upside down.
+            if (way < 1) into = Between(now, into, way, Mathf.SmoothStep(0, 1, way * 4));
             Show(into);
             Close(Mathf.Lerp(curled < 0 ? curl : curled, curl, way), null, 0);
+        }
+
+        // The hand goes straight from the one place to the other, turn: how far the arm has turned by then.
+        Stance Between(Stance a, Stance b, float way, float turn)
+        {
+            Vector3 Fist(Stance s) => shoulder + s.lean + s.bone * thick + s.line * thin + s.hand * socketAt;
+            var fist = Vector3.Lerp(Fist(a), Fist(b), way);
+            var s = new Stance {bone = Vector3.Slerp(a.bone, b.bone, turn), line = Vector3.Slerp(a.line, b.line, turn), hand = Quaternion.Slerp(a.hand, b.hand, turn)};
+            s.first = Along(Quaternion.Slerp(a.first, b.first, turn), upperRest, s.bone);
+            s.second = Along(Quaternion.Slerp(a.second, b.second, turn), lowerRest, s.line);
+            s.lean = fist - s.hand * socketAt - s.line * thin - s.bone * thick - shoulder;
+            return s;
         }
 
         // From the one into the other.
@@ -1225,11 +1273,73 @@ namespace DebtHunt.Art
         void Show(Stance s)
         {
             now = s;
-            upper.localPosition = home + Quaternion.Inverse(chest) * s.lean / grow;
-            upper.localRotation = Quaternion.Inverse(chest) * s.first;
-            lower.localRotation = Quaternion.Inverse(s.first) * s.second;
+            Upper(s.lean, s.bone, s.first, 1);
+            var back = Quaternion.Inverse(chest);
+            lower.localPosition = home + back * (s.lean + s.bone * thick) / grow;
+            lower.localRotation = back * s.second;
             palm.localRotation = Quaternion.Inverse(s.second) * s.hand;
         }
+
+        void Upper(Vector3 lean, Vector3 bone, Quaternion turn, float longer)
+        {
+            var back = Quaternion.Inverse(chest);
+            var along = Quaternion.LookRotation(bone, Mathf.Abs(bone.y) < .9f ? Vector3.up : Vector3.forward);
+            sleeve.localPosition = home + back * lean / grow;
+            sleeve.localRotation = back * along;
+            sleeve.localScale = new Vector3(1, 1, longer);
+            upper.localRotation = Quaternion.Inverse(along) * turn;
+        }
+
+        // The sleeve is cut this far from the shoulder, as a part of the upper arm. In the picture nobody may look into it. Where a pose brings
+        // that place into the picture, the upper arm goes from the elbow, which stays, down and back past the edge, as long as it has to be.
+        const float Cut = .42f, Round = .1f;
+        internal void Hide(Quaternion look, float wide, float tall, float near)
+        {
+            float part = thick * (1 - Cut);
+            Vector3 joint = shoulder + now.lean + now.bone * thick, elbow = look * joint;
+            Vector3 from = elbow - look * now.bone * part, to = new Vector3(side * .24f, -.42f, -.2f);
+            float acrossX = Mathf.Sqrt(1 + wide * wide), acrossY = Mathf.Sqrt(1 + tall * tall);
+            bool Beyond(Vector3 p) => near - p.z > Round || (Mathf.Abs(p.x) - wide * p.z) / acrossX > Round || (Mathf.Abs(p.y) - tall * p.z) / acrossY > Round;
+            bool Hidden(float t)
+            {
+                var cut = Vector3.Lerp(from, to, t);
+                return Beyond(cut) && Beyond(cut + (cut - elbow) * (Cut * .5f / (1 - Cut))) && Beyond(cut + (cut - elbow) * (Cut / (1 - Cut)));
+            }
+            if (Hidden(0)) return;
+            float a = 0, b = 1;
+            for (int i = 1; i <= 24; i++)
+            {
+                if (!Hidden(i / 24f)) continue;
+                a = (i - 1) / 24f;
+                b = i / 24f;
+                break;
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                float m = (a + b) * .5f;
+                if (Hidden(m)) b = m;
+                else a = m;
+            }
+            var arm = elbow - Vector3.Lerp(from, to, b);
+            float longer = Mathf.Max(1, arm.magnitude / part);
+            var bone = Quaternion.Inverse(look) * arm.normalized;
+            Upper(joint - bone * (thick * longer) - shoulder, bone, Quaternion.FromToRotation(now.bone, bone) * now.first, longer);
+        }
+
+        // The open end of the sleeve in the world, as the bones have it now: two rings, where the cloth of all four persons is cut.
+        internal void Rim(Vector3[] cut, out Vector3 elbow, out Vector3 wrist)
+        {
+            int half = cut.Length / 2;
+            for (int i = 0; i < cut.Length; i++)
+            {
+                float turn = 2 * Mathf.PI * i / half;
+                cut[i] = upper.TransformPoint((boneLine * (thick * (i < half ? .42f : .05f)) + (boneAside * Mathf.Cos(turn) + boneUp * Mathf.Sin(turn)) * Wide) / grow);
+            }
+            elbow = lower.position;
+            wrist = palm.position;
+        }
+        const float Wide = .09f;
+        readonly Vector3 boneLine, boneAside, boneUp;
 
         // Loosely by one number, as the loose fist of a runner, or around a thing as Around() has found it.
         void Close(float curl, float[] round, float closed, float balled = 0)

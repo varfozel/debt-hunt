@@ -12,9 +12,9 @@ namespace DebtHunt.World
     internal static partial class CampaignProfile
     {
         const string Prefix="DebtHunt.";
-        // What a person has lived through counts from this edition on: campaigns, wins, trust, hints. The game before it was another one, with
+        // What a person has lived through counts from this edition on: campaigns, wins, trust, perks, hints. The game before it was another one, with
         // other rules, and whoever knows only that one is a newcomer here. His old numbers stay in their old places and are not read any more.
-        // Name, settings, perks and read notes are his in every edition.
+        // Name, settings and read notes are his in every edition.
         const string Edition=Prefix+"2.";
         internal const string HintKey="guide2.";
         internal const int NameLength=16, NotesForFilter=6;
@@ -23,7 +23,7 @@ namespace DebtHunt.World
 
         static string name,microphone;
         static Perk chosen;
-        static int perks,notes,quality,wins,played;
+        static int perks,notes,gathered,quality,wins,played;
         static float volume,music,voiceVolume,sensitivity,fov;
         static bool headBob,voice,repeats;
         static int frames;
@@ -38,8 +38,9 @@ namespace DebtHunt.World
         {
             name=Clean(PlayerPrefs.GetString(Prefix+"Name",""));
             microphone=PlayerPrefs.GetString(Prefix+"Microphone","");
-            chosen=(Perk)PlayerPrefs.GetInt(Prefix+"Perk",0);
-            perks=PlayerPrefs.GetInt(Prefix+"Perks",0);
+            chosen=(Perk)PlayerPrefs.GetInt(Edition+"Perk",0);
+            perks=PlayerPrefs.GetInt(Edition+"Perks",0);
+            gathered=PlayerPrefs.GetInt(Edition+"Notes",0);
             notes=PlayerPrefs.GetInt(Prefix+"Notes",0);
             wins=Mathf.Max(0,PlayerPrefs.GetInt(Edition+"Wins",0));
             played=Mathf.Max(wins,PlayerPrefs.GetInt(Edition+"Played",0));
@@ -53,6 +54,8 @@ namespace DebtHunt.World
             voice=Load("Voice",1,0,1)>.5f;
             repeats=Load("Repeats",1,0,1)>.5f;
             frames=(int)Load("Frames",0,0,2);
+            past=null;
+            _=All;                              // now, and not when the first campaign ends: a second game on this computer may have written by then
         }
 
         // A damaged number in the registry gives the default, not a broken picture.
@@ -121,7 +124,7 @@ namespace DebtHunt.World
             {
                 if(chosen==value || !Has(value)) return;
                 chosen=value;
-                PlayerPrefs.SetInt(Prefix+"Perk",(int)value);
+                PlayerPrefs.SetInt(Edition+"Perk",(int)value);
                 Changed?.Invoke();
             }
         }
@@ -135,7 +138,7 @@ namespace DebtHunt.World
         {
             if(Has(perk)) return;
             perks|=1<<(int)perk;
-            PlayerPrefs.SetInt(Prefix+"Perks",perks);
+            PlayerPrefs.SetInt(Edition+"Perks",perks);
             PlayerPrefs.Save();
             Fresh.Add(perk);
             CampaignHud.Say($"New perk: {CampaignRules.Title(perk)}. You can choose it before a game starts.",9);
@@ -183,17 +186,23 @@ namespace DebtHunt.World
                 PlayerPrefs.Save();
                 Changed?.Invoke();
             }
-            if(NotesRead>=NotesForFilter) Unlock(Perk.RedFilter);
+            if((gathered&(1<<note))==0)
+            {
+                gathered|=1<<note;
+                PlayerPrefs.SetInt(Edition+"Notes",gathered);
+                PlayerPrefs.Save();
+            }
+            if(NotesGathered>=NotesForFilter) Unlock(Perk.RedFilter);
         }
 
-        internal static int NotesRead
+        internal static int NotesRead => Count(notes);
+        // Read in this edition: only these earn the red filter.
+        internal static int NotesGathered => Count(gathered);
+        static int Count(int bits)
         {
-            get
-            {
-                int n=0;
-                for(int bits=notes;bits!=0;bits&=bits-1) n++;
-                return n;
-            }
+            int n=0;
+            for(;bits!=0;bits&=bits-1) n++;
+            return n;
         }
 
         // --- settings ---------------------------------------------------------------------------

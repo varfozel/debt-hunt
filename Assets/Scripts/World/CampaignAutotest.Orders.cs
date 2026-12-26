@@ -23,7 +23,7 @@ namespace DebtHunt.World
         internal void TestLay(int visit) { SetLevel(SeasonedKey,1); LaySlips(visit); }
         // The way of a guest: his own machine has counted the seconds, now he says so.
         internal void TestSays(string id) => CmdLoosened(id);
-        internal void TestBroken() => SlipBroken(false,false);
+        internal void TestBroken() => Say(SlipBroken(false,false),10);
         internal void TestLoosened(string id,GameObject actor) => Loosened(id,actor);
         internal void TestCartAt(Vector3 at,float turn) { cartPose=new Vector4(at.x,at.y,at.z,turn); scenery.CartAt(cartPose); }
         internal float TestRinging => ringing;

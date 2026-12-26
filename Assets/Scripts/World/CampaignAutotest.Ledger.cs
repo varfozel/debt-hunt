@@ -28,6 +28,8 @@ namespace DebtHunt.World
         int ledgerCash,ledgerEarned,ledgerPaid,ledgerHearts,ledgerDone;
         string ledgerBench="",ledgerTook="",ledgerGave="",strayed="";
         bool ledgerHome;
+        int ledgerLoad,broughtHome;            // heavy pieces on the cart when it left, and all that came home on it
+        static bool Counts_(string word) => CampaignRules.CraftOf(CampaignState.Loaded(word,out _))!=CampaignRules.Craft.None;
 
         static string Bare(string word)
         {
@@ -48,6 +50,7 @@ namespace DebtHunt.World
             today=null;
             ledgerCash=Bank.CurrentMoney; ledgerEarned=State.TestData.earned; ledgerPaid=State.PaidIn; ledgerHearts=Body.CurrentHearts;
             ledgerBench=State.Word(CampaignState.OnBench); ledgerDone=DoneOf(ledgerBench); ledgerTook=ledgerGave=strayed=""; ledgerHome=State.CartHome;
+            ledgerLoad=State.TestCargo.Count(Counts_); broughtHome=0;
         }
 
         void Keep_(float dt)
@@ -74,6 +77,9 @@ namespace DebtHunt.World
             ledgerBench=bench; ledgerDone=done;
             bool home=State.CartHome;
             if(home && !ledgerHome) today.hauled.Add($"[{string.Join(" ",State.TestCargo.Select(Bare))}] {(Day.IsNight ? "at night" : FormattableString.Invariant($"{Day.PhaseTimeRemaining:0} s before dark"))}");
+            int load=State.TestCargo.Count(Counts_);
+            if(home && !ledgerHome) broughtHome+=Mathf.Max(0,load-ledgerLoad);
+            if(home) ledgerLoad=load;
             ledgerHome=home;
             string took=State.Word(CampaignState.Took),gave=State.Word("gave");
             if(took!=ledgerTook && took.Length>ledgerTook.Length) today.lost.Add(string.Join(" ",took.Substring(ledgerTook.Length).Split(';').Where(w=>w.Length>0).Select(Bare)));
@@ -89,6 +95,17 @@ namespace DebtHunt.World
             ledgerHearts=Body.CurrentHearts;
             today.partsLeft=State.Parts; today.fuelLeft=State.TestFuel;
         }
+
+        static string Sort_(string goal) => goal.Split('/')[0] switch
+        {
+            "site" or "cart" or "park" or "home" or "push" => "road",
+            "load" => "loading",
+            "search" or "gather" or "crate" => "searching",
+            "evening" or "wait" or "quiet" => "standing",
+            "power" or "dry" or "can" or "fuel" => "fuel",
+            "talk" => "talk",
+            _ => "home work"
+        };
 
         static string Line_(LedgerPage s)
         {
@@ -126,6 +143,24 @@ namespace DebtHunt.World
             campaigns.Add(line);
             Write("CAMPAIGN "+line);
             File.AppendAllText(Path.Combine(folder,"ledger.txt"),"CAMPAIGN "+line+"\n");
+            // What the money went to, and what became of the pieces.
+            int Bought(Func<int,bool> price) => ledger.SelectMany(s=>s.bought).Select(b=>int.Parse(b.Substring(0,b.IndexOf(' ')),CultureInfo.InvariantCulture)).Where(price).Sum();
+            int left=State.TestCargo.Count(Counts_)+(State.Word(CampaignState.OnBench) is {Length:>0} lies && Counts_(lies) ? 1 : 0)+
+                LootItem.All.Count(i=>i && !i.IsInInventory && CampaignRules.CraftOf(i.Prefab)!=CampaignRules.Craft.None && Flat(i.transform.position,State.Home.transform.position)<20);
+            int stolen=ledger.SelectMany(s=>s.lost).Where(l=>!l.StartsWith("to the collector")).Sum(l=>l.Split(' ').Length),given=ledger.SelectMany(s=>s.lost).Where(l=>l.StartsWith("to the collector")).Sum(l=>l.Split(' ').Length-3);
+            string money=FormattableString.Invariant($"MONEY {code}: earned per day {string.Join(" ",ledger.GroupBy(s=>s.day).Select(g=>g.Sum(s=>s.earned)))}; fuel {Bought(p=>p is >=60 and <100)}, medkits {Bought(p=>p==100)}, other {Bought(p=>p is <60 or >100)}; pieces: home {broughtHome}, mended {Sum(s=>s.mended.Count)}, sold {ledger.SelectMany(s=>s.sold).Count(x=>!x.StartsWith("small"))}, to the collector {given}, stolen {stolen}, unsold {left}");
+            Write(money);
+            File.AppendAllText(Path.Combine(folder,"ledger.txt"),money+"\n");
+            // Where the seconds of each day went.
+            string hours="";
+            foreach(var g in ledger.Where(s=>!s.night))
+            {
+                var sums=new Dictionary<string,float>();
+                foreach(var t in g.time) { string k=Sort_(t.Key); sums[k]=sums.TryGetValue(k,out float had) ? had+t.Value : t.Value; }
+                hours+=FormattableString.Invariant($"HOURS {code} day {g.day}, {g.seconds:0} s: ")+string.Join(", ",sums.OrderByDescending(k=>k.Value).Select(k=>FormattableString.Invariant($"{k.Key} {k.Value:0}")))+"\n";
+            }
+            Note(hours);
+            File.AppendAllText(Path.Combine(folder,"ledger.txt"),hours);
             foreach(var s in ledger) Note(Line_(s));
         }
     }

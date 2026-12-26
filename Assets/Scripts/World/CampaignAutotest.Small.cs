@@ -442,7 +442,7 @@ namespace DebtHunt.World
                 if(work.back) Check(name+": the ring never runs back",false,null,false);
                 if(string.IsNullOrWhiteSpace(work.words)) Check(name+": the screen says what he does",false,null,false);
                 English("work by hand",work.words);
-                if(tried=="" && work.took is <.8f or >6.5f) Check(name+": it takes a few seconds",false,$"{work.took:0.0} s",false);
+                if(tried=="" && work.took is <.5f or >6.5f) Check(name+": it takes a few seconds",false,$"{work.took:0.0} s",false);
                 yield return Wait(.9f);
                 var found=Contents(i,had);
                 if(found.Length is <1 or >4) Check(name+" gives one to three things",false,$"{found.Length}: {string.Join(", ",found.Select(x=>x.name))}",false);

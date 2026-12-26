@@ -60,7 +60,7 @@ namespace DebtHunt.World
                 }
 
                 case UseType.Door:
-                    return device.opened ? "[E] Close" : On(Knocking) && device==HomeDoor ? "[E] Open. A friend would whistle first. Q asks" : "[E] Open";
+                    return device.opened ? "[E] Close" : On(Knocking) && device==HomeDoor ? "[E] Open. Whistle with Q first: a friend whistles back" : "[E] Open";
 
                 case UseType.Chest: return device.opened ? "Empty" : "[E] Open the crate";
 
@@ -74,7 +74,12 @@ namespace DebtHunt.World
 
                 case UseType.Generator:
                     if(held is CanisterItem && On(Power) && fuelShown>CampaignRules.TankSize-10) return $"The tank is full: {tank}%";
-                    if(fuelShown<=CampaignRules.TankSize-10 && CanSlot(inv)>=0) return $"[E] Pour in the fuel can. Tank at {tank}%";
+                    if(fuelShown<=CampaignRules.TankSize-10 && CanSlot(inv)>=0)
+                    {
+                        // What does not fit is lost, and he hears of it before he pours.
+                        int takes=Mathf.FloorToInt(CampaignRules.TankSize-fuelShown);
+                        return takes<CampaignRules.CanisterFuel-5 ? $"[E] Pour the can. The tank takes {takes} of {CampaignRules.CanisterFuel:0}" : $"[E] Pour in the fuel can. Tank at {tank}%";
+                    }
                     if(On(Power)) return $"[E] Stop the generator. Tank at {tank}%";
                     return tank<=0 ? "The tank is empty. You need a fuel can" : $"[E] Start the generator. Tank at {tank}%, tonight needs {TonightNeeds}";
 

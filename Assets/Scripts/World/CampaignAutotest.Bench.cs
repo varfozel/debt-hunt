@@ -21,6 +21,7 @@ namespace DebtHunt.World
             OpenTrack();
             // "-dhwho mixed": only the ledger of this one, so that several of them can play side by side.
             string who=Argument("-dhwho","");
+            if(who=="swap") { foreach(var s in Swaps()) yield return s; yield break; }
             yield return Must("the keys are ours",5,Fingers());
             yield return Must("start",900,Enter(report.seed));
             yield return Do("the clock waits",5,Still());
@@ -30,6 +31,7 @@ namespace DebtHunt.World
                 yield return Do("no machine, no parts, no power",60,Refused());
                 yield return Do("a machine is bolted on",60,Bolted());
                 yield return Do("apart, and sold as it is",60,ApartAndSold());
+                yield return Do("short sells, long mends",60,ShortAndLong());
                 yield return Do("what stays when he stops",120,Stops());
                 yield return Do("one crack, two cracks",60,Cracks());
                 yield return Do("mended and polished",240,Polishes());
@@ -157,6 +159,39 @@ namespace DebtHunt.World
             }
             Outfit();
             State.TestLay("");
+        }
+
+        // Something from the pocket is in his hand, and a piece lies there. After a heavy thing the hand is empty.
+        IEnumerator ShortAndLong()
+        {
+            const string small="Loot_Kettle";
+            Outfit();
+            EmptyPockets();
+            State.TestLay(Set);
+            int worth=State.Worth(Hold(small)),had=Bank.CurrentMoney;
+            yield return AtAnvil();
+            English("a small thing, and a piece on the bench",Ask(Anvil));
+            CampaignKeys.Strike(KeyCode.E);
+            yield return Frames(6);
+            Check("a short press sells the small thing",!Bag.SelectedItem && Count(small)==0 && Bank.CurrentMoney==had+worth && !CampaignToil.On,$"${Bank.CurrentMoney-had} of ${worth}");
+            Check("and leaves the piece alone",Lies(out int done,out _,out _) && done==0,State.Word(CampaignState.OnBench));
+            Hold(small);
+            yield return AtAnvil();
+            had=Bank.CurrentMoney;
+            CampaignKeys.Strike(KeyCode.E);
+            yield return Push(1.5f,60);
+            Check("a long press mends the piece",CampaignToil.Bench && CampaignToil.Done>0,CampaignToil.Done);
+            yield return LetGo();
+            Check("the small thing went back into the pocket",!Bag.SelectedItem && Count(small)==1 && Bank.CurrentMoney==had);
+            State.TestLay("");
+            Pick(small);
+            Hold(Set);
+            yield return AtAnvil();
+            CampaignKeys.Strike(KeyCode.E);
+            yield return Frames(6);
+            Check("nothing jumps into his hand",State.Word(CampaignState.OnBench).Length>0 && !Bag.Carried && !Bag.SelectedItem && Bag.Stowed);
+            State.TestLay("");
+            EmptyPockets();
         }
 
         IEnumerator Bolted()

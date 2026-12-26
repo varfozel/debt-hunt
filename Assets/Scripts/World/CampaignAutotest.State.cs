@@ -7,14 +7,28 @@ namespace DebtHunt.World
     // What CampaignAutotest may see and prepare. The game itself never calls these members.
     public sealed partial class CampaignState
     {
-        internal WorldCampaign TestData => data;
-        internal IReadOnlyDictionary<string,LootItem> TestItems => spawned;
+        // A guest has no file, no list of things and no cargo of his own. What he gets here is what he can see.
+        WorldCampaign blank;
+        internal WorldCampaign TestData => data ?? (blank??=new WorldCampaign {recipe=Grid.recipe});
+        internal int TestSite(Vector3 at) => SiteAt(at);
+        internal bool TestStill;                                         // the clock of the first day obeys the test alone
+        internal IReadOnlyDictionary<string,LootItem> TestItems => ownsCampaign ? spawned : Around_();
+        readonly Dictionary<string,LootItem> abouts=new();
+        int aroundAt=-99;
+        Dictionary<string,LootItem> Around_()
+        {
+            if(Time.frameCount<aroundAt+15) return abouts;
+            aroundAt=Time.frameCount;
+            abouts.Clear();
+            foreach(var i in LootItem.All) if(i) abouts[(Is(i,Relics) ? RelicKey : "made/")+i.netId]=i;
+            return abouts;
+        }
         internal IReadOnlyDictionary<string,LootItem> TestPrefabs => prefabs;
         internal IReadOnlyDictionary<string,PlayerController> TestPlayers => players;
         internal IReadOnlyDictionary<string,float> TestTimers => timers;
         internal CampaignHunt TestHunt => hunt;
-        internal IReadOnlyList<string> TestCargo => cargo;
-        internal float TestFuel => fuel;
+        internal IReadOnlyList<string> TestCargo => ownsCampaign ? cargo : Word("cart").Length==0 ? System.Array.Empty<string>() : Word("cart").Split(';');
+        internal float TestFuel => ownsCampaign ? fuel : Level(Fuel);
         internal List<Vector3> TestWay(int site) { Rank(site); return ways[site]; }   // the road itself, from the cabin on
         internal bool TestKnocked => atDoor>0;                           // somebody has just knocked and waits
 
@@ -25,6 +39,7 @@ namespace DebtHunt.World
         internal LootItem TestGive(string prefab,Vector3 floor,int count=1) => Give(prefab,floor,count);
         internal void TestTank(float amount) { fuel=amount; SetLevel(Fuel,Mathf.Ceil(fuel)); }
         internal void TestLevel(string id,float value) => SetLevel(id,value);
+        internal void TestGone() => GoneForTonight();
         internal bool TestDropsAgain(string id) => data.collected.Contains(id);
         internal string TestKey(PlayerController player)
         {

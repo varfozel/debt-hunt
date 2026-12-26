@@ -45,10 +45,12 @@ namespace DebtHunt.World
         internal List<MorningRow> MorningRows()
         {
             var rows=new List<MorningRow>();
-            string took=Things(Word(TakenKey));
+            string took=Things(Word(TakenKey)),broke=Things(Word(Smashed));
             int bed=SleepsAt;
             string where=bed>0 ? "at "+The(bed) : "in its den";
-            rows.Add(took.Length>0 ? new(HudIcon.Wolf,$"It took {took}",$"It sleeps {where}. What it took lies there",true) : new(HudIcon.Wolf,"The night took nothing",$"It sleeps {where}"));
+            rows.Add(took.Length==0 && broke.Length>0 ? new(HudIcon.Wolf,$"It broke {broke}",$"It sleeps {where}. A second crack is the end of a piece",true) :
+                took.Length>0 ? new(HudIcon.Wolf,broke.Length>0 ? $"It took {took} and broke {broke}" : $"It took {took}",$"It sleeps {where}. What it took lies there",true) : new(HudIcon.Wolf,"The night took nothing",$"It sleeps {where}"));
+            if(Word(TookOut) is {Length: >0} found) rows.Add(new(HudIcon.Pack,Plain(found),"",true));
 
             int mended=0,broken=0;
             void Count(string prefab,int state)
@@ -67,7 +69,7 @@ namespace DebtHunt.World
 
             int cash=game.CurrentMoney,missing=Mathf.Max(0,DueNow-cash);
             if(game.IsDebtPaid) rows.Add(new(HudIcon.Coin,"The debt is paid","What you earn is your own"));
-            else if(DueNow<=0) rows.Add(new(HudIcon.Coin,"The next payment is covered"));
+            else if(DueNow<=0) rows.Add(new(HudIcon.Coin,Ahead));
             else
             {
                 int day=clock.CurrentDay;

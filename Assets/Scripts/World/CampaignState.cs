@@ -196,6 +196,7 @@ namespace DebtHunt.World
             SlipsAtDawn();
             DebtAtDawn(day);
             DeckAtDawn(day);
+            TidyUp(true);
             data.called=!CampaignRules.IsVisit(day);
             dirty=true;
         }
@@ -221,8 +222,11 @@ namespace DebtHunt.World
             TickBase(dt*clock.Haste);
             TickPlaces(dt);
             TickBench();
+            TidyUp();
             TickNight(dt);
             TickMorning();
+            WarnPutOut();
+            TickRoad(dt);
         }
 
         void TickTimers(float dt)
@@ -403,6 +407,7 @@ namespace DebtHunt.World
             if(!device || Time.unscaledTime<device.ready && !(device.action==UseType.Bunk && !Lies(actor.transform))) return;
             // A hasty second press, or a friend's at the same moment, would act on a hand or a box that has just changed.
             device.ready=Time.unscaledTime+Patience;
+            Stirred(actor);
             switch(device.action)
             {
                 case UseType.Payment: PayIn(actor); break;
@@ -534,7 +539,7 @@ namespace DebtHunt.World
                 return null;
             }
             // What is heavy stands as somebody has put it. The rest lies as it likes.
-            var loot=Instantiate(model,item.position,CampaignRules.Heavy(item.prefab) ? Slope(item.position)*Quaternion.Euler(0,item.turn,0) : Lie(model,item.position,item.id));
+            var loot=Instantiate(model,item.position,CampaignRules.Heavy(item.prefab) ? (OnPorch(Home.transform.InverseTransformPoint(item.position)) ? Quaternion.identity : Slope(item.position))*Quaternion.Euler(0,item.turn,0) : Lie(model,item.position,item.id));
             loot.name=item.prefab;
             loot.Sold+=()=>spawned.Remove(item.id);
             loot.stackCount=item.count;
@@ -652,6 +657,7 @@ namespace DebtHunt.World
                 if(!timer.Key.EndsWith("/run")) data.running.Add(new Mark {id=timer.Key,value=timer.Value});
             var carried=new HashSet<string>();
             laid.Clear();
+            laidOn.Clear();
             foreach(var pair in players)
             {
                 var actor=pair.Value;
@@ -659,7 +665,7 @@ namespace DebtHunt.World
                 // What is in his arms is written down as lying before him. So it waits there for everybody, whether he comes back or not.
                 if(actor.GetComponent<PlayerInventory>().Carried is LootItem heavy && heavy)
                 {
-                    Room(actor.transform,actor.transform.forward,heavy,out var spot,out var way);
+                    Laid_(actor,heavy,out var spot,out var way);
                     laid[heavy]=(spot,way.eulerAngles.y);
                 }
                 var profile=data.survivors.Find(s=>s.key==pair.Key);
@@ -703,10 +709,13 @@ namespace DebtHunt.World
             }
             try
             {
-                Write(session.SavePath,data.Save());
+                // In the middle of the game nobody waits for a file: LateUpdate comes back soon. Only the last word has to be patient.
+                Write(session.SavePath,data.Save(),closing ? Patience : 0);
                 dirty=false;
                 troubled=false;
+                heldSince=-1;
             }
+            catch(Exception e) when(!closing && Passing(e) && Held()) { dirty=true; }
             catch(Exception e) when(e is IOException or UnauthorizedAccessException)
             {
                 Debug.LogError("Campaign save failed: "+e.Message);
@@ -715,11 +724,19 @@ namespace DebtHunt.World
             }
         }
         readonly Dictionary<LootItem,(Vector3 at,float turn)> laid=new();
-        bool troubled, closed;
+        bool troubled, closed, closing;
+        float heldSince=-1;
+        // True during the first second in which the file belongs to somebody else.
+        bool Held()
+        {
+            if(heldSince<0) heldSince=Time.unscaledTime;
+            return Time.unscaledTime-heldSince<WorldCampaign.Patience;
+        }
 
         // The last word before the host takes the world apart. What happens after it must not reach the file.
         internal void Close()
         {
+            closing=true;
             SaveNow();
             closed=true;
         }
@@ -730,7 +747,7 @@ namespace DebtHunt.World
             if(dirty || Time.unscaledTime>=nextSave+9)
             {
                 SaveNow();
-                nextSave=Time.unscaledTime+1;
+                nextSave=Time.unscaledTime+(heldSince>=0 && Held() ? .2f : 1);
             }
         }
 

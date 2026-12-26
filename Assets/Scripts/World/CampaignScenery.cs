@@ -115,12 +115,15 @@ namespace DebtHunt.World
             Signs();
             Doorposts();
             Nests();
+            Waysides();
             Hares=new CampaignHares(state,root);
             Things();
             Siege();
             Benches();
+            MakeRoom();
             Spots();
             Slips();
+            Shut();
             Effects();
             Weather=gameObject.AddComponent<CampaignWeather>();
             Weather.Setup(state,this);
@@ -132,6 +135,7 @@ namespace DebtHunt.World
 
         void OnDestroy()
         {
+            ForgetWaysides();
             foreach(var set in glass) foreach(var pane in set) Destroy(pane);
             if(Interior) Destroy(Interior.gameObject);
             if(Shell) Destroy(Shell.gameObject);

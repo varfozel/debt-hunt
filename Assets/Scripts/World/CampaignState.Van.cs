@@ -13,13 +13,23 @@ namespace DebtHunt.World
         // How many more heavy pieces he takes today. Nobody drives out here at night.
         internal int VanRoom => !clock || clock.IsNight ? 0 : Mathf.Max(0,CampaignRules.VanHolds(clock.CurrentDay,crew)-VanTaken);
 
+        internal bool VanFits(string prefab) => VanRoom>=CampaignRules.VanPlaces(prefab);
+
         // Server or solo: one more goes in. False: he takes none.
-        internal bool TakeInVan()
+        internal bool TakeInVan(string prefab="")
         {
-            if(!ownsCampaign || VanRoom<=0) return false;
-            SetLevel(VanLoad,clock.CurrentDay*100+VanTaken+1);
+            if(!ownsCampaign || !VanFits(prefab)) return false;
+            SetLevel(VanLoad,clock.CurrentDay*100+VanTaken+CampaignRules.VanPlaces(prefab));
             return true;
         }
+        // Why he does not take this one.
+        internal string VanWhy(string prefab)
+        {
+            if(VanRoom<=0) return VanShut;
+            int all=CampaignRules.VanHolds(clock.CurrentDay,crew),need=CampaignRules.VanPlaces(prefab);
+            return (all<need ? $"The van takes {Few(all)} today" : $"The van has room for {Few(VanRoom)} more today")+$". T{Named(prefab).Substring(1)} needs {Few(need)} places.";
+        }
+        static string Few(int n) => n switch {1 => "one", 2 => "two", 3 => "three", _ => n.ToString()};
         internal string VanShut => clock.IsNight ? "Nobody drives out here at night." : "The van is full. He comes again tomorrow.";
 
         // --- the collector takes goods ------------------------------------------------------------------------

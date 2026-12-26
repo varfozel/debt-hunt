@@ -105,8 +105,9 @@ namespace DebtHunt.World
                     player.GetComponent<CharacterController>().Move(Vector3.down*.2f);
                     CreateState();
                     State.Initialize();
-                    if(State.WhereHeStood("owner",out var stood)) player.transform.SetPositionAndRotation(stood.position,stood.rotation);
-                    StepOut();
+                    bool back=State.WhereHeStood("owner",out var stood);
+                    if(back) player.transform.SetPositionAndRotation(stood.position,stood.rotation);
+                    StepOut(back);
                     State.Enter("owner",player,CampaignProfile.Chosen,CampaignProfile.Name);
                     Play(player);
                     yield break;
@@ -213,14 +214,15 @@ namespace DebtHunt.World
 
         // The fence, the cart and all the other things came after the place was chosen. Nobody begins inside one of them:
         // the way out may lead through the ground.
-        void StepOut()
+        // Where he comes back to has been looked at already, and more kindly: a thing at his feet or a slope sends nobody home.
+        void StepOut(bool back)
         {
             var body=player.GetComponent<CharacterController>();
             body.enabled=false;
             Physics.SyncTransforms();
             var foot=player.transform.position+Vector3.up*(body.center.y-body.height*.5f);
             float r=body.radius+.05f;
-            if(Physics.CheckCapsule(foot+Vector3.up*(r+.06f),foot+Vector3.up*(body.height-r),r,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            if(!back && Physics.CheckCapsule(foot+Vector3.up*(r+.06f),foot+Vector3.up*(body.height-r),r,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
             {
                 var pose=Spawn();
                 Debug.Log($"Something stands at {player.transform.position:0.0}, he begins at {pose.position:0.0}");
@@ -309,6 +311,7 @@ namespace DebtHunt.World
         internal ushort Port => open; // Zero unless this machine is the host.
         internal bool Playing => playing;
         internal bool Failed => failed;
+        internal bool Leaving => leaving;
         internal string Message => message;
 
         internal void Fail(string reason)
@@ -321,6 +324,18 @@ namespace DebtHunt.World
         internal void ReturnToMenu()
         {
             if(busy && !leaving) StartCoroutine(Leave());
+        }
+
+        // A guest hears from the host many times a second. When the line is dead the forest stands still, and somebody has to tell him why.
+        // The host lets a silent friend go after 45 seconds, and it is the same here.
+        float nagged;
+        void Listen()
+        {
+            float silent=Time.time-NetworkClient.connection.lastMessageTime;
+            if(silent>45) { NetworkClient.Disconnect(); return; }
+            if(silent<5 || Time.unscaledTime<nagged) return;
+            nagged=Time.unscaledTime+4;
+            CampaignHud.Say("No word from the host. Hold on.",4);
         }
 
         // The host's card for the others in the house, and what became of the door to the internet.
@@ -362,6 +377,7 @@ namespace DebtHunt.World
                 bounds.Update(player);
             }
             if(playing && open!=0 && State) Door();
+            if(playing && !failed && !NetworkServer.active && NetworkClient.connection!=null) Listen();
             // KCP alone would knock on a wrong address for two minutes without a word.
             if(waiting>0 && Time.unscaledTime>waiting)
             {
@@ -382,6 +398,10 @@ namespace DebtHunt.World
             DropPaths();
             Time.timeScale=1;
             if(State) State.Close();
+            // Whoever turns back between the knock and the answer has nothing to say goodbye with. The host would keep his place for three
+            // quarters of a minute, and with four of them he might not get in again. So the answer is waited for, but not for long.
+            if(manager && !NetworkServer.active)
+                for(float end=Time.unscaledTime+.6f;NetworkClient.isConnecting && Time.unscaledTime<end;) yield return null;
             if(manager && NetworkServer.active) manager.StopHost();
             else if(manager && NetworkClient.active) manager.StopClient();
             yield return null;

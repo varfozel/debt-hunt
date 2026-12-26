@@ -32,10 +32,12 @@ namespace DebtHunt.World
         // Nobody falls asleep in the first half of a night: that one belongs to the wolf.
         public const float Midnight=.5f;
         // The last morning leaves time to sell first and then to pay.
+        // Nothing is missing any more: he counts, and drives off.
+        public const float CollectorCounts=10;
         public static float Wait(int day) => day>=LastMorning ? 120 : CollectorWait;
         // Hearts of the wolf in the last hunt, for every player.
         public const float LastHealth=240;
-        public const float TankSize=100, StartFuel=50, CanisterFuel=50, FuelPerSecond=.2f;
+        public const float TankSize=100, StartFuel=50, CanisterFuel=75, FuelPerSecond=.2f;
 
         // The first debt is a small one. Whoever has won once is good for more, and there it stays: what makes it harder he signs himself.
         const int FirstDebt=2400,NextDebt=3200;
@@ -83,7 +85,10 @@ namespace DebtHunt.World
 
         // Heavy pieces the buyer's van takes in one day, one player, two, three, four.
         static readonly int[] van={2,3,4,5},vanLater={3,4,6,7};
-        public static int VanHolds(int day,int players) => (day<5 ? van : vanLater)[Math.Clamp(players,1,4)-1];
+        public const int VanGrows=3; // from this day on he takes one more
+        // How many of these places a piece fills. The strongbox is a choice: it, or a van full of other things.
+        public static int VanPlaces(string prefab) => prefab==Strongbox ? 3 : 1;
+        public static int VanHolds(int day,int players) => (day<VanGrows ? van : vanLater)[Math.Clamp(players,1,4)-1];
 
         // Which of these prices together come nearest to the sum from above. Empty: all of them are not enough.
         public static List<int> Cover(IReadOnlyList<int> prices,int sum)
@@ -162,7 +167,7 @@ namespace DebtHunt.World
         public struct Ware { public string prefab,name,note; public int price; public bool team; }
         public static readonly Ware[] Shop=
         {
-            new() {prefab="Canister",name="Fuel can",note="Half a tank for the generator",price=70},
+            new() {prefab="Canister",name="Fuel can",note="Three quarters of a tank for the generator",price=70},
             new() {prefab="Medkit",name="Medkit",note="Closes a wound and gives back a heart",price=100},
             new() {prefab="Flare",name="Flare",note="Blinds the wolf for a few seconds",price=70},
             new() {prefab="HuntingWeapon",name="Shock spear",note="Barely scratches the wolf. Once it is blind, every hit counts",price=150},
@@ -268,7 +273,7 @@ namespace DebtHunt.World
         // Glowing relics, one more for every friend.
         public static int Relics(int day,int players) => ((day<3 ? 1 : 2)+Math.Clamp(players,1,4)-1)*(Ruled(day,NightRule.Hunger) ? HungerRelics : 1);
         // How far from the cabin they lie. The first night is short and forgiving.
-        public static (float from,float to) RelicRing(int day) => day<=1 ? (60,150) : day==2 ? (75,220) : (90,320);
+        public static (float from,float to) RelicRing(int day) => day<=1 ? (60,145) : day==2 ? (75,220) : (90,320);
 
         // --- work the radio offers ----------------------------------------------------------------
 
@@ -334,7 +339,7 @@ namespace DebtHunt.World
             NightRule.Light => "Light",
             NightRule.Pair => "Two of them",
             NightRule.Hearing => "Hearing",
-            NightRule.Loner => "The straggler",
+            NightRule.Loner => "On your heels",
             NightRule.Silence => "Silence",
             NightRule.Hunger => "Hunger",
             NightRule.Wire => "Dead wire",
@@ -346,7 +351,7 @@ namespace DebtHunt.World
         {
             NightRule.First => "Tonight it comes to the fence. Without fuel the wire is dead.",
             NightRule.Light => "Tonight it sees a flashlight from twice as far.",
-            NightRule.Pair => "Tonight a second wolf is out there.",
+            NightRule.Pair => "Tonight a second wolf is out there. It is quiet, and it comes for your goods, not for you.",
             NightRule.Hearing => "Tonight it hears twice as far. With the generator off and nobody moving, it listens and leaves.",
             NightRule.Loner => "Tonight it follows whoever is farthest from the cabin.",
             NightRule.Silence => "Tonight it makes no sound. Watch your lamp: it stutters when it is near.",

@@ -166,7 +166,7 @@ namespace DebtHunt.World
                 y+=32+Para(x2+68,y+31,room-68,CampaignRules.Names(state.Signed)+".",Face.Text,19,Amber)+42;
             }
             Sign(Icon.Mast,new Rect(x2,y+4,46,46),Muted);
-            Write(new Rect(x2+68,y-2,room-68,34),CampaignState.PlaceName(Kind.Radio),Face.Strong,22,Pale);
+            Write(new Rect(x2+68,y-2,room-68,34),"On the radio",Face.Strong,22,Pale);
             y+=31;
             y+=Para(x2+68,y,room-68,marketLine,Face.Text,19,Muted);
             if(radioLine.Length>0) Para(x2+68,y+2,room-68,radioLine,Face.Text,19,Amber);

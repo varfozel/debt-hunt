@@ -66,6 +66,8 @@ namespace DebtHunt.World
 
         // How far the work on a piece has come, in one number. 0: as found.
         internal const int MostPolish=25,Whole=100;
+        // The strongbox is opened, not mended: there is nothing to polish.
+        internal static int PolishFor(string prefab) => prefab==Strongbox ? 0 : MostPolish;
         internal static int Pack(int done,int polish,int cracks) => done+polish*128+cracks*8192;
         internal static void Unpack(int mended,out int done,out int polish,out int cracks)
         {
@@ -82,7 +84,7 @@ namespace DebtHunt.World
             if(good.craft==Craft.None) return good.raw;
             Unpack(mended,out int done,out int polish,out int cracks);
             if(cracks>1) return 0;
-            double worth=done<Whole ? good.raw : good.full*(1+polish/100.0);
+            double worth=done<Whole ? good.raw : good.full*(1+Math.Min(polish,PolishFor(prefab))/100.0);
             return (int)Math.Round(cracks==1 ? worth*.7 : worth,MidpointRounding.AwayFromZero);
         }
 

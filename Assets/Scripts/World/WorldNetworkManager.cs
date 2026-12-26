@@ -179,6 +179,7 @@ namespace DebtHunt.World
 
         void Generate(Layout message)
         {
+            if(session.Leaving) return; // He has just turned back.
             if(loading || NetworkClient.ready) { StopClient(); return; }
             loading=true;
             StartCoroutine(PrepareClient(message));
@@ -276,7 +277,8 @@ namespace DebtHunt.World
         public override void OnClientDisconnect()
         {
             base.OnClientDisconnect();
-            if(session) session.Fail("The connection was closed. The game may be full. Otherwise check the code or the address, and that both sides run the same version.");
+            if(session && session.Playing) session.Fail("The host is gone, or the line is. The campaign is saved in the host's game.");
+            else if(session) session.Fail("The connection was closed. The game may be full. Otherwise check the code or the address, and that both sides run the same version.");
         }
 
         public override void OnApplicationQuit()

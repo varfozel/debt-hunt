@@ -559,6 +559,7 @@ namespace DebtHunt.World
         IEnumerator GuestLast()
         {
             int won=CampaignProfile.Wins;
+            Check("the campaign has its number here, too",State.Birth>0,State.Birth);
             yield return Meet("free",150);
             yield return Soon("the question is asked here, too",10,()=>Bank.CurrentRunState==End.DebtPaidDecision,()=>Bank.CurrentRunState);
             State.Decide(true);
@@ -606,7 +607,7 @@ namespace DebtHunt.World
             yield return Soon("dead",45,()=>Body.IsDead);
             yield return Meet("he-is-dead",60);
             yield return Soon("nobody is left behind",100,()=>!Body.IsDead);
-            Same("one heart",Body.CurrentHearts,1);
+            yield return Soon("one heart",1,()=>Body.CurrentHearts==1,()=>Body.CurrentHearts);
             yield return Rest(1.5f);
             Check("he can walk",Me.IsMovementEnabled && Hull.enabled);
             Check("he stands on the ground",Standing(out var why),why);

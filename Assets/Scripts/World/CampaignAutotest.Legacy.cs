@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using UnityEngine;
 using End=GameManager.RunState;
 using Yarn=DebtHunt.World.Tale;
@@ -49,8 +51,9 @@ namespace DebtHunt.World
 
         // Exactly what the game before this edition has left behind for somebody who won once, lost once and has seen every hint.
         static readonly string[] hints={"heart","stalk","echo","chase","trap","throw","asleep","dusk","tab","flare","light","short","fuel","safe","whistle","truck"};
-        static readonly (string key,int value)[] oldNumbers={("Wins",1),("Perks",1<<(int)Perk.QuietBoots|1<<(int)Perk.FirstAid),("Perk",(int)Perk.QuietBoots),("Notes",5)};
+        static readonly (string key,int value)[] oldNumbers={("Wins",1),("Perks",1<<(int)Perk.QuietBoots|1<<(int)Perk.FirstAid),("Perk",(int)Perk.QuietBoots),("Notes",127)};
         static readonly (string key,float value)[] oldSettings={("Volume",.35f),("Music",.2f),("Sensitivity",1.7f),("Fov",85),("HeadBob",0),("Quality",1)};
+        static readonly string[] ofEdition={"Wins","Played","Past","Perk","Perks","Notes"};
         readonly List<Action> theirs=new();                             // puts back what the tester himself had there
 
         void OldFile()
@@ -73,7 +76,7 @@ namespace DebtHunt.World
                 Aside(CampaignProfile.HintKey+id,0);
                 PlayerPrefs.DeleteKey(CampaignProfile.HintKey+id);
             }
-            foreach(string key in new[]{"Wins","Played","Past"}) { Aside("DebtHunt.2."+key,key=="Past" ? 2 : 0); PlayerPrefs.DeleteKey("DebtHunt.2."+key); }
+            foreach(string key in ofEdition) { Aside("DebtHunt.2."+key,key=="Past" ? 2 : 0); PlayerPrefs.DeleteKey("DebtHunt.2."+key); }
         }
         void Theirs()
         {
@@ -93,7 +96,14 @@ namespace DebtHunt.World
             Check("nothing to sign",!CampaignProfile.MaySign);
             Same("his name",CampaignProfile.Name,"Old Hand");
             Same("his settings",(CampaignProfile.Volume,CampaignProfile.Music,CampaignProfile.Sensitivity,CampaignProfile.Fov,CampaignProfile.HeadBob,CampaignProfile.Quality),(.35f,.2f,1.7f,85f,false,1));
-            Same("his perks and notes",(CampaignProfile.Chosen,CampaignProfile.Has(Perk.FirstAid),CampaignProfile.NotesRead),(Perk.QuietBoots,true,2));
+            Same("no perk, and none chosen",(CampaignProfile.Chosen,Enum.GetValues(typeof(Perk)).Cast<Perk>().Count(CampaignProfile.Has)),(Perk.None,1));
+            Same("his seven notes",(CampaignProfile.NotesRead,CampaignProfile.NotesGathered),(7,0));
+            CampaignProfile.NoteRead(0);
+            Check("one of them read once more earns nothing",!CampaignProfile.Has(Perk.RedFilter) && CampaignProfile.NotesGathered==1);
+            for(int i=1;i<CampaignProfile.NotesForFilter;i++) CampaignProfile.NoteRead(i);
+            Check("six of them do",CampaignProfile.Has(Perk.RedFilter) && CampaignProfile.NotesRead==7);
+            CampaignProfile.Fresh.Clear();
+            Same("the old perks still stand where they stood",PlayerPrefs.GetInt("DebtHunt.Perks"),1<<(int)Perk.QuietBoots|1<<(int)Perk.FirstAid);
             Same("the old number still stands where it stood",PlayerPrefs.GetInt("DebtHunt.Wins"),1);
             for(int i=1;i<=12;i++) CampaignProfile.Record(new CampaignProfile.Run {name="Test",seed=i,birth=i,day=5,end=(int)End.Defeated,place=1});
             Same("the last ten are kept",CampaignProfile.Lines.Count,CampaignProfile.Kept);
@@ -102,9 +112,9 @@ namespace DebtHunt.World
             CampaignProfile.TestStart();
             Same("read back from the file",CampaignProfile.Lines[0].seed,12);
             // And now he begins, with nothing but his old file.
-            foreach(string key in new[]{"Wins","Played","Past"}) PlayerPrefs.DeleteKey("DebtHunt.2."+key);
+            foreach(string key in ofEdition) PlayerPrefs.DeleteKey("DebtHunt.2."+key);
             CampaignProfile.TestStart();
-            Same("a newcomer again",(CampaignProfile.Played,CampaignProfile.Wins,CampaignProfile.Lines.Count),(0,0,0));
+            Same("a newcomer again",(CampaignProfile.Played,CampaignProfile.Wins,CampaignProfile.Lines.Count,CampaignProfile.Chosen,CampaignProfile.Has(Perk.RedFilter)),(0,0,0,Perk.None,false));
             keepsPast=true;
             yield break;
         }
@@ -303,14 +313,38 @@ namespace DebtHunt.World
             ["rescues"]=State.Rescues.ToString()
         };
 
+        static Thread Grab(string path,int ms)
+        {
+            var ready=new ManualResetEventSlim();
+            var t=new Thread(()=> { using(new FileStream(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None)) { ready.Set(); Thread.Sleep(ms); } }) {IsBackground=true};
+            t.Start();
+            ready.Wait(2000);
+            return t;
+        }
+
         IEnumerator SameLater()
         {
             var before=string.Join("; ",Measured().Select(p=>p.Key+" "+p.Value));
             var (trust,carved,slip)=(State.Trust,State.Carved,State.PackSlip);
+            // Somebody else holds the file for a moment, first while the game writes, then while it reads.
+            string path=session.SavePath;
+            var hold=Grab(path,300);
+            State.SaveNow();
+            Check("the game does not wait for the file",hold.IsAlive);
+            hold.Join();
             yield return Leave();
+            Check("nothing half written is left",!File.Exists(path+".tmp"));
+            hold=Grab(path,300);
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            Same("held for a moment: the newest is read",WorldCampaign.ReadSlot(Home,session.Grid).birth,WorldCampaign.Load(File.ReadAllText(path)).birth);
+            Check("after a short wait",clock.ElapsedMilliseconds is >200 and <1000,clock.ElapsedMilliseconds+" ms");
+            hold.Join();
+            Check("and nobody calls it damaged",!File.Exists(path+WorldCampaign.DamagedTail+1));
             // What is signed for the next one does not touch this one.
             CampaignProfile.Signed=Clause.Pack;
+            hold=Grab(path,600);
             yield return Enter(Home,false);
+            hold.Join();
             CampaignProfile.Signed=Clause.None;
             Same("signed as before",State.Signed,CampaignRules.AllClauses);
             Same("the same terms",string.Join("; ",Measured().Select(p=>p.Key+" "+p.Value)),before);
@@ -392,7 +426,8 @@ namespace DebtHunt.World
 
         // --- two games: the guest has the same terms and reads the same board ---------------------------------------
 
-        static bool Signing => Argument("-dhonly") is "terms";
+        // `net --with "-dhonly terms,cards -dhsigned 1 -dhdeck 1"`: everything signed, trusted, and the nights are dealt.
+        static bool Signing => Argument("-dhsigned")!=null || Argument("-dhonly") is "terms";
 
         void SignForTwo()
         {
@@ -401,13 +436,14 @@ namespace DebtHunt.World
             keepsPast=true;
             CampaignProfile.Wins=1;
             CampaignProfile.Record(new CampaignProfile.Run {name="Test",seed=777,birth=5,day=5,end=(int)End.Defeated,place=1,thing=Souvenir});
+            CampaignProfile.TestPast=CampaignProfile.TestPast.Replace("\"trust\":"+CampaignProfile.Trust,"\"trust\":"+CampaignRules.TrustNight);
             CampaignProfile.Signed=CampaignRules.AllClauses;
         }
 
         IEnumerator SameTerms()
         {
-            string mine=string.Join("; ",Measured().Select(p=>p.Key+" "+p.Value))+$"; {(int)State.Signed} trust {State.Trust} seasoned {State.Seasoned} tier {CampaignRules.Tier} "+
-                $"night {Mathf.RoundToInt(Day.MoreNight)} needs {State.TonightNeeds} own {State.OwnPack} post {State.Scenery.Doorpost!=null} "+State.Carved.Replace('\n','/')+" "+State.PackSlip;
+            string mine=string.Join("; ",Measured().Select(p=>p.Key+" "+p.Value))+$"; {(int)State.Signed} number {State.Birth} trust {State.Trust} seasoned {State.Seasoned} tier {CampaignRules.Tier} "+
+                $"night {Mathf.RoundToInt(Day.MoreNight)} needs {State.TonightNeeds} own {State.OwnPack} post {State.Scenery.Doorpost!=null} strange {string.Join(",",Enumerable.Range(1,4).Where(State.IsStrange))} second {CampaignRules.Second(CampaignRules.Nights)} "+State.Carved.Replace('\n','/')+" "+State.PackSlip;
             if(Signing) Check("signed on both sides",State.Signed==CampaignRules.AllClauses && State.Scenery.Doorpost,mine);
             Flag("terms"+visit,mine);
             string his="";

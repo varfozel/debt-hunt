@@ -127,7 +127,9 @@ public class DayNightCycle : NetworkBehaviour
     public int TotalDays => daySchedules != null && daySchedules.Length > 0 ? daySchedules.Length : 6;
     public bool IsNight => IsNetworkActive ? syncedIsNight : isNight;
     public bool IsPermanentNight => IsNetworkActive ? syncedIsPermanentNight : isPermanentNight;
-    public bool IsPaused => isPaused;
+    // A guest is not told. He sees that the seconds, which come five times a second, do not come any more.
+    public bool IsPaused => IsAuthoritative ? isPaused : Time.unscaledTime > heardAt + 1.2f;
+    private float heardAt, heardTime = -1f;
     public bool IsCycleFinished => isCycleFinished;
     public float CurrentPhaseDuration => IsAuthoritative ? currentPhaseDuration :
         CurrentDay > TotalDays ? currentPhaseDuration : IsNight ? GetScheduleForDay(CurrentDay).nightDurationSeconds : GetScheduleForDay(CurrentDay).dayDurationSeconds;
@@ -254,6 +256,7 @@ public class DayNightCycle : NetworkBehaviour
 
         if (!IsAuthoritative)
         {
+            if (heardTime != syncedPhaseTimeRemaining) { heardTime = syncedPhaseTimeRemaining; heardAt = Time.unscaledTime; }
             UpdateLighting(syncedPhaseProgress);
             return;
         }

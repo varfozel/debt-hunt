@@ -38,7 +38,7 @@ namespace DebtHunt.World
             {
                 "heart" => me.CurrentHearts==1, "stalk" => Stalked(here), "chase" => Hunted(here), "asleep" => !night && Asleep(here),
                 "trap" => Trap(here), "throw" => night && Junk(), "answer" => night && state.ActNow==1, "light" => night && torch && torch.IsOn,
-                "arms" => Heavy(), "bench" => !Heavy() && Benched(here), "van" => !night && Benched(here), "road" => state.CartPuller==me.transform,
+                "arms" => Heavy(), "bench" => !Heavy() && Benched(here), "van" => !night && Benched(here),
                 "flare" => Carries("Flare"), "fuel" => !night && state.On(CampaignState.Power), "safe" => !state.SafeOpen,
                 "smell" or "bed" or "bed/dealt" or "dusk" or "short" or "tab" => !night,
                 "truck" => truck && (truck.position-here).sqrMagnitude<15*15,
@@ -88,7 +88,6 @@ namespace DebtHunt.World
                 Hint("answer","Go out and stop it, with your lamp, the surge or the door. If nobody answers, it comes back at once.",8);
             else if(!night && !clock.IsPaused && left<75 && (here-state.Home.transform.position).sqrMagnitude<400 && state.Best(out _,out _,out _))
                 Hint("smell","It smells what you keep. The more waits at home, the more often it comes.",8);
-            else if(state.CartPuller==me.transform) Hint("road","The cart runs on the road. Between the trees it crawls.",6);
             else if(!night && day<3 && state.SleepsAt>0) Hint("bed/dealt",$"The ravens circle over the {state.SiteName(state.SleepsAt)}. It sleeps there today, and its den stands empty.",9);
             else if(!night && state.SleepsAt>0) Hint("bed",$"It no longer sleeps in its den. The ravens circle over the {state.SiteName(state.SleepsAt)}: that is where it lies today.",9);
             else if(day==1 && !night && !clock.IsPaused && left<60) Hint("dusk","The light is going. At night it comes to the fence, and it wants the best thing you have.");
@@ -148,8 +147,9 @@ namespace DebtHunt.World
             return false;
         }
 
-        static bool Stalked(Vector3 here)
+        bool Stalked(Vector3 here)
         {
+            if(state.Indoors(here)) return false; // There is nowhere to back away to, and he has other work.
             foreach(var wolf in WerewolfAI.All)
                 if(wolf && wolf.CurrentState==WerewolfState.Stalking && (wolf.transform.position-here).sqrMagnitude<24*24) return true;
             return false;

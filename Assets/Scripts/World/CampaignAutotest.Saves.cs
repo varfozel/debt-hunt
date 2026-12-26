@@ -64,8 +64,8 @@ namespace DebtHunt.World
             if(!alive) yield break;
             yield return Wait(1.8f);                                    // the door of an open safe swings open once more
             bool stands=Standing(out string why);
-            // Not even leaving the game brings him home.
-            Check(what+": he is where he was",stands && Flat(Feet,stood)<6,$"{why}, {Flat(Feet,stood):0} m from there");
+            // Not even leaving the game brings him home. Who was at home already may begin at its door.
+            Check(what+": he is where he was",stands && (Flat(Feet,stood)<6 || AtHome && Flat(stood,State.Home.transform.position)<24),$"{why}, {Flat(Feet,stood):0} m from there");
             Check(what+": his hands and feet are free",Me.IsMovementEnabled && Hull.enabled && !Me.Held && State.HeldUntil==0 && !Me.Burdened && !State.Peering && Eye.fieldOfView>40 && Up,
                 $"moves {Me.IsMovementEnabled}, held {Me.Held}, burdened {Me.Burdened}, peering {State.Peering}, view {Eye.fieldOfView:0}, on the bunk {!Up}");
         }
@@ -113,10 +113,12 @@ namespace DebtHunt.World
             yield return Wait(4);
             Same("the same things lie before it",Loot(at,2.6f),lies);
             Same("and it looks the same",Apparent(),seen);
-            foreach(var item in State.TestItems.Values.Where(i=>i && !i.IsInInventory && Vector3.Distance(i.transform.position,at)<2.6f).ToArray())
+            // All of them first: one lies on the other, and what is taken from under it says nothing about the loading.
+            var heap=State.TestItems.Values.Where(i=>i && !i.IsInInventory && Vector3.Distance(i.transform.position,at)<2.6f).ToArray();
+            foreach(var item in heap) Check($"{item.name} lies well after loading",Lies(item)=="",Lies(item));
+            foreach(var item in heap)
             {
                 string name=item.name;
-                Check($"{name} lies well after loading",Lies(item)=="",Lies(item));
                 Grab($"{name} can be picked up after loading",item);
                 yield return Frames(2);
             }

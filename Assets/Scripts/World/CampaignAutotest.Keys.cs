@@ -83,4 +83,29 @@ internal static class Input
     internal static Vector3 mousePosition => UnityEngine.Input.mousePosition;
     internal static Vector2 mouseScrollDelta => On ? Vector2.zero : UnityEngine.Input.mouseScrollDelta;
 }
+
+// The same door for what a person has: two games of one test share the registry of one Windows, but they are two people.
+internal static class PlayerPrefs
+{
+    static string own;
+    static string Of(string key)
+    {
+        if(own==null)
+        {
+            var all=System.Environment.GetCommandLineArgs();
+            int i=System.Array.IndexOf(all,"-dhprofile");
+            own=i>=0 && i+1<all.Length ? all[i+1]+"." : "";
+        }
+        return own+key;
+    }
+    internal static bool HasKey(string key) => UnityEngine.PlayerPrefs.HasKey(Of(key));
+    internal static void DeleteKey(string key) => UnityEngine.PlayerPrefs.DeleteKey(Of(key));
+    internal static int GetInt(string key,int fallback=0) => UnityEngine.PlayerPrefs.GetInt(Of(key),fallback);
+    internal static float GetFloat(string key,float fallback=0) => UnityEngine.PlayerPrefs.GetFloat(Of(key),fallback);
+    internal static string GetString(string key,string fallback="") => UnityEngine.PlayerPrefs.GetString(Of(key),fallback);
+    internal static void SetInt(string key,int value) => UnityEngine.PlayerPrefs.SetInt(Of(key),value);
+    internal static void SetFloat(string key,float value) => UnityEngine.PlayerPrefs.SetFloat(Of(key),value);
+    internal static void SetString(string key,string value) => UnityEngine.PlayerPrefs.SetString(Of(key),value);
+    internal static void Save() => UnityEngine.PlayerPrefs.Save();
+}
 #endif

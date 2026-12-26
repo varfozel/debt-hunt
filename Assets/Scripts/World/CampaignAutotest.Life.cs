@@ -166,10 +166,10 @@ namespace DebtHunt.World
                 if(Body.IsDead) { leaf.deaths++; Note($"he dies {Where()}, {doing}"); }
             }
             hadHearts=hearts;
-            float wolf=Hunt.Out.Any() ? Hunt.Out.Min(w=>Vector3.Distance(w.transform.position,at)) : 999;
+            float wolf=Prowling_.Any() ? Prowling_.Min(w=>Vector3.Distance(w.transform.position,at)) : 999;
             if(wolf<40) leaf.near+=dt;
-            if(Hunt.Out.Any(w=>w.IsChasingPlayer)) leaf.hunted+=dt;
-            if(Hunt.Out.Any(w=>w.CurrentState==WerewolfState.Stalking)) leaf.circled+=dt;
+            if(Prowling_.Any(w=>w.IsChasingPlayer)) leaf.hunted+=dt;
+            if(Prowling_.Any(w=>w.CurrentState==WerewolfState.Stalking)) leaf.circled+=dt;
             if(State.Lies(Me)) leaf.slept+=dt;
             if(leaf.night && !State.On(CampaignState.Power) && !State.On(CampaignState.Hostage)) { leaf.dark+=dt; }
             if(Flat(at,State.Home.transform.position)<4.2f) leaf.indoors+=dt;
@@ -425,7 +425,7 @@ namespace DebtHunt.World
         {
             WerewolfAI worst=null;
             float near=float.PositiveInfinity;
-            foreach(var w in Hunt.Out)
+            foreach(var w in Prowling_)
             {
                 if(Beyond(w)) continue;
                 float d=Vector3.Distance(w.transform.position,Feet);
@@ -444,7 +444,7 @@ namespace DebtHunt.World
         // The edge of the screen tells him on which side something goes round him.
         WerewolfAI Circler()
         {
-            foreach(var w in Hunt.Out)
+            foreach(var w in Prowling_)
                 if(w.CurrentState==WerewolfState.Stalking && !Beyond(w) && Flat(w.transform.position,Feet)<26 && Visible(w.transform.position+Vector3.up*1.4f,28)) return w;
             return null;
         }
@@ -455,7 +455,7 @@ namespace DebtHunt.World
 
         // Dazed by the light he is open. That is what the spear is for.
         WerewolfAI Dazed() => Count("HuntingWeapon")>0 ?
-            Hunt.Out.FirstOrDefault(w=>w.IsExposed && Vector3.Distance(w.transform.position,Feet)<12 && Visible(w.transform.position+Vector3.up*1.2f,14)) : null;
+            Prowling_.FirstOrDefault(w=>w.IsExposed && Vector3.Distance(w.transform.position,Feet)<12 && Visible(w.transform.position+Vector3.up*1.2f,14)) : null;
 
         IEnumerator Escape(WerewolfAI wolf)
         {
@@ -693,7 +693,7 @@ namespace DebtHunt.World
         {
             string set=State.Home.Socket("generator");
             bool on=State.On(CampaignState.Power);
-            if(Count("Canister")>0 && State.TestFuel<=CampaignRules.TankSize-CampaignRules.CanisterFuel+1) return Attend("fills the tank",set,"Canister");
+            if(Count("Canister")>0 && State.TestFuel<=40) return Attend("fills the tank",set,"Canister");
             bool dusk=!Day.IsNight && Day.PhaseTimeRemaining<10 && Day.CurrentDay<=CampaignRules.Nights;
             if((Day.IsNight || dusk) && !on && State.TestFuel>1 && State.Strikes==0) return Attend("starts the generator",set,"");
             return !Day.IsNight && !dusk && on ? Attend("stops the generator",set,"") : null;
@@ -1210,7 +1210,7 @@ namespace DebtHunt.World
             if(!self.creeps || !Day.IsNight || AtHome) { crept=false; hideAt=default; return 0; }
             float near=999;
             WerewolfAI him=null;
-            foreach(var w in Hunt.Out)
+            foreach(var w in Prowling_)
             {
                 float d=Flat(w.transform.position,Feet);
                 if(w.IsChasingPlayer && d<60 && Visible(w.transform.position+Vector3.up*1.4f,60)) { crept=false; hideAt=default; return 0; }
@@ -1237,7 +1237,7 @@ namespace DebtHunt.World
             return near<9 && now-downAt<40 ? 2 : 1;
         }
         // He has just let him pass. Until he is out of earshot he does not run, and the lamp stays off.
-        bool Softly() => self.yields && Day.IsNight && !AtHome && Hunt.Out.Any(w=>!w.IsChasingPlayer && w.CurrentState is not (WerewolfState.Asleep or WerewolfState.GoingHome or WerewolfState.Stunned) && Flat(w.transform.position,Feet)<(w.CurrentState==WerewolfState.Stalking ? 75 : Day.CurrentDay==4 ? 45 : 32));
+        bool Softly() => self.yields && Day.IsNight && !AtHome && Prowling_.Any(w=>!w.IsChasingPlayer && w.CurrentState is not (WerewolfState.Asleep or WerewolfState.GoingHome or WerewolfState.Stunned) && Flat(w.transform.position,Feet)<(w.CurrentState==WerewolfState.Stalking ? 75 : Day.CurrentDay==4 ? 45 : 32));
         // Fifteen metres to the side of the line between him and the wolf, on the side of the way home.
         Vector3 Aside(Vector3 wolf)
         {

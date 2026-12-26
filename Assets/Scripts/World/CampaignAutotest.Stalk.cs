@@ -53,6 +53,8 @@ namespace DebtHunt.World
                 Need("there is ground on the line",State.Ground(there+line*apart,out var foot));
                 Warp(foot);
             }
+            // He was put there. Within two seconds the wolf would take that for somebody who runs, and nobody circles a runner.
+            yield return Wait(2.2f);
             notYet.SetValue(wolf,0f);
             Need("he stands there",Bring(wolf,there));
             for(float t=0;t<4 && !Notices(wolf);t+=Time.deltaTime) { Aim(wolf); Lamp(true); yield return null; }

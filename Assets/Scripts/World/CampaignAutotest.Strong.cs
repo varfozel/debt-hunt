@@ -21,6 +21,7 @@ namespace DebtHunt.World
         string deed="";
         float triedAt=-99;
         string plan_="";
+        int allowed=99;                                                  // so many pieces of this load leave time for a second one
         int destination=-1;                                              // the site he is on his way to or loads at
         bool homeward;
         float NetOf(LootItem item) => !item || Named(item,"ForestMushroom") ? 0 : item is CanisterItem ? Without("fuel") ? 0 : FuelShort ? 130 : 70 : item is MedkitItem ? 40 : item.Heavy ? 100 : Mathf.Max(CampaignRules.Raw(item.Prefab),CampaignRules.PartsIn(item.Prefab)*PartWorth);
@@ -50,6 +51,12 @@ namespace DebtHunt.World
             string prefab=CampaignState.Loaded(word,out _);
             return !Without("mending") && !Whole_(word) && State.Machine(CampaignRules.CraftOf(prefab)) && (Begun(word) || State.Parts>=CampaignRules.PartsFor(prefab)) && !State.On(CampaignState.Wrecked);
         }
+        // A machine that lies in the yard: before it is bolted on, nothing of its kind can be mended.
+        bool Bolts_(string word)
+        {
+            var craft=CampaignRules.MachineFor(CampaignState.Loaded(word,out _));
+            return craft!=Craft.None && !State.Machine(craft) && State.Parts>=CampaignRules.MachineParts;
+        }
         static bool Begun(string word) { CampaignState.Loaded(word,out int m); CampaignRules.Unpack(m,out int done,out _,out _); return done>0; }
         static float WorthOf(string word)
         {
@@ -58,6 +65,7 @@ namespace DebtHunt.World
         }
         string OnTheBench => State.Word(CampaignState.OnBench);
         bool Buys => State.VanRoom>0;
+        bool Fits_(string word) => State.VanFits(CampaignState.Loaded(word,out _));
         // Late in the day or in the campaign the van also gets what nobody will mend any more.
         // What the collector would take instead of money.
         int Ready_() => (int)(Pieces_().Where(p=>Whole_(p.word)).Sum(p=>WorthOf(p.word))+(Whole_(OnTheBench) ? WorthOf(OnTheBench) : 0));
@@ -141,7 +149,7 @@ namespace DebtHunt.World
             }
             if(!Without("fuel"))
             {
-                if(Count("Canister")>0 && !State.On(CampaignState.Hostage) && Able("fill") && State.TestFuel<=CampaignRules.TankSize-CampaignRules.CanisterFuel+3) return Attend("fills the tank",set,"Canister");
+                if(Count("Canister")>0 && !State.On(CampaignState.Hostage) && Able("fill") && State.TestFuel<=((Day.IsNight || Day.PhaseTimeRemaining<60) && State.TestFuel<Mathf.Min(State.TonightNeeds,70) ? 70 : 40)) return Attend("fills the tank",set,"Canister");
                 if(State.TestFuel<45 && !Full && LootItem.All.FirstOrDefault(i=>i is CanisterItem && !i.IsInInventory && Inner(i.transform.position) && !refused.Contains(i)) is LootItem can) return Fetch(can,"fuel");
                 if(!Day.IsNight && FuelShort && !Full && Bank.CurrentMoney>=State.Price(0)+(State.CollectorHere ? State.DueNow : 0) && State.Sold(0) && Single_("can")) return Order(0);
                 if(Day.IsNight || Day.PhaseTimeRemaining<60)
@@ -178,23 +186,26 @@ namespace DebtHunt.World
             string lies=OnTheBench;
             if(lies.Length>0)
             {
-                if(RawToo) return SellsPiece();
-                if(Whole_(lies) && Buys) return SellsPiece();
+                if(RawToo && Fits_(lies)) return SellsPiece();
+                if(Whole_(lies) && Fits_(lies)) return SellsPiece();
                 if(Buys && Any(Whole_) && Next_(out var sold)) return Brings(sold);
                 if(Mendable_(lies)) { if(Haul_() is IEnumerator cart) return Saves_() ?? cart; if(Current(out var start)) return start ?? Works(); if(!RawToo) return Saves_(); }
-                if((Whole_(lies) || RawToo) && Buys) return SellsPiece();
+                if((Whole_(lies) || RawToo) && Fits_(lies)) return SellsPiece();
                 // It makes room for the next one: off the bench without a sale.
                 if(Next_(out var better)) return Whole_(lies) && Able("off"+lies) ? TakesOff() : Brings(better);
                 return Saves_();
             }
             if(!(Buys && (RawToo || Any(Whole_))) && Haul_() is IEnumerator road) return Saves_() ?? road;
-            if(Buys && RawToo || Buys && Any(Whole_) || !Without("mending") && Any(Mendable_))
+            if(Buys && RawToo || Buys && Any(Whole_) || !Without("mending") && (Any(Mendable_) || Any(Bolts_)))
                 if(Next_(out var next)) return Brings(next);
             return Saves_();
         }
 
         // The light is for the road, the bench can wait for the night.
-        IEnumerator Haul_() => Day.IsNight || State.CollectorHere && Bank.CurrentMoney+Ready_()<State.DueNow || Day.PhaseTimeRemaining<130 ? null : Errand_(1.8f);
+        IEnumerator Haul_() => Day.IsNight || State.CollectorHere && Bank.CurrentMoney+Ready_()<State.DueNow || Day.PhaseTimeRemaining<130 || Sells_ ? null : Errand_(1.8f);
+        // Been out once, and the van still has room today: first what lies at home, then the road again.
+        int outOn=-1;
+        bool Sells_ => outOn==Day.CurrentDay && Buys && !Without("mending") && State.Parts>0 && (Any(Whole_) || Any(Mendable_));
 
         // By day the engine only runs for the bench.
         IEnumerator Saves_() => !Day.IsNight && Day.PhaseTimeRemaining>30 && State.On(CampaignState.Power) && Able("stop") ? Attend("stops the generator",State.Home.Socket("generator"),"") : null;
@@ -204,14 +215,18 @@ namespace DebtHunt.World
         bool Able(string what) { string key=Day.CurrentDay+(Day.IsNight ? "n" : "d")+what; tries_.TryGetValue(key,out int n); tries_[key]=n+1; return n<3; }
         bool Single_(string what) { string key=Day.CurrentDay+(Day.IsNight ? "n" : "d")+what; tries_.TryGetValue(key,out int n); tries_[key]=n+1; return n<1; }
 
+        // What stays in the tank by day. Whoever knows the game works for the van until it is full, everything else can wait for the night: the engine runs then anyway.
+        float Reserve_ => self.name!="strong" || CansHere>0 || !Any(Whole_) && !Whole_(OnTheBench) && Buys ? 25 : Mathf.Min(State.TonightNeeds,70);
+        bool Spares_ => self.name=="strong" && !Day.IsNight && State.TestFuel<Reserve_-3;
         // Power for the bench. False: there is none to be had. Start: what has to be done first.
         bool Current(out IEnumerator start)
         {
             start=null;
-            if(State.Powered) return true;
+            // The engine runs, but what is left is for the night: hands off, or he only touches the bench until the tank is empty.
+            if(State.Powered) return !Spares_;
             if(State.On(CampaignState.Line) || State.On(CampaignState.Hostage) || State.TestFuel<3 || Without("fuel") && State.TestFuel<3) return false;
             // By day the last fuel is for the night.
-            if(!Day.IsNight && State.TestFuel<25 && Count("Canister")==0) return false;
+            if(!Day.IsNight && State.TestFuel<Reserve_ && Count("Canister")==0) return false;
             if(!Able("engine")) return false;
             start=Attend("starts the generator",State.Home.Socket("generator"),"");
             return true;
@@ -237,8 +252,8 @@ namespace DebtHunt.World
                 string prefab=CampaignState.Loaded(p.word,out _);
                 var craft=CampaignRules.MachineFor(prefab);
                 float worth=craft!=Craft.None ? !State.Machine(craft) && State.Parts>=2 && !Without("mending") ? 9999 : 0 :
-                    Whole_(p.word) || RawToo || prefab==CampaignRules.Strongbox && CampaignRules.CraftOf(prefab)==Craft.None ? Buys ? 1000+WorthOf(p.word)-(Whole_(p.word) ? 0 : CampaignRules.Full(prefab)*.3f) : 0 :
-                    Mendable_(p.word) && (State.Powered || State.TestFuel>=3 && !State.On(CampaignState.Line) && !State.On(CampaignState.Hostage) && (Day.IsNight || State.TestFuel>=25)) ? CampaignRules.Full(prefab)/CampaignRules.WorkFor(prefab)*10+(Begun(p.word) ? 300 : 0) : 0;
+                    Whole_(p.word) || RawToo || prefab==CampaignRules.Strongbox && CampaignRules.CraftOf(prefab)==Craft.None ? Fits_(p.word) ? 1000+WorthOf(p.word)-(Whole_(p.word) ? 0 : CampaignRules.Full(prefab)*.3f) : 0 :
+                    Mendable_(p.word) && (State.Powered || State.TestFuel>=3 && !State.On(CampaignState.Line) && !State.On(CampaignState.Hostage) && (Day.IsNight || State.TestFuel>=Reserve_)) ? CampaignRules.Full(prefab)/CampaignRules.WorkFor(prefab)*10+(Begun(p.word) ? 300 : 0) : 0;
                 if(worth>best) { best=worth; next=p; }
             }
             return best>0;
@@ -305,13 +320,13 @@ namespace DebtHunt.World
             yield return Touch(Anvil,()=>FreeHand(),KeyCode.None);
             if(halted!="") yield break;
             string was=OnTheBench;
-            yield return Labours_(()=>OnTheBench.Length==0 || Whole_(OnTheBench) || !State.Powered,60);
+            yield return Labours_(()=>OnTheBench.Length==0 || Whole_(OnTheBench) || !State.Powered || Spares_,60);
             // The van takes only so many: what is dear is worth the polish, too.
-            if(self.name=="strong" && Whole_(OnTheBench) && Polished(OnTheBench)<20 && State.Powered && State.TestFuel>30 && Raid_==0 && !Threat() &&
+            if(self.name=="strong" && Whole_(OnTheBench) && CampaignRules.PolishFor(CampaignState.Loaded(OnTheBench,out _))>0 && Polished(OnTheBench)<20 && State.Powered && State.TestFuel>30 && Raid_==0 && !Threat() &&
                 CampaignRules.Full(CampaignState.Loaded(OnTheBench,out int all))>=200 && all<8192)
             {
                 yield return Touch(Anvil,()=>FreeHand(),KeyCode.None);
-                if(halted=="") yield return Labours_(()=>OnTheBench.Length==0 || Polished(OnTheBench)>=CampaignRules.MostPolish-1 || !State.Powered,45);
+                if(halted=="") yield return Labours_(()=>OnTheBench.Length==0 || Polished(OnTheBench)>=CampaignRules.MostPolish-1 || !State.Powered || Spares_,45);
             }
             CampaignState.Loaded(OnTheBench,out int m);
             CampaignRules.Unpack(m,out int done,out _,out int cracks);
@@ -415,7 +430,7 @@ namespace DebtHunt.World
             string lies=OnTheBench;
             CampaignState.Loaded(lies,out int m);
             CampaignRules.Unpack(m,out _,out int polish,out int cracks);
-            if(self.name=="strong" && lies.Length>0 && Whole_(lies) && cracks==0 && polish<CampaignRules.MostPolish-2 && State.Powered && State.TestFuel>30 && CampaignRules.CraftOf(CampaignState.Loaded(lies,out _))!=Craft.None && Able("polish"))
+            if(self.name=="strong" && lies.Length>0 && Whole_(lies) && CampaignRules.PolishFor(CampaignState.Loaded(lies,out _))>0 && cracks==0 && polish<CampaignRules.MostPolish-2 && State.Powered && State.TestFuel>30 && CampaignRules.CraftOf(CampaignState.Loaded(lies,out _))!=Craft.None && Able("polish"))
             {
                 doing="mends: polishes";
                 yield return Touch(Anvil,()=>FreeHand(),KeyCode.None);
@@ -454,7 +469,7 @@ namespace DebtHunt.World
                 {
                     float dt=Time.deltaTime;
                     if(Raid_==2) wire+=dt;
-                    var wolf=Hunt.Out.Where(w=>w.CurrentState!=WerewolfState.Asleep).OrderBy(w=>Flat(w.transform.position,post)).FirstOrDefault();
+                    var wolf=Prowling_.Where(w=>w.CurrentState!=WerewolfState.Asleep).OrderBy(w=>Flat(w.transform.position,post)).FirstOrDefault();
                     bool there=wolf && Flat(wolf.transform.position,Feet)<19 && Raid_==2;
                     shone=there ? shone+dt : 0;
                     if(there && shone>LampAfter) { Look(wolf.transform.position+Vector3.up*1.75f); Lamp(true); }
@@ -466,8 +481,8 @@ namespace DebtHunt.World
                 yield break;
             }
             // Through. The surge still throws it out, as long as the engine can be reached.
-            if(answers && State.SurgeReady && self.name!="careless" && Hunt.Out.All(w=>Flat(w.transform.position,engine.transform.position)>7) && Able("surge")) { yield return Surges(engine); yield break; }
-            if(Count("Flare")>0 && Hunt.Out.FirstOrDefault(w=>Vector3.Distance(w.transform.position,Feet)<9 && Visible(w.transform.position+Vector3.up,10)) is WerewolfAI near && Pick("Flare"))
+            if(answers && State.SurgeReady && self.name!="careless" && Prowling_.All(w=>Flat(w.transform.position,engine.transform.position)>7) && Able("surge")) { yield return Surges(engine); yield break; }
+            if(Count("Flare")>0 && Prowling_.FirstOrDefault(w=>Vector3.Distance(w.transform.position,Feet)<9 && Visible(w.transform.position+Vector3.up,10)) is WerewolfAI near && Pick("Flare"))
             {
                 Look(near.transform.position+Vector3.up*1.1f);
                 yield return null;
@@ -506,7 +521,7 @@ namespace DebtHunt.World
         // --- with the cart -------------------------------------------------------------------------------------------------------
 
         bool CartAway => State.Scenery.Cart && !State.CartHome;
-        IEnumerable<LootItem> Stock_(int site) => LootItem.All.Where(i=>i && !(Sleeps(site) && Flat(i.transform.position,Hunt.Lair)<16) && !i.IsInInventory && !refused.Contains(i) && State.SiteAt(i.transform.position)==site &&
+        IEnumerable<LootItem> Stock_(int site) => LootItem.All.Where(i=>i && !(Sleeps(site) && Flat(i.transform.position,Lair_)<16) && !i.IsInInventory && !refused.Contains(i) && State.SiteAt(i.transform.position)==site &&
             (i.Heavy && !(CampaignRules.MachineFor(i.Prefab)!=Craft.None && (Without("mending") || State.Machine(CampaignRules.MachineFor(i.Prefab)))) || CampaignRules.MachineFor(i.Prefab)!=Craft.None && !Without("mending") && !State.Machine(CampaignRules.MachineFor(i.Prefab)) ||
              i is CanisterItem && !Without("fuel") || i is MedkitItem));
         // What a piece will bring when it is home and mended, as far as he can say.
@@ -521,6 +536,8 @@ namespace DebtHunt.World
             int room=State.VanRoom,home_=Pieces_().Count()+(OnTheBench.Length>0 ? 1 : 0);
             for(int d=Day.CurrentDay+1;d<=6;d++) room+=CampaignRules.VanHolds(d,1);
             if(home_>=room) { float least=Pieces_().Select(p=>(float)CampaignRules.Full(CampaignState.Loaded(p.word,out _))).DefaultIfEmpty(0).Min(); raw=0; full=Mathf.Max(0,full-least); }
+            // The strongbox pushes two others out of the van when there are enough for it.
+            if(i.Prefab==CampaignRules.Strongbox) { full-=150*Mathf.Clamp(home_+3-room,0,2); raw=Mathf.Min(raw,full); }
             if(done>=CampaignRules.Whole) return full;
             if(Without("mending")) return raw;
             var craft=CampaignRules.CraftOf(i.Prefab);
@@ -533,8 +550,12 @@ namespace DebtHunt.World
             float left=Day.PhaseTimeRemaining,best=0;
             IEnumerator deed_=null;
             string why="";
-            float late=self.name=="strong" ? 0 : -15;
+            if(AtHome) allowed=99;
+            var ways=new List<(int site,int pieces,float worth,float time,string why)>();
+            float late=self.name=="careless" ? -15 : -35;               // whoever cuts it finer turns back with an empty cart
             bool carts=!Without("cart") && State.Scenery.Cart;
+            // Left behind on the road: from there it goes on, not from the cabin once more.
+            bool parted=carts && CartAway;
             float toCart=carts ? Flat(Feet,State.Scenery.Cart.position)/Pace : 0;
             for(int site=1;site<=5;site++)
             {
@@ -558,9 +579,11 @@ namespace DebtHunt.World
                         worth+=Hopes(i)*(can ? 1 : .5f); handling+=Mathf.Min(25,Flat(i.transform.position,stands))*(i.Heavy ? .8f : .3f)+(self.name=="strong" ? 5 : 8); }
                     if(taken<n && n>1) break;
                     if(!carts && things.All(i=>i.Heavy && CampaignRules.Boards(i.Prefab)>1)) break;
-                    float back=carts ? CampaignRules.CartPace(boards,true) : taken>0 ? 2 : Pace,time=toCart+road/(carts ? CampaignRules.CartPace(0,true) : Pace)+road/back+handling*1.1f+25;
+                    float back=carts ? CampaignRules.CartPace(boards,true) : taken>0 ? 2 : Pace,outward=parted ? Mathf.Min(road,Flat(State.Scenery.Cart.position,stands)*1.25f) : road,
+                        time=toCart+outward*1.2f/(carts ? CampaignRules.CartPace(0,true) : Pace)+road/back+handling*1.1f+25;
                     if(Sleeps(site)) worth*=self.name=="strong" ? .6f : .4f;
                     if(time>left+late) break;
+                    ways.Add((site,taken,worth,time,FormattableString.Invariant($"to {State.SiteName(site)} (rank {State.Rank(site)}, {road:0} m) for {taken} pieces, ${worth:0}, {time:0} s of {left:0}")));
                     float rate=worth/time;
                     if(rate<=best) continue;
                     best=rate;
@@ -569,14 +592,43 @@ namespace DebtHunt.World
                     deed_=Sets_(to);
                 }
             }
+            if(parted && ways.Count==0 && !Without("far"))
+            {
+                float home_=Flat(State.Scenery.Cart.position,State.Home.transform.position)*1.25f/CampaignRules.CartPace(State.CargoBoards,true);
+                if(toCart+home_+15<left)
+                {
+                    best=(120+State.TestCargo.Sum(w=>CampaignRules.Full(CampaignState.Loaded(w,out _))*.8f))/(toCart+home_);
+                    why=FormattableString.Invariant($"fetches the cart, {toCart:0} s away, {State.CargoCount} things on it");
+                    deed_=Recovers_();
+                }
+            }
+            // Two carts in one day: the nearer one first, so that the bench has work for the nights. No small place comes before the second one.
+            if(Argument("-dhsecond",0)==1 && self.name=="strong" && Day.CurrentDay==1 && State.CartHome && AtHome)
+            {
+                float most=0;
+                allowed=99;
+                foreach(var a in ways) if(a.worth>most) { most=a.worth; best=999; int to=a.site; why=a.why; deed_=Sets_(to); }
+                foreach(var a in ways) foreach(var b in ways)
+                    if(a.site!=b.site && a.time<=b.time && a.time+b.time+20<left && a.worth+b.worth>most)
+                    {
+                        most=a.worth+b.worth;
+                        best=999;
+                        allowed=a.pieces;
+                        int to=a.site;
+                        why=a.why+", then "+b.why;
+                        deed_=Sets_(to);
+                    }
+            }
             // Small places on foot, those he can know of: the near ones, and what he has seen.
+            // The daylight goes for the heavy things first. A pocketful always looks better by the minute, until no minute is left for the cart.
+            if(self.name!="careless" && ways.Any(w=>w.worth>=200)) best*=3;
             float pocket=(PartWorth*1.1f+13)*1.3f;
             if(!Full)
                 for(int i=0;i<State.Spots.Count;i++)
                 {
                     if(State.Searched(i) || hopeless.Contains(i)) continue;
                     var at=State.Spots[i].at;
-                    if(Flat(at,State.Home.transform.position)>(Without("far") ? 260 : 330)) continue;
+                    if(Flat(at,State.Home.transform.position)>(Without("far") ? 260 : FuelShort && State.Spots[i].kind==SpotKind.Fuel && self.name=="strong" ? 650 : 330)) continue;
                     float there=Far(Feet,at)/Pace,back=Far(at,State.Home.transform.position)/Pace,time=there+back*.45f+4;
                     if(there+back+8>left) continue;
                     float worth=State.Spots[i].kind==SpotKind.Fuel && !Without("fuel") ? FuelShort ? 130 : 80 : pocket,rate=worth/time;
@@ -608,6 +660,7 @@ namespace DebtHunt.World
         {
             destination=site;
             homeward=false;
+            outOn=Day.CurrentDay;
             if(Without("cart")) { yield return ByHand_(site); yield break; }
             // The boards must be free: what waits at home goes to the ground beside the bench.
             for(int guard=0;guard<8 && State.CartHome && State.CargoCount>0 && !Body.IsDead;guard++)
@@ -617,6 +670,12 @@ namespace DebtHunt.World
                 if(!Bag.Carried) break;
                 yield return Drops_();
             }
+            yield return Harness();
+        }
+        IEnumerator Recovers_()
+        {
+            destination=-1;
+            homeward=true;
             yield return Harness();
         }
         IEnumerator Harness()
@@ -657,7 +716,7 @@ namespace DebtHunt.World
                     gone+=Flat(from,road[at]);
                     from=road[at];
                     if(back && Flat(road[at],State.Home.transform.position)<State.Scenery.Ring+6) break;
-                    if(!back && Sleeps(site) && Flat(road[at],Hunt.Lair)<34) break;           // the wheels squeak
+                    if(!back && Sleeps(site) && Flat(road[at],Lair_)<34) break;           // the wheels squeak
                     if(gone<18 && (back ? at>0 : at<last)) continue;
                     gone=0;
                     yield return March(State.Ground(road[at],out var floor) ? floor : road[at],3.5f,()=>Broken() is {Length:>0} b ? b : InTheShafts ? "" : "lost the cart",40);
@@ -701,7 +760,7 @@ namespace DebtHunt.World
             if(Without("cart")) { yield return ByHand_(destination); yield break; }
             var cart=State.Scenery.Cart.position;
             float road=State.Road(destination),way=road/CampaignRules.CartPace(Mathf.Min(State.CartBoards,State.CargoBoards+1),true)+15,left=Day.IsNight ? 0 : Day.PhaseTimeRemaining+(self.name=="strong" ? 10 : -10);
-            var next=homeward || dark ? null : Stock_(destination).Where(i=>i.Heavy ? CampaignRules.Boards(i.Prefab)<=State.CartBoards-State.CargoBoards : !Full)
+            var next=homeward || dark ? null : Stock_(destination).Where(i=>i.Heavy ? State.CargoCount<allowed && CampaignRules.Boards(i.Prefab)<=State.CartBoards-State.CargoBoards : !Full)
                 .OrderByDescending(i=>Hopes(i)/(Flat(i.transform.position,cart)*.75f+(i.Heavy ? 6 : 2))).FirstOrDefault();
             if(next && left>way+Flat(next.transform.position,cart)*.75f+8)
             {
@@ -761,16 +820,82 @@ namespace DebtHunt.World
 
         // --- the book --------------------------------------------------------------------------------------------------------------
 
-        sealed class DayBook_ { public int day,cash,paid,earned,pieces,relics,small,mended,sold,cracks,hearts,deaths,parts,fuel,atHome,duskCash; public string took="",trips=""; public float clear=-1; }
+        sealed class DayBook_ { public int day,cash,paid,earned,pieces,relics,small,mended,sold,cracks,hearts,deaths,parts,fuel,atHome,duskCash; public string took="",trips=""; public float idle,work,touch,surge,gone,filled; public int dusk=-1,yard,out_,drums; public float clear=-1,byDay; }
         DayBook_ day_;
         readonly List<DayBook_> pages_=new();
         float cleared_;
         int foughtDay;
+        float tankSeen=-1;
+        bool surgeSeen;
+        // Every way with the shafts in the hands: what the chart says, what he walked, how fast on the road and beside it, and where he stood.
+        sealed class Trip_ { public string to="",stops=""; public float chart,metres,seconds,road,roadS,mudS,stood,standing; public Vector3 at,from; public int boards; }
+        Trip_ trip_;
+        void Hauls_()
+        {
+            bool pulls=InTheShafts,back=homeward || destination<=0;
+            string to=(back ? "home" : "to "+State.SiteName(destination))+(doing.StartsWith("goes") ? "" : ", to the things");
+            if(trip_!=null && (!pulls || trip_.to!=to || trip_.boards!=State.CargoBoards))
+            {
+                var t=trip_;
+                trip_=null;
+                if(t.standing>2) t.stops+=FormattableString.Invariant($" {t.standing:0.0} s at the end;");
+                if(t.seconds>4)
+                    Write(FormattableString.Invariant($"haul  day {Day.CurrentDay} {t.to}, {t.boards} boards: {t.metres:0} m in {t.seconds:0} s, {Flat(t.from,Feet):0} m as the crow flies, chart {t.chart:0} m; on the road {(t.metres>0 ? 100*t.road/t.metres : 0):0}% of it at {t.road/Mathf.Max(.1f,t.roadS):0.00} m/s, beside it {(t.metres-t.road)/Mathf.Max(.1f,t.seconds-t.roadS-t.stood):0.00} m/s; by the rule {CampaignRules.CartPace(t.boards,true):0.00} and {CampaignRules.CartPace(t.boards,false):0.00}; mud {t.mudS:0} s; stood {t.stood:0} s:{t.stops}"));
+            }
+            if(!pulls) return;
+            trip_??=new Trip_ {to=to,at=Feet,from=Feet,boards=State.CargoBoards,chart=State.Road(destination>0 ? destination : 1)};
+            float step=Flat(trip_.at,Feet),dt=Time.deltaTime;
+            if(step>8) { trip_.at=Feet; return; }                       // carried off, not walked
+            trip_.at=Feet;
+            trip_.metres+=step;
+            trip_.seconds+=dt;
+            bool stands=dt>0 && step/dt<.4f;
+            if(stands)
+            {
+                trip_.stood+=dt;
+                trip_.standing+=dt;
+            }
+            else
+            {
+                if(trip_.standing>2) trip_.stops+=FormattableString.Invariant($" {trip_.standing:0.0} s ({(Threat() ? "wolf" : Circler() ? "circled" : halted!="" ? halted : doing)});");
+                trip_.standing=0;
+                if(State.Scenery.OnRoad(Feet)) { trip_.road+=step; trip_.roadS+=dt; }
+                if(State.Scenery.Ears.Mud(Feet)) trip_.mudS+=dt;
+            }
+        }
+
         void Keeps_()
         {
             if(!Day || !State) return;
+            Hauls_();
             if(day_==null || day_.day!=Day.CurrentDay) { Shut_(); day_=new DayBook_ {day=Day.CurrentDay,cash=Bank.CurrentMoney,paid=State.PaidIn,hearts=Body.CurrentHearts}; pages_.Add(day_); }
             if(!Day.IsNight) day_.duskCash=Bank.CurrentMoney;
+            // Where the fuel goes. Engine and bench take a little in every frame, the wire and the surge take their bites at once.
+            float tank=State.TestFuel,drop=tankSeen-tank;
+            bool surged=State.On(CampaignState.Surged),night=Day.IsNight;
+            if(tankSeen<0) drop=0;                                      // the first look at it
+            if(drop<0) day_.filled-=drop;
+            else if(drop>1 && (Body.IsDead || Time.deltaTime>1)) day_.gone+=drop;
+            else if(drop>1)
+            {
+                if(surged && !surgeSeen) { day_.surge+=Mathf.Min(drop,CampaignRules.SurgeFuel); drop-=CampaignRules.SurgeFuel; }
+                day_.touch+=Mathf.Max(0,drop);
+            }
+            else if(night || drop>0)
+            {
+                float work=State.Working ? drop*CampaignRules.WorkFuel/(CampaignRules.WorkFuel+CampaignRules.FuelPerSecond) : 0;
+                day_.work+=work;
+                day_.idle+=drop-work;
+                if(!night) day_.byDay+=drop;
+            }
+            tankSeen=tank; surgeSeen=surged;
+            if(night && day_.dusk<0)
+            {
+                day_.dusk=Mathf.RoundToInt(tank);
+                foreach(var item in LootItem.All) if(item is CanisterItem) { if(item.IsInInventory || Inner(item.transform.position)) day_.yard++; else day_.out_++; }
+                day_.yard+=State.CartHome ? State.TestCargo.Count(w=>w=="Canister") : 0;
+                day_.drums=Enumerable.Range(0,State.Spots.Count).Count(i=>State.Spots[i].kind==SpotKind.Fuel && !State.Searched(i));
+            }
             if(cleared_<0 && Bank.CurrentMoney+State.PaidIn>=Bank.TargetDebt) { cleared_=Day.CurrentDay+(Day.IsNight ? .5f : 0)+Day.PhaseProgress*.5f; Write(FormattableString.Invariant($"plan: the whole debt could be paid at {cleared_:0.00}")); }
             if(Day.IsNight) day_.took=State.Word(CampaignState.Took);
             if(Body.IsDead && foughtDay!=Day.CurrentDay*2+(Day.IsNight ? 1 : 0)) { foughtDay=Day.CurrentDay*2+(Day.IsNight ? 1 : 0); day_.deaths++; }
@@ -783,6 +908,7 @@ namespace DebtHunt.World
             day_.fuel=Mathf.RoundToInt(State.TestFuel);
             day_.atHome=(int)Pieces_().Sum(p=>WorthOf(p.word));
             Write(FormattableString.Invariant($"book  day {day_.day}: ${day_.cash} and {day_.paid} paid at dawn, ${day_.duskCash} at dusk, net {day_.earned}: pieces {day_.pieces} ({day_.sold}), relics {day_.relics}, small {day_.small}; mended {day_.mended}, cracks {day_.cracks}, wolf took '{day_.took}', deaths {day_.deaths}, hearts {Body.CurrentHearts}, left {day_.parts} parts, {day_.fuel} fuel, {day_.atHome} at home"));
+            Write(FormattableString.Invariant($"fuel  day {day_.day}: tank {day_.dusk} at dusk, {day_.fuel} at dawn, filled {day_.filled:0}; burnt: engine {day_.idle:0} ({day_.byDay:0} of engine and bench by day), bench {day_.work:0}, touches {day_.touch:0}, surge {day_.surge:0}, while dead {day_.gone:0}; unused at dusk: {day_.yard} cans at home, {day_.out_} cans lie outside, {day_.drums} drums not searched"));
         }
 
         readonly List<string> table_=new();
@@ -806,8 +932,10 @@ namespace DebtHunt.World
         {
             refuses.Clear();
             if(no!="none") refuses.Add(no);
+            tankSeen=-1; surgeSeen=false;
+            allowed=99;
             given.Clear(); tries_.Clear(); hopeless.Clear(); pages_.Clear();
-            day_=null; cleared_=-1; triedAt=-99; plan_=""; destination=-1; homeward=false; deed=""; foughtDay=-1;
+            day_=null; cleared_=-1; triedAt=-99; plan_=""; destination=-1; homeward=false; outOn=-1; deed=""; foughtDay=-1;
             Winner(0);
             tripCode=code;
             keeps_=true;

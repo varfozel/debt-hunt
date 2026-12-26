@@ -66,6 +66,42 @@ namespace DebtHunt.World
             Check("the first touch leaves time enough",worst+2.5f<CampaignRules.TouchFirst+2,$"{worst:0.0} s on foot, the first touch comes after {CampaignRules.TouchFirst:0}");
         }
 
+        // When the acts of a night came, and how long it was quiet between them.
+        sealed class NightHours
+        {
+            readonly CampaignAutotest test;
+            readonly float night;
+            readonly List<float> signs=new();
+            readonly string planned;
+            float ended,gone=-1,longest;
+            bool runs;
+            float Now => night-test.Day.PhaseTimeRemaining;
+            internal NightHours(CampaignAutotest test)
+            {
+                this.test=test;
+                night=CampaignRules.NightLength(test.Day.CurrentDay,test.State.Signed);
+                planned=test.State.TestHours;
+            }
+            internal void Watch()
+            {
+                if(!test.Day.IsNight) return;
+                bool now=test.State.Level(CampaignState.Act)>0 || test.State.Level(CampaignState.Act2)>0;
+                if(now && !runs) { signs.Add(Now); if(signs.Count>1) longest=Mathf.Max(longest,Now-ended); }
+                if(!now && runs) ended=Now;
+                runs=now;
+                if(gone<0 && test.State.On(CampaignState.GoneTonight)) gone=Now;
+                else if(gone>=0 && !test.State.On(CampaignState.GoneTonight)) gone=-1;
+            }
+            internal void Tell(int day,bool dead)
+            {
+                string all=string.Join(" ",signs.Select(s=>s.ToString("0")));
+                float last=runs || dead || signs.Count==0 ? 0 : night-ended;
+                test.Note(FormattableString.Invariant($"HOURS night {day} of {night:0} s: planned {planned} | signs {all} | longest quiet between {longest:0} s | after the last {last:0} s | said to be gone at {gone:0} | in all {signs.Count} | dead {dead}"));
+                test.Check($"night {day}: no sign too late for the dawn",signs.All(s=>s<night-20),all);
+                test.Check($"night {day}: the first sign comes in time",signs.Count>0 && Mathf.Abs(signs[0]-CampaignRules.FirstSign(day))<8,all);
+            }
+        }
+
         IEnumerator Guarded(int night)
         {
             yield return ToNight(night);
@@ -90,8 +126,18 @@ namespace DebtHunt.World
                 return now!=act || now>0 && g!=gate ? "something happens" : Body.IsDead || !Day.IsNight ? "over" : "";
             }
             float clock=Time.time;
+            var hours=new NightHours(this);
+            int told=hits;
             void Watch()
             {
+                hours.Watch();
+                if(State.TestData.hits!=told)
+                {
+                    told=State.TestData.hits;
+                    var by=Hunt.Out.OrderBy(w=>Flat(w.transform.position,Feet)).FirstOrDefault();
+                    line+=FormattableString.Invariant($" [{t:0} bitten {(State.Indoors(Feet) ? "indoors" : "in the yard")} by the {(by && by.thief ? "quiet" : "loud")} one, heard {(by ? by.TestWarned : -1):0.0} s before]");
+                    if(!State.Indoors(Feet)) Check($"night {night}: it could be heard before the bite",by && by.TestWarned>=1.9f,by ? by.TestWarned : -1);
+                }
                 float dt=Time.time-clock;
                 clock=Time.time;
                 t+=dt;
@@ -122,10 +168,10 @@ namespace DebtHunt.World
                     Lamp(true);
                     if(wolf) Look(wolf.transform.position+Vector3.up*1.6f); else Look(State.Scenery.Gates[gate].position+Vector3.up*1.4f);
                 }
-                else if((inside || act is >=3 and <9) && act!=0 && does && State.SurgeReady)
+                else if((inside || act is >=3 and <9) && (act!=0 || State.Level(CampaignState.Act2) is >=3 and <9) && does && State.SurgeReady)
                 {
                     var engine=Device(State.Home.Socket("generator"));
-                    if(Reach(engine,out var spot)>0 && Flat(Feet,spot.foot)>1.2f) { yield return March(spot.foot,.8f,()=>{ Watch(); return State.Level(CampaignState.Act)==0 ? "over" : ""; },20); if(halted!="" && halted!="over") { Note("on his way to the engine: "+halted); Warp(spot.foot); } yield return null; continue; }
+                    if(Reach(engine,out var spot)>0 && Flat(Feet,spot.foot)>1.2f) { yield return March(spot.foot,.8f,()=>{ Watch(); return State.Level(CampaignState.Act)==0 && State.Level(CampaignState.Act2)==0 ? "over" : ""; },20); if(halted!="" && halted!="over") { Note("on his way to the engine: "+halted); Warp(spot.foot); } yield return null; continue; }
                     Look(spot.aim);
                     CampaignKeys.Strike(KeyCode.E);
                     CampaignKeys.Hold(KeyCode.E);
@@ -163,6 +209,7 @@ namespace DebtHunt.World
             int things=took.Split(';',StringSplitOptions.RemoveEmptyEntries).Length,bites=State.TestData.hits-hits;
             if(night>1) { guardNights++; guardLost+=things; guardBites+=bites; }
             Note(FormattableString.Invariant($"guard night {night}: acts {acts}{line} | took '{took}' | bites {bites} | fuel used {100-State.TestFuel:0} | parts used {9-State.Parts} | bench {bench:0} s, longest {longest:0} s | visits {State.TestVisits}"));
+            hours.Tell(night,Body.IsDead);
             Check($"night {night}: he lived",!Body.IsDead);
             if(Day.IsNight) Day.SkipToDawn();
             yield return Frames(8);

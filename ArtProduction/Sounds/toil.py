@@ -663,7 +663,30 @@ def noon():
     return fade(y, .05, 1.0)
 
 
+# --- the camera ------------------------------------------------------------------------------------
+def shutter(i):
+    """an old camera takes its picture: the release gives, the mirror slaps, the curtain runs, and the lever winds on"""
+    r = rng(7500+i)
+    c = rng(7500)
+    T = .75
+    y = zeros(T+.2)
+    put(y, blow(r, LATCH(c), .0003, .06), .004, .30)
+    s = .030
+    put(y, blow(r, board(c, 640, 6200, 14, .012, -.1, .12), .0006, .10), s, 1.)
+    put(y, thud(r, 210, .02), s, .35)
+    q = s+(.052, .046, .060)[i-1]
+    put(y, blow(r, board(c, 980, 8200, 12, .008, -.05, .10), .0004, .08), q, .62)
+    # six teeth of the winding lever, quicker towards the end
+    t = q+.17
+    for j in range(6):
+        put(y, blow(r, LATCH(c), .0004, .04), t, r.uniform(.13, .20))
+        t += (.036-.002*j)*r.uniform(.94, 1.06)
+    put(y, blow(r, LATCH(c), .0005, .08), t+.012, .34)
+    return done(y, r, T, room(r, .2, .15), .05, .0003, .12)
+
+
 TABLE = {
+    **many('shutter', shutter, (1, 2, 3), -18),
     'bench_low': lambda: save('bench_low', bench_low(), -23, True),
     'bench_hot': lambda: save('bench_hot', bench_hot(), -18.5, True),
     **many('bench_creak', bench_creak, (1, 2, 3), -17),

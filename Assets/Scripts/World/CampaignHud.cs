@@ -344,7 +344,10 @@ namespace DebtHunt.World
                 l.idle=reason ? 0 : l.idle+dt;
                 if(l.idle>.7f) l.left=Mathf.Min(l.left,0);
                 if(age>=HudLook.SayAge.Length || (age>0 && y+l.tall>room)) l.left=Mathf.Min(l.left,0);
-                float goal=l.left>0 ? HudLook.SayAge[Mathf.Min(age,HudLook.SayAge.Length-1)] : 0;
+                // Three rows at the crosshair reach down to it. It waits until he has looked away and is read then.
+                bool under=age>0 && promptOn && y+l.tall>size.y*.5f-HudLook.SayRise+askTop-askSize.y-HudLook.SayPadY;
+                if(under) { l.left+=dt; l.read+=dt; }
+                float goal=l.left>0 && !under ? HudLook.SayAge[Mathf.Min(age,HudLook.SayAge.Length-1)] : 0;
                 l.alpha=Mathf.MoveTowards(l.alpha,goal,dt/(goal>l.alpha ? .3f : age>0 ? HudLook.SayPush : .8f));
                 if(l.left<=0 && l.alpha<=0)
                 {

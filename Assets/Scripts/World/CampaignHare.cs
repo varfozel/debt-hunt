@@ -62,6 +62,30 @@ namespace DebtHunt.World
             foreach(var h in all) if(h.Awake) h.Step(view,dt);
         }
 
+        // Is there room for one, there on the road?
+        readonly List<Vector3> close=new();
+        internal bool Room(Vector3 at)
+        {
+            if(ground==null || ground.Barred(at.x,at.z)) return false;
+            ground.Near(at,4,close);
+            return !ground.Touches(at,.6f,close);
+        }
+
+        // One of those nobody looks at sits there and feeds. The rest it does by itself: it hears him, sits up, and is off.
+        internal void Settle(Vector3 at,Vector3 view)
+        {
+            CampaignHare one=null;
+            float best=45*45;
+            foreach(var h in all)
+            {
+                float d=(h.At-view).sqrMagnitude;
+                if(d>best) (best,one)=(d,h);
+            }
+            if(one==null) return;
+            if(!one.Awake) { one.Wake(state.Clock.IsNight); awake++; }
+            one.Settle(at,view);
+        }
+
         internal bool Night => state.Clock.IsNight;
         // The last light and the first dark.
         internal bool Dusk => state.Clock.IsNight ? state.Clock.CurrentPhaseDuration-state.Clock.PhaseTimeRemaining<25 : state.Clock.PhaseTimeRemaining<75;
@@ -618,6 +642,17 @@ namespace DebtHunt.World
         }
 
         // --- flight ---------------------------------------------------------------------------------------------------------
+
+        // Sideways to him, so that one sees what it is.
+        internal void Settle(Vector3 there,Vector3 view)
+        {
+            at=start=there;
+            yaw=Bearing(view-there)+(Dice(0,1)<.5f ? 1 : -1)*Dice(60,100);
+            v=turn=wary=gaze=0;
+            heard=back=false;
+            Take(Pose.Feed,.01f,Dice(6,12));
+            Stand(1);
+        }
 
         internal void Bolt(Vector3 from)
         {

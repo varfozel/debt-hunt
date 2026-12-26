@@ -27,16 +27,15 @@ namespace DebtHunt.World
 
         // The test plays in real slots. A game somebody already has there waits aside and comes back, also after a crash.
         const string Kept=".before-autotest";
-        static readonly string[] parts={"",".bak",".tmp"};
+        static readonly string[] parts=new[]{"",".bak",".tmp"}.Concat(Enumerable.Range(1,WorldCampaign.DamagedKept).Select(i=>WorldCampaign.DamagedTail+i)).ToArray();
         readonly HashSet<int> slots=new();
         FileStream only;
-        string Ledger => Path.Combine(Application.persistentDataPath,"autotest.slots");
+        string Ledger => Path.Combine(WorldCampaign.Folder,"autotest.slots");
 
         void Reserve()
         {
-            if(scenario=="join") return;
-            Directory.CreateDirectory(Application.persistentDataPath);
-            only=new FileStream(Path.Combine(Application.persistentDataPath,"autotest.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+            Directory.CreateDirectory(WorldCampaign.Folder);
+            only=new FileStream(Path.Combine(WorldCampaign.Folder,"autotest.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
             if(File.Exists(Ledger))
                 foreach(var line in File.ReadAllLines(Ledger)) if(int.TryParse(line,out int seed)) slots.Add(seed);
             if(slots.Count>0) Write("an earlier test did not finish, putting its slots back: "+string.Join(" ",slots));
@@ -45,7 +44,7 @@ namespace DebtHunt.World
 
         void Slot(int seed)
         {
-            if(scenario=="join" || slots.Contains(seed)) return;
+            if(slots.Contains(seed)) return;
             string path=WorldCampaign.PathFor(seed);
             foreach(var part in parts)
                 if(File.Exists(path+part) && !File.Exists(path+part+Kept)) File.Move(path+part,path+part+Kept);
@@ -63,7 +62,7 @@ namespace DebtHunt.World
         {
             foreach(int seed in slots) Wipe(seed);
             slots.Clear();
-            foreach(var kept in Directory.GetFiles(Application.persistentDataPath,"*"+Kept))
+            foreach(var kept in Directory.GetFiles(WorldCampaign.Folder,"*"+Kept))
             {
                 string path=kept.Substring(0,kept.Length-Kept.Length);
                 if(File.Exists(path)) File.Delete(path);
@@ -492,6 +491,7 @@ namespace DebtHunt.World
         }
         bool FreeHand()
         {
+            if(Bag.Stowed && !Bag.Carried) return true;
             for(int i=0;i<PlayerInventory.SlotCount;i++) if(!Bag.GetSlot(i)) { Bag.SelectSlot(i); return true; }
             return false;
         }

@@ -63,17 +63,22 @@ namespace DebtHunt.World
             bed.filter.cutoffFrequency=cut;
         }
 
+        // Something broke between the trees, and everybody there listens.
+        float held;
+        internal void Hold(float seconds) => held=seconds;
+
         // Wind and rain stay outside. With the wolf near even the trees hold their breath: silence is the first warning.
         void Air(Vector3 at,float dt)
         {
             bool dark=state.Clock.IsNight,dead=PlayerHealth.LocalPlayer && PlayerHealth.LocalPlayer.IsDead;
             veil=Toward(veil,dead ? 1 : 0,2.5f);
-            hush=Toward(hush,near<75 ? 1 : 0,near<75 ? 5 : 14);
+            held=Mathf.Max(0,held-dt);
+            hush=Toward(hush,near<75 ? 1 : held>0 ? .8f : 0,near<75 ? 5 : held>0 ? 1 : 14);
             float gust=Mathf.PerlinNoise(Time.time*.06f,.4f),open=Mathf.Lerp(1,.42f,indoors),still=1-.7f*hush;
             float cut=Mathf.Lerp(21000,750,Mathf.Sqrt(indoors));
             if(veil>0) cut=Mathf.Min(cut,Mathf.Lerp(21000,900,veil));
-            Blow(wind,(.26f+.34f*gust+.5f*Storm)*open*Mathf.Lerp(still,1,Storm),dt,3,cut);
-            Blow(crowns,dark ? .08f : (.5f+.2f*gust)*(1-Storm*.7f)*open*still,dt,6,cut);
+            Blow(wind,(.26f+.34f*gust+.5f*Storm+.9f*CampaignWeather.Breeze)*open*Mathf.Lerp(still,1,Storm),dt,3,cut);
+            Blow(crowns,dark ? .08f : (.5f+.2f*gust+.6f*CampaignWeather.Breeze)*(1-Storm*.7f)*open*still,dt,6,cut);
             Blow(night,dark ? Mathf.Lerp(.95f,.6f,indoors)*(1-.35f*hush)*(1-Storm*.5f) : .12f,dt,8,cut);
             Blow(rain,Storm*(1-indoors*.75f),dt,2.5f,cut);
             Blow(roof,Storm*indoors*.85f,dt,.8f,22000);

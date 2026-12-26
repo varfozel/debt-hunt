@@ -218,7 +218,7 @@ namespace DebtHunt.World
             Shift=Vector2.zero;
             float x=r.x,y=Mathf.Min(H-46,r.yMax+48);
             if(!CampaignProfile.Has(Perk.RedFilter))
-                Write(new Rect(x,y-16,wide-180,32),$"{CampaignProfile.NotesRead} of {CampaignProfile.NotesForFilter} notes read. At {CampaignProfile.NotesForFilter} you get a red filter for the flashlight.",
+                Write(new Rect(x,y-16,wide-180,32),$"{CampaignProfile.NotesGathered} of {CampaignProfile.NotesForFilter} notes read. At {CampaignProfile.NotesForFilter} you get a red filter for the flashlight.",
                     Face.Text,19,Muted,TextAnchor.MiddleLeft);
             Hint(r.xMax-Wide("Close",Face.Text,19)-56,y,"E","Close");
         }

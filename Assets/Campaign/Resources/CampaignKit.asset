@@ -609,6 +609,11 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 550db90ad6404089953c1aaa6ff2cc2f, type: 3}
     - {fileID: 8300000, guid: 931bffc4e022444f89e77c9299343d26, type: 3}
     - {fileID: 8300000, guid: bceb5f0dfb154f0bbaa62453b38a0269, type: 3}
+  - name: shutter
+    clips:
+    - {fileID: 8300000, guid: 3404c25354e84ca081aa93c8732e2ab3, type: 3}
+    - {fileID: 8300000, guid: ddd5b0f36fed455ab221b1d51382729e, type: 3}
+    - {fileID: 8300000, guid: a33ac62a6bec413dbe656d3534e3f445, type: 3}
   - name: siege
     clips:
     - {fileID: 8300000, guid: 8624a29fd2204cc0b98eb2b5f09a5c2e, type: 3}
