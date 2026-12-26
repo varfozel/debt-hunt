@@ -35,7 +35,7 @@ namespace DebtHunt.World
         public const float FuelPerWolf=.4f, FuelPerTouch=1.5f;
 
         // The first debt is a small one. Whoever has won once is good for more: every win makes the next debt a quarter bigger, up to twice as big.
-        static readonly int[] first={2800,4000,5200,6200},debts={4200,6200,8200,10000};
+        static readonly int[] first={2600,4000,5200,6200},debts={4200,6200,8200,10000};
         public const int TopTier=5;
         // How often the owner of the campaign had won before. Belongs to the campaign and is set when it starts.
         public static int Tier=1;

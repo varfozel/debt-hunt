@@ -174,6 +174,30 @@ namespace DebtHunt.World
             if(!Mathf.Approximately(g.canvasRenderer.GetAlpha(),a)) g.canvasRenderer.SetAlpha(a);
         }
 
+        // A soft shade behind words that stand in front of the sky.
+        static Image Backing(Transform parent,Vector2 corner,float x,float y)
+        {
+            var p=Picture(Box(parent,"Backing",corner,x,y,0,0),HudArt.Soft,Of(HudLook.Shadow),true,HudLook.PatchCorner);
+            p.canvasRenderer.SetAlpha(0);
+            return p;
+        }
+
+        // As wide as the words are now. It follows them without a jump.
+        void Back(Image patch,float wide,float tall,float dt)
+        {
+            var size=new Vector2(wide+HudLook.PatchSide*2,tall+HudLook.PatchOver*2);
+            var had=patch.rectTransform.sizeDelta;
+            if(had!=size) patch.rectTransform.sizeDelta=had.x<=0 || (had-size).sqrMagnitude<1 ? size : Vector2.Lerp(had,size,1-Mathf.Exp(-9*dt));
+            Dim(patch,Mathf.MoveTowards(patch.canvasRenderer.GetAlpha(),night ? HudLook.PatchNight : HudLook.PatchDay,dt*.5f));
+        }
+
+        // Small words are lighter by day.
+        void Bright(TextMeshProUGUI words)
+        {
+            var tone=Of(night ? HudLook.Muted : HudLook.Clear);
+            if(words.color!=tone) words.color=tone;
+        }
+
         static float Ease(float t) { t=Mathf.Clamp01(t); return t*t*(3-2*t); }
 
         readonly List<Block> blocks=new();

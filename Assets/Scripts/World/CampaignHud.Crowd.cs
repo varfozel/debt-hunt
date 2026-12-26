@@ -18,7 +18,7 @@ namespace DebtHunt.World
             internal float aside,lift;      // how far from there the free place is that it has found
             internal float wasX,wasY,lastX,lastY;   // where it belonged a frame ago, and its place then
             internal float across,up;       // what is left of the way there after a hop
-            internal bool fresh;
+            internal bool fresh,leaves;     // leaves: it is going out, no tag makes room for it any more
             internal float X => x+aside+across;
             internal float Y => y+lift+up;
         }
@@ -131,7 +131,8 @@ namespace DebtHunt.World
         }
 
         // Does anything lie there, words or a sign that has found its place? How high up it reaches.
-        internal bool Covers(float left,float bottom,float right,float top,out float over)
+        // `but` is no obstacle: the tag of a thing takes the place of the mark that has led to it.
+        internal bool Covers(float left,float bottom,float right,float top,out float over,Spot but=null)
         {
             over=bottom;
             bool any=false;
@@ -144,6 +145,7 @@ namespace DebtHunt.World
             }
             foreach(var s in spots)
             {
+                if(s.leaves || ReferenceEquals(s,but)) continue;
                 float x=s.X,y=s.Y;
                 if(x+s.half<=left || x-s.half>=right || y+s.rise<=bottom || y-s.drop>=top) continue;
                 any=true;
@@ -164,7 +166,7 @@ namespace DebtHunt.World
         }
 
         // What lies straight below a point: how high it reaches, or `foot` when the way down is free.
-        internal float Roof(float x,float y,float foot)
+        internal float Roof(float x,float y,float foot,Spot but=null)
         {
             for(int i=0;i<count;i++)
             {
@@ -173,6 +175,7 @@ namespace DebtHunt.World
             }
             foreach(var s in spots)
             {
+                if(s.leaves || ReferenceEquals(s,but)) continue;
                 float at=s.X,top=s.Y+s.rise;
                 if(x>at-s.half && x<at+s.half && top<=y && top>foot) foot=top;
             }

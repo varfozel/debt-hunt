@@ -39,6 +39,7 @@ namespace DebtHunt.World
         CanvasGroup goalGroup;
         Image goalIcon,goalGlow,goalFill;
         TextMeshProUGUI goalText,goalMore,goalCount;
+        Image goalPatch;
         Goes goes;
         string goalId="",goalPast="",goalSaid="",goalNote="",heard;
         HudIcon goalPicture;
@@ -56,6 +57,7 @@ namespace DebtHunt.World
             goalRow=Box(goal.rect,"Row",upperLeft,HudLook.Side,0,HudLook.GoalWide,HudLook.GoalTall);
             goalGroup=goalRow.gameObject.AddComponent<CanvasGroup>();
             goalGroup.alpha=0;
+            goalPatch=Backing(goalRow,upperLeft,HudLook.Ring+HudLook.RingGap-HudLook.PatchSide,-HudLook.PatchOver);
             float left=(HudLook.Ring-HudLook.GoalIcon)*.5f,lift=(HudLook.GoalTall-HudLook.GoalIcon)*.5f,round=(HudLook.GoalIcon-HudLook.GoalGlow)*.5f;
             goalGlow=Picture(Box(goalRow,"Glow",upperLeft,left+round,lift+round,HudLook.GoalGlow,HudLook.GoalGlow),HudArt.Glow,Of(HudLook.Amber));
             Centre(goalGlow.rectTransform);
@@ -149,6 +151,9 @@ namespace DebtHunt.World
                 Move(goalRow,stands.x,stands.y);
             }
 
+            Back(goalPatch,Mathf.Max(goalWide,Mathf.Max(goalNote is {Length: >0} ? goalMore.preferredWidth : 0,goalCount.enabled ? HudLook.GoalBarWide+90 : 0)),goalTall,dt);
+            Bright(goalMore);
+
             // New or further than before: amber that cools down. In a hurry it does not cool, it breathes.
             goalWarm=Mathf.Max(0,goalWarm-dt/HudLook.GoalCool);
             goalHot=Mathf.MoveTowards(goalHot,goalHurry ? 1 : 0,dt/.6f);
@@ -225,7 +230,8 @@ namespace DebtHunt.World
             string text=reached.Dequeue();
             if(text!=goalSaid) Write(text);
             goalHurry=false;
-            if(goalNeed>1) Remark(goalNote,goalNeed,goalNeed);
+            // The debt is paid in one go. The cart has got one thing more.
+            if(goalNeed>1) Remark(goalNote,goalPicture==HudIcon.Coin ? goalNeed : Mathf.Min(goalHave+1,goalNeed),goalNeed);
             Paint(HudIcon.Check);
             goalWarm=1;
             Now(Goes.Done);
@@ -257,13 +263,14 @@ namespace DebtHunt.World
             goalHave=have;
             goalNeed=need;
             float y=HudLook.GoalTall+(more.Length>0 ? HudLook.GoalMoreTall : 0);
-            bool counts=need>1 && goalPicture==HudIcon.Coin;
+            // Money for the collector, or things on the cart.
+            bool money=goalPicture==HudIcon.Coin,counts=need>1 && (money || goalPicture==HudIcon.Pack);
             if(goalBar.gameObject.activeSelf!=counts) goalBar.gameObject.SetActive(counts);
-            // The small line usually says the numbers, together with what they mean.
-            goalCount.enabled=counts && more.Length==0;
+            // How much money it is the small line usually says itself, together with what it means. About the cart it says nothing.
+            goalCount.enabled=counts && (more.Length==0 || !money);
             if(counts)
             {
-                if(goalCount.enabled) goalCount.SetText(HudWords.Sum,Mathf.Min(have,need),need);
+                if(goalCount.enabled) goalCount.SetText(money ? HudWords.Sum : HudWords.Count,Mathf.Min(have,need),need);
                 y+=HudLook.GoalBarDrop;
                 Move(goalBar,goalBar.anchoredPosition.x,y);
                 Move(goalCount.rectTransform,goalCount.rectTransform.anchoredPosition.x,y+(HudLook.GoalBarTall-HudLook.GoalMoreTall)*.5f);
@@ -291,7 +298,7 @@ namespace DebtHunt.World
                 goalSign.lift=Mathf.Lerp(HudLook.MarkLift,0,Mathf.InverseLerp(6,60,far));
                 goalSign.size=HudLook.GoalMark*(1-.07f*Breath());
                 // Within reach of the hand the prompt says the rest.
-                shows=Mathf.Lerp(1,Mathf.InverseLerp(HudLook.GoalPrompt*.5f,HudLook.GoalPrompt,far),prompt.Shown)*(1-bench.Shown);
+                shows=Told() ? 0 : Mathf.Lerp(1,Mathf.InverseLerp(HudLook.GoalPrompt*.5f,HudLook.GoalPrompt,far),prompt.Shown)*(1-bench.Shown);
             }
             bool named=same && away>HudLook.HomeFrom;
             if(named!=goalHome)

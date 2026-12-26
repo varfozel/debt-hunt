@@ -327,6 +327,7 @@ namespace DebtHunt.World
             s.alpha=Mathf.MoveTowards(s.alpha,goal,dt*(goal>s.alpha ? 7 : 2.5f));
             if(s.group.alpha!=s.alpha) s.group.alpha=s.alpha;
             if(s.alpha<=0) return false;
+            spot.leaves=goal<=0;
             s.seen=rims ? p.normalized : p-new Vector2(0,s.lift);
             spot.half=rims ? Mathf.Max(s.half,HudLook.AimHalf) : s.half;
             spot.rise=rims && s.seen.y>.5f ? s.named ? HudLook.AimRise : HudLook.AimBare : s.named ? HudLook.SignRise : HudLook.SignBare;
@@ -405,7 +406,7 @@ namespace DebtHunt.World
         {
             float x=size.x*.5f,y=size.y*.5f,wide=0,tall=0;
             foreach(var l in lines)
-                if(l.left>0)
+                if(l.left>0 || l.alpha>.04f)        // what is just going out can still be read
                 {
                     wide=Mathf.Max(wide,l.rect.sizeDelta.x*.5f-HudLook.SayPadX);
                     tall=Mathf.Max(tall,l.y+l.tall-HudLook.SayPadY);

@@ -85,7 +85,7 @@ namespace DebtHunt.World
 
         // --- relics -----------------------------------------------------------------------------------------
 
-        sealed class Ember { internal LootItem of; internal Light light; internal Transform flare,mist; internal float level,mote; internal string loop; }
+        sealed class Ember { internal LootItem of; internal Light light; internal Transform flare,mist; internal Material haze; internal float level,mote; internal string loop; internal bool had; }
         readonly List<Ember> embers=new();
         float emberLook;
         const int MostEmbers=8;
@@ -107,6 +107,8 @@ namespace DebtHunt.World
             {
                 // It shines through the pocket, too. That is what the wolf comes after.
                 bool on=night && e.of,carried=on && e.of.IsInInventory;
+                if(carried && !e.had && e.level>.5f) CampaignSound.At("relic_take",e.light.transform.position,1,34);
+                e.had=carried;
                 e.level=Mathf.MoveTowards(e.level,carried ? .32f : on ? 1 : 0,dt*(on ? .8f : 3));
                 if(e.light.gameObject.activeSelf!=e.level>0) e.light.gameObject.SetActive(e.level>0);
                 // High enough to light the moss around it and not to burn the thing itself out.
@@ -118,7 +120,8 @@ namespace DebtHunt.World
                     continue;
                 }
                 float breathe=.8f+.14f*Mathf.Sin(Time.time*1.7f+e.loop.Length+embers.IndexOf(e)*2)+.12f*Mathf.PerlinNoise(Time.time*3,embers.IndexOf(e)*7);
-                e.light.intensity=(carried ? 4.6f : 2.6f)*e.level*breathe;
+                // Between four walls the same light would drown the room.
+                e.light.intensity=(!carried ? 2.6f : state.Indoors(e.light.transform.position) ? 1.3f : 4.2f)*e.level*breathe;
                 // Through the fog of the night a light on the ground would be a dot. The farther away he is, the wider and higher is the haze.
                 // Close up it gives way: there the signs and the split of the thing itself shine.
                 float far=Mathf.Clamp(Vector3.Distance(eye,e.light.transform.position),0,130);
@@ -126,6 +129,8 @@ namespace DebtHunt.World
                 e.flare.localPosition=Vector3.down*.95f;
                 e.mist.localScale=Vector3.one*(carried ? 0 : (2.2f+far*.11f)*e.level*(.9f+.1f*breathe));
                 e.mist.localPosition=Vector3.up*(far*.035f-.6f);
+                e.haze.SetFloat(HotMiddle,6*Mathf.InverseLerp(5,24,far));
+                e.haze.SetFloat(Halo,Mathf.Lerp(.35f,2,Mathf.InverseLerp(1.6f,14,far)));
                 if(on && !carried && far<110 && (e.mote-=dt)<=0)
                 {
                     e.mote=Random.Range(.09f,.26f);
@@ -134,6 +139,34 @@ namespace DebtHunt.World
                 Ears.Loop(e.loop,"relic_hum",e.light.transform.position,carried ? .16f : .55f*e.level,60,on);
             }
             Shine(night,dt);
+            Whisper(night,eye,dt);
+        }
+
+        static readonly int HotMiddle=Shader.PropertyToID("_Core"),Halo=Shader.PropertyToID("_Gain");
+
+        // Whoever is too far away to see the light hears from which side it calls. A well drips.
+        float whisper=9,drip=3;
+        void Whisper(bool night,Vector3 eye,float dt)
+        {
+            if(night && (whisper-=dt)<=0)
+            {
+                whisper=Random.Range(13f,24f);
+                Ember next=null;
+                float best=230;
+                foreach(var e in embers)
+                {
+                    if(!e.of) continue;
+                    if(e.had) { next=null; break; }
+                    float d=Vector3.Distance(eye,e.of.transform.position);
+                    if(d<best) { best=d; next=e; }
+                }
+                if(next!=null && best>32) CampaignSound.At("relic_far",eye+(next.of.transform.position-eye).normalized*Mathf.Min(best,30),Mathf.Lerp(.75f,.35f,best/230),70);
+            }
+            if((drip-=dt)>0) return;
+            drip=Random.Range(2.2f,5.5f);
+            for(int i=0;i<small.Count;i++)
+                if(state.Grid.Spots[i].kind==SpotKind.Well && (small[i].whole.position-eye).sqrMagnitude<13*13)
+                    CampaignSound.At("well_drip",small[i].whole.position,.7f,13);
         }
 
         // The split and the signs in it light up with the dark, on the ground and in the hand.
@@ -172,7 +205,9 @@ namespace DebtHunt.World
                 e.light.color=new Color(.42f,1,.72f);
                 e.light.shadows=LightShadows.None;
                 e.flare=Flare(e.light.transform,new Color(.22f,1,.55f,.7f),.62f,.3f).transform;
-                e.mist=Flare(e.light.transform,new Color(.16f,.85f,.46f,.55f),2.4f,.06f).transform;
+                var haze=Flare(e.light.transform,new Color(.16f,.85f,.46f,.55f),2.4f,.06f);
+                e.mist=haze.transform;
+                e.haze=haze.sharedMaterial;
                 embers.Add(e);
             }
             e.of=item;

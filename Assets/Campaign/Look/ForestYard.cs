@@ -63,14 +63,22 @@ namespace DebtHunt.World
 
         // Once per frame. The first frames ask the physics what stands where, then another thread draws paths and grass. After that the
         // grass is put on the ground square by square, as the viewer comes nearer.
-        internal void Tick(Camera camera,bool ground)
+        // Behind the loading screen nobody sees a long frame, and what is not ready when it opens grows before the eyes of the player. On a
+        // busy machine that was twenty seconds after the start. So there everything is asked at once, and once there is an eye it is waited for.
+        internal void Tick(Camera camera,bool ground,bool behind)
         {
             eye=camera;
-            if(asked<grid.locations.Length) { if(grid.locations[asked]) places.Add(Ask(asked)); asked++; return; }
+            while(asked<grid.locations.Length)
+            {
+                if(grid.locations[asked]) places.Add(Ask(asked));
+                asked++;
+                if(!behind) return;
+            }
             if(!grown)
             {
                 found=null;
                 work??=Task.Run(()=>Work(places,size,corner,density,tall));
+                if(behind && eye) ((IAsyncResult)work).AsyncWaitHandle.WaitOne(20000);
                 if(!ground || !work.IsCompleted) return;
                 grown=true;
                 if(work.IsFaulted) { Debug.LogException(work.Exception); places.Clear(); return; }
@@ -84,7 +92,7 @@ namespace DebtHunt.World
             if(!eye || !stream || stream.vegetation<=0) return;
             var at=eye.transform.position;
             // At the start there is much to do and nothing to see yet, later a few squares per frame are enough for a runner.
-            for(int budget=fresh>0 ? 14 : 3,i=0;i<places.Count && budget>0;i++)
+            for(int budget=behind ? int.MaxValue : fresh>0 ? 14 : 3,i=0;i<places.Count && budget>0;i++)
             {
                 var p=places[i];
                 if(!Reaches(p,at)) continue;

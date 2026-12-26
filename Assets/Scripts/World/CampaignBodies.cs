@@ -1383,7 +1383,18 @@ namespace DebtHunt.World
             if(CampaignState.Is(item,"Loot_ScrapMetal")) return Hung(new Vector3(0,.11f,0),90,.85f,.66f,140,.9f);
             // They have a bow on top to carry them by.
             if(CampaignState.Is(item,"Loot_Lamp") || CampaignState.Is(item,"Loot_Kettle"))
-                return Hung(new Vector3(box.center.x,box.max.y-.01f,box.center.z),90,.85f,.66f,142,.5f);
+            {
+                var hung=Hung(new Vector3(box.center.x,box.max.y-.01f,box.center.z),90,.85f,.66f,142,.5f);
+                hung.fist.y=-.105f; // They hang low. What he carries is worth a look.
+                return hung;
+            }
+            if(CampaignState.Is(item,"Loot_Watch"))
+            {
+                // Flat as it is, the palm would swallow it.
+                var watch=Laid(new Vector3(0,box.min.y+.012f,0),Quaternion.identity,1.15f,1.15f,24);
+                watch.point=new Vector3(box.center.x,box.min.y+(Skin-.014f)/1.15f,box.center.z-.03f);
+                return watch;
+            }
             // Folded together: the shut jaws are an arch, and he carries it by the top of that.
             if(CampaignState.Is(item,"Trap")) return Hung(new Vector3(box.center.x,box.max.y-.01f,box.center.z),90,.9f,.62f,144,.8f);
             if(CampaignState.Is(item,"Loot_CopperCoil"))
@@ -1408,6 +1419,46 @@ namespace DebtHunt.World
                 disc.weight=.35f;
                 return disc;
             }
+            if(CampaignState.Is(item,"Loot_Brandy"))
+            {
+                // By the neck, high enough to see what is in it. The label looks at him.
+                var way=new Vector3(.24f,.93f,-.28f).normalized;
+                var bottle=Shaft(new Vector3(0,box.max.y-.05f,0),Quaternion.Euler(90,0,0),.95f,new Vector3(.215f,-.085f,.45f),way,Along(way,new Vector3(.3f,0,1)),30);
+                bottle.round=.0155f;
+                return bottle;
+            }
+            if(CampaignState.Is(item,"Loot_Candlestick"))
+            {
+                var way=new Vector3(-.12f,.93f,.35f).normalized;
+                var stick=Shaft(new Vector3(0,box.min.y+.078f,0),Quaternion.Euler(90,0,0),1,new Vector3(.2f,-.2f,.42f),way,Along(way,new Vector3(-.4f,0,1)),36);
+                stick.round=.019f;
+                stick.weight=.3f;
+                return stick;
+            }
+            if(CampaignState.Is(item,"Loot_Violin"))
+            {
+                // It lies on its back, the scroll ahead. Carried by the neck it hangs down from the fist, the strings to the eye.
+                var way=new Vector3(.3f,.84f,-.45f).normalized;
+                var violin=Shaft(new Vector3(0,-.01f,.14f),Quaternion.identity,.9f,new Vector3(.2f,-.085f,.46f),way,
+                    Quaternion.LookRotation(way,Vector3.ProjectOnPlane(new Vector3(-.35f,.1f,-1),way)),24);
+                violin.near=.62f;
+                violin.round=.011f;
+                return violin;
+            }
+            if(CampaignState.Is(item,"Loot_Antlers"))
+            {
+                // By the right beam, the tips up. The skull and the other one are to the left of the fist.
+                Vector3 beam=new Vector3(.48f,.03f,.876f).normalized,way=new Vector3(.26f,.93f,.26f).normalized;
+                var up=Quaternion.Euler(-90,0,0);
+                var antlers=Shaft(new Vector3(.121f,-.11f,-.026f),Quaternion.FromToRotation(beam,Vector3.forward),.8f,new Vector3(.225f,-.2f,.45f),way,
+                    Quaternion.FromToRotation(up*beam,way)*up,34);
+                antlers.near=.56f;
+                antlers.round=.0105f;
+                antlers.weight=.4f;
+                return antlers;
+            }
+            // By its strap, the dial to the eye. The aerial is higher than the strap, so the box says nothing about it.
+            if(CampaignState.Is(item,"Loot_Radio")) return Hung(new Vector3(-.014f,.035f,.0115f),-90,.9f,.74f,-36,.4f);
             if(CampaignState.Is(item,"BerryCluster"))
             {
                 // Held by the bare end of the twig.
@@ -1419,7 +1470,8 @@ namespace DebtHunt.World
             if(item && item.name.IndexOf("Mushroom",StringComparison.Ordinal)>=0)
                 return Laid(new Vector3(0,box.min.y+.03f,0),Quaternion.identity,.55f,.46f,24);
             float size=Mathf.Max(.01f,box.size.x,box.size.y,box.size.z);
-            return Laid(new Vector3(box.center.x,box.min.y+.02f*size/.16f,box.center.z),Quaternion.identity,.24f/size,.16f/size,24);
+            // A watch does not grow because it is a small thing.
+            return Laid(new Vector3(box.center.x,box.min.y+.02f*size/.16f,box.center.z),Quaternion.identity,Mathf.Min(1.2f,.24f/size),Mathf.Min(1.15f,.16f/size),24);
         }
     }
 

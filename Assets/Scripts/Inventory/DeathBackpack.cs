@@ -262,6 +262,16 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
         return transferredUnits;
     }
 
+    // Gone without anybody having taken it out: a relic at dawn.
+    public void Discard(LootItem item)
+    {
+        if (!storedItems.Remove(item))
+            return;
+        SyncStoredCount();
+        if (storedItems.Count == 0 && !CanFieldRevive)
+            DespawnBackpack();
+    }
+
     private void SyncStoredCount()
     {
         int totalUnits = CalculateLocalUnitCount();

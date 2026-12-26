@@ -60,6 +60,11 @@ namespace DebtHunt.EditorTools
                 Check(path,f.called,f.price);
             }
             AssetDatabase.SaveAssets();
+            foreach(string path in glowing)
+            {
+                AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceUpdate);
+                if(!AssetDatabase.LoadAssetAtPath<Material>(path).IsKeywordEnabled("_EMISSION")) bad.Add(path+": cannot glow");
+            }
             Debug.Log($"[finds] {made.Count} finds:\n{string.Join("\n",made)}"+(missing.Count>0 ? "\nno model yet: "+string.Join(", ",missing) : ""));
             if(bad.Count>0) throw new Exception($"{bad.Count} faults in the finds:\n"+string.Join("\n",bad));
         }
@@ -138,6 +143,7 @@ namespace DebtHunt.EditorTools
             i.SaveAndReimport();
         }
 
+        static readonly List<string> glowing=new();
         static Material Cloth(string home,string name)
         {
             bool glows=File.Exists(home+name+"_Emission.png");
@@ -159,7 +165,9 @@ namespace DebtHunt.EditorTools
             {
                 mat.SetColor("_EmissionColor",new Color(.004f,.004f,.004f,1));
                 mat.EnableKeyword("_EMISSION");
-                mat.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;
+                // With no flag at all the pipeline takes the keyword away again as soon as the file is written.
+                mat.globalIlluminationFlags=pattern.globalIlluminationFlags;
+                glowing.Add(path);
             }
             EditorUtility.SetDirty(mat);
             return mat;

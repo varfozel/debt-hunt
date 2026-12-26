@@ -97,10 +97,11 @@ namespace DebtHunt.World
             work=Task.Run(()=>Draw(tiles,roads,yards,glade));
         }
 
-        // Ask every frame until it says yes.
-        internal bool Ready()
+        // Ask every frame until it says yes. Behind the loading screen it is worth waiting.
+        internal bool Ready(bool wait)
         {
             if(texture) return true;
+            if(wait && work!=null) ((IAsyncResult)work).AsyncWaitHandle.WaitOne(20000);
             if(work==null || !work.IsCompleted) return false;
             if(work.IsFaulted) Debug.LogException(work.Exception);
             else
@@ -118,6 +119,18 @@ namespace DebtHunt.World
 
         internal float Crown(Vector3 p) => Read(p,0);
         internal float Damp(Vector3 p) => Read(p,2);
+
+        // How closed the wood is around a place, 0 to 1. Eight metres around count, so one fir at the edge of a meadow changes nothing.
+        internal float Shade(Vector3 p)
+        {
+            float sum=Read(p,0);
+            for(int i=0;i<12;i++)
+            {
+                float a=i*Mathf.PI/6,r=i%2==0 ? 7.5f : 4;
+                sum+=Read(new Vector3(p.x+Mathf.Cos(a)*r,0,p.z+Mathf.Sin(a)*r),0);
+            }
+            return Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.40f,sum/13));
+        }
 
         float Read(Vector3 p,int channel)
         {

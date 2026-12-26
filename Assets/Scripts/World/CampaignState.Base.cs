@@ -62,6 +62,13 @@ namespace DebtHunt.World
             Say("The generator has died. The fence is dead, too.",9);
         }
 
+        internal static int CanSlot(PlayerInventory inv)
+        {
+            if(inv.SelectedItem is CanisterItem) return inv.SelectedSlotIndex;
+            for(int i=0;i<PlayerInventory.SlotCount;i++) if(inv.GetSlot(i) is CanisterItem) return i;
+            return -1;
+        }
+
         void UseGenerator(GameObject actor)
         {
             if(On(Hostage)) { Tell(actor,"The collector has the generator. He brings it back tomorrow."); return; }
@@ -74,11 +81,12 @@ namespace DebtHunt.World
                 return;
             }
             var inv=actor.GetComponent<PlayerInventory>();
-            // With a full tank the canister in the hand does not keep anybody from the switch.
-            if(inv.SelectedItem is CanisterItem && (On(Power) || fuel<=CampaignRules.TankSize-10))
+            // Whoever has a can in his pocket wants to fill up, he need not take it into his hand first. With a full tank it keeps nobody from the switch.
+            if(inv.SelectedItem is CanisterItem && On(Power) && fuel>CampaignRules.TankSize-10) { Tell(actor,"The tank is already full."); return; }
+            int can=CanSlot(inv);
+            if(can>=0 && fuel<=CampaignRules.TankSize-10)
             {
-                if(fuel>CampaignRules.TankSize-10) { Tell(actor,"The tank is already full."); return; }
-                inv.ServerConsume(inv.SelectedSlotIndex);
+                inv.ServerConsume(can);
                 fuel=Mathf.Min(CampaignRules.TankSize,fuel+CampaignRules.CanisterFuel);
                 SetLevel(Fuel,Mathf.Ceil(fuel));
                 Sound("pour",scenery.GeneratorPosition,.8f,16);

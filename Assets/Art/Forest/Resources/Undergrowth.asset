@@ -1,0 +1,386 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 91840f5f556e71954155c6366f072eaf, type: 3}
+  m_Name: Undergrowth
+  m_EditorClassIdentifier: 
+  kinds:
+  - name: FirTall
+    unit: 0.185714
+    reach: {x: 13, y: 42, z: 135}
+    shadow: 0
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300000, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+      - {fileID: 2100000, guid: 28fcf2e43856268449674d6ea91dfc97, type: 2}
+    - mesh: {fileID: 4300002, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 28fcf2e43856268449674d6ea91dfc97, type: 2}
+    - mesh: {fileID: 4300004, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 28fcf2e43856268449674d6ea91dfc97, type: 2}
+    beams: []
+  - name: FirBroad
+    unit: 0.125
+    reach: {x: 13, y: 42, z: 135}
+    shadow: 0
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300006, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+      - {fileID: 2100000, guid: b101aabd471b16d48a55881759ea505a, type: 2}
+    - mesh: {fileID: 4300008, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: b101aabd471b16d48a55881759ea505a, type: 2}
+    - mesh: {fileID: 4300004, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 28fcf2e43856268449674d6ea91dfc97, type: 2}
+    beams: []
+  - name: FirSmall
+    unit: 0.0785714
+    reach: {x: 13, y: 42, z: 135}
+    shadow: 0
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300010, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+      - {fileID: 2100000, guid: 03c2230317accae46aac7a1816becfc8, type: 2}
+    - mesh: {fileID: 4300008, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: b101aabd471b16d48a55881759ea505a, type: 2}
+    - mesh: {fileID: 4300004, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 28fcf2e43856268449674d6ea91dfc97, type: 2}
+    beams: []
+  - name: PineTall
+    unit: 0.178571
+    reach: {x: 13, y: 42, z: 135}
+    shadow: 3
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300012, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+      - {fileID: 2100000, guid: ec23fd37f4e74e83826945b50f4a7433, type: 2}
+    - mesh: {fileID: 4300014, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: ec23fd37f4e74e83826945b50f4a7433, type: 2}
+    - mesh: {fileID: 4300016, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: ec23fd37f4e74e83826945b50f4a7433, type: 2}
+    beams: []
+  - name: PineSmall
+    unit: 0.103571
+    reach: {x: 13, y: 42, z: 135}
+    shadow: 3
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300018, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 204525f7008fcc648a1d1af0eb58cc2e, type: 2}
+      - {fileID: 2100000, guid: 8ce6c43be7c146f28fd8eb4194edb9e9, type: 2}
+    - mesh: {fileID: 4300014, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: ec23fd37f4e74e83826945b50f4a7433, type: 2}
+    - mesh: {fileID: 4300016, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: ec23fd37f4e74e83826945b50f4a7433, type: 2}
+    beams: []
+  - name: FirDead
+    unit: 0.142857
+    reach: {x: 13, y: 42, z: 135}
+    shadow: 0
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300020, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: caa496fc80d667de069787e6a018f165, type: 2}
+    - mesh: {fileID: 4300022, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: caa496fc80d667de069787e6a018f165, type: 2}
+    - mesh: {fileID: 4300004, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 28fcf2e43856268449674d6ea91dfc97, type: 2}
+    beams: []
+  - name: Fallen
+    unit: 1
+    reach: {x: 14, y: 45, z: 135}
+    shadow: 6
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300024, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+      - {fileID: 2100000, guid: caa496fc80d667de069787e6a018f165, type: 2}
+    - mesh: {fileID: 4300026, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+    - mesh: {fileID: 4300028, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+    beams:
+    - a: {x: -3.55, y: 0.19, z: 0}
+      b: {x: 3.45, y: 0.12, z: 0}
+      ra: 0.2375
+      rb: 0.1045
+      sides: 4
+  - name: Mossy
+    unit: 1
+    reach: {x: 14, y: 45, z: 135}
+    shadow: 7
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300030, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 9b00f159a8068f3adc7c05d7a105872c, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    - mesh: {fileID: 4300032, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 9b00f159a8068f3adc7c05d7a105872c, type: 2}
+    - mesh: {fileID: 4300034, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 9b00f159a8068f3adc7c05d7a105872c, type: 2}
+    beams:
+    - a: {x: -2.65, y: 0.2, z: 0}
+      b: {x: 2.55, y: 0.15, z: 0}
+      ra: 0.323
+      rb: 0.2565
+      sides: 4
+  - name: Windthrow
+    unit: 1
+    reach: {x: 16, y: 50, z: 135}
+    shadow: 8
+    parts: 2
+    tiers:
+    - mesh: {fileID: 4300036, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+      - {fileID: 2100000, guid: caa496fc80d667de069787e6a018f165, type: 2}
+    - mesh: {fileID: 4300038, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    - mesh: {fileID: 4300040, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+    beams:
+    - a: {x: -3.9, y: 0.8, z: 0}
+      b: {x: 3.8, y: 0.18, z: 0}
+      ra: 0.25
+      rb: 0.13
+      sides: 4
+    - a: {x: -4.15, y: 0.8, z: 0}
+      b: {x: -3.72, y: 0.78, z: 0}
+      ra: 1.02
+      rb: 0.95
+      sides: 6
+  - name: Birch
+    unit: 1
+    reach: {x: 14, y: 45, z: 135}
+    shadow: 9
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300042, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+    - mesh: {fileID: 4300044, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    - mesh: {fileID: 4300046, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    beams:
+    - a: {x: 0, y: -0.2, z: 0}
+      b: {x: 0.03, y: 1.15, z: 0}
+      ra: 0.12
+      rb: 0.11
+      sides: 6
+    - a: {x: 0.1, y: 1.18, z: 0}
+      b: {x: 4.2, y: 0.1, z: 0.06}
+      ra: 0.09
+      rb: 0.05
+      sides: 4
+  - name: Log
+    unit: 1
+    reach: {x: 12, y: 40, z: 110}
+    shadow: 10
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300048, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    - mesh: {fileID: 4300050, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    - mesh: {fileID: 4300052, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+    beams:
+    - a: {x: -1.3, y: 0.16, z: 0}
+      b: {x: 1.2, y: 0.15, z: 0}
+      ra: 0.1805
+      rb: 0.16625
+      sides: 4
+  - name: StumpCut
+    unit: 1
+    reach: {x: 12, y: 36, z: 100}
+    shadow: 11
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300054, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    - mesh: {fileID: 4300056, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    - mesh: {fileID: 4300058, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    beams:
+    - a: {x: 0, y: -0.15, z: 0}
+      b: {x: 0, y: 0.4, z: 0}
+      ra: 0.27
+      rb: 0.25
+      sides: 6
+  - name: StumpBroken
+    unit: 1
+    reach: {x: 13, y: 40, z: 110}
+    shadow: 12
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300060, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    - mesh: {fileID: 4300062, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+    - mesh: {fileID: 4300064, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+    beams:
+    - a: {x: 0, y: -0.15, z: 0}
+      b: {x: 0, y: 0.78, z: 0}
+      ra: 0.22
+      rb: 0.19
+      sides: 6
+  - name: StumpMossy
+    unit: 1
+    reach: {x: 12, y: 36, z: 100}
+    shadow: 13
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300066, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 9b00f159a8068f3adc7c05d7a105872c, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    - mesh: {fileID: 4300068, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 9b00f159a8068f3adc7c05d7a105872c, type: 2}
+    - mesh: {fileID: 4300070, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 9b00f159a8068f3adc7c05d7a105872c, type: 2}
+    beams:
+    - a: {x: 0, y: -0.15, z: 0}
+      b: {x: 0, y: 0.45, z: 0}
+      ra: 0.33
+      rb: 0.28
+      sides: 6
+  - name: Snag
+    unit: 1
+    reach: {x: 16, y: 55, z: 170}
+    shadow: 14
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300072, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
+    - mesh: {fileID: 4300074, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+    - mesh: {fileID: 4300076, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+    beams:
+    - a: {x: 0, y: -0.2, z: 0}
+      b: {x: 0.09, y: 3.9, z: -0.04}
+      ra: 0.21
+      rb: 0.14
+      sides: 6
+  - name: Brush
+    unit: 1
+    reach: {x: 12, y: 34, z: 90}
+    shadow: 15
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300078, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: caa496fc80d667de069787e6a018f165, type: 2}
+    - mesh: {fileID: 4300080, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+      - {fileID: 2100000, guid: caa496fc80d667de069787e6a018f165, type: 2}
+    - mesh: {fileID: 4300082, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: 32ee2b49043b8111ede959e5a20a663f, type: 2}
+    beams:
+    - a: {x: -0.72, y: 0.1, z: 0}
+      b: {x: 0.72, y: 0.1, z: 0}
+      ra: 0.26
+      rb: 0.26
+      sides: 4
+  - name: BushTall
+    unit: 1
+    reach: {x: 11, y: 32, z: 95}
+    shadow: -1
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300084, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: bcd0320220a156d0f7980b2f0c9a9faa, type: 2}
+    - mesh: {fileID: 4300086, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: bcd0320220a156d0f7980b2f0c9a9faa, type: 2}
+    - mesh: {fileID: 4300088, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: bcd0320220a156d0f7980b2f0c9a9faa, type: 2}
+    beams: []
+  - name: BushLow
+    unit: 1
+    reach: {x: 10, y: 28, z: 80}
+    shadow: -1
+    parts: 1
+    tiers:
+    - mesh: {fileID: 4300090, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: bcd0320220a156d0f7980b2f0c9a9faa, type: 2}
+    - mesh: {fileID: 4300092, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: bcd0320220a156d0f7980b2f0c9a9faa, type: 2}
+    - mesh: {fileID: 4300094, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
+      materials:
+      - {fileID: 2100000, guid: bcd0320220a156d0f7980b2f0c9a9faa, type: 2}
+    beams: []

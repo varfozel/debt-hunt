@@ -84,7 +84,8 @@ namespace DebtHunt.World
 
                 case UseType.Generator:
                     if(On(Choke)) return "[E] Clear the fuel line";
-                    if(held is CanisterItem && (On(Power) || fuelShown<=CampaignRules.TankSize-10)) return fuelShown>CampaignRules.TankSize-10 ? $"The tank is full: {tank}%" : $"[E] Pour in the fuel. Tank at {tank}%";
+                    if(held is CanisterItem && On(Power) && fuelShown>CampaignRules.TankSize-10) return $"The tank is full: {tank}%";
+                    if(fuelShown<=CampaignRules.TankSize-10 && CanSlot(inv)>=0) return $"[E] Pour in the fuel can. Tank at {tank}%";
                     if(Is(held,"Loot_CopperCoil") && !On(Coil)) return "[E] Fit the coil. The generator will need half the fuel";
                     if(On(Power)) return $"[E] Stop the generator. Tank at {tank}%";
                     return tank<=0 ? "The tank is empty. You need a fuel can" : $"[E] Start the generator. Tank at {tank}%";

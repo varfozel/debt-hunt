@@ -206,6 +206,7 @@ namespace DebtHunt.World
         // --- money ------------------------------------------------------------------------
 
         TextMeshProUGUI gain,payment,countdown;
+        Image paymentPatch;
         CanvasGroup gainGroup,paymentGroup;
         int money=int.MinValue,due=-1,owed=-1,visit=-1,waits=-1;
         CampaignState.Call collector;
@@ -225,7 +226,8 @@ namespace DebtHunt.World
             gain=Text(g,HudLook.LineSize,Of(HudLook.Amber),TextAlignmentOptions.TopRight,"",HudFace.Strong);
             var next=Box(b,"Payment",upperRight,HudLook.Side,HudLook.Top+HudLook.Ring+HudLook.PayDrop,460,22);
             paymentGroup=next.gameObject.AddComponent<CanvasGroup>();
-            payment=Text(next,HudLook.LineSize,Of(HudLook.Muted),TextAlignmentOptions.TopRight);
+            paymentPatch=Backing(next,upperRight,-HudLook.PatchSide,-HudLook.PatchOver);
+            payment=Text(Box(next,"Words",upperRight,0,0,460,22),HudLook.LineSize,Of(HudLook.Muted),TextAlignmentOptions.TopRight);
             countdown=Text(Box(b,"Countdown",upperRight,HudLook.Side,HudLook.Top,HudLook.Ring,HudLook.Ring),
                 HudLook.TitleSize,Of(HudLook.Amber),TextAlignmentOptions.Capline,"",HudFace.Strong);
             countdown.enabled=false;
@@ -301,6 +303,9 @@ namespace DebtHunt.World
             // The next payment is a thought for the cabin. On the road the sum is enough.
             float line=Mathf.MoveTowards(paymentGroup.alpha,atHome || paid || cash.block.Woken ? 1 : 0,dt*1.2f);
             if(line!=paymentGroup.alpha) paymentGroup.alpha=line;
+            if(line<=0) return;
+            Back(paymentPatch,payment.preferredWidth,HudLook.LineSize*1.3f,dt);
+            if(!paid && !(warned && due>0) && collector is not (CampaignState.Call.Arriving or CampaignState.Call.Waiting)) Bright(payment);
         }
 
         // --- generator ----------------------------------------------------------------------

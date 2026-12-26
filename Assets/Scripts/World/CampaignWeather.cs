@@ -30,7 +30,11 @@ namespace DebtHunt.World
         Light sun;
         Light[] lamps;
         Matrix4x4 room;
-        float yaw,high,soaked,pools,blow,drift;
+        float yaw,high,soaked,pools,blow,drift,wood;
+
+        // Under dense crowns by day: steps by which the eye opens, and how much more light comes from the sky, from the side and from
+        // moss and grass below. Judged on the screen: a table seven metres ahead has to be seen, and it is still a wood under a heavy sky.
+        const float WoodEye=.80f,WoodSky=.10f,WoodSide=.14f,WoodGround=.34f;
 
         internal void Setup(CampaignState campaign,CampaignScenery forest)
         {
@@ -85,7 +89,7 @@ namespace DebtHunt.World
 
             Fronts(night,day,p,dt);
             if(scenery.Ears) scenery.Ears.Storm=Storm;
-            bool ground=map.Ready();
+            bool behind=state.session && !state.session.Playing,ground=map.Ready(behind && eye);
 
             float dark=Darkness(night,endless,day,p);
             var hour=Clear(night,endless,day,p);
@@ -96,6 +100,14 @@ namespace DebtHunt.World
             high=MoveTowards(high,scenery.OnTower(at) ? 1 : 0,dt*.7f);
             hour.density*=Lerp(1,look.towerFog,high);
             hour.haze*=Lerp(1,look.towerFog,high);
+
+            // Whoever has walked under the firs for two seconds sees what is in there. Not at dusk or at night, in fog or storm: those are meant.
+            float noon=night || endless ? 0 : (day>1 ? Ease(.03f,.14f,p) : 1)*(1-Ease(.68f,.84f,p))*(1-Storm)*(1-Mist)*(1-high);
+            wood=MoveTowards(wood,ground ? map.Shade(at)*noon : 0,dt*.45f);
+            hour.sky*=1+WoodSky*wood;
+            hour.equator*=1+WoodSide*wood;
+            hour.ground*=1+WoodGround*wood;
+            hour.exposure+=WoodEye*wood;
 
             float gust=.6f+.8f*PerlinNoise(Time.time*.11f,3.3f);
             blow+=dt*(1+1.7f*Storm*gust);
@@ -111,7 +123,7 @@ namespace DebtHunt.World
             var q=room.MultiplyPoint3x4(at);
             eyes.Look(look,hour,eye,dark,Max(Abs(q.x),Max(Abs(q.y),Abs(q.z)))<1,!night && p>.6f || night && (p<.2f || p>.8f) || Storm>.05f && Storm<.95f,dt);
             // Last, because nothing else waits for the grass.
-            yards.Tick(eye ? eye.GetComponent<Camera>() : null,ground);
+            yards.Tick(eye ? eye.GetComponent<Camera>() : null,ground,behind);
         }
 
         // --- time --------------------------------------------------------------------------------------------

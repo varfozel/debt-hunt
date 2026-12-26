@@ -22,7 +22,7 @@ namespace DebtHunt.World
             internal LootItem item;
             internal int worth=-1,better=-1,stack=-1;
             internal float alpha,lift,far,half,nextLook;
-            internal bool here,clear;
+            internal bool here,clear,meant;     // meant: the goal speaks of it, its icon is amber then
         }
 
         struct Patch { internal float left,bottom,right,top; }
@@ -171,12 +171,35 @@ namespace DebtHunt.World
             w.cloud.sizeDelta=new Vector2(wide+HudLook.WarePad*2,HudLook.WareTall+HudLook.WarePad);
         }
 
+        // The thing that the goal speaks of lies there where its mark points.
+        bool Meant(LootItem item)
+        {
+            if(goes!=Goes.Here || !item || state.Aim.at is not Vector3 at) return false;
+            var p=item.transform.position;
+            return Mathf.Abs(p.x-at.x)<.35f && Mathf.Abs(p.z-at.z)<.35f && Mathf.Abs(p.y-at.y)<1;
+        }
+
+        // Its tag or its prompt can be read: then a mark on top of it only covers the words.
+        bool Told()
+        {
+            if(Meant(aimed)) return true;
+            foreach(var w in wares) if(w.here && w.alpha>.3f && Meant(w.item)) return true;
+            return false;
+        }
+
         bool Hang(Ware w,float range,ref int placed,float dt)
         {
             bool fresh=w.alpha<=0,shows=w.here && !ReferenceEquals(w.item,aimed);
             float goal=0,size=Mathf.Lerp(HudLook.WareLarge,HudLook.WareLittle,Mathf.InverseLerp(2.5f,range,w.far));
             if(w.item)
             {
+                bool meant=Meant(w.item);
+                var mark=meant ? goalSign.spot : null;
+                if(meant!=w.meant)
+                {
+                    w.meant=meant;
+                    w.icon.canvasRenderer.SetColor(meant ? warmth : Color.white);
+                }
                 var v=eye.WorldToViewportPoint(w.item.transform.position+Vector3.up*.2f);
                 bool ahead=v.z>.25f && v.x>.01f && v.x<.99f && v.y>-.02f && v.y<.99f;
                 if(!ahead) { w.alpha=0; shows=false; }
@@ -195,7 +218,7 @@ namespace DebtHunt.World
                         // Upwards, until it lies on nothing. The point has to stay free, too: he aims with it.
                         for(int tries=0;tries<10;tries++)
                         {
-                            bool covered=crowd.Covers(x-half,y-tall,x+half,y+tall,out float over);
+                            bool covered=crowd.Covers(x-half,y-tall,x+half,y+tall,out float over,mark);
                             if(Mathf.Abs(x)<half+HudLook.DotRoom*.5f && Mathf.Abs(y)<tall+HudLook.DotRoom*.5f)
                             {
                                 covered=true;
@@ -217,7 +240,7 @@ namespace DebtHunt.World
                         w.rect.anchoredPosition=new Vector2(x,from+w.lift);
                         if(w.rect.localScale.x!=size) w.rect.localScale=new Vector3(size,size,1);
                         // The thread hangs down to the thing, or to the next words on the way.
-                        float hangs=from+w.lift-tall,straight=(v.x-.5f)*this.size.x,ends=crowd.Roof(straight,hangs+1,foot);
+                        float hangs=from+w.lift-tall,straight=(v.x-.5f)*this.size.x,ends=crowd.Roof(straight,hangs+1,foot,mark);
                         for(int i=0;i<placed-1;i++) if(straight>laid[i].left && straight<laid[i].right && laid[i].top<=hangs+1) ends=Mathf.Max(ends,laid[i].top);
                         float thread=Mathf.Max(0,(hangs-ends)/size-3),aside=(straight-x)/size;
                         if(Mathf.Abs(w.thread.sizeDelta.y-thread)>.4f) w.thread.sizeDelta=new Vector2(1.4f,thread);

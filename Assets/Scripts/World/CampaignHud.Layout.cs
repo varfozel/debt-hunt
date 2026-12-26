@@ -8,7 +8,8 @@ namespace DebtHunt.World
 
         // Colours of the lobby. Its ink is brighter than a forest at night and would lie there as a pale box, so everything that
         // has to darken the picture uses Shadow. Blood and Blow are only for the rim and the wound, never for words.
-        internal static readonly float[] Light={.9f,.93f,.88f},Muted={.62f,.75f,.73f},
+        // Clear: what is muted by night, in front of a bright sky
+        internal static readonly float[] Light={.9f,.93f,.88f},Muted={.62f,.75f,.73f},Clear={.84f,.91f,.87f},
             Amber={1,.69f,.34f},Alarm={1,.58f,.45f},Shadow={.008f,.016f,.018f},Blood={.36f,.020f,.014f},Blow={.86f,.13f,.08f},
             Rust={.79f,.36f,.23f},                                  // the wolf among the signs
             Glimmer={.60f,.95f,.83f},                               // a relic in the dark
@@ -31,6 +32,8 @@ namespace DebtHunt.World
         internal const float GoalDrop=18,GoalIcon=33,GoalSize=23.5f,GoalTall=30,GoalWide=590,GoalMoreTall=20,GoalBarDrop=11,GoalBarWide=190,
             GoalBarTall=4,GoalUnder=16,GoalSlide=36,GoalStrike=2.2f,GoalGlow=128,GoalShine=.40f,GoalHeat=.20f,GoalShineNight=.55f,GoalShade=.74f,
             GoalShadeNight=.50f;
+        // The shade that is as wide as the words themselves: whom you owe how much must be readable in front of a white cloud, too
+        internal const float PatchDay=.70f,PatchNight=.22f,PatchSide=78,PatchOver=27,PatchCorner=.74f;
         // Its mark in the world and the way home: how large, how bright, from where on, and when both are the same place
         internal const float GoalMark=1.26f,GoalAway=15.5f,GoalPrompt=3.4f,HomeMark=1.06f,HomeTone=.80f,HomeFrom=35,HomeSame=22,HomeTall=4.5f;
 

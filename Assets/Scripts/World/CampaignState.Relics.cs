@@ -61,6 +61,15 @@ namespace DebtHunt.World
                     item.OnSold();
                     continue;
                 }
+                // Death does not carry it over the dawn either.
+                if(item.GetComponentInParent<DeathBackpack>(true) is DeathBackpack pack && pack)
+                {
+                    Crumble(pack.transform.position+Vector3.up*.3f);
+                    data.Take(pair.Key);
+                    pack.Discard(item);
+                    item.OnSold();
+                    continue;
+                }
                 foreach(var p in players.Values)
                 {
                     if(!p || !p.TryGetComponent<PlayerInventory>(out var inv)) continue;

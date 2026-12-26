@@ -24,7 +24,9 @@ namespace DebtHunt.World
         internal event Action<string> Reached;
         Goal aim=new("","",HudIcon.Mark);
         float aimAt,shownAt;
-        int target=-1;
+        int target=-1,stuffed;      // stuffed: how often he came home with full pockets
+        bool crammed;
+        float cartSince=-1,cartWay;
         LootItem found,mending;     // what "gather" and "mend" are about
 
         void TickGoals()
@@ -51,7 +53,7 @@ namespace DebtHunt.World
         {
             int slash=id.IndexOf('/');
             string what=slash<0 ? id : id.Substring(0,slash);
-            Pockets(out int worth,out _,out bool relic,out bool fuelCan);
+            Pockets(out int worth,out int free,out bool relic,out bool fuelCan);
             return what switch
             {
                 "talk" => !Meeting,
@@ -66,7 +68,10 @@ namespace DebtHunt.World
                 "fuel" => !fuelCan,
                 "can" => fuelCan,
                 "dry" => fuelCan || Can(),
-                "door" => devices.TryGetValue(Home.Socket("door"),out var door) && !door.opened,
+                "door" => !Ajar && !Broken && Indoors(me.transform.position),
+                "inside" => Indoors(me.transform.position),
+                "cart" => CartTaken,
+                "load" => free>0,
                 "relic" => relic,
                 "carry" => AtHome(me.transform.position),
                 _ => false
@@ -78,6 +83,16 @@ namespace DebtHunt.World
             p-=Home.transform.position;
             return p.x*p.x+p.z*p.z<13*13;
         }
+
+        // Under the roof of the cabin and behind its door, not only in the yard.
+        internal bool Indoors(Vector3 p)
+        {
+            if(!devices.TryGetValue(Home.Socket("door"),out var leaf)) return AtHome(p);
+            var way=p-Home.transform.position;
+            return way.x*way.x+way.z*way.z<4.8f*4.8f && Vector3.Dot(p-leaf.ClosedAt,leaf.Inward)>.1f;
+        }
+        bool Broken => devices.TryGetValue(Home.Socket("door"),out var leaf) && On(leaf.id+"/broken");
+        bool Ajar => devices.TryGetValue(Home.Socket("door"),out var leaf) && leaf.opened && !On(leaf.id+"/broken");
 
         // What is for sale in the pockets of this player, and how many of them are empty.
         void Pockets(out int worth,out int free,out bool relic,out bool fuelCan)
@@ -109,6 +124,52 @@ namespace DebtHunt.World
                 if(d<near) { near=d; best=item; }
             }
             return best;
+        }
+
+        // What lies at his feet and is worth money. Beside a place that was searched the useful things count, too: a fuel can, a flare.
+        LootItem Fallen(Vector3 here)
+        {
+            LootItem best=null;
+            float near=8*8;
+            foreach(var item in LootItem.All)
+            {
+                if(!item || item.IsInInventory || !item.isActiveAndEnabled) continue;
+                var at=item.transform.position;
+                float d=(at-here).sqrMagnitude;
+                if(d>=near || (Worth(item)<=0 || Kept(item)) && !FromPlace(at)) continue;
+                near=d;
+                best=item;
+            }
+            return best;
+        }
+        bool FromPlace(Vector3 at)
+        {
+            for(int i=0;i<Spots.Count;i++) if((Spots[i].at-at).sqrMagnitude<4*4 && Searched(i)) return true;
+            return false;
+        }
+
+        // Whoever had to turn back with full pockets twice hears of the cart: at home, before he sets out, and only as long as he cares.
+        Vector3? Barrow(Vector3 here,bool home,float left)
+        {
+            var t=scenery.Cart;
+            if(stuffed<2 || clock.CurrentDay<2 || !t || CartTaken) return null;
+            var moved=t.position-(Vector3)cartHome;
+            moved.y=0;
+            float way=Vector3.Distance(here,t.position),back=Vector3.Distance(t.position,Home.transform.position);
+            if(moved.sqrMagnitude>3*3 || back>340 || left<way/4.6f+back/3.2f+40) return null;
+            if(cartSince<0)
+            {
+                if(!home) return null;
+                cartSince=Time.time;
+                cartWay=way;
+            }
+            else if(way<cartWay-25)
+            {
+                cartSince=Time.time;
+                cartWay=way;
+            }
+            else if(Time.time-cartSince>50) stuffed=-99;
+            return t.position+Vector3.up;
         }
 
         // A fuel can that was ordered and waits outside.
@@ -149,7 +210,7 @@ namespace DebtHunt.World
                 return new("short",$"The collector wants ${due}, and the cash box is empty",HudIcon.Coin,bench,"Sell anything you can find",0,due,true);
             }
 
-            if(night) return Dark(me,here,home,worth,free,cash,relic,fuelCan,bench,door,cash>=due && due>0,table,due);
+            if(night) return Dark(me,here,home,home ? worth+CartWorth(bench) : worth,free,cash,relic,fuelCan,bench,door,cash>=due && due>0,table,due);
 
             // --- day ---
             float left=clock.IsPaused ? 9999 : clock.PhaseTimeRemaining,walk=Vector3.Distance(here,door)/5.2f;
@@ -164,20 +225,39 @@ namespace DebtHunt.World
                 }
                 else return new("sell/first","Sell it at the workbench in the cabin",HudIcon.Coin,bench,$"${worth} for a start. You owe ${StillOwed}");
             }
+            // What stands on the cart beside the cabin is sold with the rest.
+            if(home) worth+=CartWorth(bench);
+            if(!home) crammed=free==0 && worth>0;
+            else if(crammed)
+            {
+                crammed=false;
+                stuffed++;
+            }
             if(home && worth>0) return new("sell",$"Sell what you carry: ${worth}",HudIcon.Coin,bench,debt);
             if(cash>=due && due>0) return new("pay",$"Put ${due} on the table in the cabin",HudIcon.Coin,table,$"The collector takes it {when.Replace("by ","at ")}",due,due);
-            if(home && left<48) return On(Power) || On(Hostage) ? Evening(door) : Engine(fuelCan,free,cash,door,true);
+            if(home && left<48) return On(Power) || On(Hostage) ? Evening(here,door) : Engine(fuelCan,free,cash,door,true);
             // While he is at home and has the money: power for the night is the first thing it is good for.
             if(home && !On(Hostage) && Level(Fuel)<NightFuel && (fuelCan || Can() || cash>=Price(canWare))) return Engine(fuelCan,free,cash,door,false);
-            if(free==0 && worth>0) return new("home/full",$"Your pockets are full. Bring it home: ${worth}",HudIcon.Pack,bench,debt);
+            var barrow=scenery.Cart;
+            bool mine=barrow && CartPuller==me.transform,beside=barrow && (mine || !CartTaken && (barrow.position-here).sqrMagnitude<14*14);
+            if(free==0 && worth>0)
+            {
+                if(beside && CargoCount<CartSize) return new("load",mine ? "Let go of the cart and load it" : "Put what you hold on the cart",HudIcon.Pack,
+                    barrow.position+Vector3.up,debt,CargoCount,CartSize);
+                return new("home/full",beside && CargoCount>0 ? $"The cart is full, and so are your pockets: ${worth+CartWorth(barrow.position)}" :
+                    $"Your pockets are full. Bring it home: ${worth}",HudIcon.Pack,bench,debt);
+            }
 
             // What has just fallen out.
-            var lost=free>0 ? Nearest(here,8,false) : null;
+            var lost=free>0 ? Fallen(here) : null;
             if(lost && !home)
             {
                 found=lost;
                 return new("gather","Take what you found",HudIcon.Pack,lost.transform.position+Vector3.up*.3f,debt);
             }
+
+            if(free>0 && Barrow(here,home,left) is Vector3 stands)
+                return new("cart","Fetch the handcart from the village. It carries six things",HudIcon.Pack,stands,debt);
 
             int spot=NextSpot(here);
             if(spot>=0)
@@ -185,15 +265,15 @@ namespace DebtHunt.World
                 var s=Spots[spot];
                 // Only if he can be there, search it and be back.
                 if(left<(Vector3.Distance(here,s.at)+Vector3.Distance(s.at,door))/4.6f+30)
-                    return home ? Evening(door) : new("home",worth>0 ? $"Bring it home: ${worth}" : "Get back to the cabin before dark",HudIcon.House,door,"The wolf comes out at night");
+                    return home ? Evening(here,door) : new("home",worth>0 ? $"Bring it home: ${worth}" : "Get back to the cabin before dark",HudIcon.House,door,"The wolf comes out at night");
                 return new("search/"+spot,"Search "+WorldSpots.The(s.kind),HudIcon.Search,s.at+Vector3.up*1.4f,debt);
             }
             return new("far","Look around the big places. The map in the cabin shows them",HudIcon.Mark,null,debt);
         }
 
         // The last minute of the day, at home.
-        Goal Evening(Vector3 door) => devices.TryGetValue(Home.Socket("door"),out var leaf) && leaf.opened ?
-            new("door","Shut the door. It gets dark",HudIcon.House,door,"The wolf comes out at night") :
+        Goal Evening(Vector3 here,Vector3 door) => Ajar ?
+            new("door",Indoors(here) ? "Shut the door. It gets dark" : "Go in and shut the door. It gets dark",HudIcon.House,door,"The wolf comes out at night") :
             new("evening","Get ready for the night",HudIcon.Moon,null,"What you found can be fixed up at the workbench. That makes it worth more");
 
         Goal Engine(bool fuelCan,int free,int cash,Vector3 door,bool hurry)
@@ -230,7 +310,9 @@ namespace DebtHunt.World
             if(!home && !glow) return new("home","Get back to the cabin",HudIcon.House,door,"The wolf is out",0,0,true);
             if(glow) return new("relic",$"A relic glows in the forest: ${Worth(glow)}",HudIcon.Artifact,glow.transform.position+Vector3.up*.6f,
                 home ? "Only at night, only for the brave. Or stay in and shut the door" : "The wolf hunts whoever carries it. Bring it home before dawn");
-            if(home && devices.TryGetValue(Home.Socket("door"),out var leaf) && leaf.opened) return new("door","Shut the door",HudIcon.House,door,"",0,0,true);
+            if(home && Broken) return new("broken","The door is broken. Keep out of its sight until dawn",HudIcon.Wolf,null,"It will be fixed at dawn",0,0,true);
+            if(home && Ajar) return new("door",Indoors(here) ? "Shut the door" : "Go in and shut the door",HudIcon.House,door,"",0,0,true);
+            if(home && !Indoors(here)) return new("inside","Go inside",HudIcon.House,door,"The wolf is out",0,0,true);
             return new("wait",Restless()==null ? "Wait for dawn, or lie down on the bunk" : "Wait for dawn",HudIcon.Moon,null,"What you find can be fixed up at the workbench");
         }
 
