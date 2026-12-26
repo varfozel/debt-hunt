@@ -43,6 +43,8 @@ MonoBehaviour:
     prefab: {fileID: 6934996809500941857, guid: 452b9218a8d2533419b13515ccfbc14c, type: 3}
   - name: DH_KIT_FENCE_V01
     prefab: {fileID: 2625169120144225873, guid: 418e16d617be06b4fbd1b76922ef8b03, type: 3}
+  - name: DH_KIT_LEAF_V02
+    prefab: {fileID: 6224440670534816460, guid: 29055367718088d49ad7dd281c6fad9c, type: 3}
   - name: DH_KIT_TRUCK_V01
     prefab: {fileID: 713080798997276822, guid: 2bca6027dc95cf045a53de24d72b3862, type: 3}
   - name: DH_LOGBOOK_V01

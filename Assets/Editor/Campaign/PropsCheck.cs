@@ -45,6 +45,9 @@ namespace DebtHunt.EditorTools
             ("DH_YARD_LIGHT_V01","Glass",new(0,0,.1f),new(-.1605f,-.1605f,.098f),new(.1605f,.1605f,.1145f),120),
             ("DH_TORCH_ANGLE","",new(0,0,0),new(-.0266f,-.1883f,-.0614f),new(.0266f,.0267f,.0018f),3184),
             ("DH_TORCH_ANGLE","Glass",new(0,0,0),new(-.0219f,-.0219f,-.016f),new(.0219f,.0219f,-.0022f),243),
+            ("Assets/Art/Production/Variants/DH_HANDCART_V01","",new(0,0,0),new(-.6901f,.12f,-1.32f),new(.6901f,1.18f,1.32f),736),
+            ("Assets/Art/Production/Variants/DH_HANDCART_V01","WheelL",new(-.6113f,.5f,.3943f),new(-.7f,0,-.1057f),new(-.5225f,1,.8943f),608),
+            ("Assets/Art/Production/Variants/DH_HANDCART_V01","WheelR",new(.6113f,.5f,.3943f),new(.5225f,0,-.1057f),new(.7f,1,.8943f),608),
         };
 
         static readonly (string slot,string word,bool color)[] slots=
@@ -61,7 +64,7 @@ namespace DebtHunt.EditorTools
             int seen=0;
             foreach(var parts in built.GroupBy(b=>b.prop))
             {
-                string path=Home+parts.Key+".prefab";
+                string path=(parts.Key.Contains('/') ? "" : Home)+parts.Key+".prefab";
                 if(!File.Exists(path)) { odd.Add(parts.Key+" is not there yet"); continue; }
                 var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if(!prefab) { bad.Add(parts.Key+" does not load"); continue; }

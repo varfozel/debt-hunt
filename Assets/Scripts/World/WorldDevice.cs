@@ -27,6 +27,9 @@ namespace DebtHunt.World
             shut=facing;
             settled=Time.time+6;
             Hang();
+            // The pins belong to the frame, so one leaf of a pair is the other one in the mirror.
+            if(hinge.x>0 && name=="KitLeaf" && TryGetComponent<MeshFilter>(out var shape) && CampaignKit.Find("DH_KIT_LEAF_V02") is {} twin)
+                shape.sharedMesh=twin.GetComponentInChildren<MeshFilter>().sharedMesh;
             if(!Mirror.NetworkClient.active || Mirror.NetworkServer.active)
             {
                 var box=GetComponent<BoxCollider>();

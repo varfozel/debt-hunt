@@ -329,6 +329,8 @@ namespace DebtHunt.World
                     var leaves=t.parent.Cast<Transform>().Where(l=>l.name=="KitLeaf" &&
                         Vector3.Distance(l.position,t.position)<1.6f).OrderBy(l=>l.localPosition.x).ToArray();
                     if(leaves.Length!=2) continue;
+                    // The houses were built with the free edge of every open leaf at the frame. Half a turn, and it swings by its hinges.
+                    foreach(var l in leaves) l.localRotation*=Quaternion.Euler(0,180,0);
                     string key="door/"+door++;
                     var left=Add(leaves[0],key,UseType.Door);
                     var right=Add(leaves[1],key,UseType.Door,false);

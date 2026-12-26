@@ -225,6 +225,11 @@ namespace DebtHunt.World
                 dust=Smoke(saw,saw.position+Vector3.up*1.1f,new Color(.72f,.6f,.42f,.32f),.4f,26,1.6f);
             }
             (generatorRest,generatorTurn)=(Generator.localPosition,Generator.localRotation);
+            fan=Part(Generator,"Fan");
+            carriage=Part(state.SiteOf(Kind.Sawmill)?.transform,"Carriage");
+            if(carriage) carriageRest=carriage.localPosition;
+            shutter=Part(state.SiteOf(Kind.Lookout)?.transform,"DH_LOOKOUT_SHUTTER_0");
+            if(shutter) (shutterRest,shutterTurn)=(shutter.localPosition,shutter.localRotation);
             exhaust=Smoke(Generator,Generator.TransformPoint(.62f,1.66f,.36f),new Color(.30f,.31f,.33f,.13f),.34f,17,2.1f);
             wreck=CampaignState.Find(state.SiteOf(Kind.Truck),"KitTruck");
             if(wreck)

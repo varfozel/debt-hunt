@@ -19,8 +19,10 @@ namespace DebtHunt.World
         static readonly Vector2 Breeze=new(.93f,.37f);
         Vector3 generatorRest;
         Quaternion generatorTurn;
-        Transform blade;
-        float runs,spin;
+        Transform blade,fan,carriage,shutter;
+        Vector3 carriageRest,shutterRest;
+        Quaternion shutterTurn;
+        float runs,spin,feed,flap,flaps;
 
         // Call it before the light is added: the glow is a mesh, too.
         void Hang(Transform lamp,bool inside=false)
@@ -64,9 +66,36 @@ namespace DebtHunt.World
                     generatorTurn*Quaternion.Euler(0,0,Mathf.Sin(now*62)*shake*70));
             }
 
+            if(fan && runs>0) fan.localRotation*=Quaternion.Euler(1300*runs*dt,0,0);
+
             // The blade needs a moment to come up to its speed, and longer to stand still.
             spin=Mathf.MoveTowards(spin,sawing ? 3300 : 0,dt*(sawing ? 2400 : 700));
             if(spin>0 && blade) blade.localRotation*=Quaternion.Euler(spin*dt,0,0);
+            // The log goes slowly into the saw and quickly back. When it jams it stays where it is.
+            if(carriage && sawing && spin>1500)
+            {
+                feed=(feed+dt/11)%1;
+                float way=feed<.82f ? feed/.82f : 1-Mathf.SmoothStep(0,1,(feed-.82f)/.18f);
+                carriage.localPosition=carriageRest+Vector3.right*Mathf.Lerp(.40f,-.15f,way);
+            }
+
+            // The shutter of the tower hangs on its two pins. In a storm the wind takes it off the wall and beats it back.
+            if(shutter && (shutter.position-view).sqrMagnitude<90*90)
+            {
+                float gust=storm*Mathf.Max(0,Mathf.PerlinNoise(now*.55f,4.2f)-.38f)*190;
+                flaps+=(gust-26*Mathf.Sin(flap*Mathf.Deg2Rad)-10*storm-flaps*.9f)*3*dt;
+                flap+=flaps*dt;
+                if(flap<0)
+                {
+                    if(flaps<-22) CampaignSound.At("door_hit",shutter.position+Vector3.up,Mathf.Clamp01(-flaps/90)*.35f,60);
+                    flap=0;
+                    flaps=flaps<-6 ? -flaps*.3f : 0;
+                }
+                else if(flap>38) { flap=38; flaps=Mathf.Min(0,flaps); }
+                var turn=shutterTurn*Quaternion.Euler(0,flap,0);
+                var pin=new Vector3(-.235f,0,0);
+                shutter.SetLocalPositionAndRotation(shutterRest+shutterTurn*pin-turn*pin,turn);
+            }
         }
 
         // Something struck the wall: a door is being beaten in.
