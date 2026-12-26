@@ -34,7 +34,7 @@ half4 SkinFrag(SkinV i) : SV_Target
     half3 c = SampleSH(s.N) * s.albedo * s.ao * (1 + .8 * saturate(s.sub * 3));          // tongue and gums: they see the jaws, not the sky, and light wanders through the flesh
     c += GlossyEnvironmentReflection(R, s.rough, 1) * so * hz * s.bare * lerp(1, .12, saturate(s.sub * 3)) * (.04 + (max(1 - s.rough, .04) - .04) * pow(1 - nv, 5)) / (s.rough * s.rough * s.rough * s.rough + 1) * _EnvSpec;
     c += _SkyRim * (1 - s.bare) * s.ao * DH_SkyRim(s.N, V, s.albedo, half3(.75, .80, .90));
-    float4 sc = TransformWorldToShadowCoord(P + G * .004); uint layers = GetMeshRenderingLayer(); Light a = GetMainLight(sc, P, half4(1, 1, 1, 1));
+    float4 sc = TransformWorldToShadowCoord(lerp(DH_SunPoint(P + G * .004, G, .002), P + G * .004, s.bare)); uint layers = GetMeshRenderingLayer(); Light a = GetMainLight(sc, P, half4(1, 1, 1, 1));
 #ifdef _LIGHT_LAYERS
     if (IsMatchingLightLayer(a.layerMask, layers))
 #endif

@@ -46,6 +46,8 @@ half4 DH_PackNormal(float3 n)
 #endif
 // Light on hair, the same for the coat and for short hair painted on the skin.
 half3 DH_Knee(half3 rad, half knee) { float m = max(knee * max(rad.r, max(rad.g, rad.b)), 1e-5); return rad / pow(1 + m * sqrt(m), .6667); }          // a lamp close by must not bleach a black coat, a weak light far away stays as it is
+// Light that reaches round the body (Wrap) falls on hair that already turns away. There the wolf's own shadow would cut black blotches into it, so the shadow is looked up behind the thickness of the limb; shadows of trees and of other limbs stay.
+float3 DH_SunPoint(float3 p, float3 N, float reach) { return p + DH_SUN * (reach + .30 * saturate(-dot(N, DH_SUN))); }
 half DH_Edge(float3 N, float3 V) { half e = 1 - saturate(abs(dot(N, V))); return e * e * sqrt(e); }
 half3 DH_SkyRim(float3 N, float3 V, half3 albedo, half3 sheen) { return SampleSH(normalize(N * .5 - V + DH_UP * .35)) * (sheen * .16 + albedo) * DH_Edge(N, V); }          // sky from behind him, through and along the outer hair
 half3 DH_BackRim(float3 N, float3 V, float3 L, half3 albedo, half3 sheen) { half b = saturate(dot(V, -L)); return (sheen * .20 + albedo * 1.6) * (b * b * b) * DH_Edge(N, V); }          // sun, moon or a lamp behind him

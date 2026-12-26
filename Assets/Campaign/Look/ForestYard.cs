@@ -217,6 +217,12 @@ namespace DebtHunt.World
 
         // --- on the ground -----------------------------------------------------------------------------------
 
+        // Nothing grows under a truck or a roof, and the ridge of a house is five metres up. Floors lie only a finger above the soil, Foot
+        // takes them for the ground itself. So a second look goes down from the knee.
+        static bool Covered(Vector3 p) =>
+            Physics.Raycast(p+Vector3.up*.05f,Vector3.up,6,~0,QueryTriggerInteraction.Ignore) ||
+            Physics.Raycast(p+Vector3.up*.45f,Vector3.down,out var hit,.44f,~0,QueryTriggerInteraction.Ignore) && hit.collider is not TerrainCollider;
+
         void Plant(Square s)
         {
             s.planted=true;
@@ -236,8 +242,7 @@ namespace DebtHunt.World
                 var from=tile.surface.transform.position;
                 float u=(p.x-from.x)/data.size.x,v=(p.z-from.z)/data.size.z;
                 p.y=from.y+data.GetInterpolatedHeight(u,v);
-                // Nothing grows under a roof, a floor or a truck.
-                if(seed.close && Physics.Raycast(p+Vector3.up*.05f,Vector3.up,3.4f,~0,QueryTriggerInteraction.Ignore)) continue;
+                if(seed.close && Covered(p)) continue;
                 low=Min(low,p.y);
                 high=Max(high,p.y);
                 var turn=Quaternion.FromToRotation(Vector3.up,data.GetInterpolatedNormal(u,v))*Quaternion.Euler(0,seed.turn,0);

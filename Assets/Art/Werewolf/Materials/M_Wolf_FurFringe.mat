@@ -31,15 +31,20 @@ Material:
         m_Texture: {fileID: 2800000, guid: e57339d1bda11f04783c62d83b813bdb, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _ShadeMap:
+        m_Texture: {fileID: 2800000, guid: d7c4a1f26a2140a384ccce86484d3601, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _StrandMap:
         m_Texture: {fileID: 2800000, guid: f4b570a76fd2ef3458a9a0906b4822b1, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Ambient: 1
-    - _Back: 1.8
+    - _Ambient: 1.25
+    - _Back: 2.4
     - _Band: 0.3
+    - _BodyShade: 1
     - _Bright: 1
     - _Clump: 0.2
     - _Cull: 0
@@ -53,7 +58,7 @@ Material:
     - _Locks: 0
     - _Relief: 0.8
     - _RootDark: 0.28
-    - _SkyRim: 1.4
+    - _SkyRim: 2.2
     - _Soft: 0.05
     - _Spec: 0.03
     - _Spec2: 0.01

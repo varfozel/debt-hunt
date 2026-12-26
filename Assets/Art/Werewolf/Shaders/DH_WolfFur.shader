@@ -7,6 +7,7 @@ Shader "DebtHunt/Wolf/Fur"
         [NoScaleOffset] _StrandMap ("Strands: height, spread, tone, slope", 2D) = "gray" {}
         [NoScaleOffset] _FlowMap ("Body map: locks, streaks, colour zone, folds", 2D) = "gray" {}
         [NoScaleOffset] _LockMap ("Guard hair strips", 2D) = "white" {}
+        [NoScaleOffset] _ShadeMap ("Shade of the body on itself", 2D) = "white" {}
         _RootColor ("Undercoat, dark zones", Color) = (0.186315, 0.172598, 0.164098, 1)
         _TipColor ("Tips, dark zones", Color) = (0.205984, 0.199019, 0.195763, 1)
         _PaleRoot ("Undercoat, pale zones", Color) = (0.240094, 0.219474, 0.202851, 1)
@@ -24,20 +25,21 @@ Shader "DebtHunt/Wolf/Fur"
         _Spec2 ("Broad sheen", Range(0, 0.1)) = 0.01
         _Gloss ("Narrow sheen: sharpness", Range(4, 200)) = 60
         _Gloss2 ("Broad sheen: sharpness", Range(2, 60)) = 11
-        _Back ("Light from behind through the outer hair", Range(0, 3)) = 1.8
+        _Back ("Light from behind through the outer hair", Range(0, 3)) = 2.4
         _Wind ("Wind, metres", Range(0, 0.03)) = 0.002
         _WindSpeed ("Wind speed", Range(0, 4)) = 1
         _Soft ("Softness of the edge", Range(0, 0.3)) = 0.05
         _Wet ("Wet", Range(0, 1)) = 0
         _LockBright ("Brightness of the guard hair", Range(0.3, 2)) = 1
         _Knee ("LIMIT for strong light: higher = darker in sun and lamp", Range(0, 3)) = 1.2
-        _Ambient ("Light of the sky", Range(0, 2)) = 1
+        _Ambient ("Light of the sky", Range(0, 2)) = 1.25
         _Relief ("Relief of the snarl folds", Range(0, 2)) = 0.8
         _Band ("Lighter band on each hair", Range(0, 1)) = 0.3
         _LockShade ("Shade between the locks", Range(0, 1)) = 0.75
         _Bright ("BRIGHTNESS of the coat", Range(0.3, 3)) = 1
         _Wrap ("How far light reaches round the body", Range(0, 1)) = 0.4
-        _SkyRim ("LIGHT OF THE SKY on the edges, by day and in the shade", Range(0, 4)) = 1.4
+        _SkyRim ("LIGHT OF THE SKY on the edges, by day and in the shade", Range(0, 4)) = 2.2
+        _BodyShade ("Shade under jaw, arms and between the legs", Range(0, 1.4)) = 1
         [Toggle(_LOCKS)] _Locks ("Guard hair strips instead of layers", Float) = 0
         [HideInInspector] _Cull ("Cull", Float) = 0
     }
