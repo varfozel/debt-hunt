@@ -288,7 +288,9 @@ namespace DebtHunt.World
             if(clip=="tins" && scenery) scenery.Rattle(position);
             if(clip is not ("door_hit" or "door_break")) return;
             ShutDoorNear(position,2.5f)?.Shudder(volume);
-            if(scenery) scenery.Jolt(position,volume);
+            if(!scenery) return;
+            scenery.Jolt(position,volume);
+            scenery.ShakeTower(position,clip=="door_break");
         }
 
         void Bind()

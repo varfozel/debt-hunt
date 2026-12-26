@@ -13,7 +13,7 @@ namespace DebtHunt.World
         public const int Nights=6, LastMorning=Nights+1;
         public const int ReviveCost=150, GoldCredit=600, SawPay=180;
         public const int MushroomsPerBrew=3;
-        public const float CollectorWait=75, DoorHold=20;
+        public const float CollectorWait=75, DoorHold=20, TowerHold=40;
         // Nobody falls asleep in the first half of a night: that one belongs to the wolf.
         public const float Midnight=.5f;
         // The last morning leaves time to sell and to pay.

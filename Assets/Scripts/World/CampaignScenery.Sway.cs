@@ -47,6 +47,7 @@ namespace DebtHunt.World
         void Sway(Vector3 view,bool power,bool sawing)
         {
             float dt=Mathf.Min(Time.deltaTime,.05f),now=Time.time,storm=Weather ? Weather.Storm : 0;
+            Rattle(dt);
             foreach(var p in hanging)
             {
                 if(!p.body || (p.hook-view).sqrMagnitude>70*70) continue;

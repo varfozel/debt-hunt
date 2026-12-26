@@ -128,6 +128,13 @@ namespace DebtHunt.World
             Near(door.transform.position,9,$"It's breaking the door. That takes it {(Hold(door)>30 ? "forty" : "twenty")} seconds.",6);
         }
 
+        internal void TowerShakes(Vector3 at)
+        {
+            if(Time.time<alarm) return;
+            alarm=Time.time+35;
+            Near(at,11,"It's shaking the ladder. You will be thrown off in forty seconds.",6);
+        }
+
         internal void Stirs(Vector3 at) => Near(at,14,"It's stirring. Don't move.",3);
 
         // --- the last hunt has no dawn -------------------------------------------------------------------

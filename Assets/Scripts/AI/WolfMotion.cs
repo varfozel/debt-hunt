@@ -70,6 +70,7 @@ internal sealed class WolfMotion
     private Vector3 hipsAt;
     private bool poseKnown;
     private float fell; // seconds since he died
+    private const float Falls = 0.32f;
     private readonly MaterialPropertyBlock hairForce = new MaterialPropertyBlock();
     private static readonly int FurForce = Shader.PropertyToID("_FurForce");
     private static readonly int MoveHash = Animator.StringToHash("Move"), RetreatHash = Animator.StringToHash("Retreat"), SpeedHash = Animator.StringToHash("Speed");
@@ -354,18 +355,24 @@ internal sealed class WolfMotion
 
         weight = Mathf.MoveTowards(weight, 1f, dt / Blend);
         hold = Mathf.MoveTowards(hold, own ? 0f : 1f, dt / Blend);
-        ground = Mathf.MoveTowards(ground, lies ? 0f : 1f, dt / (fell > 0f ? 0.35f : Blend));
+        ground = Mathf.MoveTowards(ground, lies ? 0f : 1f, dt / (fell > 0f ? Falls : Blend));
 
         // The pose as the clip has it, on a level ground through his feet.
         model.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         float beat = Mathf.Min(dt * 60f, 3f);
-        // Killed in the gallop he needs a quarter of a second to rear up, whatever the controller blends.
-        float falls = fell > 0f ? 1f - Mathf.Clamp01((fell - 0.3f) / 0.3f) : 0f;
-        Calm(joints, pose, poseKnown, Mathf.Lerp(26f, 5f, falls) * beat);
+        // Killed in the gallop he needs a third of a second to rear up, whatever the controller blends.
+        if (poseKnown && fell > 0f && fell < Falls + dt)
+        {
+            float was = Mathf.SmoothStep(0f, 1f, (fell - dt) / Falls), share = (Mathf.SmoothStep(0f, 1f, fell / Falls) - was) / Mathf.Max(1e-4f, 1f - was);
+            for (int i = 0; i < joints.Length; i++)
+                joints[i].localRotation = Quaternion.Slerp(pose[i], joints[i].localRotation, share);
+            pelvis.localPosition = Vector3.Lerp(hipsAt, pelvis.localPosition, share);
+        }
+        Calm(joints, pose, poseKnown, 26f * beat);
         Calm(fingers, fingerPose, poseKnown, 15f * beat);
         Vector3 hips = pelvis.localPosition;
         if (poseKnown)
-            pelvis.localPosition = hips = Vector3.MoveTowards(hipsAt, hips, Mathf.Lerp(0.085f, 0.035f, falls) * beat);
+            pelvis.localPosition = hips = Vector3.MoveTowards(hipsAt, hips, 0.085f * beat);
         hipsAt = hips;
         Vector3 at = root.position;
         Quaternion course = Quaternion.Euler(0f, root.eulerAngles.y, 0f);
@@ -899,11 +906,13 @@ internal sealed class WolfMotion
             tailRest[i] = way.normalized;
             tailTurn[i] = tail[i].rotation;
         }
-        Vector3 back = (pelvis.position - spine[2].position).normalized, before = Vector3.zero, pull = accel * -0.010f;
+        Vector3 back = (pelvis.position - spine[2].position).normalized, right = Vector3.Cross(Vector3.up, ahead), before = Vector3.zero, pull = accel * -0.010f;
         float over = Mathf.Max(back.y, -0.1f) + 0.06f, firm = weight * hold;
         for (int i = 0; i < 6; i++)
         {
-            Vector3 rest = tailRest[i], to = (rest + pull * (0.4f + 0.12f * i)).normalized, p = tailAt[i], v = tailSpeed[i];
+            Vector3 rest = tailRest[i];
+            rest = (rest - right * (Vector3.Dot(rest, right) * Mathf.Min(0.15f * i, 0.5f))).normalized; // it is too heavy to wag
+            Vector3 to = (rest + pull * (0.4f + 0.12f * i)).normalized, p = tailAt[i], v = tailSpeed[i];
             if (fours > 0f && to.y > over)
             {
                 float flat = Mathf.Sqrt(Mathf.Max(1e-4f, to.x * to.x + to.z * to.z)), wide = Mathf.Sqrt(Mathf.Max(0f, 1f - over * over)) / flat;
@@ -923,7 +932,7 @@ internal sealed class WolfMotion
             }
             p = Vector3.RotateTowards(rest, p, (10f + 5f * i) * Mathf.Deg2Rad, 0f).normalized;
             if (i > 0) // never a hook
-                p = Vector3.RotateTowards(before, p, Mathf.Max(16f, Vector3.Angle(tailRest[i - 1], tailRest[i]) + 6f) * Mathf.Deg2Rad, 0f).normalized;
+                p = Vector3.RotateTowards(before, p, 14f * Mathf.Deg2Rad, 0f).normalized;
             tailAt[i] = p;
             tailSpeed[i] = v;
             before = p;

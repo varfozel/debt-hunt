@@ -390,6 +390,45 @@ public class PlayerController : NetworkBehaviour
         characterController.center = new Vector3(0f, height * 0.5f, 0f);
     }
 
+    // --- thrown off the lookout -------------------------------------------------------------------------------
+
+    internal const float OverRail = 0.45f;
+
+    /// <summary>What he stands on is shaken until he goes over its edge. From there he falls by himself.</summary>
+    internal void Throw(Vector3 over)
+    {
+        if (movementEnabled && !vaulting && characterController.enabled)
+            StartCoroutine(Thrown(over));
+    }
+
+    private IEnumerator Thrown(Vector3 to)
+    {
+        vaulting = true;
+        characterController.enabled = false;
+        Vector3 from = transform.position, last = from;
+        for (float time = 0f; time < OverRail;)
+        {
+            if (!movementEnabled || (transform.position - last).sqrMagnitude > 1f)
+                break;
+            time += Time.deltaTime;
+            float way = Mathf.Clamp01(time / OverRail);
+            last = Vector3.Lerp(from, to, way) + Vector3.up * (4.4f * way * (1f - way));
+            transform.position = last;
+            if (playerCameraController != null)
+                playerCameraController.Tilt = 14f * Mathf.Sin(Mathf.PI * way);
+            yield return null;
+        }
+        if (playerCameraController != null)
+            playerCameraController.Tilt = 0f;
+        characterController.enabled = true;
+        vaulting = false;
+        velocity = Vector3.zero;
+        planar = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(to - from, Vector3.up), 1.2f);
+        sinceJump = 0.1f;
+        sinceGround = 9f;
+        wasGrounded = isGrounded = false;
+    }
+
     // --- over a rail, a log, a low rock -----------------------------------------------------------------------
 
     // Only what is low, thin and has room behind it. A sill has a wall above it and stays closed.

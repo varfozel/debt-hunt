@@ -1187,21 +1187,32 @@ public class WerewolfAI : NetworkBehaviour
 
     internal bool Breaks(DebtHunt.World.WorldDevice d) => currentState == WerewolfState.Breaking && door == d;
 
+    internal bool Shakes => currentState == WerewolfState.Breaking && shaking;
+    private bool shaking; // Not a door but the ladder of the tower, with somebody on top.
+    private Vector3 rungs;
+
     // The door holds for a while. Scrap iron under the handle takes the first attack.
     private bool TryBreakIn()
     {
-        if (den == null || resting || routes == null || !routes.Blocked)
+        if (den == null || resting || routes == null)
             return false;
 
-        DebtHunt.World.WorldDevice shut = den.DoorBetween(transform.position, lastKnownPlayerPos, out Vector3 step);
-        if (shut == null)
-            return false;
+        DebtHunt.World.WorldDevice shut = null;
+        shaking = den.Treed(this, out Vector3 step, out rungs);
+        if (!shaking)
+        {
+            if (!routes.Blocked)
+                return false;
+            shut = den.DoorBetween(transform.position, lastKnownPlayerPos, out step);
+            if (shut == null)
+                return false;
+        }
 
         door = shut;
         doorstep = step;
         currentState = WerewolfState.Breaking;
         arrivedAtDestination = false;
-        stateTimer = den.DoorHold(shut);
+        stateTimer = shaking ? DebtHunt.World.CampaignRules.TowerHold : den.DoorHold(shut);
         bangTimer = 1.2f; // He has to stand still before the claws can swing.
         bangSwung = false;
         SyncNetworkVariables();
@@ -1213,9 +1224,9 @@ public class WerewolfAI : NetworkBehaviour
 
     private void UpdateBreaking()
     {
-        if (door == null || door.opened)
+        if (shaking ? !den.Treed(this, out _, out _) : door == null || door.opened)
         {
-            EnterSearch(lastKnownPlayerPos);
+            EnterSearch(shaking ? doorstep : lastKnownPlayerPos);
             return;
         }
 
@@ -1233,7 +1244,7 @@ public class WerewolfAI : NetworkBehaviour
         if (rest.sqrMagnitude > 0.0025f)
             agent.Move(Vector3.ClampMagnitude(rest, 1.8f * Time.deltaTime));
 
-        RotateTowardsPosition(door.TryGetComponent(out Collider wood) ? wood.bounds.center : door.transform.position, 6f);
+        RotateTowardsPosition(shaking ? rungs : door.TryGetComponent(out Collider wood) ? wood.bounds.center : door.transform.position, 6f);
         stateTimer -= Time.deltaTime;
         bangTimer -= Time.deltaTime;
         if (bangTimer <= 0.5f && !bangSwung)
@@ -1245,14 +1256,20 @@ public class WerewolfAI : NetworkBehaviour
         {
             bangTimer = Random.Range(1.7f, 2.9f);
             bangSwung = false;
-            den.Bang(door);
+            if (shaking) den.Shake(rungs);
+            else den.Bang(door);
         }
 
         if (stateTimer > 0f)
             return;
 
         agent.isStopped = false;
-        if (den.Break(door))
+        if (shaking)
+        {
+            den.ShakeDown(rungs);
+            EnterSearch(doorstep);
+        }
+        else if (den.Break(door))
             EnterSearch(lastKnownPlayerPos);
         else
             EnterPatrol(); // Propped. He gives up until something draws him back.
@@ -1898,6 +1915,8 @@ public class WerewolfAI : NetworkBehaviour
         float distToPlayer = Vector3.Distance(transform.position, playerPos);
 
         bool hasDirectLOS = HasLineOfSightToPlayer(playerTr);
+        if (hasDirectLOS)
+            seesFrame = Time.frameCount;
         if (attackWindup > 0f)
         {
             // The swing is already on its way. Only a tree or a sharp turn saves the runner.
@@ -2034,7 +2053,7 @@ public class WerewolfAI : NetworkBehaviour
     {
         struck = Time.time;
         if (animator != null && animator.runtimeAnimatorController != null)
-            animator.SetFloat(AnimSpeedHash, smoothedSpeed);
+            animator.SetFloat(AnimSpeedHash, Mathf.Max(smoothedSpeed, rush));
     }
 
     [ClientRpc]
@@ -2260,6 +2279,11 @@ public class WerewolfAI : NetworkBehaviour
     // four hundredweight: whatever changes his speed or his direction has to come out of the ground.
 
     private const float Grip = 11f;          // m/s2 sideways: a curve of 6 m at full speed
+    // So near he comes to the man he strikes at. From here his claws and his muzzle reach him. Nearer, and he would stand inside the man.
+    private const float Reach = 2.05f;
+    private static float Room(float height) => Mathf.Max(0.85f, Mathf.Sqrt(Mathf.Max(0f, Reach * Reach - height * height))); // Someone above him on a rock is no safer than before.
+    private int seesFrame = -9;              // of the last frame in which he saw him in the chase
+    private float rush;                      // m/s, his speed a moment ago
     private const float MeshLift = 0.083f;   // The navigation mesh hovers one voxel over the ground.
     private Vector3 motion, steeredFrom;     // m/s over the ground
     private float pace, spin, effort, skid;  // m/s, degrees/s, 0..1 how hard he pushes, m/s2 of a stop that is not his own will
@@ -2359,6 +2383,8 @@ public class WerewolfAI : NetworkBehaviour
             else if (want > 0f)
                 to = Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg;
             off = Mathf.DeltaAngle(yaw, to);
+            if (currentState == WerewolfState.RetreatAfterHit) // First he lands with all his weight, then he turns away from the man.
+                rate *= Mathf.Lerp(0.4f, 1f, Mathf.InverseLerp(0.45f, 0.8f, Time.time - struck));
             float push = rate * 5f;
             if (v > 1f)
                 rate = Mathf.Min(rate, Grip / v * Mathf.Rad2Deg * (want > 0f ? 1.15f : 1.7f));
@@ -2412,6 +2438,7 @@ public class WerewolfAI : NetworkBehaviour
         else
             Brush(at, backs || want <= 0f ? motion : aim, dt);
         motion.y = 0f;
+        rush = Mathf.Max(motion.magnitude, rush - 12f * dt);
         agent.speed = Mathf.Max(pace, motion.magnitude) + 0.1f;
         agent.velocity = motion;
     }
@@ -2434,7 +2461,7 @@ public class WerewolfAI : NetworkBehaviour
             {
                 aim = to;
                 near = far;
-                return Mathf.Min(pace, Mathf.Max(0f, Vector3.Dot(preyGoes, to) / far) + Mathf.Sqrt(44f * Mathf.Max(0f, far - 0.6f)));
+                return Mathf.Min(pace, Mathf.Max(0.05f, Vector3.Dot(preyGoes, to) / far) + Mathf.Sqrt(64f * Mathf.Max(0f, far - (seesFrame == Time.frameCount ? Room(preyAt.y - at.y) : 0.85f))));
             }
         }
         float want = pace, brake = Mathf.Lerp(5.5f, 14f, drive), look = Mathf.Clamp(0.7f + v * 0.35f, 0.9f, 3.6f);
@@ -2691,18 +2718,24 @@ public class WerewolfAI : NetworkBehaviour
         for (int i = 0; i < PlayerHealth.AllPlayers.Count; i++)
         {
             PlayerHealth p = PlayerHealth.AllPlayers[i];
-            if (p != null && !p.IsDead)
-                Clear(p.transform.position - at, 0.85f, 22f, preyFrame == Time.frameCount && p == targetPlayerHealth ? preyGoes : Vector3.zero);
+            if (p == null || p.IsDead)
+                continue;
+            bool prey = preyFrame == Time.frameCount && p == targetPlayerHealth;
+            Vector3 to = p.transform.position - at, goes = prey ? preyGoes : Vector3.zero;
+            Clear(to, currentState == WerewolfState.Alert ? 1.2f : 0.85f, 22f, goes, 999f);
+            if ((prey && seesFrame == Time.frameCount) || Time.time - struck < 1.2f)
+                Clear(to, Room(to.y), 32f, goes, 70f * Time.deltaTime);
         }
         for (int i = 0; i < All.Count; i++)
         {
             WerewolfAI w = All[i];
             if (w != null && w != this && w.IsActiveInWorld)
-                Clear(w.transform.position - at, 1.3f, 10f, Vector3.zero);
+                Clear(w.transform.position - at, 1.3f, 10f, Vector3.zero, 999f);
         }
     }
 
-    private void Clear(Vector3 to, float room, float brake, Vector3 goes)
+    // most: so much of his speed it may take in this frame
+    private void Clear(Vector3 to, float room, float brake, Vector3 goes, float most)
     {
         to.y = 0f;
         float far = to.magnitude;
@@ -2711,7 +2744,7 @@ public class WerewolfAI : NetworkBehaviour
         to /= far;
         float closes = Vector3.Dot(motion, to), may = Mathf.Max(0f, Vector3.Dot(goes, to)) + Mathf.Sqrt(2f * brake * Mathf.Max(0f, far - room));
         if (closes > may)
-            motion -= to * (closes - may);
+            motion -= to * Mathf.Min(closes - may, most);
     }
 
     // Shot in full run he does not stop where the ball has met him.

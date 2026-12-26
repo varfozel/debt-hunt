@@ -39,7 +39,7 @@ namespace DebtHunt.World
                 "But that week there were no mushrooms, and there was the debt.\n\nNow I sleep here. Keep quiet. If I wake up, it won't be me anymore.\n\nS."),
             new("Writing on a board, the lookout",
                 "You can see everything from up here, even in fog. Light the lamp, and everyone can see you, too. We lit it for our own, so they would know where to go. The beast came as well.\n\n"+
-                "It doesn't climb the ladder. It stands below and waits for the lamp to burn out. That takes a minute and a half.\n\n"+
+                "It doesn't climb the ladder. It takes hold of it and shakes. In forty seconds nobody can hold on any longer. Come down before that, or throw a light in its eyes.\n\n"+
                 "Yesterday a light went by down there. Steady, it never swayed once. People don't walk like that. Don't follow it."),
             new("Diary page, the camp",
                 "A fire holds it off better than a fence. It circles, its eyes shine, but it won't come closer.\n\n"+

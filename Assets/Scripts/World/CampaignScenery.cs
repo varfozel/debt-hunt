@@ -337,11 +337,48 @@ namespace DebtHunt.World
             Solid(TowerLamp);
         }
         Vector3 towerTop,towerFoot;
-        Quaternion towerFacing;
+        Quaternion towerFacing,ladderRest;
         bool climbing;
+        float rattle;
+        internal Vector3 TowerFoot => towerFoot;
         internal bool Climbing => climbing;
         internal bool OnTower(Vector3 p) => state.SiteOf(Kind.Lookout) is WorldPoi tower && p.y>tower.transform.position.y+5.6f &&
             Vector3.ProjectOnPlane(p-tower.transform.position,Vector3.up).sqrMagnitude<20;
+
+        // The wolf has the ladder in his claws. Whoever is up there feels every blow, and the last one takes him over the edge.
+        internal void ShakeTower(Vector3 at,bool gives)
+        {
+            if(!LadderFoot || (at-LadderFoot.position).sqrMagnitude>3*3) return;
+            if(rattle<=0) ladderRest=LadderFoot.rotation;
+            rattle=gives ? 1.5f : 1;
+            var me=PlayerHealth.LocalPlayer;
+            if(!me || me.IsDead || climbing || !OnTower(me.transform.position)) return;
+            var eyes=me.GetComponentInChildren<PlayerCamera>();
+            if(eyes) eyes.TriggerCameraShake(gives ? .45f : .14f,gives ? .6f : .4f);
+            if(!gives) return;
+            var away=Vector3.ProjectOnPlane(towerFoot-LadderFoot.position,Vector3.up).normalized;
+            var over=LadderFoot.position+away*.5f+LadderFoot.right*(Vector3.Dot(me.transform.position-LadderFoot.position,LadderFoot.right)<0 ? -1.5f : 1.5f);
+            over.y=towerTop.y+.3f;
+            StartCoroutine(Thrown(me.GetComponent<PlayerController>(),over));
+        }
+
+        // Dark for the moment in which he goes over the rail.
+        IEnumerator Thrown(PlayerController who,Vector3 over)
+        {
+            CampaignHud.Fade(1,.16f);
+            who.Throw(over);
+            yield return new WaitForSeconds(PlayerController.OverRail);
+            CampaignHud.Fade(0,.3f);
+        }
+
+        // Two thumbs' breadth at the foot, a hand at the top.
+        void Rattle(float dt)
+        {
+            if(rattle<=0) return;
+            rattle=Mathf.Max(0,rattle-dt*2.2f);
+            float now=Time.time;
+            LadderFoot.rotation=ladderRest*Quaternion.Euler(Mathf.Sin(now*41)*.5f*rattle,0,Mathf.Sin(now*53)*.9f*rattle);
+        }
 
         static Mesh LadderMesh(float length)
         {

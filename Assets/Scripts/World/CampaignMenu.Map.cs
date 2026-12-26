@@ -403,7 +403,7 @@ namespace DebtHunt.World
             Kind.Settlement => "Rations for a heart, a cart, and a bell that calls the wolf after dark.",
             Kind.Storage => "Tools or an axe open the containers.",
             Kind.Danger => "Relics and gold. By day the wolf sleeps here.",
-            Kind.Lookout => "Binoculars, and a lamp the wolf sees, too. It can't climb up here.",
+            Kind.Lookout => "Binoculars, and a lamp the wolf sees, too. It can't climb, but it can shake.",
             Kind.Camp => "A fire keeps the wolf away while it burns. Mushrooms roast on it.",
             Kind.Shelter => "The trader pays half for anything and swaps one thing a day.",
             Kind.Truck => "Needs a coil, tools and a fuel can. Leaves at night, from day 3 on.",

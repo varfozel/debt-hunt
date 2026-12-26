@@ -16,7 +16,7 @@ Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. All text in the gam
   - Village: one ration a day for a wounded player, a handcart for six things, and a bell.
   - Depot: sealed containers. Opening one costs old tools or an axe. In one of them something scratches.
   - Den: artifacts and gold. The wolf sleeps there by day.
-  - Lookout: a ladder, a lamp that can be seen from everywhere, and binoculars that show where things lie and where the wolf is.
+  - Lookout: a ladder, a lamp that can be seen from everywhere, and binoculars that show where things lie and where the wolf is. No place for a whole night: after seventy seconds the wolf smells whoever sits up there, takes hold of the ladder, and forty seconds later throws him off.
   - Camp: a fire for 100 seconds that keeps the wolf away, once a day. Two mushrooms roasted on it heal a heart.
   - Shelter: the trader buys everything at half price and swaps one kind of thing a day.
   - Truck: needs a copper coil, old tools and a fuel can. After 18 seconds of warming up everybody close to it escapes.

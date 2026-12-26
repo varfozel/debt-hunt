@@ -358,12 +358,39 @@ namespace DebtHunt.World
                 // On a night near the den he does not smell what is far from it.
                 if(roam>0 && (here-lair).sqrMagnitude>roam*roam*4) continue;
                 if(!stays.TryGetValue(p,out var stay) || Vector3.Distance(stay.at,here)>18) stays[p]=stay=(here,Time.time);
-                if((rule!=NightRule.Siege && Time.time-stay.since<70) || (powered && Flat(here)<ring) || !state.ShutDoorNear(here,14)) continue;
-                prey=here;
+                bool up=state.Scenery.OnTower(here);
+                if((rule!=NightRule.Siege && Time.time-stay.since<70) || (powered && Flat(here)<ring) || (!up && !state.ShutDoorNear(here,14))) continue;
+                prey=up ? state.Scenery.TowerFoot : here;
                 return true;
             }
             return false;
         }
+
+        // Nobody sits a night through on the tower. He does not climb, but he takes hold of the ladder and shakes it.
+        internal bool Treed(WerewolfAI wolf,out Vector3 step,out Vector3 rungs)
+        {
+            step=rungs=default;
+            var ladder=state.Scenery.LadderFoot;
+            if(!ladder || Vector3.Distance(ladder.position,wolf.transform.position)>34 || wolves.Exists(w=>w && w!=wolf && w.Shakes)) return false;
+            bool up=false;
+            foreach(var p in PlayerHealth.AllPlayers) up|=p && !p.IsDead && state.Scenery.OnTower(p.transform.position);
+            if(!up) return false;
+            rungs=ladder.position+Vector3.up*1.2f;
+            var away=Vector3.ProjectOnPlane(state.Scenery.TowerFoot-ladder.position,Vector3.up).normalized;
+            if(!NavMesh.SamplePosition(ladder.position+away*1.4f,out var hit,1.4f,NavMesh.AllAreas)) return false;
+            step=hit.position;
+            return true;
+        }
+
+        internal void Shake(Vector3 rungs)
+        {
+            state.Sound("door_hit",rungs,1,70);
+            state.TowerShakes(rungs);
+            NoiseSystem.EmitNoise(rungs,24,"DoorBreak");
+        }
+
+        // The crash throws them off, each on his own machine. The ground does the rest.
+        internal void ShakeDown(Vector3 rungs) => state.Sound("door_break",rungs,1,60);
 
         internal WorldDevice DoorBetween(Vector3 wolf,Vector3 victim,out Vector3 step)
         {

@@ -748,7 +748,7 @@ namespace DebtHunt.World
             float far=3+speed*1.6f,turn=Mathf.DeltaAngle(yaw,wish),wide=high>4 && !lane ? 1.3f : .8f;
             // What stands behind the place where it comes down does not matter.
             if(lane) far=Mathf.Clamp(Flat(touch,at),2,far);
-            float free=far*.98f,begun=blocked ? Mathf.DeltaAngle(yaw,course) : 0;
+            float free=far*.98f,was=course,begun=blocked ? Mathf.DeltaAngle(yaw,course) : 0;
             clear=Room(at,yaw,high,far,wide);
             blocked=clear<free;
             for(float a=Glance;!blocked && a<Mathf.Abs(turn)+Glance;a+=Glance)
@@ -756,18 +756,19 @@ namespace DebtHunt.World
             if(!blocked) return wish;
             // Fifty degrees of lean make the curve, so much of it lies between one glance and the next. Going up steeply it hardly gets on over the ground.
             float flat=Mathf.Max(1.4f,speed*Mathf.Cos(slope*Rad)),bit=Mathf.Max(.17f,flat*flat/11.7f*Glance*Rad),enough=Mathf.Min(1.5f+flat*.5f,far*.9f);
-            // Where no gap is wide enough it takes the best of the narrow ones, it does not fly straight on into the trunk.
-            for(float ahead=clear;;ahead=Room(at,yaw,high,far,wide))
+            float bent=G*Mathf.Tan(roll*Rad)/flat*Deg;
+            while(true)
             {
                 float best=float.MinValue,found=0;
                 for(int side=-1;side<=1;side+=2)
                 {
-                    var p=at+Ahead(yaw)*(flat*.13f);
-                    float flown=0;
-                    bool open=true;
+                    // The lean of this moment carries it on for a while, longest when it has to come round to the other side.
+                    float late=.16f+Mathf.Max(0,Mathf.Abs(side*48-roll)-48)/240,lag=flat*late,flown=Room(at,yaw+bent*late*.5f,high,lag,wide);
+                    var p=at+Ahead(yaw+bent*late*.5f)*flown;
+                    bool open=flown>=lag*.98f;
                     for(int i=0;i<10;i++)
                     {
-                        float a=yaw+i*Glance*side,room=i==0 ? ahead : open ? flown+Room(p,a,high,Mathf.Max(1,far-flown),wide) : flown;
+                        float a=yaw+bent*late+i*Glance*side,room=open ? flown+Room(p,a,high,Mathf.Max(1,far-flown),wide) : flown;
                         float good=room/far-(room<enough ? .8f : 0)-Mathf.Abs(Mathf.DeltaAngle(a,wish))/170-i*.02f;
                         // While it still turns it stays with its side. Whoever changes his mind ten times a second flies into the trunk between the two.
                         if(i>0 && begun*side<-6) good-=.25f;
@@ -779,7 +780,12 @@ namespace DebtHunt.World
                         p+=Ahead(a+Glance*.5f*side)*on;
                     }
                 }
-                if(found>=enough || (wide*=.6f)<.4f) return course;
+                // Where no gap is wide enough it takes the best of the narrow ones. And if there is none it goes on with the turn
+                // that it has begun, it never flies straight on into the trunk.
+                if(found>=enough) return course;
+                if((wide*=.6f)>.4f) continue;
+                if(Mathf.Abs(begun)>6 && found<flat*.6f) course=was;
+                return course;
             }
         }
 
