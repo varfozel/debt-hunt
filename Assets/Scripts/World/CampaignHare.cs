@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
 
 namespace DebtHunt.World
@@ -116,82 +115,111 @@ namespace DebtHunt.World
         }
     }
 
-    // The forest as a hare knows it, without asking the physics: trunks and stones, places of people, wet ground. Read from the same data as the trees.
+    // The forest as a hare knows it, without asking the physics: everything solid, places of people, wet ground.
     internal sealed class HareGround
     {
-        sealed class Tile { internal byte[] raw; internal Vector3[][] cells; }
+        // x, z and radius of everything solid, sorted into cells. The first ones of a cell are standing trunks, so many as tall says.
+        sealed class Tile { internal byte[] raw; internal List<Vector3>[] cells; internal int[] tall; }
 
         readonly WorldGrid grid;
-        readonly float edge;
-        readonly int across;                                // cells in one row of a tile
-        readonly (float girth,Vector2 off)[] things;        // how thick the trunks and stones are, and how far beside their place
-        readonly Dictionary<WorldChunk,Tile> tiles=new();
+        readonly float edge,half;
+        readonly int across,rows,n;                         // cells in one row of a tile, tiles in one row of the world, metres of a tile
+        readonly Tile[] tiles;
         readonly List<Vector3> yards=new();                 // x, z and radius: nobody runs through a house, a fence or somebody's camp
 
         internal HareGround(CampaignState state)
         {
             grid=state.Grid;
-            edge=grid.size*.5f-26;
-            across=Mathf.CeilToInt(grid.chunkSize/(float)WorldStreamingController.CellSize);
+            (half,n,rows)=(grid.size*.5f,grid.chunkSize,grid.Side);
+            edge=half-26;
+            across=Mathf.CeilToInt(n/(float)WorldStreamingController.CellSize);
             foreach(var l in grid.locations)
                 if(l) yards.Add(Circle(l.transform.position,(l.kind==WorldPoi.Kind.Base && state.Scenery ? Mathf.Max(l.radius,state.Scenery.Ring) : l.radius)+2));
             foreach(var s in grid.Spots) yards.Add(Circle(s.at,s.radius+.6f));
-            var models=grid.TryGetComponent<WorldStreamingController>(out var forest) && forest.models!=null ? forest.models : System.Array.Empty<WorldStreamingController.Model>();
-            things=new (float,Vector2)[models.Length];
-            for(int i=0;i<things.Length;i++)
-            {
-                if(i<WorldStreamingController.Trees || models[i].tiers is not {Length:>0} tiers || !tiers[0]) { things[i]=(.235f,Vector2.zero); continue; }
-                var box=tiers[0].bounds;
-                things[i]=(Mathf.Max(box.extents.x,box.extents.z)*.8f,new Vector2(box.center.x,box.center.z));
-            }
+            // Everything at once, while the world is being made, not in the middle of a flight.
+            tiles=System.Array.ConvertAll(grid.chunks,Read);
         }
 
         static Vector3 Circle(Vector3 p,float r) => new(p.x,p.z,r);
 
-        Tile Read(Vector3 p)
+        Tile Read(WorldChunk chunk)
         {
-            var chunk=grid.At(p);
-            if(!chunk) return null;
-            if(tiles.TryGetValue(chunk,out var tile)) return tile;
-            var raw=chunk.generated ?? (chunk.forest ? chunk.forest.bytes : null);
-            return tiles[chunk]=raw==null ? null : new Tile {raw=raw};
+            var raw=!chunk ? null : chunk.generated ?? (chunk.forest ? chunk.forest.bytes : null);
+            if(raw==null) return null;
+            var tile=new Tile {raw=raw,cells=new List<Vector3>[across*across],tall=new int[across*across]};
+            Solids(chunk,tile);
+            return tile;
         }
 
-        Vector3[] Cell(Vector3 p)
+        // The streaming makes one mesh out of everything solid in a tile, a prism for every trunk, boulder and fallen tree. This is what is read, not the
+        // bytes of the tile: what the undergrowth lays down stands in no file. The first triangle of a prism goes from its first corner to the one
+        // across and on to the second one, so it says how many sides the prism has.
+        void Solids(WorldChunk chunk,Tile tile)
         {
-            var tile=Read(p);
-            if(tile==null) return System.Array.Empty<Vector3>();
-            int n=grid.chunkSize;
-            if(tile.cells==null)
+            if(!chunk.TryGetComponent<MeshCollider>(out var solid) || !solid.sharedMesh) return;
+            var v=new List<Vector3>();
+            var t=new List<int>();
+            solid.sharedMesh.GetVertices(v);
+            solid.sharedMesh.GetIndices(t,0);
+            var corner=chunk.transform.position;
+            for(int i=0;i+1<t.Count;)
             {
-                tile.cells=new Vector3[across*across][];
-                using var file=new BinaryReader(new MemoryStream(tile.raw));
-                file.BaseStream.Position=n*n;
-                for(int i=0;i<tile.cells.Length;i++)
+                int start=t[i],n=t[i+1]-start,end=start+2*n;
+                if(n<3 || end>v.Count) break;
+                i+=12*(n-1);
+                // From above: the middle, the long axis, half the length and half the width.
+                Vector3 mid=default;
+                float low=float.MaxValue,high=float.MinValue,xx=0,xz=0,zz=0,length=0,width=0;
+                for(int k=start;k<end;k++)
                 {
-                    var list=tile.cells[i]=new Vector3[file.ReadUInt16()];
-                    for(int j=0;j<list.Length;j++)
-                    {
-                        int model=file.ReadByte();
-                        float x=file.ReadSingle();
-                        file.ReadSingle();
-                        float z=file.ReadSingle(),scale=file.ReadSingle(),yaw=file.ReadSingle()*Mathf.Deg2Rad;
-                        var (girth,off)=model<things.Length ? things[model] : (.3f,Vector2.zero);
-                        float s=Mathf.Sin(yaw)*scale,c=Mathf.Cos(yaw)*scale;
-                        list[j]=new Vector3(x+off.x*c+off.y*s,z-off.x*s+off.y*c,girth*scale);
-                    }
+                    mid+=v[k]/(2*n);
+                    low=Mathf.Min(low,v[k].y);
+                    high=Mathf.Max(high,v[k].y);
+                }
+                for(int k=start;k<end;k++)
+                {
+                    float x=v[k].x-mid.x,z=v[k].z-mid.z;
+                    xx+=x*x;
+                    xz+=x*z;
+                    zz+=z*z;
+                }
+                float a=.5f*Mathf.Atan2(2*xz,xx-zz),ax=Mathf.Cos(a),az=Mathf.Sin(a);
+                for(int k=start;k<end;k++)
+                {
+                    float x=v[k].x-mid.x,z=v[k].z-mid.z;
+                    length=Mathf.Max(length,Mathf.Abs(x*ax+z*az));
+                    width=Mathf.Max(width,Mathf.Abs(z*ax-x*az));
+                }
+                if(length<width*1.35f) { Put(mid.x,mid.z,length,high-low>1.5f); continue; }
+                // A row of circles, so close that nobody gets through between two of them.
+                float half=length-width,gap=2*Mathf.Sqrt(2*(width+Wide)*Over+Over*Over);
+                int more=Mathf.CeilToInt(2*half/gap);
+                for(int k=0;k<=more;k++)
+                {
+                    float along=half*(2f*k/more-1);
+                    Put(mid.x+ax*along,mid.z+az*along,width+Over,false);
                 }
             }
-            int size=WorldStreamingController.CellSize,cx=(int)(p.x+grid.size*.5f)%n/size,cz=(int)(p.z+grid.size*.5f)%n/size;
-            return tile.cells[cz*across+cx];
+
+            void Put(float x,float z,float r,bool trunk)
+            {
+                int cell=Cell(z)*across+Cell(x);
+                var list=tile.cells[cell] ??= new List<Vector3>();
+                list.Insert(trunk ? tile.tall[cell]++ : list.Count,new Vector3(x+corner.x,z+corner.z,r));
+            }
         }
+
+        int Cell(float metres) => Mathf.Clamp((int)(metres/WorldStreamingController.CellSize),0,across-1);
+
+        const float Out=12;                                 // so far a fallen tree reaches out of its tile
+        internal const float Wide=.2f,Body=.1f;             // half a hare, with and without a hand's breadth
+        const float Over=.06f;                              // a fallen trunk counts so much thicker than it is, that saves every third circle
 
         Biome Kind(float x,float z)
         {
-            var tile=Read(new Vector3(x,0,z));
-            if(tile==null) return Biome.Wetlands;
-            int n=grid.chunkSize;
-            return (Biome)(tile.raw[(int)(z+grid.size*.5f)%n*n+(int)(x+grid.size*.5f)%n]>>5);
+            int a=(int)(x+half),b=(int)(z+half);
+            var tile=tiles[b/n*rows+a/n];
+            return tile==null ? Biome.Wetlands : (Biome)(tile.raw[b%n*n+a%n]>>5);
         }
 
         internal bool Barred(float x,float z) => Mathf.Abs(x)>edge || Mathf.Abs(z)>edge || Kind(x,z)==Biome.Wetlands;
@@ -204,16 +232,27 @@ namespace DebtHunt.World
             return soil;
         }
 
-        // Everything solid within some metres, as circles.
-        internal void Near(Vector3 p,float reach,List<Vector3> list)
+        // Everything solid within some metres, as circles. Or only the trunks that hide what is behind them.
+        internal void Near(Vector3 p,float reach,List<Vector3> list,bool trunks=false)
         {
             list.Clear();
-            foreach(var y in yards) Take(y);
-            int size=WorldStreamingController.CellSize;
-            for(float z=Mathf.Floor((p.z-reach)/size)*size+.5f*size;z<p.z+reach+.5f*size;z+=size)
-                for(float x=Mathf.Floor((p.x-reach)/size)*size+.5f*size;x<p.x+reach+.5f*size;x+=size)
-                    if(Mathf.Abs(x)<grid.size*.5f && Mathf.Abs(z)<grid.size*.5f)
-                        foreach(var c in Cell(new Vector3(x,0,z))) Take(c);
+            if(!trunks) foreach(var y in yards) Take(y);
+            // Every tile has cells of its own, counted from its corner, and what lies across its border belongs to the cell at the border.
+            float west=p.x-reach+half,east=p.x+reach+half,south=p.z-reach+half,north=p.z+reach+half;
+            for(int tz=Mathf.Max(0,Mathf.FloorToInt((south-Out)/n));tz<rows && tz*n<north+Out;tz++)
+                for(int tx=Mathf.Max(0,Mathf.FloorToInt((west-Out)/n));tx<rows && tx*n<east+Out;tx++)
+                {
+                    var tile=tiles[tz*rows+tx];
+                    if(tile==null) continue;
+                    for(int cz=Cell(south-tz*n);cz<=Cell(north-tz*n);cz++)
+                        for(int cx=Cell(west-tx*n);cx<=Cell(east-tx*n);cx++)
+                        {
+                            int cell=cz*across+cx;
+                            var all=tile.cells[cell];
+                            if(all==null) continue;
+                            for(int i=0,to=trunks ? tile.tall[cell] : all.Count;i<to;i++) Take(all[i]);
+                        }
+                }
 
             void Take(Vector3 c)
             {
@@ -230,13 +269,39 @@ namespace DebtHunt.World
             {
                 float dx=c.x-from.x,dz=c.y-from.z,along=dx*way.x+dz*way.z,r=c.z+wide,gap=dx*dx+dz*dz;
                 if(along<=0 || along-r>free) continue;
-                // Whoever already sits close beside something may leave it, but not go on into it.
-                if(gap<r*r) { if(along*along>gap*.2f) return 0; continue; }
                 float off=gap-along*along;
+                if(gap<r*r)
+                {
+                    // Whoever already sits close beside something may leave it or pass along it, but not go on into it.
+                    float s=Mathf.Min(far,along),close=Mathf.Sqrt(Mathf.Max(0,gap-2*along*s+s*s));
+                    if(close<c.z+Body && Mathf.Sqrt(gap)-close>.02f) return 0;
+                    continue;
+                }
                 if(off<r*r) free=Mathf.Min(free,along-Mathf.Sqrt(r*r-off));
             }
-            for(float s=1.5f;s<free;s+=1.5f) if(Barred(from.x+way.x*s,from.z+way.z*s)) return s-1.5f;
-            return free;
+            // Whoever has wet feet already may go on, but looks round for the shortest way out.
+            bool wet=Barred(from.x,from.z);
+            float swims=0;
+            for(float s=0;s<free;)
+            {
+                float next=Mathf.Min(s+1,free);
+                bool here=Barred(from.x+way.x*next,from.z+way.z*next);
+                if(here && !wet) return s;
+                if(here) swims+=next-s;
+                (wet,s)=(here,next);
+            }
+            return far>9 ? free-swims : free;
+        }
+
+        // Does somebody as wide as that touch something here?
+        internal bool Touches(Vector3 p,float wide,List<Vector3> near)
+        {
+            foreach(var c in near)
+            {
+                float dx=c.x-p.x,dz=c.y-p.z,r=c.z+wide;
+                if(dx*dx+dz*dz<r*r) return true;
+            }
+            return false;
         }
 
         // Where they live. Two of them near the cabin, so that the first morning already shows one.
@@ -270,24 +335,22 @@ namespace DebtHunt.World
                 if(crowd || Barred(p.x,p.z)) continue;
                 var kind=Kind(p.x,p.z);
                 if(kind==Biome.DenseForest || !road && !first && kind!=Biome.Meadow) continue;
-                Near(p,9,around);
-                int trunks=0;
+                // One has to be able to see it.
+                Near(p,9,around,true);
+                if(around.Count>(tries<900 ? 4 : 9)) continue;
+                Near(p,4,around);
+                bool tight=false;
                 foreach(var c in around)
                 {
                     float d=new Vector2(c.x-p.x,c.y-p.z).magnitude-c.z;
-                    if(d<1.6f || c.z>3 && d<4) { trunks=99; break; }
-                    trunks++;
+                    tight|=d<1.6f || c.z>3;
                 }
-                // One has to be able to see it.
-                if(trunks>(tries<900 ? 4 : 9)) continue;
+                if(tight) continue;
                 float x=Soil(p+Vector3.right*2)-Soil(p-Vector3.right*2),z=Soil(p+Vector3.forward*2)-Soil(p-Vector3.forward*2);
                 if(x*x+z*z>.8f*.8f) continue;
                 p.y=Soil(p);
                 list.Add(p);
             }
-            // Everything around them is read now, while the world is being made, not in the middle of a flight.
-            foreach(var h in list)
-                for(int i=0;i<9;i++) Cell(h+new Vector3((i%3-1)*55,0,(i/3-1)*55));
             return list;
         }
     }
@@ -299,7 +362,7 @@ namespace DebtHunt.World
         // Metres of one cycle and metres per second of the three gaits. HareImport mixes them by the same speeds.
         const float HopLong=.3f,BoundLong=1.75f,RunLong=2.7f,HopFast=.53f,BoundFast=4.2f,RunFast=9;
         const float HookIn=5,HookOut=4.2f,HookTime=22/60f;  // as quick as this into a hook and out of it
-        const float Wide=.2f;                               // half a hare and a hand's breadth
+        const float Wide=HareGround.Wide;
         // A hook to the left, sixty times a second: metres to the side and ahead, degrees.
         static readonly Vector3[] bend=
         {
@@ -346,12 +409,14 @@ namespace DebtHunt.World
         // A few slow hops.
         int hops;
         float swing;
+        bool leaves;                                        // because of somebody, not to feed
 
         // In flight.
         Vector3 start,checkedAt;
-        float gait,turn,aim,think,far,flown,leg,course,wish,free,swung;
+        float gait,turn,aim,think,far,flown,leg,course,wish,free,clear,swung;
         int zig,side;
         bool stops,brakes,last;                             // last: the landing after which it stands
+        bool sharp,trapped;                                 // it hooks because something is in its way, or it cannot even do that
         float hook,hookYaw;
         Vector3 hookAt;
 
@@ -475,7 +540,7 @@ namespace DebtHunt.World
                 case Pose.Down:
                     Take(Pose.Sit,.08f,Dice(1.2f,3.5f));
                     // Somebody who does not go away is given more room, without haste.
-                    if(heard) Trip(Bearing(at-threat)+Dice(-30,30),5);
+                    if(heard) Trip(Bearing(at-threat)+Dice(-30,30),5,true);
                     return;
                 case Pose.Thump: Take(Pose.Up,.1f,.6f/pace); return;
             }
@@ -507,11 +572,14 @@ namespace DebtHunt.World
 
         // --- slow hops ------------------------------------------------------------------------------------------------
 
-        void Trip(float bearing,int count)
+        void Trip(float bearing,int count,bool leaves=false)
         {
+            this.leaves=leaves;
             ground.Near(at,4,near);
             float round=Mathf.DeltaAngle(yaw,bearing);
-            for(int i=0;i<6 && count>1 && ground.Free(at,Ahead(yaw+round),count*HopLong+.3f,Wide,near)<count*HopLong;i++) round+=(i%2==0 ? 1 : -1)*(i+1)*30;
+            for(int i=0;count>1 && ground.Free(at,Ahead(yaw+round),count*HopLong+.3f,Wide,near)<count*HopLong;i++)
+                if(i<11) round+=(i%2==0 ? 1 : -1)*(i+1)*30;
+                else count=1;
             Doing=Does.Hops;
             hops=count;
             swing=Mathf.DeltaAngle(0,round);
@@ -527,6 +595,7 @@ namespace DebtHunt.World
         void Hop(float dt)
         {
             if(Afraid(out var from)) { Bolt(from); return; }
+            if(heard && !leaves) hops=1;                    // whoever hears something does not finish the trip first
             float was=phase,round=Mathf.Clamp(swing,-76,76);
             phase=Mathf.Min(1,phase+v*dt/HopLong);
             at+=Ahead(yaw)*((phase-was)*HopLong);
@@ -564,12 +633,13 @@ namespace DebtHunt.World
             // The first strides cannot dodge anything yet.
             if(ground.Free(at,Ahead(wish),6,Wide+.2f,near)<6) wish=course;
             leg=Dice(8,13);
-            // The hind feet stay where they are and throw it round. What is left of the turn comes in the first strides.
+            // The hind feet stay where they are and throw it round. What is left of the turn comes in the first strides, if there is room beside it.
             swing=Mathf.Clamp(Mathf.DeltaAngle(yaw,wish),-105,105);
+            if(ground.Free(at,Ahead(yaw+swing),3.5f,Wide+.1f,near)<3.5f) swing=Mathf.DeltaAngle(yaw,wish);
             swung=0;
-            stops=brakes=last=false;
+            stops=brakes=last=sharp=trapped=false;
             v=turn=aim=0;
-            free=9;
+            free=clear=9;
             think=.17f;
             if(Doing==Does.Hops)
             {
@@ -577,6 +647,7 @@ namespace DebtHunt.World
                 gait=HopFast*2;
                 phase=phase<.64f ? (.136f+HopLong*phase)/BoundLong : Mathf.Lerp(.85f,.99f,(phase-.64f)/.36f);
             }
+            else if(Doing==Does.Runs) phase=.078f;          // it was trapped, and has just come down
             else
             {
                 gait=BoundFast;
@@ -614,7 +685,7 @@ namespace DebtHunt.World
         void Run(float dt)
         {
             bool pushes=phase<Mix(.64f,.24f,.16f),lands=phase>Mix(.36f,.46f,.42f) && phase<Mix(1,.7f,.612f);
-            float want=last ? HopFast : stops ? 3.6f : brakes ? HookIn-.2f : Mathf.Clamp(2.4f+free,BoundFast,RunFast);
+            float want=last ? HopFast : trapped ? 1.5f : stops ? 3.6f : brakes ? HookIn-.2f : Mathf.Clamp(2.4f+free,BoundFast,RunFast);
             if(want>v && pushes) v=Mathf.Min(want,v+dt*25);
             if(want<v && (pushes || lands)) v=Mathf.Max(want,v-dt*(brakes ? 26 : 20));
             // A bound can only become a hop where the prints of the two cross. Anywhere else the feet that stand would be pulled along.
@@ -639,6 +710,8 @@ namespace DebtHunt.World
             if(phase>=1)
             {
                 phase-=1;
+                // It stops short, and throws itself round.
+                if(trapped) { Bolt(threat); Stand(dt); return; }
                 if(last && v<.95f) { Stand(dt); Halt(); return; }
                 last=stops && v<3.9f && turn*turn<.1f;
             }
@@ -652,8 +725,11 @@ namespace DebtHunt.World
             if(brakes && before<touch && phase>=touch && v<HookIn+.7f)
             {
                 brakes=false;
-                if(Fits(side,0)) Hook();
+                float room=Hooks(side,0);
+                if(sharp && room<3 && Hooks(-side,0)>room) (side,room)=(-side,Hooks(-side,0));
+                if(room>(sharp ? 1.5f : 6)) Hook();
                 else leg=2.5f;
+                sharp=false;
             }
         }
 
@@ -672,13 +748,25 @@ namespace DebtHunt.World
                 ground.Near(at,16,near);
                 checkedAt=at;
             }
+            float later=Mathf.Max(0,v-HookIn)*.75f;
             if(leg<=0 && !brakes && !stops)
             {
                 side=-zig;
-                if(v>4 && Fits(side,Mathf.Max(0,v-HookIn)*.75f)) brakes=true;
+                if(v>4 && Hooks(side,later)>6) brakes=true;
                 else if(leg<-7) Veer();
             }
             Steer();
+            trapped=false;
+            if(brakes || last || clear>later+2.4f) return;
+            // No curve leads past what is ahead. A hook does, to the side with more room.
+            float left=Hooks(-1,later),right=Hooks(1,later);
+            if(v>4 && Mathf.Max(left,right)>1.5f)
+            {
+                side=left>right ? -1 : 1;
+                brakes=sharp=true;
+                stops=false;
+            }
+            else trapped=clear<1.5f;
         }
 
         // The next leg: again away from him, and to the other side.
@@ -690,36 +778,43 @@ namespace DebtHunt.World
             leg=Dice(7,13);
         }
 
-        // Is there room for a hook, and behind it?
-        bool Fits(int to,float later)
+        // How far it can run on after a hook there. Nothing when there is no room for the hook itself.
+        float Hooks(int to,float later)
         {
             var ahead=Ahead(yaw);
-            if(ground.Free(at,ahead,later+1.1f,Wide,near)<later+1.05f) return false;
-            var across=new Vector3(ahead.z,0,-ahead.x)*to;
-            return ground.Free(at+ahead*(later+.8f)+across*.3f,across,6.5f,Wide,near)>6;
+            if(ground.Free(at,ahead,later+.9f,Wide,near)<later+.85f) return 0;
+            Vector3 across=new Vector3(ahead.z,0,-ahead.x)*to,from=at+ahead*later;
+            for(int i=6;i<bend.Length;i+=4) if(ground.Touches(from+ahead*bend[i].y+across*bend[i].x,Wide,near)) return 0;
+            return ground.Free(from+ahead*.8f+across*.64f,across,6.5f,Wide,near);
         }
 
-        // Nine curves, and how far each of them leads.
+        // Nine curves, and how far each of them leads. It takes a moment to lean into one.
         void Steer()
         {
-            float most=Deg/Mathf.Lerp(2.4f,5,Mathf.InverseLerp(4,8,v)),best=float.MinValue,level=at.y;
+            float most=Deg/Mathf.Lerp(2.4f,5,Mathf.InverseLerp(4,8,brakes || stops ? v : v+1)),best=float.MinValue,level=at.y;
             for(int i=-4;i<=4;i++)
             {
-                float t=i*.25f,a=yaw+t*most*.7f,room=ground.Free(at,Ahead(a),1.4f,Wide,near);
-                var p=at+Ahead(a)*1.4f;
+                float t=i*.25f,lag=Mathf.Abs(t-turn)*v/8,a=yaw+Round(.7f),room=ground.Free(at,Ahead(a),1.4f,Wide,near),open;
                 if(room>=1.39f)
                 {
-                    a+=t*most*1.5f;
-                    room+=ground.Free(p,Ahead(a),1.6f,Wide,near);
+                    var p=at+Ahead(a)*1.4f;
+                    a=yaw+Round(2.2f);
+                    room+=ground.Free(p,Ahead(a),1.6f,Wide+.05f,near);
                     p+=Ahead(a)*1.6f;
-                    if(room>=2.99f) room+=ground.Free(p,Ahead(a+t*most*.8f),5,Wide,near);
+                    if(room>=2.99f) room+=ground.Free(p,Ahead(yaw+Round(3)),5,Wide+.1f,near);
+                    open=room;
                     if(Mathf.Abs(ground.Soil(p)-level)>2.2f) room=Mathf.Min(room,2);
                 }
-                float good=Mathf.Min(room,7)*.32f-(room<2.6f ? 1.4f : 0)-Mathf.Abs(Mathf.DeltaAngle(a+t*most*.8f,wish))/75-Mathf.Abs(t-turn)*.16f;
+                else open=room;
+                float good=Mathf.Min(room,7)*.32f-(room<2.6f ? 1.4f : 0)-Mathf.Abs(Mathf.DeltaAngle(yaw+Round(3),wish))/75-Mathf.Abs(t-turn)*.16f;
                 if(good<=best) continue;
                 best=good;
                 aim=t;
                 free=room;
+                clear=open;
+
+                // Degrees after so many metres.
+                float Round(float s) => most*(t*s-(t-turn)*(s<lag ? s-s*s/(2*lag) : lag*.5f));
             }
         }
 

@@ -29,6 +29,7 @@ namespace DebtHunt.World
         bool crammed,loading;
         int dusk;                   // the day on which it was too late at home to go out once more
         LootItem glowing;           // the relic he was sent to last
+        PlayerHealth late;          // the friend for whom he holds the door
         float cartSince=-1,cartWay;
         LootItem found,mending;     // what "gather" and "mend" are about
 
@@ -74,6 +75,7 @@ namespace DebtHunt.World
                 "can" => fuelCan,
                 "dry" => fuelCan || Can(),
                 "door" => !Ajar && !Broken && Indoors(me.transform.position),
+                "hold" => late && !late.IsDead && Indoors(late.transform.position),
                 "inside" => Indoors(me.transform.position),
                 "cart" => CartTaken,
                 "load" => free>0 || CargoCount>=CartSize,
@@ -311,8 +313,19 @@ namespace DebtHunt.World
             return new("far","Look around the big places. The map in the cabin shows them",HudIcon.Mark,null,debt);
         }
 
+        // A friend on his last metres, and not in the cabin yet. Whoever is in does not shut the door in his face.
+        bool Late(Vector3 here,Vector3 door)
+        {
+            if(!Ajar || !Indoors(here)) return false;
+            foreach(var p in PlayerHealth.AllPlayers)
+                if(p && p!=PlayerHealth.LocalPlayer && !p.IsDead && !Indoors(p.transform.position) && (p.transform.position-door).sqrMagnitude<45*45) { late=p; return true; }
+            return false;
+        }
+        Goal Holds(Vector3 door,bool hurry) =>
+            new("hold",$"Hold the door for {NameOf(late.gameObject)}",HudIcon.House,door,"Shut it when everybody is in",0,0,hurry);
+
         // The last minute of the day, at home.
-        Goal Evening(Vector3 here,Vector3 door) => Ajar ?
+        Goal Evening(Vector3 here,Vector3 door) => Late(here,door) ? Holds(door,false) : Ajar ?
             new("door",Indoors(here) ? "Shut the door. It gets dark" : "Go in and shut the door. It gets dark",HudIcon.House,door,"The wolf comes out at night") :
             new("evening","Get ready for the night",HudIcon.Moon,null,"What you found can be fixed up at the workbench. That makes it worth more");
 
@@ -332,7 +345,8 @@ namespace DebtHunt.World
                 night ? "The radio is in the cabin. The can lies by the crate then" : "The radio is in the cabin. Without power the fence is dead",0,0,hurry);
         }
 
-        // The nearest relic that he can still bring home and sell before dawn. Whoever is on his way is not called back because of a detour.
+        // The nearest relic that he can still bring home and sell before dawn: round the trees and the rocks he makes three and a half metres
+        // of the straight way in a second. Whoever is on his way is not called back because of a detour.
         LootItem Glow(Vector3 here,Vector3 door)
         {
             LootItem best=null;
@@ -342,7 +356,7 @@ namespace DebtHunt.World
                 if(!item || item.IsInInventory || !item.isActiveAndEnabled || !Is(item,Relics)) continue;
                 var at=item.transform.position;
                 float way=Vector3.Distance(here,at);
-                if(way<near && way+Vector3.Distance(at,door)<(item==glowing ? 5.2f*(left-2) : 4.6f*(left-10))) { near=way; best=item; }
+                if(way<near && way+Vector3.Distance(at,door)<(item==glowing ? 5.2f*(left-2) : 3.5f*(left-12))) { near=way; best=item; }
             }
             return glowing=best;
         }
@@ -366,6 +380,7 @@ namespace DebtHunt.World
             if(glow) return new("relic",$"A relic glows in the forest: ${Worth(glow)}",HudIcon.Artifact,glow.transform.position+Vector3.up*.6f,
                 home ? "Only at night, only for the brave. Or stay in and shut the door" : "The wolf hunts whoever carries it. Bring it home before dawn");
             if(home && Broken) return new("broken","The door is broken. Keep out of its sight until dawn",HudIcon.Wolf,null,"It will be fixed at dawn",0,0,true);
+            if(home && Late(here,door)) return Holds(door,true);
             if(home && Ajar) return new("door",Indoors(here) ? "Shut the door" : "Go in and shut the door",HudIcon.House,door,"",0,0,true);
             if(home && !Indoors(here)) return new("inside","Go inside",HudIcon.House,door,"The wolf is out",0,0,true);
             return new("wait",Restless()==null ? "Wait for dawn, or lie down on the bunk" : "Wait for dawn",HudIcon.Moon,null,"What you find can be fixed up at the workbench");

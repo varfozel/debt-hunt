@@ -32,6 +32,7 @@ namespace DebtHunt.World
             var forest=new GameObject("Small places").transform;
             forest.SetParent(root,false);
             var all=state.Grid.Spots;
+            var pressed=new List<Vector3>();
             for(int i=0;i<all.Length;i++)
             {
                 var s=all[i];
@@ -54,6 +55,46 @@ namespace DebtHunt.World
                 b.reach=reach;
                 if(b.after) b.after.gameObject.SetActive(false);
                 small.Add(b);
+                Press(whole,pressed);
+            }
+            var meadows=state.Grid.GetComponent<WorldStreamingController>();
+            if(meadows) meadows.Press(pressed);
+        }
+
+        // No blade grows through a blanket, a chest or cold ashes. Circles along the longer side of everything that lies on the ground;
+        // what is larger than that stands on legs or wheels, and grass may grow beneath it.
+        static void Press(Transform whole,List<Vector3> on)
+        {
+            int first=on.Count;
+            foreach(var part in whole.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if(!part.sharedMesh) continue;
+                var box=part.sharedMesh.bounds;
+                var body=part.transform;
+                Vector3 middle=body.TransformPoint(box.center),up=whole.up;
+                float high=0;
+                Vector2 wide=default,across=default;
+                for(int axis=0;axis<3;axis++)
+                {
+                    var unit=Vector3.zero;
+                    unit[axis]=box.extents[axis];
+                    var half=body.TransformVector(unit);
+                    high+=Mathf.Abs(Vector3.Dot(half,up));
+                    var flat=new Vector2(half.x,half.z);
+                    if(flat.sqrMagnitude>wide.sqrMagnitude) { across=wide; wide=flat; }
+                    else if(flat.sqrMagnitude>across.sqrMagnitude) across=flat;
+                }
+                float r=across.magnitude*.95f,longer=wide.magnitude;
+                if(r<.07f || r>.8f || Vector3.Dot(middle-whole.position,up)-high>.2f) continue;
+                int steps=Mathf.Clamp(Mathf.CeilToInt((longer-r)/(r*.7f)),0,6);
+                for(int k=0;k<=steps;k++)
+                {
+                    var at=new Vector2(middle.x,middle.z)+(steps>0 ? wide/longer*Mathf.Lerp(r-longer,longer-r,k/(float)steps) : Vector2.zero);
+                    // The same thing hangs there three times, once for every distance.
+                    bool known=false;
+                    for(int j=first;j<on.Count && !known;j++) known=(on[j].x-at.x)*(on[j].x-at.x)+(on[j].y-at.y)*(on[j].y-at.y)<.0025f && on[j].z>r*.9f;
+                    if(!known) on.Add(new Vector3(at.x,at.y,r));
+                }
             }
         }
 

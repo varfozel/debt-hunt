@@ -465,9 +465,11 @@ namespace DebtHunt.World
             if(use.Shown>.02f) crowd.Keep(-useWide*.5f,-y,useWide*.5f,-y+HudLook.UseRise+HudLook.UseIcon);
             if(title.Shown>.02f)
             {
-                float half=Mathf.Max(titleBig.preferredWidth,titleSmall.preferredWidth)*.5f,
-                    low=titleSmall.text.Length>0 ? HudLook.StampWordDrop+10 : HudLook.StampSize*.4f;
-                crowd.Keep(-half,HudLook.StampRise-low,half,HudLook.StampRise+HudLook.StampSize*.4f);
+                // It grows while it stands there. The signs beside it keep the room it will need at the end.
+                const float grown=1+HudLook.StampGrow;
+                float half=Mathf.Max(titleBig.preferredWidth,titleSmall.preferredWidth)*.5f*grown,top=HudLook.StampSize*.4f*grown,
+                    low=titleSmall.text.Length>0 ? HudLook.StampWordDrop*grown+10 : top;
+                crowd.Keep(-half,HudLook.StampRise-low,half,HudLook.StampRise+top);
             }
             if(beast.Shown>.02f) crowd.Keep(-HudLook.WolfWide*.5f,y-HudLook.WolfDrop-(blinded ? HudLook.WolfHintDrop+20 : 30),HudLook.WolfWide*.5f,y);
         }

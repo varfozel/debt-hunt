@@ -146,6 +146,8 @@ namespace DebtHunt.World
         void Herald()
         {
             titleBig.text=HudWords.Title(day,night,last);
+            titleBig.fontSize=HudLook.StampSize;
+            titleBig.fontSize=HudLook.StampSize*Mathf.Min(1,HudLook.StampWide/Mathf.Max(1,titleBig.preferredWidth));
             titleBig.color=Of(last ? HudLook.Blow : HudLook.Light);
             titleSmall.text=last ? "" : night ? CampaignRules.Title(CampaignRules.Rule(day)).ToUpperInvariant() :
                 CampaignRules.IsVisit(day) ? HudWords.Payday : "";
@@ -161,7 +163,7 @@ namespace DebtHunt.World
             if(!on && title.Shown<=0) return;
             title.Step(on ? 1 : 0,dt,1.1f,1.5f);
             // It comes slowly closer, as if somebody leaned over the paper.
-            float near=1+.035f*Mathf.Clamp01(t/(HudLook.StampTime+1.5f));
+            float near=1+HudLook.StampGrow*Mathf.Clamp01(t/(HudLook.StampTime+1.5f));
             titleRow.localScale=new Vector3(near,near,1);
         }
 

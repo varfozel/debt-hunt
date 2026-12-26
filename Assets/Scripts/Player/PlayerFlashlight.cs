@@ -260,7 +260,9 @@ public class PlayerFlashlight : NetworkBehaviour
     {
         Transform lamp = spotLight.transform;
         float near = Mathf.Min(Near(lamp.forward, 2.4f), Near(lamp.forward - lamp.up * .3f, 1.9f));
-        return close = Mathf.Lerp(close, Mathf.Clamp(near * near, .004f, 1f), 1f - Mathf.Exp(-9f * Time.deltaTime));
+        // Between 1.6 and 3.6 m a thing gets no more light than at arm's length, or faces turn white there. Farther away all as before.
+        float most = Mathf.Min(near * near, Near(lamp.forward, 3.6f));
+        return close = Mathf.Lerp(close, Mathf.Clamp(most, .004f, 1f), 1f - Mathf.Exp(-9f * Time.deltaTime));
     }
 
     private float Near(Vector3 way, float reach) =>

@@ -643,21 +643,33 @@ namespace DebtHunt.World
                     pole.center=Vector3.up*1.05f;
                     pole.height=2.1f;
                     pole.radius=.09f;
-                    // The boards lie beside the pole, not across it. Two lines on the upper one, the lower one points back.
-                    if(start==0) Letter(post,new Vector3(-.23f,1.55f,-.109f),Title(0));
-                    for(int k=0;k<names.Length;k++)
-                        Letter(post,new Vector3(.23f,k==0 ? 1.892f : 1.808f,-.109f),
-                            $"{Title(names[k].Key)}  {Mathf.RoundToInt(names[k].Value/10)*10} m");
+                    // The boards lie beside the pole, not across it, and hang a little. Up to two lines on the upper one, the lower one points back.
+                    if(start==0) Letter(post,new Vector3(-.235f,1.55f,-.109f),-4,Title(0));
+                    string Line(int k) => $"{Title(names[k].Key)}  {Mathf.RoundToInt(names[k].Value/10)*10} m";
+                    if(names.Length==1) Letter(post,new Vector3(.225f,1.85f,-.109f),3,Line(0));
+                    else
+                    {
+                        // One hand has painted both lines, so they are of one size.
+                        var above=Letter(post,new Vector3(.225f,1.891f,-.109f),3,Line(0));
+                        var below=Letter(post,new Vector3(.225f,1.813f,-.109f),3,Line(1));
+                        above.fontSizeMax=below.fontSizeMax=Mathf.Min(Size(above),Size(below));
+                    }
                 }
         }
 
         string Title(int site) => CampaignState.PlaceName(state.Grid.locations[site].kind).ToUpper();
 
-        void Letter(Transform post,Vector3 at,string text)
+        static float Size(TextMeshPro t)
+        {
+            t.ForceMeshUpdate();
+            return t.fontSize;
+        }
+
+        TextMeshPro Letter(Transform post,Vector3 at,float hangs,string text)
         {
             var t=new GameObject("Text").AddComponent<TextMeshPro>();
             t.transform.SetParent(post,false);
-            t.transform.localPosition=at;
+            t.transform.SetLocalPositionAndRotation(at,Quaternion.Euler(0,0,hangs));
             var font=Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF Dynamic");
             if(font) t.font=font;
             t.rectTransform.sizeDelta=new Vector2(.36f,.085f);
@@ -669,6 +681,7 @@ namespace DebtHunt.World
             t.color=Paint;
             t.text=text;
             letters.Add(t);
+            return t;
         }
 
         static readonly Color Paint=new(.86f,.83f,.72f,.92f);

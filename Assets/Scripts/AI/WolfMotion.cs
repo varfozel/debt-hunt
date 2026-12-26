@@ -112,6 +112,10 @@ internal sealed class WolfMotion
     internal float Speed { get; private set; }              // m/s over the ground, uphill too
     internal float Ahead { get; private set; }              // below zero he walks backwards
     internal float Turning => turning;
+    internal float Above;                                  // 0..1: whom he wants stands on a rock above him
+    internal float Claws;                                  // ... and he strikes up there now
+    internal float Beyond;                                 // m: whom he strikes at stands so much farther away than his claws reach
+    internal bool Waits;                                   // he stands before somebody and does not get at him yet
     internal bool Ready => ready;
 
     internal WolfMotion(Transform body, Animator source)
@@ -456,7 +460,13 @@ internal sealed class WolfMotion
         float four = Mathf.Max(fours, crawl), up = Mathf.Lerp(Mathf.Lerp(0.45f, 1f, four), 1f, lying), over = Mathf.Lerp(Mathf.Lerp(0.25f, 0.6f, four), 1f, lying);
         Quaternion tilt = Quaternion.FromToRotation(Vector3.up, (Vector3.up - ahead * (rise * up) - right * (tip * over)).normalized);
         Quaternion body = Quaternion.Slerp(Quaternion.identity, tilt, weight) * course * Quaternion.Euler(pitch.at * weight, 0f, roll.at * weight);
-        Vector3 stand = new Vector3(at.x, Mathf.Lerp(at.y, level - sink.at - creeping * Crouch - Mathf.Max(0f, deep - creeping) * 0.10f, weight), at.z) + ahead * (Forward * creeping * weight);
+        rears = Mathf.MoveTowards(rears, Above * hold, 3.2f * dt);
+        lifts = Mathf.MoveTowards(lifts, Claws * hold, (Claws > 0f ? 6f : 3.2f) * dt);
+        // From one foot to the other, and he does not take his eyes off him.
+        restless = Mathf.MoveTowards(restless, Waits ? hold : 0f, 2.5f * dt);
+        float sway = (Mathf.PerlinNoise(Time.time * 0.85f, seed + 31f) - 0.5f) * 0.34f * restless;
+        leans = Mathf.MoveTowards(leans, Beyond * hold, (Beyond > 0f ? 2.6f : 1.4f) * dt);
+        Vector3 stand = new Vector3(at.x, Mathf.Lerp(at.y, level - sink.at - creeping * Crouch - Mathf.Max(0f, deep - creeping) * 0.10f + rears * 0.13f, weight), at.z) + (ahead * (Forward * creeping + leans - rears * 0.10f) + right * sway) * weight;
         model.SetPositionAndRotation(stand, body);
 
         // A leg that would have to be longer than it is pulls him down.
@@ -820,7 +830,7 @@ internal sealed class WolfMotion
         }
         if (runs)
             low -= l.floor; // Place() has just looked there.
-        else if (low < 0.3f && Floor(where.x, where.z, where.y - l.flesh - low, out float y, out _))
+        else if ((low < 0.3f || rears > 0.4f) && Floor(where.x, where.z, where.y - l.flesh - low, out float y, out _))
             low = where.y - l.flesh - y;
         float push = low < 0.01f ? Mathf.Min(0.01f - low, 0.6f) : 0f;
         l.raised += (push - l.raised) * (1f - Mathf.Exp(-dt / (push > l.raised ? 0.015f : 0.08f)));
@@ -1049,6 +1059,8 @@ internal sealed class WolfMotion
                 fingers[k].localRotation = Quaternion.Slerp(fingers[k].localRotation, fingerStand[k], much * grip);
     }
 
+    private float rears, lifts, leans, restless;
+
     // The head goes first, breast and hips follow. In the lean of a curve he keeps his eyes level.
     // "bow": how far he has let himself down on his hands.
     private void Bend(Vector3 ahead, Vector3 right, float bow, float dt)
@@ -1059,6 +1071,8 @@ internal sealed class WolfMotion
         float t = Time.time, wild = Mathf.Lerp(1f, 0.5f, fours) * (1f - quiet);
         float idleYaw = (Mathf.PerlinNoise(t * 0.33f, seed + 7f) - 0.5f) * 7f * wild, idlePitch = (Mathf.PerlinNoise(seed + 3f, t * 0.41f) - 0.5f) * 5f * wild;
         float breath = Mathf.Sin(t * Mathf.Lerp(3.6f, 12.5f, spent)) * spent * Mathf.Lerp(2.6f, 0.6f, Mathf.Clamp01(Speed / 5f)) * (1f - quiet);
+        idleYaw += (Mathf.PerlinNoise(t * 1.1f, seed + 21f) - 0.5f) * 30f * restless;
+        idlePitch += (Mathf.PerlinNoise(seed + 17f, t * 0.95f) - 0.5f) * 26f * restless;
         float yaw = bend.at + twistJolt.at * 0.5f;
         Vector3 u = Vector3.up;
         if (bow > 0f)
@@ -1070,6 +1084,16 @@ internal sealed class WolfMotion
             Add(spine[0], Quaternion.AngleAxis(6f * bow, right));
             Add(spine[1], Quaternion.AngleAxis((6f - 0.5f * air) * bow, right));
             Add(spine[2], Quaternion.AngleAxis(4f * bow, right));
+        }
+        if (rears > 0f)
+        {
+            // After somebody on a rock he rears up. The blow must not bend him into the stone, and the claws have to come over its edge.
+            Vector3 back = neck[0].position - pelvis.position;
+            float over = Mathf.Max(0f, Mathf.Atan2(Vector3.Dot(back, ahead), back.y) * Mathf.Rad2Deg - Mathf.Lerp(45f, 2f, rears)) * 1.25f * weight;
+            Add(spine[0], Quaternion.AngleAxis(-0.30f * over, right));
+            Add(spine[1], Quaternion.AngleAxis(-0.35f * over, right));
+            Add(spine[2], Quaternion.AngleAxis(-0.35f * over, right));
+            foreach (Limb l in arms) Add(l.upper, Quaternion.AngleAxis(-34f * lifts * weight, right));
         }
         Add(spine[0], Quaternion.AngleAxis(yaw * 0.10f * firm, u) * Quaternion.AngleAxis(0.05f + (idlePitch * 0.12f + jolt.at * 0.15f) * firm, right));
         Add(spine[1], Quaternion.AngleAxis((yaw * 0.13f + idleYaw * 0.10f) * firm, u) * Quaternion.AngleAxis(0.05f + (breath * 0.4f + jolt.at * 0.2f) * firm, right));

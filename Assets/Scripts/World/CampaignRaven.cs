@@ -45,8 +45,8 @@ namespace DebtHunt.World
         float radius,sense,stay;
 
         // On the ground.
-        internal Vector3 Home { get; private set; }
-        Vector3 spot,goal;
+        internal Vector3 Home { get; private set; }         // where it was told to sit
+        Vector3 seat,spot,goal;                             // seat: the free spot beside it, when a boulder or a fallen trunk lies there
         Quaternion slant=Quaternion.identity;
         float tilt=1,rest;
         Gait gait;
@@ -89,10 +89,11 @@ namespace DebtHunt.World
         // At once. Whoever calls this knows that nobody is looking.
         internal void Sit(Vector3 where)
         {
-            Home=spot=where;
+            Home=seat=spot=where;
             alarm=-1;
             // Under the world, that is where things wait that are not in the game yet.
             if(where.y<-100) { Leave(); return; }
+            seat=spot=Beside(where);
             does=Does.Sits;
             roll=slope=speed=air=0;
             tilt=1;
@@ -102,6 +103,18 @@ namespace DebtHunt.World
             slant=Slant(spot);
             Stand();
             if(body.gameObject.activeSelf) Feed();
+        }
+
+        // The flocks are laid out beside the roads without a look at what lies there. Whoever would sit in a boulder takes the next free spot.
+        Vector3 Beside(Vector3 p)
+        {
+            for(int i=0;i<60;i++)
+            {
+                var q=p+Ahead(i*137.5f)*(.26f*Mathf.Sqrt(i));
+                q.y=Soil(q);
+                if(Sweep(q+Vector3.up*3.2f,Vector3.down,.16f,3,true)>2.99f) return q;
+            }
+            return p;
         }
 
         // Somebody runs. It understands after a moment, leaps and flies the given way, then it circles over the place for a while and leaves.
@@ -132,8 +145,7 @@ namespace DebtHunt.World
             aim=Aim.Come;
             inward=false;
             way=bearing+(own-.5f)*8;
-            touch=Home-Ahead(way+180)*.4f;
-            touch.y=Soil(touch);
+            touch=Beside(seat-Ahead(way+180)*.4f);
             // It stays over the trees until it can glide down along the lane, as steep as that goes without getting too fast.
             float off=30;
             for(int i=0;i<3;i++)
@@ -284,7 +296,7 @@ namespace DebtHunt.World
         {
             rest=Dice(7,20);
             if(state.Clock.IsNight) return;
-            goal=Home+Ahead(Dice(0,360))*Dice(.3f,1.5f);
+            goal=seat+Ahead(Dice(0,360))*Dice(.3f,1.5f);
             goal.y=Soil(goal);
             float far=Flat(goal,spot);
             if(far<.25f || Sweep(spot+Vector3.up*.35f,(goal-spot).normalized,.2f,far+.2f,false)<far+.1f) return;
@@ -615,7 +627,7 @@ namespace DebtHunt.World
             Stand();
             if(time<span+Folded-Touch-.12f) return;
             sky.Remove(this);
-            goal=Home;
+            goal=seat;
             slope=roll=speed=air=0;
             Set(true,3);
         }

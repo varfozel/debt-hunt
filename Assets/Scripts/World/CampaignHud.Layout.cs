@@ -112,9 +112,10 @@ namespace DebtHunt.World
         // Raven
         internal const float RavenRise=62,RavenSize=18.5f;
 
-        // Title of a day or a night: worn stamp above the middle, a small word below it
-        internal const float StampRise=196,StampSize=88,StampWord=17,StampWordDrop=62,StampSpacing=2,
-            StampWait=.7f,StampTime=5.6f;
+        // Title of a day or a night: worn stamp above the middle, a small word below it. A long one is set smaller, so that it ends
+        // before the lines of work in the corner.
+        internal const float StampRise=196,StampSize=88,StampWide=640,StampWord=17,StampWordDrop=62,StampSpacing=2,
+            StampWait=.7f,StampTime=5.6f,StampGrow=.035f;
 
         // How bright a block rests at night when nothing happens. By day a weak letter drowns in the sky, so the rest is lifted towards 1.
         internal const float RestClock=.52f,RestMoney=.46f,RestMachine=.56f,RestHearts=.38f,RestLamp=.42f,RestSlot=.38f,RestHeld=.66f,

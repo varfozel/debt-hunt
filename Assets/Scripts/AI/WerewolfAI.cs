@@ -315,6 +315,8 @@ public class WerewolfAI : NetworkBehaviour
     public void ConfigurePatrol(Vector3 lair, Transform[] points, DebtHunt.World.HuntRoutes navigation = null)
     {
         routes = navigation;
+        if (routes != null)
+            routes.Free = (from, to) => IsRayUnobstructed(from, to, targetPlayerHealth != null ? targetPlayerHealth.transform : null);
         lairPosition = lair;
         patrolPoints = points;
     }
@@ -2164,14 +2166,17 @@ public class WerewolfAI : NetworkBehaviour
         // So near he has him in his nose. He does not lose him.
         if (near == targetPlayerHealth)
             loseTargetTimer = 0f;
-        cornered += Time.deltaTime;
+        cornered = Mathf.Min(cornered + Time.deltaTime, 4.5f);
+        if (motion.sqrMagnitude < 0.2f)
+            RotateTowardsPosition(near.transform.position, 6f);
         if (cornered < 1.5f)
             return false;
         Vector3 at = near.transform.position;
         bool open = false;
-        for (int k = 0; k < 12 && !open && least <= attackRange; k++)
+        for (int k = 0; k < 12 && !open; k++)
             open = IsRayUnobstructed(transform.position + Vector3.up * (0.6f + 0.7f * (k / 4)), at + Vector3.up * (0.25f + 0.45f * (k % 4)), near.transform);
-        if (!open && (cornered < 3.5f || den.Shut(at) || NavMesh.SamplePosition(at, out _, 1.2f, NavMesh.AllAreas)))
+        // Where no line at all is free, there is a wall between them. Farther than his claws reach he needs longer, he has to lean over.
+        if (!open || den.Shut(at) || cornered < (least <= attackRange ? 1.5f : 3f))
             return false;
 
         cornered = 0f;
@@ -2362,13 +2367,29 @@ public class WerewolfAI : NetworkBehaviour
     private static readonly float[] NeckShare = { 0.3f, 0.3f, 0.4f };
     private Transform[] neck;
     private float gaze, gazeYaw, held; // the angle of the head, counted from the body
+    private float nod;                 // ... and up to somebody on a rock
 
     private void LateUpdate()
     {
         if (animator == null || animator.runtimeAnimatorController == null)
             return;
 
-        limbs?.After(Time.deltaTime, IsDead || CurrentState is WerewolfState.Stunned or WerewolfState.Asleep, IsDead || CurrentState == WerewolfState.Asleep);
+        PlayerHealth prey = !IsDead && CurrentState is WerewolfState.Stalking or WerewolfState.Alert or WerewolfState.Chase ? FindNearestAlivePlayer(transform.position) : null;
+        float blow = Time.time - struck;
+        PlayerHealth before = prey != null || IsDead || blow > 0.5f ? prey : FindNearestAlivePlayer(transform.position); // The blow goes on after the bite.
+        Vector3 way = before != null ? before.transform.position - transform.position : Vector3.zero;
+        float rise = way.y;
+        way.y = 0f;
+        if (limbs != null)
+        {
+            // Up a rock he rears, over a bench he leans with the blow. Not in the run, up a slope.
+            bool near = before != null && way.sqrMagnitude < 3.2f * 3.2f && limbs.Speed < 2f;
+            limbs.Above = near ? Mathf.InverseLerp(0.9f, 1.9f, rise) : 0f;
+            limbs.Claws = blow < 0.6f ? limbs.Above : 0f;
+            limbs.Waits = near && CurrentState == WerewolfState.Chase && limbs.Speed < 0.4f && blow > 0.6f;
+            limbs.Beyond = near && limbs.Speed < 1.2f && rise < 0.9f && blow < 0.5f ? Mathf.Clamp(way.magnitude - Reach, 0f, 0.55f) : 0f;
+            limbs.After(Time.deltaTime, IsDead || CurrentState is WerewolfState.Stunned or WerewolfState.Asleep, IsDead || CurrentState == WerewolfState.Asleep);
+        }
 
         if (neck == null)
         {
@@ -2380,7 +2401,6 @@ public class WerewolfAI : NetworkBehaviour
         foreach (Transform bone in neck)
             if (bone == null) return; // Another model.
 
-        PlayerHealth prey = CurrentState is WerewolfState.Stalking or WerewolfState.Alert or WerewolfState.Chase ? FindNearestAlivePlayer(transform.position) : null;
         bool fresh = held <= 0f;
         held = Mathf.MoveTowards(held, prey != null ? 1f : 0f, Time.deltaTime * 2.5f);
         if (held <= 0f)
@@ -2407,6 +2427,14 @@ public class WerewolfAI : NetworkBehaviour
         float turn = Mathf.Clamp(gaze - own, -80f, 80f) * held;
         for (int i = 0; i < NeckShare.Length; i++)
             neck[i].rotation = Quaternion.AngleAxis(turn * NeckShare[i], Vector3.up) * neck[i].rotation;
+
+        // Up to somebody on a rock, down to somebody in a hollow.
+        Vector3 face = neck[2].rotation * Vector3.up;
+        float looks = Mathf.Asin(Mathf.Clamp(face.y, -1f, 1f)) * Mathf.Rad2Deg, steep = Mathf.Atan2(transform.position.y + rise + 1.4f - neck[2].position.y, way.magnitude) * Mathf.Rad2Deg;
+        float much = prey == null ? 0f : Mathf.InverseLerp(0.6f, 1.4f, Mathf.Abs(rise)) * Mathf.InverseLerp(9f, 5f, way.magnitude) * Mathf.InverseLerp(5f, 2f, smoothedSpeed) * held;
+        nod = Mathf.MoveTowards(fresh ? 0f : nod, Mathf.Clamp(steep - looks, -30f, 50f) * much, 260f * Time.deltaTime);
+        for (int i = 0; i < NeckShare.Length && Mathf.Abs(nod) > 0.05f; i++)
+            neck[i].rotation = Quaternion.AngleAxis(-nod * NeckShare[i], Vector3.Cross(Vector3.up, face).normalized) * neck[i].rotation;
     }
 
     private void UpdateProceduralVisualMotion()
@@ -2757,7 +2785,13 @@ public class WerewolfAI : NetworkBehaviour
                 }
         }
         else if (last && (routes == null || routes.FinalLeg))
-            want = Mathf.Min(want, currentState == WerewolfState.Chase ? Mathf.Sqrt(44f * Mathf.Max(0f, near - 0.6f)) : Mathf.Sqrt(2f * brake * Mathf.Max(0f, near - 0.35f)));
+        {
+            // Before somebody in a corner or on a rock he goes as near as his claws need it.
+            Vector3 left = preyAt - agent.pathEndPosition;
+            left.y = 0f;
+            float stop = preyFrame == Time.frameCount && left.sqrMagnitude > 0.64f ? Mathf.Clamp(2.1f - left.magnitude, 0.1f, 0.6f) : 0.6f;
+            want = Mathf.Min(want, currentState == WerewolfState.Chase ? Mathf.Sqrt(44f * Mathf.Max(0f, near - stop)) : Mathf.Sqrt(2f * brake * Mathf.Max(0f, near - 0.35f)));
+        }
         return aim.sqrMagnitude < 0.0025f ? 0f : want;
     }
 
@@ -3005,7 +3039,7 @@ public class WerewolfAI : NetworkBehaviour
             !arrivedAtDestination &&
             (currentState == WerewolfState.Patrol ||
              currentState == WerewolfState.Investigate ||
-             currentState == WerewolfState.Chase ||
+             (currentState == WerewolfState.Chase && attackWindup <= 0f && (cornered <= 0f || cornered > 4f)) ||
              (routes != null && currentState == WerewolfState.Search) ||
              currentState == WerewolfState.GoingHome ||
              currentState == WerewolfState.Breaking ||

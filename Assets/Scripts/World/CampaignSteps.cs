@@ -1408,12 +1408,16 @@ namespace DebtHunt.World
             var pelvis=hips.rotation;
             var straight=pelvis*body;
             var leg=Quaternion.Inverse(straight)*(b.shin.position-b.thigh.position).normalized;
-            float lift=Mathf.Atan2(leg.z,-leg.y)*Mathf.Rad2Deg,out0=Mathf.Clamp(Mathf.Asin(Mathf.Clamp(leg.x,-1,1))*Mathf.Rad2Deg,-28,28);
+            float lift=Mathf.Atan2(leg.z,-leg.y)*Mathf.Rad2Deg,out0=Mathf.Asin(Mathf.Clamp(leg.x,-1,1))*Mathf.Rad2Deg;
+            // Who strafes throws the thigh outward by up to 53 degrees. Inward the other leg is in the way.
+            out0=b.side*Mathf.Clamp(b.side*out0,-28,45);
             // The cloth on the other side of the leg is drawn along a little, or one would look into the coat.
             // On a thigh that is almost level, of somebody who sits, it lies and does not stand off.
-            float over=Mathf.Max(0,lift-50),most=lift-over,wide=b.side*.04f*Mathf.Clamp01((lift-40)/40);
+            // As soon as the leg lifts or goes outward the cloth gives way to the side, and the back half goes outward with the leg.
+            float over=Mathf.Max(0,lift-50),most=lift-over,away=b.side*out0,
+                wide=b.side*(.04f*Mathf.Clamp01(lift/50)+.03f*Mathf.Clamp01(away/25));
             b.front.Hang(pelvis,straight,lift>0 ? 2+most*(.78f+.0024f*most)+over*.75f : lift*.55f,-1,out0,wide,weight,dt);
-            b.behind.Hang(pelvis,straight,lift<0 ? 1-lift*.8f : -lift*.2f,1,out0*.5f,wide,weight,dt);
+            b.behind.Hang(pelvis,straight,lift<0 ? 1-lift*.8f : -lift*.2f,1,away>0 ? out0 : out0*.5f,wide,weight,dt);
         }
     }
 }

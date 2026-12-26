@@ -15,11 +15,13 @@ namespace DebtHunt.World
         readonly Vignette vignette;
         readonly FilmGrain grain;
         readonly ReflectionProbe mirror;
+        readonly ForestSteady steady=new();
+        readonly Cubemap plain;
         Transform dressed;
         PlayerFlashlight hand;
         Light beam;
-        float close,full,given,nextMirror,room;
-        int step=-1;
+        float close,full,given,nextMirror,begun,room;
+        int step=-1,drawn=-1;
 
         internal ForestEye(Transform parent)
         {
@@ -42,7 +44,13 @@ namespace DebtHunt.World
             volume.priority=10;
             volume.sharedProfile=profile;
 
-            // Sees the sky and nothing else. Without realtime probes in the quality settings the scene's own reflection stays.
+            // Where no mirror is drawn (low quality, a game without a window) wet things showed the noon of the first prototype at every hour.
+            // They get a small sky in the colours of the hour instead.
+            plain=new Cubemap(Edge,TextureFormat.RGBAHalf,true) {name="Plain sky"};
+            RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture=plain;
+
+            // Sees the sky and nothing else.
             if(!QualitySettings.realtimeReflectionProbes) return;
             mirror=body.AddComponent<ReflectionProbe>();
             mirror.mode=ReflectionProbeMode.Realtime;
@@ -65,6 +73,7 @@ namespace DebtHunt.World
         internal void Look(CampaignLook look,in CampaignLook.Hour hour,Transform eye,float dark,bool home,bool haste,float dt)
         {
             Dress(eye);
+            steady.Tick(eye);
             Glare(eye,dt);
             Spare(eye);
             // Who comes in from the daylight sees a dim room, and after a second he sees what is in it.
@@ -78,15 +87,73 @@ namespace DebtHunt.World
             Set(vignette.intensity,look.vignette+.05f*dark);
             Set(grain.intensity,look.grain*(1+.6f*dark));
 
-            if(!mirror) return;
             day=1-dark;
-            // A new brightness makes the pipeline copy the mirror again, so it changes in steps.
-            int now=Mathf.RoundToInt(hour.mirror*40);
-            if(now!=step) mirror.intensity=(step=now)/40f;
-            if(Time.unscaledTime<nextMirror) return;
-            nextMirror=Time.unscaledTime+(haste ? 2.5f : 11);
-            mirror.RenderProbe();
+            if(mirror)
+            {
+                // A new brightness makes the pipeline copy the mirror again, so it changes in steps.
+                int now=Mathf.RoundToInt(hour.mirror*40);
+                if(now!=step) mirror.intensity=(step=now)/40f;
+                // The pipeline shows a copy of its own and takes a new one only when it is told that there is something new: once, when all six
+                // sides are drawn, or a puddle would show half of the old sky.
+                if(drawn>=0 && mirror.IsFinishedRendering(drawn))
+                {
+                    drawn=-1;
+                    var sky=mirror.realtimeTexture;
+                    if(sky) sky.IncrementUpdateCount();
+                    if(sky && !told) Tell(sky,Time.unscaledTime-begun);
+                }
+            }
+            // Mirror and plain sky follow the hour in the same steps: every five seconds by day, when only the clouds move, so slowly that nobody sees
+            // a step, more often while the colours change, and at once when the hour has leapt, as it does in the dark between a death and the next dawn.
+            var colours=(Vector4)hour.zenith+(Vector4)hour.horizon*2+(Vector4)hour.fog*4+(Vector4)hour.cloud*hour.cover+Vector4.one*(day*4);
+            bool leap=(colours-shown).sqrMagnitude>.25f;
+            if(Time.unscaledTime<nextMirror && !leap) return;
+            // While its sides are being drawn a mirror does not hear the next call. If it is not ready after three seconds, it never will be.
+            if(drawn>=0 && Time.unscaledTime<begun+3) return;
+            begun=Time.unscaledTime;
+            nextMirror=begun+(!mirror ? .5f : haste ? 2.5f : 5);
+            // Smaller changes are not forgotten, they add up until they count.
+            if((colours-shown).sqrMagnitude>1e-4f) { Paint(hour); shown=colours; }
+            if(mirror) drawn=mirror.RenderProbe();
         }
+
+        // Only a real window draws mirrors, so no test without one can say whether this one works. The log of a game can: grey by day, blue at night.
+        bool told;
+        void Tell(RenderTexture sky,float took)
+        {
+            told=true;
+            AsyncGPUReadback.Request(sky,sky.mipmapCount-1,0,1,0,1,2,1,TextureFormat.RGBAFloat,r=>
+            {
+                var c=r.hasError ? Vector4.zero : r.GetData<Vector4>()[0];
+                Debug.Log(System.FormattableString.Invariant($"Mirror of the sky: ready after {took:0.00} s, overhead ({c.x:0.000}, {c.y:0.000}, {c.z:0.000})"));
+            });
+        }
+
+        // The sky of the hour by height alone, with its clouds spread evenly.
+        const int Edge=16;
+        readonly Color[] side=new Color[Edge*Edge];
+        Vector4 shown=Vector4.one*-9;
+        void Paint(in CampaignLook.Hour hour)
+        {
+            Vector4 zenith=Pale(hour.zenith.linear),horizon=Pale(hour.horizon.linear),fog=Pale(hour.fog.linear);
+            Vector4 cloud=Pale(Color.Lerp(hour.shade,hour.cloud,.5f).linear),ground=hour.ground.linear*.5f;
+            for(int part=0;part<3;part++)   // the four walls are alike, then ceiling and floor
+            {
+                for(int j=0;j<Edge;j++)
+                    for(int i=0;i<Edge;i++)
+                    {
+                        float u=(i+.5f)/Edge*2-1,v=1-(j+.5f)/Edge*2,y=(part==0 ? v : part==1 ? 1 : -1)/Mathf.Sqrt(1+u*u+v*v),up=Mathf.Max(y,0);
+                        var c=Vector4.Lerp(Vector4.Lerp(horizon,zenith,Mathf.Pow(up,.55f)),cloud,hour.cover*.9f);
+                        c=Vector4.Lerp(c,fog,1-Mathf.Exp(-hour.haze/(up+.045f)));
+                        side[j*Edge+i]=Vector4.Lerp(c,ground,-y*3);
+                    }
+                if(part==1) plain.SetPixels(side,CubemapFace.PositiveY);
+                else if(part==2) plain.SetPixels(side,CubemapFace.NegativeY);
+                else for(int k=0;k<4;k++) plain.SetPixels(side,Walls[k]);
+            }
+            plain.Apply(true);
+        }
+        static readonly CubemapFace[] Walls={CubemapFace.PositiveX,CubemapFace.NegativeX,CubemapFace.PositiveZ,CubemapFace.NegativeZ};
 
         // As blue as the sky stands above the forest, the puddles on a brown road looked like spilled paint. Real ones lie in a thin film of
         // mud. So by day the mirror, and nobody else, sees a sky with hardly any colour left. At night everything is blue, and stays so.
@@ -216,11 +283,18 @@ namespace DebtHunt.World
         {
             RenderPipelineManager.beginCameraRendering-=Pale;
             RenderPipelineManager.endCameraRendering-=Blue;
+            steady.Forget();
             if(beam && beam.intensity==given) beam.intensity=full;
             foreach(var r in spared) if(r) r.renderingLayerMask=1;
             foreach(var part in profile.components) CoreUtils.Destroy(part);
             CoreUtils.Destroy(profile);
             CoreUtils.Destroy(body);
+            if(RenderSettings.customReflectionTexture==plain)
+            {
+                RenderSettings.defaultReflectionMode=DefaultReflectionMode.Skybox;
+                RenderSettings.customReflectionTexture=null;
+            }
+            CoreUtils.Destroy(plain);
         }
     }
 }

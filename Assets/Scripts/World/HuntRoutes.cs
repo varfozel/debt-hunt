@@ -61,6 +61,29 @@ namespace DebtHunt.World
             return open;
         }
 
+        // Is the line between two points free? The wolf says so, he knows whom he is after.
+        internal System.Func<Vector3,Vector3,bool> Free;
+        // Asked from the man outwards: a ray that begins inside a stone sees nothing of it.
+        bool Reaches(Vector3 place,Vector3 him) => Free(him+Vector3.up*1.1f,place+Vector3.up*2);
+
+        // Somebody stands in a corner or on something where no mesh is. The nearest piece of it may lie behind a wall or inside a stone.
+        // The nearest place from which the claws reach him.
+        bool Within(Vector3 from,Vector3 him,int areas,out Vector3 best)
+        {
+            best=default;
+            float least=float.PositiveInfinity;
+            for(int i=0;i<24;i++)
+            {
+                var p=him+Quaternion.Euler(0,i*30,0)*Vector3.forward*(i<12 ? 1.3f : 2.1f);
+                if(!NavMesh.SamplePosition(p,out var hit,.6f,areas) && !NavMesh.SamplePosition(p-Vector3.up*1.6f,out hit,1.1f,areas)) continue;
+                float far=Vector3.ProjectOnPlane(hit.position-him,Vector3.up).magnitude,d=far+(hit.position-from).magnitude*.1f;
+                if(d>=least || far>2.7f || !Reaches(hit.position,him) || !Complete(hit.position,from)) continue;
+                least=d;
+                best=hit.position;
+            }
+            return least<float.PositiveInfinity;
+        }
+
         // A way to a place beside it, first on the side he comes from.
         bool Beside(Vector3 start,Vector3 end)
         {
@@ -140,6 +163,12 @@ namespace DebtHunt.World
             blocked=true;
             beside=false;
             bool known=NavMesh.SamplePosition(goal,out var hit,2,agent.areaMask);
+            if(tracking && Free!=null && (agent.nextPosition-goal).sqrMagnitude<Near*Near && !campaign.Indoors(goal) && !(known && ((hit.position-goal).sqrMagnitude<.8f*.8f || Reaches(hit.position,goal))) &&
+                Within(agent.nextPosition,goal,agent.areaMask,out var place) && Plan(agent.nextPosition,place,legs) && Follow(agent))
+            {
+                blocked=false;
+                return;
+            }
             if(known && Plan(agent.nextPosition,hit.position,legs) && Follow(agent))
             {
                 blocked=false;

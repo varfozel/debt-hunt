@@ -292,6 +292,17 @@ namespace DebtHunt.World
             var terrain=region.tile.surface;
             var data=terrain.terrainData;
             int size=RoundToInt(data.size.x);
+            // Only what can lie in this square.
+            near.Clear();
+            var corner=terrain.transform.position;
+            float west=corner.x+cell.x,south=corner.z+cell.z;
+            void Nearby(List<Vector3> places)
+            {
+                foreach(var b in places)
+                    if(b.x+b.z>west && b.x-b.z<west+CellSize && b.y+b.z>south && b.y-b.z<south+CellSize) near.Add(b);
+            }
+            Nearby(bare);
+            Nearby(pressed);
             for(int z=cell.z;z<Min(size,cell.z+CellSize);z++)
             for(int x=cell.x;x<Min(size,cell.x+CellSize);x++)
             {
@@ -324,7 +335,7 @@ namespace DebtHunt.World
                     var p=terrain.transform.position+new Vector3(u*size,data.GetInterpolatedHeight(u,v),v*size);
                     var rotation=Quaternion.FromToRotation(Vector3.up,data.GetInterpolatedNormal(u,v))*Quaternion.Euler(0,Rand()*360,0);
                     var plant=Matrix4x4.TRS(p,rotation,Vector3.one*(.58f+Rand()*.76f));
-                    if((bare.Count==0 || !Trampled(p.x,p.z)) && !glade.Yard(p.x,p.z,PerlinNoise(p.x*.6f+300,p.z*.6f+300)*2.6f-2.7f)) (result[id]??=new()).Add(plant);
+                    if((near.Count==0 || !Under(near,p.x,p.z)) && !glade.Yard(p.x,p.z,PerlinNoise(p.x*.6f+300,p.z*.6f+300)*2.6f-2.7f)) (result[id]??=new()).Add(plant);
                 }
             }
             return result;
@@ -333,13 +344,24 @@ namespace DebtHunt.World
         Glade glade;
 
         // A trap is fair only if a careful eye can find it. Where it lies the grass is trampled down, and stays so.
-        readonly List<Vector3> bare=new();      // x, z and how far
+        readonly List<Vector3> bare=new(),pressed=new(),near=new();      // x, z and how far
         internal event Action<Vector3> Mown;
 
-        internal bool Trampled(float x,float z)
+        internal bool Trampled(float x,float z) => Under(bare,x,z);
+
+        static bool Under(List<Vector3> places,float x,float z)
         {
-            foreach(var b in bare) if((b.x-x)*(b.x-x)+(b.y-z)*(b.y-z)<b.z*b.z) return true;
+            foreach(var b in places) if((b.x-x)*(b.x-x)+(b.y-z)*(b.y-z)<b.z*b.z) return true;
             return false;
+        }
+
+        // What lies in the grass presses it down. Asked for once, when the small places are put up.
+        internal void Press(List<Vector3> places)
+        {
+            pressed.AddRange(places);
+            foreach(var r in regions)
+                foreach(var c in r.cells)
+                    if(c.grass!=null && places.Exists(p => c.bounds.SqrDistance(new Vector3(p.x,c.bounds.center.y,p.y))<p.z*p.z)) c.grass=null;
         }
 
         internal void Mow(Vector3 at,float radius)
