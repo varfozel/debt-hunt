@@ -17,6 +17,7 @@ namespace DebtHunt.World
         bool toils;
         int benchDone=-1,benchZone=-1,benchWorth=-1,benchFull=-1;
         readonly Image[] benchZones=new Image[3],crackDots=new Image[2],crackMarks=new Image[2];
+        readonly CanvasGroup[] benchSigns=new CanvasGroup[3];
         static readonly float[] zoneFrom={0,CampaignRules.Slack/100,CampaignRules.Taut/100,1};
         // Pale, warm, and the colour of danger. Price: the work, because it is money.
         static readonly float[][] zoneTone={HudLook.Muted,HudLook.Amber,HudLook.Alarm};
@@ -64,8 +65,11 @@ namespace DebtHunt.World
                 bed.fillAmount=zone.fillAmount=(to-from)*HudLook.BenchSweep;
                 bed.rectTransform.localRotation=zone.rectTransform.localRotation=Turned(from);
                 float at=Bearing((from+to)*.5f)*Mathf.Deg2Rad;
-                Text(Box(benchRow,"Sign",middle,Mathf.Sin(at)*HudLook.BenchZones,Mathf.Cos(at)*HudLook.BenchZones,40,18),HudLook.LineSize,Of(zoneTone[i]),
-                    TextAlignmentOptions.Capline,signs[i],HudFace.Strong);
+                // Outside the reach of the needle, on a dark ground of its own: the gloves are bright, and they are always there.
+                var sign=Box(bench.rect,"Sign",middle,Mathf.Sin(at)*HudLook.BenchZones,Mathf.Cos(at)*HudLook.BenchZones,54,26);
+                benchSigns[i]=sign.gameObject.AddComponent<CanvasGroup>();
+                Picture(Box(sign,"Ground",middle,0,0,104,70),HudArt.Soft,Of(HudLook.Shadow,.92f),true,1.5f);
+                Text(Whole(sign,"Words"),HudLook.BenchSign,Of(zoneTone[i]),TextAlignmentOptions.Capline,signs[i],HudFace.Strong);
             }
             benchArc=Arc(benchRow,"Tension",ring,HudArt.Band,Of(HudLook.Light));
             benchArc.rectTransform.localRotation=Turned(0);
@@ -166,6 +170,7 @@ namespace DebtHunt.World
             {
                 benchZone=zone;
                 benchArc.color=Of(zoneTone[zone],.95f);
+                for(int i=0;i<3;i++) benchSigns[i].alpha=i==zone ? 1 : .78f;
                 for(int i=0;i<3;i++) benchZones[i].color=Of(zoneTone[i],zoneRest[i]*(i==zone ? 1.25f : 1));
             }
             int cracks=Mathf.Min(2,CampaignToil.Cracks);

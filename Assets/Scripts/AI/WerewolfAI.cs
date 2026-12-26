@@ -1311,13 +1311,12 @@ public partial class WerewolfAI : NetworkBehaviour
             den.ShakeDown(rungs);
             EnterSearch(doorstep);
         }
-        else if (den.Break(door))
+        else
         {
+            den.Break(door);
             if (!Onward())
                 EnterSearch(lastKnownPlayerPos);
         }
-        else
-            EnterPatrol(); // Propped. He gives up until something draws him back.
     }
 
     private Vector3 lure; // Where the find lies. He may only be able to stand beside it.
@@ -1514,7 +1513,7 @@ public partial class WerewolfAI : NetworkBehaviour
         if (unseen > 0.25f && Time.time - warned > 4f)
         {
             warned = Time.time;
-            DebtHunt.World.CampaignState.Active.Sound("branch", transform.position + Vector3.up * 0.1f, 0.85f, 45f);
+            if (!DebtHunt.World.CampaignState.Silent) DebtHunt.World.CampaignState.Active.Sound("branch", transform.position + Vector3.up * 0.1f, 0.85f, 45f);
         }
         if (unseen > 0.35f && !hidden && distance < Leap && Time.time - warned > 0.9f)
         {
@@ -1676,7 +1675,7 @@ public partial class WerewolfAI : NetworkBehaviour
 
         if (currentState == WerewolfState.Asleep || currentState == WerewolfState.Stunned ||
             currentState == WerewolfState.Alert || currentState == WerewolfState.RetreatAfterHit ||
-            currentState == WerewolfState.GoingHome || currentState == WerewolfState.Leaping || currentState == WerewolfState.Recoiling || !den.OnWire(transform.position))
+            currentState == WerewolfState.GoingHome || Directed || currentState == WerewolfState.Recoiling || !den.OnWire(transform.position))
             return;
 
         fenceCooldown = 9f;
@@ -1799,8 +1798,12 @@ public partial class WerewolfAI : NetworkBehaviour
         Debug.Log($"[WerewolfAI] Search — перевіряю останню позицію гравця ({lastKnownPlayerPos}) і озираюся {searchLookAroundDuration:F1} с.", this);
     }
 
-    private void EnterRetreatAfterHit(Vector3 playerPos)
+    /// <summary>This retreat follows a bite, not a fire.</summary>
+    internal bool HasBitten { get; private set; }
+
+    private void EnterRetreatAfterHit(Vector3 playerPos, bool bitten = false)
     {
+        HasBitten = bitten;
         fetches = false;
         currentState = WerewolfState.RetreatAfterHit;
         stateTimer = Random.Range(minRetreatDuration, maxRetreatDuration);
@@ -2108,6 +2111,14 @@ public partial class WerewolfAI : NetworkBehaviour
             return;
         }
 
+        // He has had his bite in there. Now he goes for the things.
+        if (den != null && den.Spares(targetPlayerHealth))
+        {
+            attackWindup = 0f;
+            EnterPatrol();
+            return;
+        }
+
         Transform playerTr = targetPlayerHealth.transform;
         Vector3 playerPos = playerTr.position;
         float distToPlayer = Vector3.Distance(transform.position, playerPos);
@@ -2280,7 +2291,7 @@ public partial class WerewolfAI : NetworkBehaviour
             den.Bitten(targetPlayerHealth);
 
         if (!targetPlayerHealth.IsDead)
-            EnterRetreatAfterHit(targetPlayerHealth.transform.position);
+            EnterRetreatAfterHit(targetPlayerHealth.transform.position, true);
         else if (den != null)
             EnterHowl();
         else
@@ -2363,7 +2374,7 @@ public partial class WerewolfAI : NetworkBehaviour
             if (limbs == null)
                 animator.SetFloat(AnimSpeedHash, activeInWorld ? smoothedSpeed : 0f);
             animator.SetBool(AnimIsChasingHash, state is WerewolfState.Chase or WerewolfState.RetreatAfterHit or WerewolfState.Leaping or WerewolfState.Carrying);
-            animator.SetBool(AnimIsStunnedHash, state is WerewolfState.Stunned or WerewolfState.Recoiling && smoothedSpeed < 4.4f);
+            animator.SetBool(AnimIsStunnedHash, state is WerewolfState.Stunned or WerewolfState.Recoiling && smoothedSpeed < 4.4f && !squints);
             animator.SetBool(AnimIsDeadHash, IsDead);
         }
 
@@ -2411,6 +2422,8 @@ public partial class WerewolfAI : NetworkBehaviour
                 WerewolfState.Lured or WerewolfState.Seizing => 5,
                 WerewolfState.RetreatAfterHit or WerewolfState.Carrying => 6,
                 WerewolfState.Howling => 7,
+                WerewolfState.Recoiling when squints => forwardSpeed < -0.6f ? 9 : 0,
+                WerewolfState.Prowling when Sniffs() => 2,
                 WerewolfState.Stalking => forwardSpeed < -0.6f ? 9 : 8,
                 _ => 0
             });
@@ -2434,7 +2447,7 @@ public partial class WerewolfAI : NetworkBehaviour
         if (animator == null || animator.runtimeAnimatorController == null)
             return;
 
-        PlayerHealth prey = !IsDead && CurrentState is WerewolfState.Stalking or WerewolfState.Alert or WerewolfState.Chase or WerewolfState.Prowling ? FindNearestAlivePlayer(transform.position) : null;
+        PlayerHealth prey = !IsDead && CurrentState is WerewolfState.Stalking or WerewolfState.Alert or WerewolfState.Chase or WerewolfState.Prowling && !squints ? FindNearestAlivePlayer(transform.position) : null;
         float blow = Time.time - struck;
         PlayerHealth before = prey != null || IsDead || blow > 0.5f ? prey : FindNearestAlivePlayer(transform.position); // The blow goes on after the bite.
         Vector3 way = before != null ? before.transform.position - transform.position : Vector3.zero;
@@ -2449,7 +2462,9 @@ public partial class WerewolfAI : NetworkBehaviour
             limbs.Claws = blow < 0.6f ? limbs.Above : 0f;
             limbs.Waits = near && CurrentState == WerewolfState.Chase && limbs.Speed < 0.4f && blow > 0.6f;
             limbs.Beyond = near && limbs.Speed < 1.2f && rise < 0.9f && blow < 0.5f ? Mathf.Clamp(way.magnitude - Reach, 0f, 0.55f) : 0f;
-            limbs.After(Time.deltaTime, IsDead || CurrentState is WerewolfState.Stunned or WerewolfState.Recoiling or WerewolfState.Asleep, IsDead || CurrentState == WerewolfState.Asleep);
+            limbs.Shade = squints && !IsDead;
+            limbs.Table = CurrentState == WerewolfState.Seizing || CurrentState == WerewolfState.Carrying && Time.time - heldSince < 1.4f ? jawsFrom.y : null;
+            limbs.After(Time.deltaTime, IsDead || CurrentState is WerewolfState.Stunned or WerewolfState.Asleep || CurrentState == WerewolfState.Recoiling && !squints, IsDead || CurrentState == WerewolfState.Asleep);
         }
 
         if (neck == null)
@@ -2582,6 +2597,7 @@ public partial class WerewolfAI : NetworkBehaviour
     // The agent knows the way, "pace" how fast he wants to go on it, the state what he wants to face. Here it becomes the motion of
     // four hundredweight: whatever changes his speed or his direction has to come out of the ground.
 
+    private const float OnTheSpot = 125f;    // degrees/s
     private const float Grip = 11f;          // m/s2 sideways: a curve of 6 m at full speed
     // So near he comes to the man he strikes at. From here his claws and his muzzle reach him. Nearer, and he would stand inside the man.
     private const float Reach = 2.05f;
@@ -2670,6 +2686,11 @@ public partial class WerewolfAI : NetworkBehaviour
         if (!agent.isStopped && agent.hasPath)
             want = Way(at, v, drive, out aim, out near);
 
+        // What lies close by and not before him he does not run around in a circle. He stops, turns to it and goes there.
+        Vector3 straight = aim;
+        bool turns = !backs && want > 0f && near < 5f && currentState is WerewolfState.Prowling or WerewolfState.Fetching or WerewolfState.Patrol or WerewolfState.Investigate or WerewolfState.Carrying &&
+            Vector3.Angle(transform.forward, straight) > (v < 1.2f ? 40f : 65f);
+
         // He wants to go and does not get away from an edge. The agent itself always knows how.
         Vector3 free = agent.desiredVelocity, end = agent.pathEndPosition - at;
         free.y = end.y = 0f;
@@ -2677,7 +2698,12 @@ public partial class WerewolfAI : NetworkBehaviour
             (want < 0.5f || Mathf.Abs(Mathf.DeltaAngle(transform.eulerAngles.y, Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg)) < 60f);
         pinned = Mathf.MoveTowards(pinned, held ? 0.7f : 0f, dt);
         bool frees = pinned > 0.25f;
-        if (!frees && !backs && want > 0.5f)
+        if (turns)
+        {
+            want = Mathf.Min(want, 0.7f);
+            lineLeft = 0f;
+        }
+        else if (!frees && !backs && want > 0.5f)
             Foresee(at, v, dt, ref aim, ref want);
         else
             lineLeft = 0f;
@@ -2697,6 +2723,8 @@ public partial class WerewolfAI : NetworkBehaviour
             }
             else if (want > 0f)
                 to = Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg;
+            // Four hundredweight do not spin on the spot. His feet have to come along. Quicker than that only in the arc of a run.
+            rate = Mathf.Min(rate, Mathf.Lerp(OnTheSpot, 330f, Mathf.InverseLerp(1.5f, 4.5f, v)));
             off = Mathf.DeltaAngle(yaw, to);
             if (currentState == WerewolfState.RetreatAfterHit) // First he lands with all his weight, then he turns away from the man.
                 rate *= Mathf.Lerp(0.4f, 1f, Mathf.InverseLerp(0.45f, 0.8f, Time.time - struck));
@@ -2715,7 +2743,9 @@ public partial class WerewolfAI : NetworkBehaviour
         else if (want <= 0.01f)
         {
             effort = 0f;
-            motion = Vector3.MoveTowards(motion, Vector3.zero, (skid > 0f && currentState is WerewolfState.Stunned or WerewolfState.Recoiling ? skid : Mathf.Lerp(6.5f, 15f, drive)) * dt);
+            // Out of a walk he comes to a stand over his last step. Else the foot in the air snaps to the ground.
+            float eases = currentState == WerewolfState.Chase ? 1f : Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(1.2f, 3f, v));
+            motion = Vector3.MoveTowards(motion, Vector3.zero, (skid > 0f && currentState is WerewolfState.Stunned or WerewolfState.Recoiling ? skid : Mathf.Lerp(6.5f, 15f, drive) * eases) * dt);
         }
         else
         {
@@ -3229,6 +3259,10 @@ public partial class WerewolfAI : NetworkBehaviour
             if (candidate == null || candidate.IsDead)
                 continue;
 
+            // The yard has its peace until an act has opened it.
+            if (den != null && !resting && !mortal && (den.Barred(candidate.transform.position) || den.Spares(candidate)))
+                continue;
+
             Transform playerTr = candidate.transform;
             float dist = Vector3.Distance(transform.position, playerTr.position);
             if (dist >= closestDist)
@@ -3517,6 +3551,9 @@ public partial class WerewolfAI : NetworkBehaviour
 
     private void BroadcastSound(int soundType, float volume)
     {
+        // Some nights it makes no sound. A blow it still feels.
+        if (den != null && soundType != SoundStun && DebtHunt.World.CampaignState.Silent)
+            return;
         if (IsNetworkActive && isServer)
             RpcPlayWerewolfAudio(soundType, volume);
         else

@@ -37,6 +37,10 @@ namespace DebtHunt.World
             Loop("generator","generator",at,Mathf.Lerp(.75f,.5f,gap),42,power,1-.05f*gap);
             Loop("hum low","hum_low",at,.9f*gap,42,power && gap>0);
             Loop(Surge,Surge,at,1,40,CampaignToil.Surges);
+            // A machine that stutters works slower than its sound. The blow has to come at the end of the rise.
+            if(!CampaignToil.Surges || !loops.TryGetValue(Surge,out var rise) || !rise.source.isPlaying) return;
+            float then=rise.source.clip.length*Mathf.Min(CampaignToil.Part,.97f);
+            if(Mathf.Abs(rise.source.time-then)>.25f) rise.source.time=then;
         }
 
         // --- heavy things -------------------------------------------------------------------------

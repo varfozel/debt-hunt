@@ -22,16 +22,19 @@ namespace DebtHunt.World
         static Good Pocket(int price,int parts) => new(price,price,parts);
         static Good Heap(Craft craft) => craft switch
         {
-            Craft.Metal => new(35,130,2,1,1,true,craft),
-            Craft.Electric => new(45,180,2,1,1,true,craft),
-            _ => new(60,240,2,2,1,true,craft)
+            Craft.Metal => new(20,130,2,1,1,true,craft),
+            Craft.Electric => new(25,180,2,1,1,true,craft),
+            _ => new(30,240,2,2,1,true,craft)
         };
         static readonly Dictionary<string,Good> goods=new(StringComparer.Ordinal)
         {
             {"Loot_Generator",Heap(Craft.Metal)}, {"Loot_ToolChest",Heap(Craft.Metal)}, {"Loot_Pump",Heap(Craft.Metal)},
             {"Loot_Television",Heap(Craft.Electric)}, {"Loot_Stove",Heap(Craft.Electric)}, {"Loot_Projector",Heap(Craft.Electric)},
             {"Loot_Register",Heap(Craft.Fine)}, {"Loot_Clock",Heap(Craft.Fine)}, {"Loot_Bust",Heap(Craft.Fine)},
-            {"Loot_Strongbox",new(600,600,0,0,3,true)},
+            // It is not mended but opened, and what it is worth lies in it.
+            {"Loot_Strongbox",new(60,600,2,1,3,true,Craft.Metal)},
+            // What the collector asks for, see CampaignRules.Orders.cs. Only the cart knows these.
+            {BladeWord,new(0,0,0,0,3,true)}, {StoveWord,new(0,0,0,0,3,true)}, {BellWord,new(0,0,0,0,4,true)},
             // Machines are bolted to the bench, nobody buys them.
             {"Loot_DrillPress",new(0,0,0,2,2,true,machine:Craft.Metal)},
             {"Loot_SolderSet",new(0,0,0,2,machine:Craft.Electric)}, {"Loot_JewelCase",new(0,0,0,2,machine:Craft.Fine)},
@@ -40,7 +43,7 @@ namespace DebtHunt.World
             {"Loot_Lamp",Pocket(25,1)}, {"Loot_Radio",Pocket(25,1)},
             {"Loot_Coins",Pocket(40,1)}, {"Loot_Glasses",Pocket(45,1)}, {"Loot_Candlestick",Pocket(50,1)}, {"Loot_Watch",Pocket(60,1)},
             {"Loot_Samovar",Pocket(60,1)}, {"Loot_Camera",Pocket(70,1)}, {"Loot_Violin",Pocket(80,1)},
-            {"Loot_MilitaryCase",Pocket(90,0)}, {"Loot_GoldBar",Pocket(300,0)}, {"Loot_SwampArtifact",Pocket(100,0)},
+            {"Loot_MilitaryCase",Pocket(90,0)}, {"Loot_GoldBar",Pocket(300,0)}, {"Loot_SwampArtifact",Pocket(70,0)},
             {"ForestMushroom",Pocket(5,0)}
         };
         static Good Of(string prefab) => prefab!=null && goods.TryGetValue(prefab,out var good) ? good : new(0,0,0);
@@ -58,7 +61,7 @@ namespace DebtHunt.World
         internal static float WorkFor(string prefab)
         {
             var good=Of(prefab);
-            return good.machine!=Craft.None ? 4 : good.craft switch {Craft.Metal => 20, Craft.Electric => 30, Craft.Fine => 40, _ => 0};
+            return good.machine!=Craft.None ? 4 : prefab==Strongbox ? 40 : good.craft switch {Craft.Metal => 20, Craft.Electric => 30, Craft.Fine => 40, _ => 0};
         }
 
         // How far the work on a piece has come, in one number. 0: as found.
@@ -121,6 +124,8 @@ namespace DebtHunt.World
         // --- the cart ------------------------------------------------------------------------------------
 
         internal static int CartRoom(int players) => 4+2*Math.Clamp(players,1,4);
+        // With a heavy thing in the arms. So slow that the cart is worth fetching.
+        internal const float ArmsPace=2;
         internal const float OffRoad=2,Pushed=.8f;
         // Meters a second. An empty one can be trotted with.
         internal static float CartPace(int boards,bool road,bool pushed=false) => (road ? Math.Max(OffRoad,5-.25f*boards) : OffRoad)+(pushed ? Pushed : 0);

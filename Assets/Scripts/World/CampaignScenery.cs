@@ -113,12 +113,14 @@ namespace DebtHunt.World
                         if(cup.name=="Cup" && site.loot.Any(l=>(site.transform.TransformPoint(l)-cup.bounds.center).sqrMagnitude<.16f)) cup.gameObject.SetActive(false);
             Notes();
             Signs();
+            Doorposts();
             Nests();
             Hares=new CampaignHares(state,root);
             Things();
             Siege();
             Benches();
             Spots();
+            Slips();
             Effects();
             Weather=gameObject.AddComponent<CampaignWeather>();
             Weather.Setup(state,this);
@@ -185,8 +187,10 @@ namespace DebtHunt.World
                 Gates.Add(new Gate {position=Floor(middle),rotation=Quaternion.LookRotation(outward),width=Vector3.Distance(a,end)});
                 // The leaves stand open. Current in the posts is enough, the brother of the forester swore.
                 var across=(end-a).normalized;
-                Leaf(fence,a,Quaternion.AngleAxis(-76,Vector3.up)*across,false);
-                Leaf(fence,end,Quaternion.AngleAxis(76,Vector3.up)*-across,true);
+                // Shut they meet in the middle, a hand's width apart.
+                float half=Vector3.ProjectOnPlane(end-a,Vector3.up).magnitude*.5f-.06f;
+                Leaf(fence,a,Quaternion.AngleAxis(-76,Vector3.up)*across,half,false);
+                Leaf(fence,end,Quaternion.AngleAxis(76,Vector3.up)*-across,half,true);
             }
             // The gap of the first road begins before post 0 and is found last. Truck, collector and street lamp mean it by gate 0.
             Gates.Insert(0,Gates[^1]);
@@ -223,9 +227,9 @@ namespace DebtHunt.World
         }
 
         readonly List<(Transform body,Vector3 hinge)> gateLeaves=new();
-        void Leaf(Transform parent,Vector3 hinge,Vector3 along,bool flip)
+        void Leaf(Transform parent,Vector3 hinge,Vector3 along,float length,bool flip)
         {
-            var tip=Floor(hinge+along*2.75f+Vector3.up*2)+Vector3.down*.02f;
+            var tip=Floor(hinge+along*length+Vector3.up*2)+Vector3.down*.02f;
             gateLeaves.Add((flip ? Stretch(parent,tip,hinge) : Stretch(parent,hinge,tip),hinge));
             var lamp=CampaignKit.Place("DH_STORM_LAMP_V01",parent,hinge+Vector3.up*1.86f,Quaternion.LookRotation(-along),1.15f);
             Lamp(lamp,Glow.Gate,new Color(1,.74f,.42f),9,2.2f);

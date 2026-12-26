@@ -77,9 +77,9 @@ namespace DebtHunt.World
             Same("the world has its own code",recipe.seed,seed);
             Same("and its condition",State.World,WorldCampaign.Create(recipe,seed).Condition);
             Note($"{State.World}: {CampaignRules.Note(State.World)}");
-            Around("fuel at the start",State.TestFuel,State.World==WorldCondition.ShortFuel ? 0 : CampaignRules.StartFuel,.01);
-            Same("price of a canister",State.Price(0),CampaignRules.Shop[0].price*(State.World==WorldCondition.ShortFuel ? 2 : 1));
-            Same("due on the third day",CampaignRules.Due(Bank.TargetDebt,3,State.World),State.DueNow);
+            Around("fuel at the start",State.TestFuel,CampaignRules.StartFuel,.01);
+            Same("price of a canister",State.Price(0),CampaignRules.Shop[0].price);
+            Same("due on the third day",CampaignRules.Due(Bank.TargetDebt,3,State.Signed),State.DueNow);
             Need("the hunt is ready",Hunt && Hunt.Ready);
             Navigable();
             Measure("from the lair to the cabin",Flat(Hunt.Lair,State.Home.transform.position),"m");

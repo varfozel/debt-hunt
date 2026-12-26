@@ -16,7 +16,7 @@ namespace DebtHunt.World
         // nights 3 and 6 has act2 and act2/gate. It comes quietly, so the screen should keep quiet about it, too.
         internal const string Act="act",ActGate="act/gate",Act2="act2",Act2Gate="act2/gate",Line="line",Surged="surged",Gate="gate/",
             Wrecked="bench/wrecked",Took="took";
-        const string Wreck="wreck",Nothing="nothing";    // errands that are no thing
+        const string Wreck="wreck",Crack="crack",Nothing="nothing";    // errands that are no thing
         // On(GateId(n)): torn, open until somebody mends it.
         static readonly string[] gateIds={Gate+0,Gate+1,Gate+2,Gate+3,Gate+4,Gate+5,Gate+6,Gate+7,Gate+8,Gate+9,Gate+10,Gate+11};
         internal static string GateId(int gate) => gateIds[gate];
@@ -27,17 +27,23 @@ namespace DebtHunt.World
             internal string act,at;
             internal bool loud;
             internal WerewolfAI wolf;
-            internal int phase,gate,touches,held,rounds,step;
-            internal bool line,listens,carrying,dazed;
-            internal float clock,touchAt,lamp,waits,health,shy,look;
+            internal int phase,gate,touches,held,step;
+            internal bool line,listens,carrying,dazed,fled,runs;
+            internal float clock,touchAt,lamp,waits,health,shy,look,aside,paces,stands;
+            internal Vector3 stood;
+            internal bool yard;
             internal string word;
             internal Vector3 thing;
         }
         readonly Raid[] raids={new() {act=Act,at=ActGate,loud=true},new() {act=Act2,at=Act2Gate}};
 
         int planned,begun,visits,lastGate=-1;    // acts of tonight, those that have begun, those at the cabin, and where the last one was
+        float busy;                              // seconds the wolf has kept an act waiting
         float rest,owed,loud;                    // seconds until the next act, seconds of loud work during this one, loud work after the last one
+        int extras;                              // visits because nobody answered
+        bool answered;                           // somebody did something against this act
         bool stolen;                             // One act, one thing.
+        int again;                               // how often it has come back in this act, because there are several of us and nobody did anything
 
         // Fence and bench have current.
         internal bool Powered => On(Power) && !On(Line);
@@ -59,8 +65,8 @@ namespace DebtHunt.World
         {
             get
             {
-                if(!clock) return 0;
-                int all=Rules.NightFuel(clock.CurrentDay);
+                if(!clock || NoFenceTonight) return 0;
+                int all=Rules.NightFuel(clock.CurrentDay,Signed);
                 return clock.IsNight ? Mathf.CeilToInt(all*(1-clock.PhaseProgress)) : all;
             }
         }
@@ -82,19 +88,38 @@ namespace DebtHunt.World
 
         void SiegeAtDusk(int day,bool fed)
         {
-            planned=fed ? Mathf.Max(1,Rules.Acts(day)-1) : Rules.Acts(day);
+            int home=HeavyAtHome,acts=Rules.Acts(day,home);
+            planned=fed ? Mathf.Max(1,acts-1) : acts;
+            if(home>Rules.RichHome) Soon(18,"It smells what you keep.",6);
+            extras=0;
+            answered=false;
             rest=Rules.FirstSign(day)*(fed ? 2 : 1);
-            begun=visits=0;
+            begun=visits=again=0;
             owed=loud=0;
             foreach(var raid in raids) Clear(raid);
             SetLevel(Surged,0);
             SetWord(Took,"");
         }
 
+        // What everything heavy inside the fence, on the cart and on the bench would bring as it stands.
+        int HeavyAtHome
+        {
+            get
+            {
+                int sum=0;
+                void Add(string prefab,int mended) { if(Rules.Heavy(prefab)) sum+=Rules.Worth(prefab,mended); }
+                foreach(var item in LootItem.All) if(item && !item.IsInInventory && Fenced(item.transform.position)) Add(item.Prefab,item.mended);
+                if(CartHome) foreach(string load in cargo) Add(Loaded(load,out int m),m);
+                string bench=Word("bench");
+                if(bench.Length>0) Add(Loaded(bench,out int done),done);
+                return sum;
+            }
+        }
+
         void Clear(Raid raid)
         {
             raid.phase=Idle;
-            raid.line=raid.listens=raid.carrying=raid.dazed=false;
+            raid.line=raid.listens=raid.carrying=raid.dazed=raid.fled=false;
             raid.word=null;
             SetLevel(raid.act,0);
         }
@@ -122,7 +147,8 @@ namespace DebtHunt.World
         {
             if((int)Level(BedDay)==day) return (int)Level(BedChoice);
             int best=0;
-            if(day>=3)
+            if(DealtBed(day) is var bed and >=0) best=bed;
+            else if(day>=3)
                 for(int i=1;i<=BigSites;i++)
                     if(ValueLeft(i)>(best==0 ? 0 : ValueLeft(best)) && Road(i)<Rules.DayLength(day)*2.4f) best=i;
             SetLevel(BedDay,day);
@@ -136,9 +162,9 @@ namespace DebtHunt.World
         {
             data.siege="";
             if(!clock.IsNight) return;
-            string text=$"{planned};{begun};{visits};{lastGate};{F(rest)};{F(owed)};{F(loud)};{(stolen ? 1 : 0)}";
+            string text=$"{planned};{begun};{visits};{lastGate};{F(rest)};{F(owed)};{F(loud)};{(stolen ? 1 : 0)};{extras};{(answered ? 1 : 0)};{again}";
             foreach(var r in raids)
-                text+=$"|{(r.carrying ? Idle : r.phase)};{r.gate};{r.touches};{r.held};{r.rounds};{F(r.clock)};{F(r.touchAt)};{(r.line ? 1 : 0)}";
+                text+=$"|{(r.carrying ? Idle : r.phase)};{r.gate};{r.touches};{r.held};{F(r.clock)};{F(r.touchAt)};{(r.line ? 1 : 0)}";
             foreach(var r in raids) if(r.carrying && r.word!=null) text+="|"+r.word.Replace('|','/');
             data.siege=text;
         }
@@ -151,16 +177,16 @@ namespace DebtHunt.World
             var parts=text.Split('|');
             float[] N(string s) => Array.ConvertAll(s.Split(';'),x=>float.TryParse(x,NumberStyles.Float,CultureInfo.InvariantCulture,out float v) ? v : 0);
             var all=N(parts[0]);
-            if(all.Length<8 || parts.Length<3) { SiegeAtDusk(clock.CurrentDay,FedTonight); return; }
-            planned=(int)all[0]; begun=(int)all[1]; visits=(int)all[2]; lastGate=(int)all[3]; rest=all[4]; owed=all[5]; loud=all[6]; stolen=all[7]>0;
+            if(all.Length<10 || parts.Length<3) { SiegeAtDusk(clock.CurrentDay,FedTonight); return; }
+            planned=(int)all[0]; begun=(int)all[1]; visits=(int)all[2]; lastGate=(int)all[3]; rest=all[4]; owed=all[5]; loud=all[6]; stolen=all[7]>0; extras=(int)all[8]; answered=all[9]>0; again=all.Length>10 ? (int)all[10] : 0;
             for(int i=0;i<2;i++)
             {
                 var r=raids[i];
                 var v=N(parts[i+1]);
                 Clear(r);
                 r.wolf=hunt.At(i);
-                if(v.Length<8 || v[0]==Idle || !r.wolf || v[1]>=scenery.Gates.Count) continue;
-                r.gate=(int)v[1]; r.touches=(int)v[2]; r.held=(int)v[3]; r.rounds=(int)v[4]; r.clock=v[5]; r.touchAt=v[6]; r.line=v[7]>0;
+                if(v.Length<7 || v[0]==Idle || !r.wolf || v[1]>=scenery.Gates.Count) continue;
+                r.gate=(int)v[1]; r.touches=(int)v[2]; r.held=(int)v[3]; r.clock=v[4]; r.touchAt=v[5]; r.line=v[6]>0;
                 r.health=float.NegativeInfinity;
                 r.waits=r.shy=r.lamp=0;
                 r.step=0;
@@ -187,20 +213,25 @@ namespace DebtHunt.World
             foreach(var raid in raids)
                 if(raid.phase!=Idle) Step(raid,dt);
             // Those outside kept it busy. The cabin still gets its visit.
-            bool due=visits==0 && left<Rules.LastCall && left>25;
+            bool due=visits==0 && left<Rules.LastCall && left>25 && !Hungers;
             if(due) foreach(var raid in raids) if(raid.phase==Hunting && !raid.wolf.IsChasingPlayer) Clear(raid);
             if(raids[0].phase!=Idle || raids[1].phase!=Idle) return;
             rest-=dt;
-            if(!due && (rest>0 || begun>=planned || left<30)) return;
+            if(rest>0 && (!due || busy>0) || !due && (begun>=planned && !Hungers || left<30)) return;
+            if(atDoor>0 && Voiced || KnocksFirst()) return; // It is at the door already.
             Begin(due);
         }
 
         void Begin(bool cabin)
         {
             begun++;
-            var first=hunt.Awake(null);
+            var first=hunt.Upright(null);
             if(!first) { begun=planned; rest=0; return; } // Beaten, all of them. The night is won.
-            var second=hunt.Awake(first);
+            // Still after somebody, or running from a fire: that comes first, and it does not go on for ever.
+            if(!first.Idles && !first.Directed && busy<30) { begun--; busy+=1; rest=1; return; }
+            busy=0;
+            if(RingsByItself()) return;
+            var second=hunt.Upright(first);
             PlayerHealth outside=null;
             bool home=false;
             float far=0;
@@ -211,8 +242,10 @@ namespace DebtHunt.World
                 if(d<scenery.Ring+4) home=true;
                 else if(d>far) { far=d; outside=who; }
             }
-            stolen=false;
-            bool follows=!cabin && outside && (home ? Rules.Rule(clock.CurrentDay)==NightRule.Loner && Random.value<.5f : Random.value<Rules.Follows);
+            stolen=answered=false;
+            again=0;
+            if(Hungers && outside) home=false;
+            bool follows=!cabin && outside && (home ? Rules.Rule(clock.CurrentDay)==NightRule.Loner && Random.value<.5f : Hungers || Random.value<Rules.Follows);
             if(follows) Follow(raids[0],first,outside);
             else Attack(raids[0],first,-1);
             if(second) Attack(raids[1],second,follows ? -1 : raids[0].gate);
@@ -222,9 +255,10 @@ namespace DebtHunt.World
         void Reset(Raid raid,WerewolfAI wolf)
         {
             raid.wolf=wolf;
-            raid.touches=raid.held=raid.rounds=raid.step=0;
-            raid.clock=raid.lamp=raid.waits=raid.shy=raid.look=0;
-            raid.line=raid.listens=raid.carrying=raid.dazed=false;
+            raid.touches=raid.held=raid.step=0;
+            raid.clock=raid.lamp=raid.waits=raid.shy=raid.look=raid.aside=raid.paces=raid.stands=0;
+            raid.yard=false;
+            raid.line=raid.listens=raid.carrying=raid.dazed=raid.fled=raid.runs=false;
             raid.word=null;
             raid.health=wolf.CurrentHealth;
         }
@@ -251,7 +285,7 @@ namespace DebtHunt.World
             if(raid.loud) Signal(raid.gate);
         }
 
-        void Signal(int gate) => Sound("crows",scenery.Gates[gate].position+Vector3.up*7,1,130);
+        void Signal(int gate) { if(!Silent) Sound("crows",scenery.Gates[gate].position+Vector3.up*7,1,130); }
 
         // Never the same one twice running, and not where the other one stands, as long as there are enough of them.
         int OtherGate(int last,int taken)
@@ -275,15 +309,28 @@ namespace DebtHunt.World
             var wolf=raid.wolf;
             if(!wolf || !wolf.IsActiveInWorld || wolf.Beaten || wolf.IsAsleep) { Finish(raid,false); return; }
             float health=wolf.CurrentHealth;
-            if(health<raid.health-.5f) { Finish(raid,true); return; } // A wound is enough for this time.
+            if(health<raid.health-.5f) { answered=true; Finish(raid,true); return; } // A wound is enough for this time.
             raid.health=health;
+            // One act, one bite or one thing. The other one has nothing more to look for here.
+            if(stolen && raid.phase is >=Torn and <Hunting && !raid.carrying && wolf.CurrentState!=WerewolfState.Seizing) { Finish(raid,true); return; }
             switch(wolf.CurrentState)
             {
                 // Its own leap at the wire is not one of these.
                 case WerewolfState.Stunned: raid.dazed=true; return;
-                case WerewolfState.RetreatAfterHit: Finish(raid,false); return; // One bite, or a fire in its face.
-                case WerewolfState.Chase: case WerewolfState.Alert: case WerewolfState.Stalking: case WerewolfState.Lured: case WerewolfState.Howling: return;
+                case WerewolfState.RetreatAfterHit:
+                    if(raid.fled) return;
+                    if(raid.phase is >=Torn and <Hunting)
+                    {
+                        stolen=true;
+                        if(wolf.HasBitten && Returns(raid)) { raid.fled=true; return; }
+                    }
+                    if(raid.phase!=Sign) Finish(raid,false); // One bite, or a fire in its face.
+                    return;
+                // It howls over somebody whom it has killed. That is more than enough for one act.
+                case WerewolfState.Howling: if(raid.phase is >=Torn and <Hunting) Finish(raid,false); return;
+                case WerewolfState.Chase: case WerewolfState.Alert: case WerewolfState.Stalking: case WerewolfState.Lured: return;
             }
+            raid.fled=false;
             raid.clock+=dt;
             if(raid.phase==Hunting) { if(raid.clock>Rules.HuntsFor) Finish(raid,false); return; }
             if(raid.carrying)
@@ -295,6 +342,7 @@ namespace DebtHunt.World
             if(raid.dazed)
             {
                 raid.dazed=false;
+                answered=true;
                 if(raid.phase>=Torn) { Finish(raid,true); return; }
                 LetGo(raid);
                 if(raid.phase==Idle) return;
@@ -308,9 +356,11 @@ namespace DebtHunt.World
         {
             if(raid.listens && raid.step>0) { Listens(raid,dt); return; }
             var front=hunt.Front(raid.gate);
-            raid.wolf.Prowl(front);
+            bool there=raid.wolf.Reached(front,5.5f);
+            if(!there) raid.wolf.Prowl(front,raid.runs);
+            else if(!Squints(raid,dt)) raid.wolf.Prowl(Paces(raid,dt),false,true);
             if(raid.clock<Rules.TouchFirst) return;
-            if(!raid.wolf.Reached(front,3.5f) && raid.waits<25)
+            if(!there && raid.waits<25)
             {
                 raid.clock=Rules.TouchFirst;
                 raid.waits+=dt;
@@ -319,6 +369,7 @@ namespace DebtHunt.World
             }
             if(raid.listens && !Powered) { raid.step=1; raid.waits=0; return; }
             if(!Powered || On(GateId(raid.gate))) { Enter(raid); return; }
+            raid.lamp=0;
             Phase(raid,Wire);
         }
 
@@ -327,16 +378,21 @@ namespace DebtHunt.World
             if(!Powered || On(GateId(raid.gate))) { Enter(raid); return; }
             var wolf=raid.wolf;
             bool stands=wolf.CurrentState is WerewolfState.Prowling or WerewolfState.Patrol;
-            if(stands) wolf.Prowl(hunt.Front(raid.gate,raid.shy>0 ? 13 : 6));
             raid.shy-=dt;
-            raid.lamp=stands && raid.shy<=0 && InItsEyes(wolf) ? raid.lamp+dt : Mathf.Max(0,raid.lamp-dt);
-            if(raid.lamp>=Rules.LampHold) { LetGo(raid); return; }
+            Vector3 lit=default;
+            bool shines=stands && raid.shy<=0 && InItsEyes(wolf,out lit);
+            raid.lamp=shines ? raid.lamp+dt : Mathf.Max(0,raid.lamp-dt);
+            if(stands) wolf.Squint(shines && raid.lamp>.15f);
+            // In the light it stands where it is.
+            if(stands && !shines) { if(raid.shy>0) wolf.Prowl(hunt.Front(raid.gate,9,raid.aside)); else wolf.Prowl(Paces(raid,dt),false,true); }
+            else if(shines) wolf.Prowl(wolf.transform.position,false,true);
+            if(raid.lamp>=Rules.LampHold) { wolf.Dazzled(lit); LetGo(raid); return; }
             if(raid.clock<raid.touchAt) return;
             if(raid.touches<(raid.loud ? Rules.Touches : 1))
             {
                 if(!wolf.Touch(hunt.WireAt(raid.gate))) return;
                 raid.touches++;
-                raid.touchAt=raid.clock+Rules.TouchEvery;
+                raid.touchAt=raid.clock+(raid.touches<(raid.loud ? Rules.Touches : 1) ? Rules.TouchEvery : Rules.TearAfter);
                 return;
             }
             if(!stands) return;
@@ -344,20 +400,47 @@ namespace DebtHunt.World
             Enter(raid);
         }
 
-        // It lets this touch go. After two it tries the next gate, and after two gates it has enough.
+        // It does not stand there like a post until the next leap. Some steps to one side, a look through the wire, some steps to the other.
+        Vector3 Paces(Raid raid,float dt)
+        {
+            if((raid.paces-=dt)<=0)
+            {
+                raid.paces=Random.Range(3f,4.6f);
+                raid.aside=raid.aside>1 ? Random.Range(-4.2f,-1.8f) : raid.aside<-1 ? Random.Range(1.8f,4.2f) : Random.value<.5f ? -3 : 3;
+            }
+            return hunt.Front(raid.gate,3.2f,raid.aside);
+        }
+
+        // Already before the first touch it does not like the lamp. That alone does not send it away.
+        bool Squints(Raid raid,float dt)
+        {
+            bool shines=raid.lamp>=0 && InItsEyes(raid.wolf,out _);
+            // A second and a half of it, then it slinks out of the light to the other side.
+            if(shines && (raid.lamp+=dt)>1.5f) { raid.lamp=-2.5f; raid.paces=0; shines=false; }
+            else if(!shines) raid.lamp=Mathf.MoveTowards(raid.lamp,0,dt);
+            raid.wolf.Squint(shines);
+            if(shines) raid.wolf.Prowl(raid.wolf.transform.position,false,true);
+            return shines;
+        }
+
+        // It lets this touch go. After two it runs round to another gate and goes on from there, the third one in the same act is enough for it.
         void LetGo(Raid raid)
         {
             raid.lamp=0;
             raid.shy=3;
             raid.touchAt=raid.clock+Rules.TouchEvery;
-            Sound("snarl",raid.wolf.transform.position+Vector3.up*1.4f,.8f,45);
-            if(++raid.held<Rules.LampTurns) return;
-            int next=OtherGate(raid.gate,raids[raid.loud ? 1 : 0].phase!=Idle ? raids[raid.loud ? 1 : 0].gate : -1);
-            if(++raid.rounds>=Rules.LampRounds || next==raid.gate) { Finish(raid,true); return; }
-            raid.held=raid.touches=0;
+            if(!Silent) Sound("snarl",raid.wolf.transform.position+Vector3.up*1.4f,.8f,45);
+            raid.held++;
+            answered=true;
+            if(raid.held>Rules.LampTurns) { Finish(raid,true); return; }
+            if(raid.held<Rules.LampTurns) return;
+            var other=raids[raid.loud ? 1 : 0];
+            int next=OtherGate(raid.gate,other.phase!=Idle ? other.gate : -1);
+            if(next==raid.gate) return;
             raid.gate=next;
             if(raid.loud) lastGate=next;
-            raid.clock=raid.shy=raid.waits=0;
+            raid.clock=raid.shy=raid.waits=raid.aside=raid.paces=0;
+            raid.runs=true;
             raid.touchAt=Rules.TouchFirst;
             Phase(raid,Sign);
             if(raid.loud) Signal(next);
@@ -378,7 +461,7 @@ namespace DebtHunt.World
             raid.waits=raid.look=0;
             raid.listens=false;
             // Every second visit begins with the line.
-            raid.line=raid.loud && Powered && visits%2==0;
+            raid.line=raid.loud && Powered && (visits%2==0 || Bites);
             Phase(raid,Torn);
         }
 
@@ -386,6 +469,7 @@ namespace DebtHunt.World
         {
             var wolf=raid.wolf;
             var door=HomeDoor;
+            wolf.Squint(false);
             if(raid.line)
             {
                 var spot=hunt.LineAt;
@@ -394,6 +478,7 @@ namespace DebtHunt.World
                 {
                     wolf.Prowl(spot);
                     if(!wolf.Reached(spot,2.2f)) return;
+                    if(TrapAtLine(wolf,spot)) return;
                     BiteLine();
                 }
                 raid.line=false;
@@ -409,7 +494,7 @@ namespace DebtHunt.World
                 {
                     // Before the first blow the claws go over the planks: now it is at the door.
                     Phase(raid,AtDoor);
-                    Sound("claws_wall",door.transform.position+Vector3.up*1.3f,1,45);
+                    if(!Silent) Sound("claws_wall",door.transform.position+Vector3.up*1.3f,1,45);
                 }
                 return;
             }
@@ -420,33 +505,116 @@ namespace DebtHunt.World
             if((raid.look-=dt)<=0)
             {
                 raid.look=1;
-                raid.word=Prize(out raid.thing);
+                raid.word=Prize(out raid.thing,raid.yard);
             }
             wolf.Fetch(raid.thing,raid.word);
+            // It stands before an open door or in the yard and gets no further. First something that lies outside, and if there is nothing, away with it.
+            if((wolf.transform.position-raid.stood).sqrMagnitude>.6f*.6f) { raid.stood=wolf.transform.position; raid.stands=0; }
+            else if((raid.stands+=dt)>5)
+            {
+                raid.stands=0;
+                if(raid.yard || !LiesInYard(out _,out _)) { Finish(raid,true); return; }
+                raid.yard=true;
+                raid.look=0;
+            }
             // It does not get there. That is no reason to stand in the yard until dawn.
             if((raid.waits+=dt)>35) Finish(raid,false);
         }
 
-        // The best heavy piece, else a fuel can, else the bench gets it.
-        string Prize(out Vector3 at)
+        // Several people, and none of them did anything against it: this act costs one thing more for every friend. It comes again, the way in is open.
+        bool Returns(Raid raid)
         {
-            if(Best(out string word,out at,out _)) return word;
+            if(answered || again>=Friends || clock.PhaseTimeRemaining<25) return false;
+            again++;
+            stolen=raid.carrying=false;
+            raid.word=null;
+            raid.waits=raid.look=0;
+            Phase(raid,Torn);
+            Say("Nobody stood in its way. It is coming back for more.",6);
+            return true;
+        }
+        internal int TestFriends;   // the self-test plays alone
+        int Friends
+        {
+            get
+            {
+                int n=TestFriends-1;
+                foreach(var p in players.Values) if(p) n++;
+                return Mathf.Max(0,n);
+            }
+        }
+
+        // The best heavy piece, else a fuel can, else the bench gets it. When it comes again, what lies on the bench stays there, with a crack in it.
+        bool LiesInYard(out string word,out Vector3 at)
+        {
+            word=null;
+            at=default;
+            foreach(var item in LootItem.All)
+                if(item && !item.IsInInventory && Rules.Heavy(item.Prefab) && Fenced(item.transform.position) && !Indoors(item.transform.position))
+                {
+                    word=Written(item.Prefab,item.mended);
+                    at=item.transform.position;
+                    return true;
+                }
+            if(!CartHome || cargo.Count==0) return false;
+            foreach(string load in cargo) if(Rules.Heavy(Loaded(load,out _))) word=load;
+            at=CartLoad;
+            return word!=null;
+        }
+
+        string Prize(out Vector3 at,bool outdoors=false)
+        {
+            if(outdoors && LiesInYard(out string lies,out at)) return lies;
+            if(Best(out string word,out at,out _,again==0)) return word;
+            if(again>0 && Crackable(out _) && Bench is {} table) { at=OnTop(table); return Crack; }
             foreach(var item in LootItem.All)
                 if(item is CanisterItem && !item.IsInInventory && Fenced(item.transform.position)) { at=item.transform.position; return item.Prefab; }
             at=devices.TryGetValue(Home.Socket("sale"),out var bench) ? bench.transform.position : Home.transform.position;
             return On(Wrecked) ? Nothing : Wreck;
         }
 
+        bool Crackable(out string cracked)
+        {
+            cracked=null;
+            string lies=Word(OnBench);
+            if(lies.Length==0) return false;
+            string prefab=Loaded(lies,out int mended);
+            Rules.Unpack(mended,out int done,out int polish,out int cracks);
+            if(cracks>0) return false;
+            cracked=prefab+"|"+Rules.Pack(done,polish,1);
+            return true;
+        }
+
+        // What it does to the bench or to the thing on it, instead of taking something along.
+        void Damage(string word)
+        {
+            if(word==Crack && Crackable(out string cracked))
+            {
+                SetWord(OnBench,cracked);
+                Sound(Cue("bench_crack","bench_miss"),scenery.BenchTop,1,70);
+                Say($"It has knocked the {Name(Loaded(cracked,out _))} about on the bench. Now there is a crack in it.",8);
+            }
+            if(word!=Wreck || On(Wrecked)) return;
+            SetLevel(Wrecked,1);
+            Sound("crate",(Bench is {} table ? table.transform.position : Home.transform.position)+Vector3.up*.8f,1,50);
+            Say("It has wrecked the bench. The machines are still in place.",8);
+        }
+
         void BiteLine()
         {
-            SetLevel(Line,1);
+            SetLevel(Line,Rules.MendLine.parts+(Bites ? Rules.WireParts : 0));
             Switch(false,Cue("line_bitten","choke"));
             Say("It has bitten through the fuel line. The current is gone until somebody mends it.",8);
         }
 
+        // Not in the first night of somebody's first campaign: he is still learning what helps.
+        bool ComesAgain => clock.CurrentDay>1 || data.tier>1;
+
         void Finish(Raid raid,bool thrownOff)
         {
             var wolf=raid.wolf;
+            bool cabin=raid.phase is >Idle and <Hunting;
+            if(wolf && wolf.Beaten) answered=true;
             Clear(raid);
             if(wolf && wolf.IsActiveInWorld && !wolf.Beaten)
             {
@@ -458,6 +626,12 @@ namespace DebtHunt.World
             }
             if(raids[0].phase!=Idle || raids[1].phase!=Idle) return;
             float quiet=Rules.QuietAfter(clock.CurrentDay);
+            if(cabin && !answered && extras<Rules.ExtraVisits && ComesAgain)
+            {
+                extras++;
+                planned++;
+                quiet=Rules.Unanswered;
+            }
             rest=Mathf.Max(8,quiet-owed);
             owed=0;
         }
@@ -502,13 +676,13 @@ namespace DebtHunt.World
         {
             var raid=RaidOf(wolf);
             if(raid==null) return false;
-            if(word==Wreck)
+            if(word is Wreck or Crack or Nothing)
             {
-                SetLevel(Wrecked,1);
-                Sound("crate",raid.thing+Vector3.up*.8f,1,50);
-                Say("It has wrecked the bench. The machines are still in place.",8);
+                Damage(word);
+                stolen=true;
+                Returns(raid);
+                return false;
             }
-            if(word is Wreck or Nothing) { stolen=true; return false; }
             if(stolen || !Remove(word,raid.thing)) { raid.look=0; return false; }
             stolen=true;
             raid.carrying=true;
@@ -526,6 +700,7 @@ namespace DebtHunt.World
             data.stolen+=(data.stolen.Length>0 ? ";" : "")+word;
             string took=Word(Took);
             SetWord(Took,took.Length>0 ? took+";"+word : word);
+            Happens(Tale.Taken,null,Named(Loaded(word,out _)),WorthOf(word));
             dirty=true;
         }
 
@@ -534,12 +709,13 @@ namespace DebtHunt.World
             if(string.IsNullOrEmpty(word)) return;
             Lost(word);
             Say($"It got away with {Named(Loaded(word,out _))}. Whatever it takes lies beside its bed in the morning.",8);
-            if(RaidOf(wolf) is Raid raid) Finish(raid,false);
+            if(RaidOf(wolf) is Raid raid && !Returns(raid)) Finish(raid,false);
         }
 
         internal void Dropped(WerewolfAI wolf,string word,Vector3 at)
         {
             Put(word,at);
+            Happens(Tale.LetGo,null,Named(Loaded(word,out _)),WorthOf(word));
             Say($"It dropped {Named(Loaded(word,out _))}.",6);
             if(RaidOf(wolf) is Raid raid) Finish(raid,true);
         }
@@ -553,32 +729,42 @@ namespace DebtHunt.World
             var gone=new List<string>();
             if(!ownsCampaign || !clock.IsNight || clock.IsPermanentNight) return gone;
             float left=clock.PhaseTimeRemaining,use=Rules.FuelPerSecond;
-            int still=hunt.Awake(null) ? Mathf.Max(visits==0 ? 1 : 0,planned-begun) : 0;
+            int still=hunt.Upright(null) ? Mathf.Max(visits==0 ? 1 : 0,planned-begun) : 0;
+            float quiet=Mathf.Max(0,rest);
             foreach(var raid in raids)
             {
                 bool running=raid.phase is >Idle and <Hunting;
                 if(running && raid.carrying) { Lost(raid.word); gone.Add(raid.word); }
-                else if(running && raid.loud && !stolen) still++;
+                else if(running && raid.loud && !stolen) { still++; quiet=0; }
                 raid.carrying=false;
                 if(raid.phase!=Idle && raid.wolf) raid.wolf.Forget();
                 Clear(raid);
             }
-            still=Mathf.Min(still,Mathf.CeilToInt(left/Rules.ActLength));
-            for(int i=0;i<still;i++)
+            // Nobody answers any of them, so it comes the extra times as well, as long as the night lasts.
+            while(still>0 && left-quiet>Rules.ActLength*.5f)
             {
+                still--;
+                left-=quiet;
                 float span=Mathf.Min(left,Rules.ActLength);
                 left-=span;
                 visits++;
-                Burn(On(Power) ? span*use+Rules.Touches*Rules.TouchFuel : 0);
+                Burn(On(Power) ? (quiet+span)*use+Rules.Touches*Rules.TouchFuel : 0);
                 if(Powered)
                 {
                     Tear(lastGate=OtherGate(lastGate,-1));
-                    if(visits%2==0) BiteLine();
+                    if(visits%2==0 || Bites) BiteLine();
                 }
-                string word=Prize(out var at);
-                if(Indoors(at) && HomeDoor is WorldDevice door && !On(door.id+"/broken")) BreakDoor(door);
-                if(word==Wreck) SetLevel(Wrecked,1);
-                else if(word!=Nothing && Remove(word,at)) { Lost(word); gone.Add(word); }
+                for(again=0;again<=Friends;again++)
+                {
+                    string word=Prize(out var at);
+                    if(Indoors(at) && HomeDoor is WorldDevice door && !On(door.id+"/broken")) BreakDoor(door);
+                    if(word is Wreck or Crack or Nothing) Damage(word);
+                    else if(Remove(word,at)) { Lost(word); gone.Add(word); }
+                }
+                again=0;
+                bool more=extras<Rules.ExtraVisits && ComesAgain;
+                if(more) { extras++; still++; }
+                quiet=more ? Rules.Unanswered : Rules.QuietAfter(clock.CurrentDay);
             }
             if(On(Power)) Burn(left*use);
             begun=planned;

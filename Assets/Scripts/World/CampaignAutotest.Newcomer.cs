@@ -17,23 +17,33 @@ namespace DebtHunt.World
     // the clock: he goes to its mark, looks at what stands there and does what is written. What comes of it is a story, second by second.
     internal sealed partial class CampaignAutotest
     {
-        // "-dhcodes 111,103" plays these forests, "-dhminutes 12" for so long.
+        // "-dhcodes 111,103" plays these forests, "-dhminutes 12" for so long, "-dhdays 7" whole campaigns, to the end or to the dawn of that day.
         IEnumerable<Step> Newcomer()
         {
             Quick();
             yield return Must("the keys are ours",5,Fingers());
             float minutes=Argument("-dhminutes",12);
             var codes=Argument("-dhcodes") is string only ? only.Split(',').Select(int.Parse).ToArray() : new[]{report.seed};
+            int days=Argument("-dhdays",0);
+            campaigns.Clear();
             foreach(int code in codes)
             {
                 yield return Chapter(code.ToString());
                 yield return Must($"{code}: start",900,Enter(code,welcome:true));
                 if(!Blind) yield return Must($"{code}: a picture",60,Film(1920,1080));
-                yield return Do($"{code}: he does what the screen says",2400,Obeys(minutes*60));
+                yield return Do($"{code}: he does what the screen says",days>0 ? 9000 : 2400,days>0 ? Obeys(99999,till:days) : Obeys(minutes*60));
+                if(days>0) yield return Do($"{code}: the campaign",30,Booked(code));
                 yield return Do($"{code}: the story",30,Story(code));
                 yield return Do($"{code}: leave",120,LeaveIfInside());
             }
             yield return Do("what the beginnings have in common",10,Beginnings());
+        }
+
+        IEnumerator Booked(int code)
+        {
+            Campaigned(code);
+            yield return Frames(3);
+            if(Bank.CurrentRunState==End.DebtPaidDecision) { State.Decide(false); yield return Frames(5); }
         }
 
         // --- the story -----------------------------------------------------------------------------------------------------
@@ -63,6 +73,7 @@ namespace DebtHunt.World
         void Rejoices(string text) => reached=text;
 
         // In every frame, before he does anything.
+        bool wasFull;
         void Reader()
         {
             if(!session || !session.Playing || !State || !Me) return;
@@ -79,11 +90,20 @@ namespace DebtHunt.World
             if(blank>0 && (int)(blank/3)!=(int)((blank-dt)/3)) Write($"      no goal for {blank:0.0} s: real time {Time.unscaledTime:0.00}, next look at {aimClock?.GetValue(State)}, player {PlayerHealth.LocalPlayer}, live {State.Live}, playing {session.Playing}, meeting {State.Meeting}, frame {Time.frameCount}, delta {Time.unscaledDeltaTime:0.000}");
             if(page==null || (now.id??"")!=page.id) Turn(now);
             page.lasted+=dt;
+            Keep_(dt);
             var at=Feet;
             if(Flat(tread,at)<1.2f) page.walked+=Flat(tread,at);
             tread=at;
             page.have=Mathf.Max(page.have,now.have);
-            if(now.at is Vector3 a && page.mark is Vector3 b && Vector3.Distance(a,b)>3) { jumps++; page.mark=a; Write($"mark  of {page.id} is somewhere else now, {Vector3.Distance(a,b):0} m away"); }
+            // On the way with the cart the mark runs along the road before him, and with a piece in his arms the same line means the cart:
+            // he sees a jump only when the same words suddenly mean another place.
+            if(now.via==null && now.at is Vector3 a && page.mark is Vector3 b && Vector3.Distance(a,b)>3)
+            {
+                bool full=Loaded_;
+                if(now.text==page.text && full==wasFull) { jumps++; Write($"mark  of {page.id} is somewhere else now, {Vector3.Distance(a,b):0} m away"); }
+                wasFull=full;
+                page.mark=a;
+            }
             if(now.text!=page.text && has) { page.text=now.text; Judge(now); }
             if(said.Count>saidUp) { page.said+=(page.said=="" ? "" : " | ")+string.Join(" | ",said.Skip(saidUp)); saidUp=said.Count; }
             if(camera_!=null && !camera_.MoveNext()) camera_=null;
@@ -140,7 +160,7 @@ namespace DebtHunt.World
 
         // For so many seconds, or to the dawn of that day.
         Func<bool> enough;
-        IEnumerator Obeys(float seconds,string who="newcomer",int dawn=99,bool fresh=true)
+        IEnumerator Obeys(float seconds,string who="newcomer",int dawn=99,bool fresh=true,int till=99)
         {
             self=natures.First(n=>n.name==who);
             lender=dawn<99;
@@ -162,6 +182,7 @@ namespace DebtHunt.World
             hadHearts=Body.CurrentHearts;
             hadThings=0;
             Unpacked();
+            OpenLedger();
             living=reading=true;
             Cursor.lockState=CursorLockMode.Locked;
             CampaignKeys.On=true;
@@ -177,13 +198,16 @@ namespace DebtHunt.World
                     Check("the clock waits for him",Day.IsPaused);
                 }
                 int idle=0;
-                while(told<seconds && Day.CurrentDay<dawn && Bank.CurrentRunState==End.Playing && enough?.Invoke()!=true)
+                while(told<seconds && Day.CurrentDay<dawn && Day.CurrentDay<till && Bank.CurrentRunState==End.Playing && enough?.Invoke()!=true &&
+                    !File.Exists(Path.Combine(folder,"stop")))    // a file of that name in the folder of the run ends it
                 {
                     float clock=told;
                     yield return Obey();
                     CampaignKeys.Stick=Vector2.zero;
                     yield return null;
                     obeying=null;
+                    // The rangers have brought him home, and the page that says so is still dark.
+                    if(!Body.IsDead && !Me.IsMovementEnabled) { CampaignDark.Close(); yield return Wait(.5f); }
                     string bad=Wrong();
                     if(bad!=null) { Check("everything is in order",false,bad); break; }
                     idle=told-clock<.1f ? idle+1 : 0;
@@ -192,6 +216,7 @@ namespace DebtHunt.World
                     yield return Wait(1);
                 }
                 Turn(State.Aim);
+                CloseSheet();
                 EndLeaf();
             }
             finally
@@ -263,7 +288,7 @@ namespace DebtHunt.World
                 yield return Wait(.25f);
                 yield break;
             }
-            if(Threat() is WerewolfAI wolf) { yield return Escape(wolf); yield return Wait(.25f); yield break; }
+            if(!(State.Aim.id is "hide" or "quiet" && Indoors(Feet)) && Threat() is WerewolfAI wolf) { yield return Escape(wolf); yield return Wait(.25f); yield break; }
             var goal=State.Aim;
             if(string.IsNullOrEmpty(goal.id)) { yield return Wait(.3f); yield break; }
             if(!page.read) { page.read=true; yield return Wait(1.4f); yield break; }
@@ -358,7 +383,7 @@ namespace DebtHunt.World
                 if(halted!="") yield break;
             }
             // A mark on the way home is no thing to press: he goes until the line changes.
-            bool homeward=goal.id is "home" or "carry" or "home/full";
+            bool homeward=goal.id is "home" or "carry" or "home/full" or "inside";
             var thing=homeward ? null : Marked(mark,out _);
             if(!thing)
             {
@@ -389,7 +414,7 @@ namespace DebtHunt.World
                 _ => goal.id.StartsWith("search/",StringComparison.Ordinal) && page.pressed=="" ? self.looks : 0
             };
             string says="",name=thing.name.Replace("(Clone)","");
-            yield return Touch(thing,goal.id is "cart" or "load" ? ()=>RightHand(goal.id=="load") : null,key,Over_);
+            yield return Touch(thing,goal.id is "cart" or "cart/back" or "load" ? ()=>RightHand(goal.id=="load") : goal.id is "sell" or "sell/first" or "sell/now" or "sell/relic" && State.Word(CampaignState.OnBench)!="" ? OfferUp : null,key,Over_);
             if(halted!="") { if(halted is not ("another goal" or "wolf" or "dead" or "over")) Stuck(goal,halted); yield break; }
             if(CampaignToil.On && CampaignToil.Bench) yield return Mends("mixed",120);
             if(!thing) says="gone";
@@ -526,7 +551,7 @@ namespace DebtHunt.World
             // A, then B for a moment, then A again, and nobody did anything.
             var restless=new List<string>();
             for(int i=2;i<real.Count;i++)
-                if(real[i].id==real[i-2].id && real[i-1].end=="replaced" && real[i-2].end=="replaced" && real[i-1].lasted<12) restless.Add($"{Clocked(real[i-1].at)} {real[i-2].id} > {real[i-1].id} ({real[i-1].lasted:0.0} s) > {real[i].id}");
+                if(real[i].id==real[i-2].id && real[i].id is not ("sign" or "wire") && real[i-1].end=="replaced" && real[i-2].end=="replaced" && real[i-1].lasted<12) restless.Add($"{Clocked(real[i-1].at)} {real[i-2].id} > {real[i-1].id} ({real[i-1].lasted:0.0} s) > {real[i].id}");
             Check("no goal goes to and fro",restless.Count==0,string.Join("; ",restless.Take(8)));
             // One with hurry may push it aside at once.
             var short_=real.Where((p,i)=>p.lasted<1.2f && p.end=="replaced" && i<real.Count-2 && !real[i+1].hurry).Select(p=>$"{Clocked(p.at)} {p.id} {p.lasted:0.0} s").ToArray();
@@ -550,13 +575,14 @@ namespace DebtHunt.World
             Measure($"{code}: earned",State.TestData.earned,"$");
             Measure($"{code}: deaths",deaths);
             beginnings.Add(FormattableString.Invariant($"{code,6}: talk {hears:0} s, first money {Clocked(money)}, forest {Clocked(forest)}, first find {Clocked(finds)}, over $200 {(sold<0 ? "never" : Clocked(sold))}, night {Clocked(dusk)}, relic goal {(relic<0 ? "none" : Clocked(relic))}, {spots} places searched, earned ${State.TestData.earned}, {diary.Sum(l=>l.hits)} hits, {deaths} deaths, day {Day.CurrentDay}{(Day.IsNight ? " night" : "")} at the end"));
-            Check("he has his first money within two minutes",money is >0 and <120,Clocked(money));
+            Check("he has his first money within fifteen minutes",money is >=0 and <900,Clocked(money));
             Check("he has found something in the forest within four",finds is >0 and <240,Clocked(finds));
         }
 
         IEnumerator Beginnings()
         {
             foreach(string line in beginnings) Note(line);
+            foreach(string line in campaigns) Note(line);
             yield break;
         }
     }

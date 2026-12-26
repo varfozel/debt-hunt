@@ -54,7 +54,7 @@ namespace DebtHunt.World
             Flag("ended",State.Aim.id);
             int worth=0;
             yield return Meet("first-sale",120,t=>worth=int.Parse(t));
-            yield return Soon("the first sale lets the day begin",5,()=>!Day.IsPaused);
+            yield return Soon("the host knows of the sale",5,()=>State.On(CampaignState.FirstSale),()=>worth);
             State.TestSkipMeeting();
             Day.SetPaused(true);
             Money(0);
@@ -72,7 +72,8 @@ namespace DebtHunt.World
             Same("who talks",CampaignTalk.Who.Length>0,true);
             English("the collector",CampaignTalk.Line);
             Flag("hears",string.Join(" | ",State.Speech()));
-            Same("nobody is told what to do meanwhile",State.Aim.id,"");
+            // A goal stands for two seconds and a half before it goes.
+            yield return Soon("nobody is told what to do meanwhile",5,()=>State.Aim.id=="",()=>State.Aim.id);
             yield return Meet("hurry",30);
             int line=CampaignTalk.Index;
             CampaignKeys.On=true;
@@ -83,11 +84,14 @@ namespace DebtHunt.World
             string his="";
             yield return Meet("ended",90,t=>his=t);
             Same("the same goal on both screens",State.Aim.id,his);
-            Check("the clock waits here, too",Day.IsPaused);
+            // Only the host knows that it is paused. Here it just does not move.
+            float left=Day.PhaseTimeRemaining;
+            yield return Rest(2);
+            Check("the clock waits here, too",Mathf.Abs(Day.PhaseTimeRemaining-left)<.05f,$"{left:0.0} -> {Day.PhaseTimeRemaining:0.0}");
             var tools=Lying("Loot_OldTools",State.Home.transform.position,16);
             Need("something worth money lies by the cabin",tools);
             yield return PickUp(tools,"Loot_OldTools");
-            yield return Soon("he is told where to sell it",8,()=>State.Aim.id=="sell/first",()=>State.Aim.id);
+            yield return Soon("he is told where to sell it",8,()=>State.Aim.id is "sell" or "parts",()=>State.Aim.id);
             int worth=State.Worth(Bag.SelectedItem);
             yield return Approach(Device(State.Home.Socket("sale")));
             yield return Soon("sold",10,()=>State.On(CampaignState.FirstSale) && Count("Loot_OldTools")==0);
@@ -199,6 +203,7 @@ namespace DebtHunt.World
             yield return Meet("begun",120);
             yield return Soon("the host sees who works",5,()=>State.Worker!=0 && State.Worker!=Me.netId);
             yield return AtAnvil();
+            CampaignKeys.Strike(KeyCode.E);
             CampaignKeys.Hold(KeyCode.E);
             yield return Soon("he holds the piece for him",5,()=>State.Helper==Me.netId);
             Flag("steadied");
@@ -218,12 +223,12 @@ namespace DebtHunt.World
             yield return Meet("piece",60);
             yield return Soon("he sees the piece",5,()=>State.Word(CampaignState.OnBench).Length>0);
             yield return AtAnvil();
+            CampaignKeys.Strike(KeyCode.E);
             CampaignKeys.Hold(KeyCode.E);
             yield return Soon("he has begun",5,()=>State.Worker==Me.netId);
             CampaignKeys.Hold(KeyCode.E,false);
             Flag("begun");
-            for(float t=0;t<60 && !(Lies(out int d,out _,out _) && d>=CampaignRules.Whole);t+=8) yield return Mends("careful",8);
-            yield return Mends("careful",120);
+            yield return Mends("careful",200);
             Check("he saw that somebody helps",sawHelper);
             Check("it is mended",Lies(out int done,out _,out _) && done>=CampaignRules.Whole,State.Word(CampaignState.OnBench));
             Flag("mended");

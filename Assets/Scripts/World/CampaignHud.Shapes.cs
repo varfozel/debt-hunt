@@ -11,7 +11,7 @@ namespace DebtHunt.World
         Medkit, Flare, Spear, Defibrillator, Axe, Scrap, Tools, Coil, Artifact, Case,
         Gold, Mushroom, Trap, Check, Wolf, Crate, Crow, House, Search, Spade,
         Hammer, Question, Boots, Kettle, Brandy, Lamp, Antlers, Radio, Coins, Binoculars,
-        Watch, Camera, Candlestick, Samovar, Violin, Dot
+        Watch, Camera, Candlestick, Samovar, Violin, Cart, Dot
     }
 
     // The pictures of the HUD, painted from distances to simple shapes: smooth edges, nothing to import.
@@ -107,6 +107,8 @@ namespace DebtHunt.World
         static readonly float[] boot={-.50f,.86f,.12f,.86f,.10f,.14f,.32f,-.04f,.74f,-.18f,.90f,-.44f,-.50f,-.44f};
         static readonly float[] shoulders={-.36f,.16f,.36f,.16f,.13f,.48f,-.13f,.48f};
         static readonly float[] skull={-.24f,-.46f,.24f,-.46f,.17f,-.94f,-.17f,-.94f};
+
+        static readonly float[] cartBox={-.42f,.20f,.92f,.20f,.80f,-.26f,-.34f,-.26f};
 
         // Stands on a line and points up.
         static float Spike(float x,float y,float half,float tall) =>
@@ -348,6 +350,13 @@ namespace DebtHunt.World
                     float top=Both(Slab(x+.10f,y-.50f,.31f,.075f,.04f),Both(Slab(x+.10f,y-.67f,.18f,.13f,.05f),Disc(x+.10f,y-.86f,.09f)));
                     float tap=Both(Stick(x,y,.30f,-.20f,.84f,-.20f,.07f),Both(Stick(x,y,.84f,-.20f,.84f,-.44f,.07f),Stick(x,y,.58f,-.20f,.58f,.02f,.055f)));
                     return Both(Both(Cut(urn,top-.045f),top),Both(tap,Bow(x+.56f,y-.02f,.24f,70,290,.06f)));
+                }
+                case HudIcon.Cart:
+                {
+                    // Seen from the side: the box with its load, a wheel with a hub, the shaft to the left.
+                    float box=Polygon(x,y,cartBox)-.03f,wheel=Both(Line(Disc(x-.20f,y+.44f,.36f),.075f),Disc(x-.20f,y+.44f,.10f));
+                    float load=Both(Slab(x+.08f,y-.52f,.24f,.22f,.05f),Slab(x-.50f,y-.44f,.22f,.14f,.05f));
+                    return Both(Both(Cut(box,Disc(x-.20f,y+.44f,.50f)),wheel),Both(load,Stick(x,y,-.40f,.02f,-.96f,.30f,.075f)));
                 }
                 case HudIcon.Violin:
                 {

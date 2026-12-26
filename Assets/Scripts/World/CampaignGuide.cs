@@ -20,13 +20,33 @@ namespace DebtHunt.World
         void Hint(string id,string text,float seconds=9)
         {
             if(!told.Add(id)) return;
-            string key="guide."+id;
+            string key=CampaignProfile.HintKey+id;
             int before=PlayerPrefs.GetInt(key,0);
             if(before>=Campaigns) return;
             PlayerPrefs.SetInt(key,before+1);
-            CampaignHud.Say(text,seconds);
+            CampaignHud.Say(text,seconds,()=>Still(id));
             rest=seconds+3;
         }
+
+        // Is it still about what he does, where he is and what he holds? If not, the sentence goes.
+        bool Still(string id)
+        {
+            if(!me || !state || !state.Clock) return false;
+            var here=me.transform.position;
+            bool night=state.Clock.IsNight;
+            return id switch
+            {
+                "heart" => me.CurrentHearts==1, "stalk" => Stalked(here), "chase" => Hunted(here), "asleep" => !night && Asleep(here),
+                "trap" => Trap(here), "throw" => night && Junk(), "answer" => night && state.ActNow==1, "light" => night && torch && torch.IsOn,
+                "arms" => Heavy(), "bench" => !Heavy() && Benched(here), "van" => !night && Benched(here), "road" => state.CartPuller==me.transform,
+                "flare" => Carries("Flare"), "fuel" => !night && state.On(CampaignState.Power), "safe" => !state.SafeOpen,
+                "smell" or "bed" or "bed/dealt" or "dusk" or "short" or "tab" => !night,
+                "truck" => truck && (truck.position-here).sqrMagnitude<15*15,
+                _ => true
+            };
+        }
+        static bool Heavy() => PlayerInventory.LocalInventory is {} bag && bag && bag.SelectedItem is LootItem load && load && CampaignRules.Heavy(load.Prefab);
+        bool Benched(Vector3 here) => state.AtBench || state.Bench && (state.Bench.transform.position-here).sqrMagnitude<4*4;
 
         void Update()
         {
@@ -62,7 +82,14 @@ namespace DebtHunt.World
                 Hint("arms","Both arms are full: no running, no flashlight. G puts it down.",7);
             else if(state.AtBench && state.Powered && state.Word(CampaignState.OnBench).Length>0)
                 Hint("bench","Hold E and the tension climbs. High up the work goes twice as fast, and the forest hears it. At the top the piece cracks. Let go in time.",10);
+            else if(!night && state.On(CampaignState.FirstMend) && state.AtBench)
+                Hint("van","The buyer's van comes by day and holds only a few heavy pieces. What it can't take has to wait here.",9);
+            else if(night && day>1 && state.ActNow==1 && state.Powered)
+                Hint("answer","Go out and stop it, with your lamp, the surge or the door. If nobody answers, it comes back at once.",8);
+            else if(!night && !clock.IsPaused && left<75 && (here-state.Home.transform.position).sqrMagnitude<400 && state.Best(out _,out _,out _))
+                Hint("smell","It smells what you keep. The more waits at home, the more often it comes.",8);
             else if(state.CartPuller==me.transform) Hint("road","The cart runs on the road. Between the trees it crawls.",6);
+            else if(!night && day<3 && state.SleepsAt>0) Hint("bed/dealt",$"The ravens circle over the {state.SiteName(state.SleepsAt)}. It sleeps there today, and its den stands empty.",9);
             else if(!night && state.SleepsAt>0) Hint("bed",$"It no longer sleeps in its den. The ravens circle over the {state.SiteName(state.SleepsAt)}: that is where it lies today.",9);
             else if(day==1 && !night && !clock.IsPaused && left<60) Hint("dusk","The light is going. At night it comes to the fence, and it wants the best thing you have.");
             else if(day==1 && !night && state.On(CampaignState.FirstSale) && clock.PhaseProgress is >.25f and <.7f)

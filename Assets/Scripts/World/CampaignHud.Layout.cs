@@ -33,17 +33,20 @@ namespace DebtHunt.World
         internal const float GoalDrop=18,GoalIcon=33,GoalSize=23.5f,GoalTall=30,GoalWide=590,GoalMoreTall=20,GoalBarDrop=11,GoalBarWide=190,
             GoalBarTall=4,GoalUnder=16,GoalSlide=36,GoalStrike=2.2f,GoalGlow=96,GoalWave=.5f,GoalShine=.36f,GoalHeat=.20f,GoalShineNight=.55f,GoalShade=.74f,
             GoalShadeNight=.50f;
+        // Behind the goal stands more than behind other words: it is read in front of a machine, a window, the lamp in the cabin.
+        internal const float PlateSide=120,PlateOver=50,PlateCorner=.46f,PlateDay=.88f,PlateNight=.46f,PlateHome=.80f;
         // The shade that is as wide as the words themselves: whom you owe how much must be readable in front of a white cloud, too
         internal const float PatchDay=.70f,PatchNight=.22f,PatchSide=60,PatchOver=27,PatchCorner=.74f;
         // Its mark in the world and the way home: how large, how bright, from where on, and when both are the same place
         internal const float GoalMark=1.26f,GoalAway=15.5f,GoalPrompt=3.4f,HomeMark=1.06f,HomeDay=.96f,HomeTone=.80f,HomeFrom=35,HomeSame=22,HomeTall=4.5f;
 
         // The card of the morning below the money, the parts above the generator
-        internal const float CardTop=148,CardWide=400,CardSize=17,CardTime=17,TinRise=132;
+        // A card has a picture for each row: the news, and in small what it means. Its ground is as dark as a page, for it is read, not glanced at.
+        internal const float CardTop=132,CardWide=372,CardIcon=26,CardIndent=42,CardSize=19,CardMore=16,CardRow=15,CardTime=15,CardPad=38,CardShade=.80f,TinRise=132;
 
         // Work from the radio, below the words under the clock: a line for the day, a line for the dark
         internal const float WorkDrop=11,WorkStep=25,WorkTall=22,WorkIcon=18,WorkIndent=24,WorkSpace=13,WorkSlide=14,
-            WorkShade=.45f,WorkMark=.86f,WorkTone=.72f,WorkAside=.52f;
+            WorkShade=.62f,WorkMark=.86f,WorkTone=.72f,WorkAside=.80f;
 
         // Lower left: the body. The lamp stands after the hearts, the noise after the lamp.
         internal const float HeartSize=30,HeartStep=35,LampSize=30,LampLeft=88,NoiseSize=36,NoiseLeft=46;
@@ -59,6 +62,9 @@ namespace DebtHunt.World
         // The thing in the right hand comes up from the lower edge and begins 60 to the right of the middle. What he reads while he holds
         // it stands left of it, in shorter lines: how far its middle is moved, how wide it may be.
         internal const float HeldAside=130,HeldWide=380;
+        // A heavy thing in both arms fills the lower half up to 60 below the middle. Key and sentences stand above it: the prompt close
+        // under the point, or over it when it has more than one row, the way to put it down and the sentences over that.
+        internal const float ArmsPrompt=36,ArmsOver=26,ArmsUse=44,ArmsSay=74;
 
         // Messages, newest at the bottom
         internal const float SayRise=166,SayWide=700,SaySize=19.5f,SayGap=0,SayPadX=30,SayPadY=10,SayPlate=.62f,SaySlide=16,CloudCorner=2.4f;
@@ -76,7 +82,7 @@ namespace DebtHunt.World
         internal const float ToilRing=84,ToilWords=78,ToilLinger=.9f;
         // At the workbench: an open ring for the tension with its three zones, a thin closed one inside it for the work. How much of the
         // round the open one takes, its gaps, the words of the zones outside, the title above, prices and key below.
-        internal const float BenchRing=212,BenchShare=.115f,BenchSweep=.75f,BenchSeam=.006f,BenchInner=146,BenchZones=124,BenchTitle=139,BenchNumber=38,
+        internal const float BenchRing=212,BenchShare=.115f,BenchSweep=.75f,BenchSeam=.006f,BenchInner=146,BenchZones=139,BenchSign=21,BenchTitle=176,BenchNumber=38,
             BenchPrices=112,BenchWords=149,BenchPip=14,BenchPips=24,BenchPipDrop=36,BenchNeedle=4,BenchShake=9,BenchTremble=2.2f,BenchPriceSize=22;
 
         // Somebody speaks: lower third, and nothing else on the screen

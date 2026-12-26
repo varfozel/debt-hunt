@@ -62,8 +62,8 @@ namespace DebtHunt.World
             if(CampaignRules.CraftOf(prefab)==CampaignRules.Craft.None) return $"[E] Lift {Named(prefab)}: ${Price(prefab,item.mended)}";
             CampaignRules.Unpack(item.mended,out int done,out _,out int cracks);
             if(cracks>1) return $"[E] Lift {Named(prefab)}. Only good for parts";
-            return done>=CampaignRules.Whole ? $"[E] Lift {Named(prefab)}. Mended, ${Price(prefab,item.mended)}" :
-                $"[E] Lift {Named(prefab)}. As found ${Price(prefab,item.mended)}, mended ${Price(prefab,CampaignRules.Pack(CampaignRules.Whole,0,cracks))}";
+            return done>=CampaignRules.Whole ? $"[E] Lift {Named(prefab)}. {(prefab==CampaignRules.Strongbox ? "Open" : "Mended")}, ${Price(prefab,item.mended)}" :
+                $"[E] Lift {Named(prefab)}. As found ${Price(prefab,item.mended)}, {(prefab==CampaignRules.Strongbox ? "opened" : "mended")} ${Price(prefab,CampaignRules.Pack(CampaignRules.Whole,0,cracks))}";
         }
 
         string DescribeCart(PlayerInventory inv,LootItem held)
@@ -72,7 +72,7 @@ namespace DebtHunt.World
             int need=held ? CampaignRules.Boards(held.Prefab) : 0,taken=CargoBoards,room=CartBoards;
             if(held && taken+need<=room)
                 return held.StackCount>1 ? "Mushrooms are better off in your pocket" :
-                    $"[E] Put {Named(held.Prefab)} on the cart ({taken} of {room}){(need>1 ? $". It takes {need} boards" : "")}";
+                    $"[E] Put {Named(held.Prefab)} on the cart ({taken} of {room}){(need>1 ? $". It takes {need} boards" : "")}{(held.Heavy ? "" : "\nEmpty your hand to pull it")}";
             if(held && held.Heavy) return $"No room on the cart. {taken} of {room} boards are taken";
             if(CartTaken) return "Somebody is pulling the cart. Walk behind it and push";
             return CargoCount==0 ? "[E] Pull the cart" : $"[E] Pull the cart ({taken} of {room}). R takes {Named(Loaded(Word("cart").Split(';')[Mathf.Min(scenery.Aimed(),CargoCount-1)],out _))} off";
@@ -80,7 +80,7 @@ namespace DebtHunt.World
 
         // With both arms full a door can still be pushed open, and the thing can be laid where it belongs.
         static bool Armful(WorldDevice.Action action) => action is WorldDevice.Action.Door or WorldDevice.Action.Cart or WorldDevice.Action.Sale or
-            WorldDevice.Action.Truck or WorldDevice.Action.Map or WorldDevice.Action.Note or WorldDevice.Action.Collector;
+            WorldDevice.Action.Truck or WorldDevice.Action.Map or WorldDevice.Action.Note or WorldDevice.Action.Collector or WorldDevice.Action.Mast;
         internal bool Busy(GameObject actor,WorldDevice device)
         {
             if(Armful(device.action) || !actor.TryGetComponent<PlayerInventory>(out var inv) || !inv.Carried) return false;

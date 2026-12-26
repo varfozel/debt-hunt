@@ -52,9 +52,29 @@ namespace DebtHunt.World
         float Tonight(float x,float y,float wide)
         {
             if(!ruled) return 0;
+            if(!state.Foretold)
+            {
+                Sign(Icon.Ear,new Rect(x,y+4,46,46),Muted);
+                Write(new Rect(x+68,y-2,wide-68,34),"No forecast",Face.Strong,22,Pale);
+                return 32+Mathf.Max(24,Para(x+68,y+31,wide-68,"You signed for it: nobody says what kind of night it will be.",Face.Text,19,Muted));
+            }
+            if(!state.TonightKnown)
+            {
+                // Two cards, one of them true.
+                var (one,other)=CampaignRules.Named(state.Clock.CurrentDay);
+                Sign(Of(one),new Rect(x+4,y+4,34,34),Amber);
+                Sign(Of(other),new Rect(x+4,y+44,34,34),Amber);
+                Write(new Rect(x+68,y-2,wide-68,34),state.TonightLine,Face.Strong,22,Pale);
+                float first=Para(x+68,y+31,wide-68,CampaignRules.Warning(one),Face.Text,19,Muted);
+                return 32+Mathf.Max(52,first+Para(x+68,y+31+first,wide-68,CampaignRules.Warning(other),Face.Text,19,Muted));
+            }
             Sign(Of(rule),new Rect(x,y+4,46,46),Amber);
             Write(new Rect(x+68,y-2,wide-68,34),CampaignRules.Title(rule),Face.Strong,22,Pale);
-            return 32+Mathf.Max(24,Para(x+68,y+31,wide-68,CampaignRules.Warning(rule),Face.Text,19,Muted));
+            float tall=32+Mathf.Max(24,Para(x+68,y+31,wide-68,CampaignRules.Warning(rule),Face.Text,19,Muted));
+            if(CampaignRules.Second(state.Clock.CurrentDay) is not NightRule also) return tall;
+            Sign(Of(also),new Rect(x,y+tall+12,46,46),Amber);
+            Write(new Rect(x+68,y+tall+6,wide-68,34),CampaignRules.Title(also),Face.Strong,22,Pale);
+            return tall+40+Mathf.Max(24,Para(x+68,y+tall+39,wide-68,CampaignRules.Warning(also),Face.Text,19,Muted));
         }
 
         // --- pause --------------------------------------------------------------------------------
@@ -295,7 +315,7 @@ namespace DebtHunt.World
         // --- the end ----------------------------------------------------------------------------------
 
         float ended;
-        string endTitle,endText,endStamp,endNext;
+        string endTitle,endText,endStamp,endNext,worldLine="",signedLine="";
         readonly List<(string what,string value)> facts=new(),honours=new();
 
         void Tally()
@@ -319,8 +339,11 @@ namespace DebtHunt.World
             };
             // Every player counts his own wins, and this one is counted already. At the top the debt stops growing.
             int next=CampaignRules.Debt(1,CampaignProfile.Wins),last=CampaignRules.Debt(1,CampaignProfile.Wins-1);
-            endNext=run==Run.Defeated ? "" : next<=last ? $"The next debt starts at {Money(next)} again." :
+            endNext=run==Run.Defeated || CampaignProfile.Wins==0 ? "" : next<=last ? $"The next debt starts at {Money(next)} again."+
+                (trusted>0 ? $" The terms you signed earned {trusted} trust. You have {CampaignProfile.Trust}." : " Before the next one you can sign harder terms.") :
                 (run==Run.Escaped ? "Next time you will owe more." : "Next time they will lend you more.")+$" The debt starts at {Money(next)}.";
+            worldLine=$"World {state.Grid.seed}. {CampaignRules.Title(state.World)}";
+            signedLine=state.Signed==Clause.None ? "" : "Signed: "+CampaignRules.Names(state.Signed)+".";
             facts.Clear();
             honours.Clear();
             if(card==null) return;
@@ -373,6 +396,16 @@ namespace DebtHunt.World
             y+=158;
             Alpha=Ease((age-2.3f)/.9f);
             y+=Para(x,y,wide,endText,Face.Text,26,Pale)+44;
+            if(card?.story is {Length: >0} story)
+            {
+                Alpha=Ease((age-3.1f)/.9f);
+                foreach(string line in story)
+                {
+                    Write(new Rect(x,y,wide,38),line,Face.Hand,Mathf.Min(25,25*wide/Mathf.Max(1,Wide(line,Face.Hand,25))),Amber);
+                    y+=40;
+                }
+                y+=22;
+            }
             Alpha=Ease((age-3.9f)/.8f);
             foreach(var perk in CampaignProfile.Fresh)
             {
@@ -381,7 +414,7 @@ namespace DebtHunt.World
                 Write(new Rect(x+74,y+29,wide-74,30),CampaignRules.Note(perk),Face.Text,20,Pale);
                 y+=84;
             }
-            if(endNext.Length>0) Para(x,y,wide,endNext,Face.Text,22,Muted);
+            if(endNext.Length>0) y+=Para(x,y,wide,endNext,Face.Text,22,Muted)+14;
             Enabled=age>3.9f;
             if(Button(1,new Rect(x,H-190,330,66),"Back to menu",Look.Main,size:25)) Leave();
             Enabled=true;
@@ -394,15 +427,17 @@ namespace DebtHunt.World
         {
             if(t<=0) return;
             const float wide=560,row=42;
-            float tall=150+facts.Count*row+(honours.Count>0 ? 34+honours.Count*row : 0)+96;
+            float signed=signedLine.Length>0 ? Tall(signedLine,Face.Text,18,wide-96)+6 : 0;
+            float tall=150+signed+facts.Count*row+(honours.Count>0 ? 34+honours.Count*row : 0)+96;
             var r=new Rect(W-120-wide,(H-tall)*.5f-10,wide,tall);
             Alpha=t;
             Shift=new Vector2(70*(1-t),0);
             CampaignSkin.Sheet(r,state.Grid.seed,.94f,7);
             float x=r.x+48,y=r.y+38,inner=wide-96;
             Write(new Rect(x,y,inner,44),"Receipt",Face.Hand,30,Pencil);
-            Write(new Rect(x,y+54,inner,28),$"World {state.Grid.seed}. {CampaignRules.Title(state.World)}",Face.Text,18,Fade(Pencil,.7f));
-            y+=100;
+            Write(new Rect(x,y+54,inner,28),worldLine,Face.Text,Fits(worldLine,18,inner),Fade(Pencil,.7f));
+            if(signed>0) Para(x,y+82,inner,signedLine,Face.Text,18,Fade(Pencil,.7f));
+            y+=100+signed;
             foreach(var (what,value) in facts) { Entry(x,y,inner,what,value); y+=row; }
             if(honours.Count>0)
             {

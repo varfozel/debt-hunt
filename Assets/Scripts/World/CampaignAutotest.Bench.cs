@@ -24,6 +24,7 @@ namespace DebtHunt.World
             yield return Must("the keys are ours",5,Fingers());
             yield return Must("start",900,Enter(report.seed));
             yield return Do("the clock waits",5,Still());
+            if(who=="ears") { yield return Do("with closed eyes",120,ByEar()); yield break; }
             if(who.Length==0)
             {
                 yield return Do("no machine, no parts, no power",60,Refused());
@@ -32,6 +33,7 @@ namespace DebtHunt.World
                 yield return Do("what stays when he stops",120,Stops());
                 yield return Do("one crack, two cracks",60,Cracks());
                 yield return Do("mended and polished",240,Polishes());
+                yield return Do("with closed eyes",120,ByEar());
                 yield return Do("nobody works faster than the clock",30,TooFast());
                 yield return Do("left and entered again",900,BenchKept());
                 yield break;
@@ -146,8 +148,12 @@ namespace DebtHunt.World
                 English("without "+lacks,Ask(Anvil));
                 CampaignKeys.Strike(KeyCode.E);
                 yield return Push(.6f);
-                Check($"without {lacks} nothing is done",Lies(out int done,out _,out _) && done==0 && !CampaignToil.Bench,State.Word(CampaignState.OnBench));
+                Check($"without {lacks} nothing is done",(!Lies(out int done,out _,out _) || done==0) && !CampaignToil.Bench,State.Word(CampaignState.OnBench));
                 yield return LetGo();
+                // Where nothing can be done to it, E gives it back to him.
+                if(State.TestPrefabs.ContainsKey(Set)) Check("he has it in his arms again",Bag.Carried && Bag.Carried.Prefab==Set && State.Word(CampaignState.OnBench)=="");
+                if(Bag.Carried) Bag.ServerConsume(PlayerInventory.Arms);
+                State.TestLay(Set);
             }
             Outfit();
             State.TestLay("");
@@ -188,6 +194,29 @@ namespace DebtHunt.World
             yield return PressR();
             Same("sold as it was found",Bank.CurrentMoney-money,State.Price(Set,0));
             Same("and gone from the bench",State.Word(CampaignState.OnBench),"");
+            while(State.VanRoom>0) State.TakeInVan();
+            State.TestLay(Set);
+            money=Bank.CurrentMoney;
+            yield return AtAnvil();
+            English("the van is full",Ask(Anvil));
+            yield return PressR();
+            Check("a full van takes nothing more",Bank.CurrentMoney==money && State.Word(CampaignState.OnBench)==Set,State.Word(CampaignState.OnBench));
+            // Drilled open: every second of it is heard far away, however softly he works.
+            float far=0;
+            void Hears(Vector3 at,float radius,string tag) { if(tag=="Repair") far=Mathf.Max(far,radius); }
+            NoiseSystem.OnNoiseEmitted+=Hears;
+            foreach(string prefab in new[]{Set,CampaignRules.Strongbox})
+            {
+                State.TestLay(prefab);
+                far=0;
+                yield return AtAnvil();
+                CampaignKeys.Strike(KeyCode.E);
+                yield return Push(3,55);
+                yield return LetGo();
+                Same($"how far {prefab} is heard at low tension",far,prefab==Set ? CampaignRules.BenchQuiet : CampaignRules.BenchLoud);
+            }
+            NoiseSystem.OnNoiseEmitted-=Hears;
+            State.TestLay("");
         }
 
         // --- the work -----------------------------------------------------------------------------------------------
@@ -202,6 +231,7 @@ namespace DebtHunt.World
                 CampaignKeys.Strike(KeyCode.E);
                 yield return Push(3,60);
                 Check("he works",CampaignToil.Bench && State.Working,State.Word(CampaignState.OnBench),false);
+                Check("and his hands are at the piece",CampaignLabor.Now is Labor.Crank or Labor.Tool,CampaignLabor.Now,false);
                 if(why=="walks off") Warp(Feet-Me.transform.forward*2);
                 if(why=="opens a page") CampaignMenu.Show(CampaignMenu.Page.Board);
                 if(why=="loses the current") State.TestLevel(CampaignState.Power,0);
@@ -256,6 +286,15 @@ namespace DebtHunt.World
             yield return LetGo();
             Lies(out _,out polish,out int more);
             Check("polishing brings more",polish>0 && (more>cracks || OnBenchWorth()>worth),State.Word(CampaignState.OnBench));
+            if(!State.TestPrefabs.ContainsKey(Set) || more>1) yield break;
+            string word=State.Word(CampaignState.OnBench);
+            yield return AtAnvil();
+            CampaignKeys.Strike(KeyCode.E);
+            yield return Frames(6);
+            Check("a short press gives it to him as it is",Bag.Carried && State.Word(CampaignState.OnBench)=="" && Bag.Carried.mended>0,word);
+            CampaignKeys.Strike(KeyCode.E);
+            yield return Wait(.6f);
+            Same("and E lays it back",State.Word(CampaignState.OnBench),word);
         }
 
         IEnumerator TooFast()

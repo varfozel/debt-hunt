@@ -15,7 +15,8 @@ namespace DebtHunt.World
             return On(f.id) || f.prefab!=null && (Machine(CampaignRules.MachineFor(f.prefab)) || AtHand(f.prefab));
         }
         internal bool Ordered(int i) => CampaignRules.Fittings[i].prefab!=null && On(CampaignRules.Fittings[i].id);
-        internal bool Offers(int i) => CampaignRules.Fittings[i].prefab is not string prefab || prefabs.ContainsKey(prefab);
+        internal bool Offers(int i) => !Signed.Has(Clause.FuelOnly) && Sends(i);
+        bool Sends(int i) => CampaignRules.Fittings[i].prefab is not string prefab || prefabs.ContainsKey(prefab);
 
         // Brought home already, but not bolted on yet.
         bool AtHand(string prefab)
@@ -56,7 +57,7 @@ namespace DebtHunt.World
         internal int Price(int ware)
         {
             var one=CampaignRules.Shop[ware];
-            return one.prefab=="Canister" ? CampaignRules.CanPrice(one.price,World) : one.price;
+            return one.prefab=="Canister" ? CampaignRules.CanPrice(one.price,Signed) : one.price;
         }
 
         // Kept as day and number, so nothing has to be wiped at dawn.
@@ -64,7 +65,7 @@ namespace DebtHunt.World
         internal bool CanToday => CansBought<CampaignRules.CansADay(crew);
 
         internal bool Sold(int ware) => (!CampaignRules.Shop[ware].team || crew>1) && prefabs.ContainsKey(CampaignRules.Shop[ware].prefab) &&
-            (CampaignRules.Shop[ware].prefab!="Canister" || CanToday);
+            (CampaignRules.Shop[ware].prefab!="Canister" ? !Signed.Has(Clause.FuelOnly) : CanToday);
 
         internal void Buy(int ware,GameObject actor)
         {

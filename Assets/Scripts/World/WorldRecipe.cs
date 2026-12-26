@@ -47,7 +47,7 @@ namespace DebtHunt.World
         public static int RandomSeed() => BitConverter.ToInt32(Guid.NewGuid().ToByteArray(),0);
 
         // Domain values are part of the versioned world format.
-        public enum Domain { Terrain=1, Water=2, Biomes=3, Sites=4, Roads=5, Forest=6, Grass=7, Props=8, Loot=9, SoloSpawn=10, Condition=11, Forage=12, Notes=13, Prices=14, Hunt=15, Wisp=16, Work=17, Finds=18, Safe=19, Traps=20, Spots=21, Relics=22, Undergrowth=23 }
+        public enum Domain { Terrain=1, Water=2, Biomes=3, Sites=4, Roads=5, Forest=6, Grass=7, Props=8, Loot=9, SoloSpawn=10, Condition=11, Forage=12, Notes=13, Prices=14, Hunt=15, Wisp=16, Work=17, Finds=18, Safe=19, Traps=20, Spots=21, Relics=22, Undergrowth=23, Nights=24, Tales=40 }
         public int Stream(Domain domain,int x=0,int z=0,int cell=0)
         {
             unchecked
@@ -108,6 +108,12 @@ namespace DebtHunt.World
             public float turn;
             public List<Item> items=new();
         }
+        [Serializable] public class Happened // see CampaignState.Deeds.cs
+        {
+            public int tale,day,weight;
+            public bool night;
+            public string who="",what="",whom="";
+        }
         [Serializable] public class Mark
         {
             public string id;
@@ -118,6 +124,10 @@ namespace DebtHunt.World
         // Everything below may be missing in older saves. Field defaults then stand for a fresh campaign.
         public int paidIn, strikes, crew=1, extra, made, earned, deaths, hits, cured, kills;
         public int tier; // How often its owner had won before, plus one.
+        // What its owner brought from earlier campaigns, see CampaignState.Clauses.cs. Older files have none of it.
+        public int trust, clauses, birth;
+        public string last="", post="";
+        public List<Happened> story=new(); // for the card at the end
         public bool called;
         public string news="",bench=""; // bench: the piece on it, "prefab|mended"
         public string siege="",stolen="";  // The act of tonight, and what the wolf has in its bed until morning.
@@ -197,6 +207,9 @@ namespace DebtHunt.World
             state.load??=new();
             state.deeds??=new();
             state.news??="";
+            state.last??="";
+            state.post??="";
+            state.story??=new();
             state.siege??="";
             state.stolen??="";
             // Legacy snapshots can contain a carried/drop record without its consumed socket.

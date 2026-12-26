@@ -3,8 +3,8 @@ using System.Collections.Generic;
 
 namespace DebtHunt.World
 {
-    public enum NightRule { First, Light, Pair, Hearing, Loner, Siege }
-    public enum WorldCondition { Calm, FullMoon, Fog, Downpour, ShortFuel, Pack, Greedy }
+    public enum NightRule { First, Light, Pair, Hearing, Loner, Siege, Silence, Hunger, Wire, Voices }
+    public enum WorldCondition { Calm, FullMoon, Fog, Downpour }
     public enum Perk { None, QuietBoots, RedFilter, SpareCanister, Herbalist, FirstAid, WolfFur }
     // Small places between the big ones. The order belongs to the saved games: add new ones at the end.
     public enum SpotKind { Tent, Well, Grave, Trailer, Freight, Hollow, Hide, Table, Woodpile, Pole, Shrine, Fuel, Cart, Rock, Cabinet, Pack }
@@ -16,9 +16,10 @@ namespace DebtHunt.World
         // Counts the designs of the campaign. A saved game of another one cannot go on.
         public const int Edition=3;
         // Seconds. A day has room for one long way with the cart or two short ones, a night for one or two acts of the wolf, the last for three.
-        static readonly float[] days={480,480,450,420,390,360},nights={150,210,210,240,240,300};
+        static readonly float[] days={480,480,480,480,450,420},nights={150,210,210,240,240,300};
         public static float DayLength(int day) => days[Math.Clamp(day,1,Nights)-1];
         public static float NightLength(int day) => nights[Math.Clamp(day,1,Nights)-1];
+        public static float NightLength(int day,Clause signed) => NightLength(day)+(signed.Has(Clause.LongNights) ? LongerNight : 0);
         // The clock of the first day waits for as long as everybody is inside the fence, but not for ever.
         public const float Grace=240;
         // Eighteen seconds at a run, and five standing still to have them again.
@@ -34,20 +35,19 @@ namespace DebtHunt.World
         public static float Wait(int day) => day>=LastMorning ? 120 : CollectorWait;
         // Hearts of the wolf in the last hunt, for every player.
         public const float LastHealth=240;
-        public const float TankSize=100, StartFuel=35, CanisterFuel=50, FuelPerSecond=.2f;
+        public const float TankSize=100, StartFuel=50, CanisterFuel=50, FuelPerSecond=.2f;
 
-        // The first debt is a small one. Whoever has won once is good for more, and every further win adds a tenth, four at most.
-        const int FirstDebt=2700,NextDebt=3200;
-        public const int TopTier=5;
+        // The first debt is a small one. Whoever has won once is good for more, and there it stays: what makes it harder he signs himself.
+        const int FirstDebt=2400,NextDebt=3200;
+        // Not the factor of the goods: two share the walking best, four do not work twice as fast as two.
+        static readonly double[] debtors={1,1.6,2,2.2};
         // How often the owner of the campaign had won before. Belongs to the campaign and is set when it starts.
         public static int Tier=1;
         public static int Debt(int players) => Debt(players,Tier);
         public static int Debt(int players,int tier)
         {
-            double one=tier<=0 ? FirstDebt : NextDebt*(100+Raise(tier))/100.0;
-            return (int)Math.Round(one*Factor(players)/10,MidpointRounding.AwayFromZero)*10;
+            return (int)Math.Round((tier<=0 ? FirstDebt : NextDebt)*debtors[Math.Clamp(players,1,4)-1]/10,MidpointRounding.AwayFromZero)*10;
         }
-        public static int Raise(int tier) => 10*Math.Clamp(tier-1,0,TopTier-1); // in percent
 
         // Whoever joins later shares only the days that are left, and brings only that part of the bigger debt.
         public static int Joined(int before,int now,int day,bool night)
@@ -61,11 +61,11 @@ namespace DebtHunt.World
         public static int NextVisit(int day) => day<3 ? 3 : day<5 ? 5 : LastMorning;
 
         // Paid in by that morning, all visits together.
-        public static int Due(int debt,int day,WorldCondition world=WorldCondition.Calm)
+        public static int Due(int debt,int day,Clause signed=Clause.None)
         {
             if(day>5) return debt;
-            int percent=day<=3 ? 15 : 50;
-            if(world==WorldCondition.Greedy) percent+=day<=3 ? 5 : 10;
+            bool greedy=signed.Has(Clause.Greedy);
+            int percent=day<=3 ? greedy ? GreedyFirst : DueFirst : greedy ? GreedySecond : DueSecond;
             return (int)Math.Round(debt*percent/1000.0,MidpointRounding.AwayFromZero)*10;
         }
 
@@ -76,31 +76,62 @@ namespace DebtHunt.World
         public static float Rate(int kept) => kept<=0 ? 1 : kept==1 ? 1.15f : 1.3f;
         public static int Paid(int worth,float rate) => (int)Math.Round(worth*(double)rate,MidpointRounding.AwayFromZero);
 
-        // The generator is not quite empty in a forest without fuel, and a can costs a quarter more there.
-        public static float FuelAtStart(WorldCondition world) => world==WorldCondition.ShortFuel ? 20 : StartFuel;
-        public static int CanPrice(int price,WorldCondition world) => world==WorldCondition.ShortFuel ? (int)Math.Round(price*1.25/5,MidpointRounding.AwayFromZero)*5 : price;
+        public static float FuelAtStart(Clause signed) => signed.Has(Clause.ShortFuel) ? ShortTank : StartFuel;
+        public static int CanPrice(int price,Clause signed) => signed.Has(Clause.ShortFuel) ? (int)Math.Round(price*(double)ShortCan/5,MidpointRounding.AwayFromZero)*5 : price;
         // The radio sends one can a day, two to a bigger crew.
         public static int CansADay(int players) => players>=3 ? 2 : 1;
+
+        // Heavy pieces the buyer's van takes in one day, one player, two, three, four.
+        static readonly int[] van={2,3,4,5},vanLater={3,4,6,7};
+        public static int VanHolds(int day,int players) => (day<5 ? van : vanLater)[Math.Clamp(players,1,4)-1];
+
+        // Which of these prices together come nearest to the sum from above. Empty: all of them are not enough.
+        public static List<int> Cover(IReadOnlyList<int> prices,int sum)
+        {
+            var picked=new List<int>();
+            int all=0;
+            for(int i=0;i<prices.Count;i++) all+=prices[i];
+            if(sum<=0 || all<sum) return picked;
+            // By every total: the last thing that made it, 1 more than its number.
+            var last=new int[prices.Count+1][];
+            last[0]=new int[all+1];
+            last[0][0]=-1;
+            for(int i=0;i<prices.Count;i++)
+            {
+                last[i+1]=(int[])last[i].Clone();
+                for(int total=all;total>=prices[i];total--)
+                    if(last[i+1][total]==0 && last[i][total-prices[i]]!=0) last[i+1][total]=i+1;
+            }
+            int left=sum;
+            while(last[prices.Count][left]==0) left++;
+            for(int row=prices.Count;left>0;)
+            {
+                int i=last[row][left]-1;
+                picked.Add(i);
+                left-=prices[i];
+                row=i;
+            }
+            return picked;
+        }
 
         public struct Visit { public int taken,missing; public bool cleared,strike,lost; }
 
         // The first empty hand costs the generator for one night. The second one, or the last visit, ends the run.
-        public static Visit Collect(int debt,int paid,int balance,int day,int strikes,WorldCondition world=WorldCondition.Calm)
+        public static Visit Collect(int debt,int paid,int balance,int day,int strikes,Clause signed=Clause.None)
         {
-            int due=Math.Max(0,Due(debt,day,world)-paid);
+            int due=Math.Max(0,Due(debt,day,signed)-paid);
             int taken=Math.Min(due,Math.Max(0,balance));
-            bool late=due>taken;
+            bool late=due>taken,over=strikes>0 || day>=LastMorning || signed.Has(Clause.NoSecondChance);
             return new Visit
             {
                 taken=taken, missing=due-taken, cleared=paid+taken>=debt,
-                lost=late && (strikes>0 || day>=LastMorning),
-                strike=late && strikes==0 && day<LastMorning
+                lost=late && over,
+                strike=late && !over
             };
         }
 
-        public static NightRule Rule(int day) => (NightRule)Math.Clamp(day-1,0,Nights-1);
-        public static int Wolves(int day,WorldCondition world) =>
-            world==WorldCondition.Pack || Rule(day) is NightRule.Pair or NightRule.Siege ? 2 : 1;
+        public static int Wolves(int day,Clause signed=Clause.None) =>
+            signed.Has(Clause.Pack) || Rule(day) is NightRule.Pair or NightRule.Siege ? PackWolves : 1;
         // By day he sleeps in the lair, where he can be seen and woken.
         public static bool SleepsInLair(int day) => true;
 
@@ -114,38 +145,15 @@ namespace DebtHunt.World
                 case NightRule.Light: s.sight=2; break;
                 case NightRule.Hearing: s.sight=0; s.hearing=2; break;
                 case NightRule.Siege: s.sight=1.2f; s.hearing=1.2f; break;
+                case NightRule.Silence: s.speed=SilentPace; break;
             }
             switch(world)
             {
-                case WorldCondition.FullMoon: s.speed=1.1f; s.sight*=1.25f; break;
+                case WorldCondition.FullMoon: s.speed*=1.1f; s.sight*=1.25f; break;
                 case WorldCondition.Fog: s.sight*=.6f; s.hearing*=1.25f; break;
                 case WorldCondition.Downpour: s.hearing*=.6f; break;
             }
             return s;
-        }
-
-        public static int RareChance(WorldPoiKind kind) => kind switch
-        {
-            WorldPoiKind.Danger => 35,
-            WorldPoiKind.Radio => 60,
-            WorldPoiKind.Storage => 15,
-            WorldPoiKind.Sawmill => 15,
-            WorldPoiKind.Settlement => 10,
-            _ => 5
-        };
-
-        public static string Loot(WorldPoiKind kind,int roll,int pick)
-        {
-            bool rare=roll<RareChance(kind);
-            return kind switch
-            {
-                WorldPoiKind.Sawmill => rare ? "Loot_MilitaryCase" : pick%2==0 ? "Loot_OldTools" : "Loot_ScrapMetal",
-                WorldPoiKind.Radio => rare ? "Loot_GoldBar" : "Loot_CopperCoil",
-                WorldPoiKind.Settlement => rare ? "Loot_MilitaryCase" : pick%3==0 ? "Loot_OldTools" : "Loot_ScrapMetal",
-                WorldPoiKind.Storage => rare ? "Loot_MilitaryCase" : pick%2==0 ? "Loot_CopperCoil" : "Loot_OldTools",
-                WorldPoiKind.Danger => rare ? "Loot_GoldBar" : "Loot_SwampArtifact",
-                _ => rare ? "Loot_SwampArtifact" : pick%2==0 ? "Loot_OldTools" : "Loot_ScrapMetal"
-            };
         }
 
         // What falls out of a case that was opened instead of sold.
@@ -258,7 +266,7 @@ namespace DebtHunt.World
         // --- the night outside and the night at the workbench ------------------------------------------
 
         // Glowing relics, one more for every friend.
-        public static int Relics(int day,int players) => Math.Clamp((day+2)/2,1,3)+Math.Clamp(players,1,4)-1;
+        public static int Relics(int day,int players) => ((day<3 ? 1 : 2)+Math.Clamp(players,1,4)-1)*(Ruled(day,NightRule.Hunger) ? HungerRelics : 1);
         // How far from the cabin they lie. The first night is short and forgiving.
         public static (float from,float to) RelicRing(int day) => day<=1 ? (60,150) : day==2 ? (75,220) : (90,320);
 
@@ -317,8 +325,8 @@ namespace DebtHunt.World
         public const float TrapWolf=4.5f,TrapPlayer=3;
         public const int WildTraps=5,Traps=16;
 
-        // The offset leaves the world of the first screen, 8651, without a condition.
-        public static WorldCondition Condition(int stream) => (WorldCondition)((((uint)stream>>3)+6)%7);
+        // Weather and moon, three forests of seven. The offset leaves the world of the first screen, 8651, without a condition.
+        public static WorldCondition Condition(int stream) => (((uint)stream>>3)+6)%7 is var n and <=(uint)WorldCondition.Downpour ? (WorldCondition)n : WorldCondition.Calm;
 
         public static string Title(NightRule rule) => rule switch
         {
@@ -327,30 +335,35 @@ namespace DebtHunt.World
             NightRule.Pair => "Two of them",
             NightRule.Hearing => "Hearing",
             NightRule.Loner => "The straggler",
+            NightRule.Silence => "Silence",
+            NightRule.Hunger => "Hunger",
+            NightRule.Wire => "Dead wire",
+            NightRule.Voices => "Voices",
             _ => "Siege"
         };
 
         public static string Warning(NightRule rule) => rule switch
         {
-            NightRule.First => "The wolf keeps close to its den. Don't make noise near it.",
+            NightRule.First => "Tonight it comes to the fence. Without fuel the wire is dead.",
             NightRule.Light => "Tonight it sees a flashlight from twice as far.",
             NightRule.Pair => "Tonight a second wolf is out there.",
-            NightRule.Hearing => "Tonight it is blind to light, but it hears twice as far.",
+            NightRule.Hearing => "Tonight it hears twice as far. With the generator off and nobody moving, it listens and leaves.",
             NightRule.Loner => "Tonight it follows whoever is farthest from the cabin.",
+            NightRule.Silence => "Tonight it makes no sound. Watch your lamp: it stutters when it is near.",
+            NightRule.Hunger => "Tonight twice as many relics glow, and it smells you from farther away.",
+            NightRule.Wire => "Tonight it goes for the fuel line every time.",
+            NightRule.Voices => "Tonight it asks to be let in. Friends whistle first.",
             _ => "Tonight they come to the cabin. The fence holds as long as there is fuel."
         };
 
         // What everyone is told at dusk.
-        public static string Dusk(int day) => $"Night {day}. {Title(Rule(day))}. {Warning(Rule(day))}";
+        public static string Dusk(int day) => $"Night {day}. {Title(Rule(day))}. {Warning(Rule(day))}"+(Second(day) is NightRule also ? $" {Title(also)}. {Warning(also)}" : "");
 
         public static string Title(WorldCondition world) => world switch
         {
             WorldCondition.FullMoon => "Full moon",
             WorldCondition.Fog => "Fog",
             WorldCondition.Downpour => "Downpour",
-            WorldCondition.ShortFuel => "Fuel shortage",
-            WorldCondition.Pack => "The pack",
-            WorldCondition.Greedy => "Greedy collector",
             _ => "Ordinary forest"
         };
 
@@ -359,9 +372,6 @@ namespace DebtHunt.World
             WorldCondition.FullMoon => "You can see at night without a flashlight, but the wolf is faster and sees farther.",
             WorldCondition.Fog => "Nothing can be seen past thirty meters. The wolf sees no more than you, but it hears better.",
             WorldCondition.Downpour => "Rain muffles footsteps. Campfires will not light.",
-            WorldCondition.ShortFuel => "The tank is almost empty, and a fuel can costs a quarter more.",
-            WorldCondition.Pack => "Two wolves from the first night on.",
-            WorldCondition.Greedy => "The first two payments are bigger.",
             _ => "No special conditions."
         };
 

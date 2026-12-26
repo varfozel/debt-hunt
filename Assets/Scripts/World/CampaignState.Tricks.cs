@@ -8,14 +8,16 @@ namespace DebtHunt.World
     {
         // --- said a little later, so that two messages do not fall on each other --------------------
 
-        readonly List<(float at,string text,float seconds)> soon=new();
-        void Soon(float delay,string text,float seconds=9) => soon.Add((Time.time+delay,text,seconds));
+        readonly List<(float at,string text,float seconds,int phase)> soon=new();
+        // What was to be said tonight is not said in the morning: whoever sleeps skips the hours in between.
+        int PhaseNow => clock ? clock.CurrentDay*2+(clock.IsNight ? 1 : 0) : 0;
+        void Soon(float delay,string text,float seconds=9) => soon.Add((Time.time+delay,text,seconds,PhaseNow));
         void Later()
         {
             for(int i=soon.Count-1;i>=0;i--)
             {
                 if(Time.time<soon[i].at) continue;
-                Say(soon[i].text,soon[i].seconds);
+                if(soon[i].phase==PhaseNow) Say(soon[i].text,soon[i].seconds);
                 soon.RemoveAt(i);
             }
         }
@@ -27,7 +29,10 @@ namespace DebtHunt.World
             tolled=clock.PhaseProgress>=CampaignRules.Midnight;
             // The siege needs no tricks.
             knock=day>=2 && CampaignRules.Rule(day)!=NightRule.Siege ? Random.Range(30f,clock.CurrentPhaseDuration*.7f) : float.PositiveInfinity;
+            if(CampaignRules.Rule(day)==NightRule.Silence) knock=float.PositiveInfinity; // It is not heard tonight.
+            if(Voiced) knock=FirstKnock();
             atDoor=0;
+            SetLevel(Knocking,0);
             int missing=DueNow-game.CurrentMoney;
             if(CampaignRules.IsVisit(day+1) && missing>0) Soon(26,$"The collector comes at dawn. The cash box is ${missing} short.");
         }
@@ -53,13 +58,19 @@ namespace DebtHunt.World
         // It has heard our voices. Whoever opens has called the wolf to the doorstep.
         float knock=float.PositiveInfinity,atDoor;
         WorldDevice knocked;
+        string caller="Stepan";
+        GameObject opener;                  // the last one who opened the door of the cabin
         void Knock(float dt)
         {
+            Answers(dt);
             if(atDoor>0)
             {
                 atDoor-=dt;
+                if(atDoor<=0) SetLevel(Knocking,0);
                 if(!knocked || !knocked.opened) return;
                 atDoor=0;
+                Happens(Tale.LetIn,opener,whom:caller);
+                if(Voiced) { LetIn(knocked); return; }
                 var step=knocked.transform.position-Home.transform.position;
                 step.y=0;
                 // Not for as long as a bait would keep him: he has come for whoever opens.
@@ -67,8 +78,8 @@ namespace DebtHunt.World
                 return;
             }
             if((knock-=dt)>0) return;
-            knock=10;
-            if(!devices.TryGetValue(Home.Socket("door"),out var door) || door.opened) return;
+            knock=Voiced ? 2 : 10;
+            if(!devices.TryGetValue(Home.Socket("door"),out var door) || door.opened || Voiced && AnyRaid) return;
             string friend=null;
             var inside=new List<GameObject>();
             foreach(var p in players.Values)
@@ -79,11 +90,13 @@ namespace DebtHunt.World
             }
             if(inside.Count==0) return;
             foreach(var wolf in hunt.Out)
-                if(Vector3.Distance(wolf.transform.position,door.transform.position)<45) return; // He would be seen knocking.
+                if(Voiced ? Lingers(wolf) : Vector3.Distance(wolf.transform.position,door.transform.position)<45) return; // He would be seen knocking.
             knock=float.PositiveInfinity;
             knocked=door;
+            caller=friend ?? "Stepan";
             atDoor=12;
             Sound("door_hit",door.transform.position+Vector3.up,.35f,18);
+            if(Voiced) { AskedIn(inside,friend,door.transform.position); return; }
             foreach(var actor in inside) Tell(actor,$"A knock at the door. “Open up, it's {friend ?? "Stepan"}.”",8);
         }
 

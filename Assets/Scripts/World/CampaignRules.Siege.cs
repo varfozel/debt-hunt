@@ -13,11 +13,16 @@ namespace DebtHunt.World
         // Fuel for a whole night: the engine, every touch of the wire, one surge, and some work at the bench.
         public static int NightFuel(int day) => nightFuel[Night(day)];
 
-        // Seconds of one act. The sign, then a touch of the wire every ten seconds, then the gate. ActLength: when nobody does anything.
-        public const float TouchFirst=12,TouchEvery=10,TearAt=42,ActLength=72;
+        // Seconds of one act. The sign, then three touches of the wire, then the gate. ActLength: when nobody does anything.
+        public const float TouchFirst=15,TouchEvery=13,TearAfter=11,TearAt=52,ActLength=84;
         public const int Touches=3;
         // The second wolf keeps quiet: no crows, and one touch late, then its gate gives way in the same moment.
-        public const float QuietTouch=32;
+        public const float QuietTouch=41;
+        // Goods draw it: what the heavy things at home are worth as they stand at dusk.
+        public const int PoorHome=250,RichHome=1200,ExtraVisits=3;
+        public static int Acts(int day,int home) => home>RichHome ? Acts(day)+1 : home<PoorHome ? Math.Max(1,Acts(day)-1) : Acts(day);
+        // An act that nobody answers brings it back soon.
+        public const float Unanswered=12;
         // Nobody is at home: how often it goes after those outside. The cabin still gets its visit, at the latest this long before dawn.
         public const double Follows=.7;
         public const float LastCall=ActLength+10;
@@ -25,7 +30,7 @@ namespace DebtHunt.World
 
         public const float TouchFuel=4,BrushFuel=1.5f,SurgeFuel=10,WorkFuel=.2f;
         public const float LampHold=1.5f,LampReach=20,LampAim=15;    // seconds, meters, degrees off the middle of the light
-        public const int LampTurns=2,LampRounds=2;                  // lets go so often at one gate, and gives up after so many gates
+        public const int LampTurns=2;                               // then another gate, and the next refusal ends the act
         public const float DoorLeaned=32;                           // DoorHold, when somebody leans on it the whole time
         // Loud work after the last act calls it once more.
         public const float LoudCalls=40;

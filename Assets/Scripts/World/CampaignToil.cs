@@ -28,7 +28,7 @@ namespace DebtHunt.World
 
         static string id,cue,finished,kept;
         static System.Action then;
-        static float seconds,beat,keptPart,keptAt,slow,normal,hot,report,since;
+        static float seconds,beat,keptPart,keptAt,slow,normal,hot,report,since,pressed;
         static int hearts;
         static bool again;                                   // the key has to come up first
         static CampaignRules.Strain strain;
@@ -94,6 +94,7 @@ namespace DebtHunt.World
             Polish=polish;
             Cracks=cracks;
             again=false;
+            pressed=0;
         }
 
         // The owner of the campaign knows better, but his answer is a moment old: small differences are left alone.
@@ -130,7 +131,8 @@ namespace DebtHunt.World
             }
             hearts=me.CurrentHearts;
             if(Bench) { Work(state,me); return; }
-            if(!Input.GetKey(KeyCode.E) || state.On(id))
+            // A place that is on has been searched already. A gate or a line that is on is still broken, and has an answer of its own.
+            if(!Input.GetKey(KeyCode.E) || then==null && state.On(id))
             {
                 Keep();
                 Stop();
@@ -177,8 +179,8 @@ namespace DebtHunt.World
             {
                 Steadies=steadies;
                 slow=normal=hot=0;
-                // The other one has let go: the work goes on in his hands.
-                if(!steadies) strain.Set(state.Level(CampaignState.Heat));
+                // The other one has let go. Whoever only held the piece must not find himself at work with the key still down.
+                if(!steadies) { Leave(state); Stop(); return; }
             }
             Read(word);
             since+=dt;
@@ -191,6 +193,13 @@ namespace DebtHunt.World
                 report=since+.4f;
                 state.Toil(0,0,0,0,false,false);
                 return;
+            }
+            // Of what is whole a short press means: give it to me. Whoever keeps the key down polishes.
+            if(key) pressed=again ? 1 : pressed+dt;
+            else
+            {
+                if(pressed>0 && pressed<.25f && Done>=CampaignRules.Whole) { Leave(state); Stop(); state.TakeOff(); return; }
+                pressed=0;
             }
             Pushes=key && !again && strain.Numb<=0;
             if(Pushes)

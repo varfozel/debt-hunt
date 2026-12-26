@@ -9,7 +9,7 @@ namespace DebtHunt.World
     // Nights with their own rule, the bite, death, the last hunt and the two small tricks of the forest.
     public sealed partial class CampaignState
     {
-        float hum,crowRest,wispRest;
+        float crowRest,wispRest;
         readonly Dictionary<PlayerController,float> growls=new();
 
         void RestoreNight()
@@ -28,12 +28,15 @@ namespace DebtHunt.World
                 float gone=clock.PhaseProgress*clock.CurrentPhaseDuration;
                 knock=knock>gone ? knock-gone : float.PositiveInfinity;
                 talk=talk>gone ? talk-gone : float.PositiveInfinity;
+                if(Voiced) { knock=FirstKnock(); talk=CampaignRules.VoicesTalk*.5f; }
             }
             else hunt.Day(clock.CurrentDay);
         }
 
         void Dusk(int day)
         {
+            // What lies on the table since the day is gone. What he leaves now, late, lies there until tomorrow.
+            SetLevel(SlipTable,0);
             // He does not stay for the night, and neither does his offer.
             if(day==1) { if(Collector==Call.Waiting) EndMeeting(); }
             else if(CollectorHere) Settle();
@@ -42,11 +45,12 @@ namespace DebtHunt.World
             if(passing || !Nobody()) CarryHome();
             bool fed=Feed(day);
             hunt.Night(day,false,fed);
-            Say(CampaignRules.Dusk(day),10);
+            Say(DuskText(day),10);
             if(fed) Soon(11,CampaignRules.Rule(day)==NightRule.Siege ? "One of them found what you left in the den and stays there. The other one is coming." :
                 "It found what you left in its den. Tonight it stays close to home.",8);
             wispRest=25;
             SiegeAtDusk(day,fed);
+            SlipsAtDusk(day);
             Evening();
             TroubleAtDusk(day);
             FindsAtDusk();
@@ -72,10 +76,6 @@ namespace DebtHunt.World
             CampaignVoice.Haunt(dt*clock.Haste);
             TickTrouble(dt*clock.Haste);
             Tins(dt);
-            // The generator keeps them out and tells them where the cabin is.
-            if(!On(Power) || (hum-=dt)>0) return;
-            hum=17;
-            NoiseSystem.EmitNoise(scenery.GeneratorPosition,75,"GeneratorHum");
         }
 
         // --- bite ---------------------------------------------------------------------
@@ -144,7 +144,7 @@ namespace DebtHunt.World
                 var at=scenery.Flocks[flock];
                 if(isServer) RpcCrows(flock);
                 else scenery.TakeOff(flock);
-                Sound("crows",at+Vector3.up*7,1,130);
+                Sound("caw",at+Vector3.up*7,1,130); // Not the cue of the gates: that one always means the wolf.
                 NoiseSystem.EmitNoise(at,95,"Crows");
                 return;
             }

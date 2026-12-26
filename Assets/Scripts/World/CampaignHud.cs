@@ -17,7 +17,7 @@ namespace DebtHunt.World
         static CampaignHud active;
         static readonly List<string> log=new();
         // Said before the screen was there. A saved game speaks while it is still being read.
-        static readonly List<(string text,float seconds,float at)> early=new();
+        static readonly List<(string text,float seconds,float at,Func<bool> still)> early=new();
 
         // For the journal of the menu, newest last.
         internal static IReadOnlyList<string> Log => log;
@@ -53,18 +53,19 @@ namespace DebtHunt.World
             }
         }
 
-        internal static void Say(string text,float seconds=7)
+        // Still: as long as it says yes the sentence has a reason to stand there. The night is over, he has left the bench: it goes at once.
+        internal static void Say(string text,float seconds=7,Func<bool> still=null)
         {
             if(string.IsNullOrWhiteSpace(text)) return;
             if(!active)
             {
-                early.Add((text,seconds,Time.unscaledTime));
+                early.Add((text,seconds,Time.unscaledTime,still));
                 if(early.Count>4) early.RemoveAt(0);
                 return;
             }
             if(log.Count==0 || log[log.Count-1]!=text) log.Add(text);
             if(log.Count>LogSize) log.RemoveAt(0);
-            active.Receive(text,seconds);
+            active.Receive(text,seconds,still);
         }
 
         internal static void Hurt() { if(active) active.Wound(); }
@@ -116,7 +117,7 @@ namespace DebtHunt.World
             NoiseSystem.OnNoiseEmitted+=Heard;
             state.LevelChanged+=Told;
             state.Reached+=Fulfilled;
-            foreach(var e in early) if(Time.unscaledTime-e.at<30) Say(e.text,e.seconds);
+            foreach(var e in early) if(Time.unscaledTime-e.at<30) Say(e.text,e.seconds,e.still);
             early.Clear();
         }
 
@@ -191,9 +192,16 @@ namespace DebtHunt.World
             internal TextMeshProUGUI text;
             internal string said;
             internal float left,read,alpha,x,y,tall;    // read: how long one still needs to read it
+            internal Func<bool> still;
+            internal float born,idle;                   // idle: how long its reason is gone
+            internal bool benched;                      // said while he stood at the bench
         }
 
         Block say;
+        bool saidNight;
+        // Above the lower edge, or above the thing in his arms.
+        float SayRise => Mathf.Lerp(HudLook.SayRise,size.y*.5f+HudLook.ArmsSay+overPrompt,Ease(arms));
+        float overPrompt;
         readonly List<Line> free=new(),lines=new();
 
         void BuildSay()
@@ -214,8 +222,10 @@ namespace DebtHunt.World
             }
         }
 
-        void Receive(string text,float seconds)
+        void Receive(string text,float seconds,Func<bool> still)
         {
+            // The card of the morning names the sum. The journal has the sentence all the same.
+            if(CardStands && OnCard(text)) return;
             // What the words under the crosshair say already is not said again. They show that they have heard him, and only the rest is told.
             if(promptOn)
             {
@@ -226,7 +236,7 @@ namespace DebtHunt.World
             }
             spoken=Time.time;
             // The corner under the clock already says what this night is like, and says it for just as long. A raven has no corners.
-            if(state.Clock && !health.IsDead && text==CampaignRules.Dusk(state.Clock.CurrentDay)) return;
+            if(state.Clock && !health.IsDead && state.Foretold && text==state.DuskText(state.Clock.CurrentDay)) return;
             // Nobody reads faster than about eighteen letters a second.
             float read=1.6f+text.Length/18f,wait=0;
             seconds=Mathf.Max(seconds,read);
@@ -243,18 +253,22 @@ namespace DebtHunt.World
             Line l;
             if(free.Count>0) { l=free[free.Count-1]; free.RemoveAt(free.Count-1); }
             else { l=lines[0]; lines.RemoveAt(0); }
+            l.still=still;
+            l.born=Time.time;
+            l.idle=0;
+            l.benched=still==null && state.AtBench;
             l.said=l.text.text=text;
             l.read=wait+read;
             l.left=Mathf.Max(seconds,l.read);
             l.alpha=0;
             l.y=-HudLook.SaySlide;
             // It keeps its place, even if he takes something or puts it away while he reads.
-            bool beside=Holds;
+            bool beside=Holds && !loaded;
             l.x=beside ? -HudLook.HeldAside : 0;
             float wide=Even(l.text,beside ? HudLook.HeldWide : HudLook.SayWide,out l.tall);
             l.tall+=HudLook.SayPadY*2;
             l.rect.sizeDelta=new Vector2(wide+HudLook.SayPadX*2,l.tall);
-            Move(l.rect,l.x,HudLook.SayRise+l.y);
+            Move(l.rect,l.x,SayRise+l.y);
             lines.Add(l);
         }
 
@@ -312,13 +326,23 @@ namespace DebtHunt.World
         {
             if(hush>0) say.Set(Mathf.Min(say.Shown,1-Ease(hush)));
             if(hush>.5f) return;
-            float y=0,room=Mathf.Max(70,size.y*.5f-HudLook.SayRise-HudLook.PromptDrop-HudLook.KeySize);
+            float up=Mathf.MoveTowards(arms,loaded ? 1 : 0,dt*3.5f);
+            arms=up;
+            overPrompt=Near(overPrompt,loaded && promptOn && askTop>0 ? Mathf.Max(0,askTop+4-HudLook.ArmsSay) : 0,dt);
+            bool turned=state.Clock.IsNight!=saidNight;
+            saidNight=state.Clock.IsNight;
+            float y=0,room=arms>0 ? 150 : Mathf.Max(70,size.y*.5f-HudLook.SayRise-HudLook.PromptDrop-HudLook.KeySize);
             int age=0;
             for(int i=lines.Count-1;i>=0;i--)
             {
                 var l=lines[i];
                 l.left-=dt;
                 l.read-=dt;
+                // What was said in the night is over with the night. What came together with the dawn is about the dawn.
+                if(turned && Time.time>l.born+2) l.left=Mathf.Min(l.left,0);
+                bool reason=l.still!=null ? l.still() : !l.benched || l.read>0 || state.AtBench;
+                l.idle=reason ? 0 : l.idle+dt;
+                if(l.idle>.7f) l.left=Mathf.Min(l.left,0);
                 if(age>=HudLook.SayAge.Length || (age>0 && y+l.tall>room)) l.left=Mathf.Min(l.left,0);
                 float goal=l.left>0 ? HudLook.SayAge[Mathf.Min(age,HudLook.SayAge.Length-1)] : 0;
                 l.alpha=Mathf.MoveTowards(l.alpha,goal,dt/(goal>l.alpha ? .3f : age>0 ? HudLook.SayPush : .8f));
@@ -330,7 +354,7 @@ namespace DebtHunt.World
                     continue;
                 }
                 l.y=Mathf.Lerp(l.y,y,1-Mathf.Exp(-9*dt));
-                Move(l.rect,l.x,HudLook.SayRise+l.y);
+                Move(l.rect,l.x,SayRise+l.y);
                 l.group.alpha=Ease(l.alpha);
                 y+=l.tall+HudLook.SayGap;
                 age++;

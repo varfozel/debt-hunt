@@ -19,6 +19,7 @@ namespace DebtHunt.World
             foreach(var s in Week("paid three times, home",PaidAndHome(),End.Extracted)) yield return s;
             foreach(var s in Week("twice with empty hands",TwiceEmpty(),End.Defeated)) yield return s;
             foreach(var s in Week("one dollar short on the last morning",OneShort(),End.Defeated)) yield return s;
+            foreach(var s in Week("a mended piece instead of cash",Mended_(),End.Defeated)) yield return s;
             foreach(var s in Week("the truck",ByTruck(),End.Escaped)) yield return s;
             foreach(var s in Week("stay and win",StayAndWin(),End.CompleteVictory)) yield return s;
             foreach(var s in Week("goods for the collector",Goods(),End.Extracted)) yield return s;
@@ -51,10 +52,10 @@ namespace DebtHunt.World
             int[] fewer=null;
             for(int n=1;n<=4;n++)
             {
-                var row=Enumerable.Range(0,CampaignRules.TopTier+3).Select(t=>CampaignRules.Debt(n,t)).ToArray();
-                Note($"{n} on the list: {string.Join(" ",row.Take(CampaignRules.TopTier+1))}");
-                Check($"for {n} it grows with every win and stops at the top",Enumerable.Range(1,CampaignRules.TopTier).All(t=>row[t]>row[t-1]) && row.Skip(CampaignRules.TopTier).Distinct().Count()==1,string.Join(" ",row));
-                if(fewer!=null) Check($"{n} owe more than {n-1}, but not {n} times as much",row.Zip(fewer,(a,b)=>a>b).All(x=>x) && row.All(d=>d<n*CampaignRules.Debt(1,CampaignRules.TopTier)));
+                var row=Enumerable.Range(0,5).Select(t=>CampaignRules.Debt(n,t)).ToArray();
+                Note($"{n} on the list: {string.Join(" ",row)}");
+                Check($"for {n} it grows with the first win and then stays",row[1]>row[0] && row.Skip(1).Distinct().Count()==1,string.Join(" ",row));
+                if(fewer!=null) Check($"{n} owe more than {n-1}, but not {n} times as much",row.Zip(fewer,(a,b)=>a>b).All(x=>x) && row.All(d=>d<n*CampaignRules.Debt(1,1)));
                 fewer=row;
             }
             yield break;
@@ -67,10 +68,8 @@ namespace DebtHunt.World
             {
                 Winner(2);
                 yield return Enter(report.seed);
-                int debt=CampaignRules.Debt(1,2),since=said.Count;
+                int debt=CampaignRules.Debt(1,2);
                 Same("two wins, a bigger debt",Bank.TargetDebt,debt);
-                yield return Wait(34);
-                Spoke("he is told why",since,CampaignRules.Raise(2)+"%");
                 Winner(4);
                 yield return Leave();
                 yield return Enter(report.seed,false);
@@ -221,7 +220,7 @@ namespace DebtHunt.World
             Same("a bit in advance",State.PaidIn,100);
             yield return ToDay(3);
             yield return Collector();
-            int due=CampaignRules.Due(Bank.TargetDebt,3,State.World);
+            int due=CampaignRules.Due(Bank.TargetDebt,3,State.Signed);
             Same("the first sum",State.DueNow,due-100);
             yield return HeGetsOut();
             Money(due+300);
@@ -250,7 +249,7 @@ namespace DebtHunt.World
 
             yield return ToDay(5);
             yield return Collector();
-            due=CampaignRules.Due(Bank.TargetDebt,5,State.World);
+            due=CampaignRules.Due(Bank.TargetDebt,5,State.Signed);
             int paid=State.PaidIn;
             Money(due-paid+270);
             yield return HeLeaves();
@@ -335,7 +334,7 @@ namespace DebtHunt.World
             Money(State.DueNow);
             yield return Collector();
             yield return HeLeaves();
-            Same($"day {day} is paid",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,day,State.World));
+            Same($"day {day} is paid",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,day,State.Signed));
         }
 
         // A key that bounces, or two friends at once. The second press must not carry off the money for food and fuel.
@@ -371,7 +370,7 @@ namespace DebtHunt.World
             yield return PressedTwice();
             yield return Collector();
             yield return HeLeaves();
-            Same("nothing more is taken on the third day",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,3,State.World));
+            Same("nothing more is taken on the third day",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,3,State.Signed));
             yield return PayUpTo(5);
             yield return ToDay(7);
             Money(State.DueNow-1);
@@ -408,7 +407,7 @@ namespace DebtHunt.World
             yield return HeLeaves();
             Same("scrap in the pocket saves the visit",Bank.CurrentRunState,End.Playing);
             Same("the scrap is gone",Count("Loot_ScrapMetal"),0);
-            Same("day 5 is paid",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,5,State.World));
+            Same("day 5 is paid",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,5,State.Signed));
             Spoke("everyone is told",since);
             yield return ToDay(7);
             yield return Clean();
@@ -420,6 +419,46 @@ namespace DebtHunt.World
             yield return Collector();
             yield return Until("gold in the yard pays the last dollar",CampaignRules.Wait(7)+4,()=>Bank.CurrentRunState==End.DebtPaidDecision,()=>Bank.CurrentRunState);
             State.Decide(false);
+        }
+
+        // The van holds two a day and does not come at night. The collector takes what is mended, and only when it covers the sum.
+        IEnumerator Mended_()
+        {
+            Same("the van takes two",State.VanRoom,CampaignRules.VanHolds(1,1));
+            Check("one",State.TakeInVan() && State.VanRoom==1,State.VanRoom);
+            Check("two, and no third",State.TakeInVan() && !State.TakeInVan(),State.VanRoom);
+            Day.ForceStartNight();
+            yield return Frames(3);
+            Same("nobody comes at night",State.VanRoom,0);
+            yield return ToDay(3);
+            Same("a new day, an empty van",State.VanRoom,CampaignRules.VanHolds(3,1));
+            Money(0);
+            string piece=CampaignRules.Fines.Concat(CampaignRules.Electrics).Concat(CampaignRules.Metals).FirstOrDefault(p=>State.TestPrefabs.ContainsKey(p));
+            Need("this build has a heavy piece",piece!=null);
+            for(int i=0;i<4;i++) State.Put(piece+"|"+CampaignRules.Pack(CampaignRules.Whole,0,0),State.Home.transform.position+new Vector3(5,0,-3+i*2));
+            yield return Frames(3);
+            int due=State.DueNow,one=CampaignRules.Full(piece),takes=(due+one-1)/one;
+            yield return Collector();
+            yield return HeLeaves();
+            Same("no strike",State.Strikes,0);
+            Same("the payment is made",State.PaidIn,due);
+            Same("he took no more than needed",State.TestItems.Values.Count(i=>i && Named(i,piece) && i.mended>0 && !i.IsInInventory),4-takes);
+            Same("the change is in the box",Bank.CurrentMoney,takes*one-due);
+            yield return TwiceEmpty_();
+        }
+
+        // And from here on he has nothing any more.
+        IEnumerator TwiceEmpty_()
+        {
+            foreach(var item in State.TestItems.Values.Where(i=>i && i.mended>0).ToArray()) item.OnSold();
+            foreach(int day in new[]{5,7})
+            {
+                yield return ToDay(day);
+                Money(0);
+                yield return Collector();
+                yield return Until("he settles",CampaignRules.Wait(day)+5,()=>State.Collector==Call.Leaving || Bank.CurrentRunState==End.Defeated);
+                if(Bank.CurrentRunState==End.Defeated) yield break;
+            }
         }
 
         IEnumerator ByTruck()
@@ -566,6 +605,7 @@ namespace DebtHunt.World
         IEnumerator ByItself(bool rich)
         {
             var home=State.Home.transform;
+            guarded=true;                                                // this is about the clock, the nights have scenarios of their own
             Money(rich ? Bank.TargetDebt+400 : 0);
             State.TestTank(CampaignRules.TankSize);
             Use(State.Home.Socket("generator"));

@@ -237,7 +237,7 @@ namespace DebtHunt.World
         float rate,idle,shift,speeds;
         bool walks,crouched,cart,grounded=true,free=true,falls,turns;
         Way sector;
-        float quick,aside,jogs,share=.4f;
+        float quick,aside,jogs,share=.4f,bears;
         float halted=9,landed=9;
         int state,next;
         float phase,length=1;
@@ -262,6 +262,9 @@ namespace DebtHunt.World
         internal float Speed { get; private set; }
         internal float Beat { get; private set; }=1;
         internal bool Near { get; set; }=true;          // worth a ray
+        internal float Squat { get; set; }               // so far his hips go down, the boots stay: for what lies on the ground
+        internal bool Laden { get; set; }                // a heavy thing in his arms
+        internal float Brace { get; set; }               // so much he stems himself against something in front of him
         internal bool Walks => walks;
         internal bool Grounded => grounded && !free;
         internal Vector3 Pace => way;
@@ -438,6 +441,8 @@ namespace DebtHunt.World
             if(b.own && !left.steps && !right.steps) Start(b,.2f,.05f);
         }
 
+        internal Vector3 Stem { get; set; }
+
         // Something else moves him now, and what is here fades out.
         internal void Let() { free=true; walks=false; hit=0; }
 
@@ -535,6 +540,7 @@ namespace DebtHunt.World
         // shorter or longer steps, about 165 of them in a minute, and 188 at a run. Between the two there is only the change itself.
         void Drive(float v,float dt)
         {
+            bears=Mathf.MoveTowards(bears,Laden && !boss ? 1 : 0,dt*3);
             float ahead=0,beat=1,jog=0;
             if(walks)
             {
@@ -553,6 +559,14 @@ namespace DebtHunt.World
                     ahead=Mathf.Lerp(1.8f,Mathf.Clamp(over,4,7),jog);
                     beat=over<4 ? Mathf.Lerp(.9f,.955f,(over-2.4f)/1.6f) : Mathf.Lerp(.955f,.885f,(over-4)/3);
                     beat=Mathf.Lerp(Mathf.Sqrt(over/1.8f),beat,jog);
+                    if(bears>0)
+                    {
+                        // Nobody jogs with a stove before his belly. He takes more steps instead, and shorter ones.
+                        float heavy=Mathf.Clamp01((over-3.1f)/1.2f)*.3f;
+                        ahead=Mathf.Lerp(ahead,Mathf.Lerp(1.8f,4,heavy),bears);
+                        jog=Mathf.Lerp(jog,heavy*.5f,bears);
+                        beat=Mathf.Lerp(beat,1.18f*over/1.8f,bears);
+                    }
                     share=ahead<4 ? Mathf.Lerp(.6f,.35f,(ahead-1.8f)/2.2f) : Mathf.Lerp(.35f,.245f,(ahead-4)/3);
                 }
                 else
@@ -561,7 +575,7 @@ namespace DebtHunt.World
                     beat=Mathf.Pow(over/4,.7f);
                     share=.4f;
                 }
-                beat=Mathf.Clamp(beat,.55f,1.2f)*beats[person];
+                beat=Mathf.Clamp(beat,.55f,Mathf.Lerp(1.2f,1.95f,bears))*beats[person];
             }
             // From ahead to backwards is a long way for the legs.
             float w=!walks ? 32 : Mathf.Abs(Speed-ahead)>4.5f ? 15 : 24,miss=Speed-ahead;
@@ -749,6 +763,8 @@ namespace DebtHunt.World
             var stop=last+fast*(fast.magnitude/44)+ahead;
             aim=facing+rest.aim+b.strayAim*w;
             ball=stop+Yaw(facing)*(rest.ball+b.stray*w)-Yaw(aim)*Vector3.forward*b.shyTo;
+            // The boot behind stems him.
+            if(Brace>0) ball+=Yaw(facing)*(Stem*(b.side<0 ? Brace : -.25f*Brace));
         }
 
         // --- standing, turning, stopping -----------------------------------------------------------------
@@ -1247,6 +1263,10 @@ namespace DebtHunt.World
             at+=sway+over*(s*.5f)-forward*(sag*.22f);
             raised=Mathf.Lerp(raised,on && walks && !crouched && !cart ? sector==Way.Back ? .06f : .02f*jogs : 0,Fade(dt,.1f));
             at.y+=raised-sag-s*s*.12f;
+            // Under a load the knees never quite straighten, and each boot that comes down gives a little more.
+            if(bears>0 && !crouched) at.y-=bears*(.03f+(walks ? .014f*(1+Mathf.Cos(Stride01*4*Mathf.PI-1.1f)) : 0));
+            if(Brace>0 && stance) at.y-=.07f*Brace;
+            if(Squat>0) at+=Vector3.down*Squat-forward*(.3f*Squat);
             turn=Quaternion.AngleAxis(lean*.55f,Vector3.Cross(Vector3.up,over))*Quaternion.AngleAxis(Roll,forward)*
                 Quaternion.AngleAxis(sag*60,Yaw(Facing)*Vector3.right)*turn;
             hips.SetPositionAndRotation(at,turn);

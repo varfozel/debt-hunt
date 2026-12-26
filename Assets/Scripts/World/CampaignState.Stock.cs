@@ -130,7 +130,10 @@ namespace DebtHunt.World
 
         // The best heavy piece inside the fence: on the cart, on the floor or on the bench. What somebody carries is not among them,
         // and no machine either, because nobody would pay for one.
-        internal bool Best(out string word,out Vector3 at,out bool indoors)
+        static Vector3 OnTop(WorldDevice table) => table.transform.position+Vector3.up*.95f;
+        // Up on its boards, not under it.
+        Vector3 CartLoad => scenery.Cart.position+scenery.Cart.forward*.5f+Vector3.up*.75f;
+        internal bool Best(out string word,out Vector3 at,out bool indoors,bool onBench=true)
         {
             word=null;
             at=default;
@@ -156,14 +159,15 @@ namespace DebtHunt.World
                     if(Better(Loaded(load,out int mended),mended))
                     {
                         word=load;
-                        at=scenery.Cart.position+scenery.Cart.forward*.5f;
+                        at=CartLoad;
                     }
             string bench=Word("bench");
-            if(bench.Length>0 && devices.TryGetValue(Home.Socket("sale"),out var table) && Better(Loaded(bench,out int done),done))
+            if(onBench && bench.Length>0 && devices.TryGetValue(Home.Socket("sale"),out var table) && Better(Loaded(bench,out int done),done))
             {
                 word=bench;
-                at=table.transform.position;
+                at=OnTop(table);
             }
+            SpecialBest(ref best,ref word,ref at);
             if(word==null) return false;
             indoors=Indoors(at);
             return true;
@@ -174,6 +178,7 @@ namespace DebtHunt.World
         {
             if(!ownsCampaign || string.IsNullOrEmpty(word)) return false;
             string prefab=Loaded(word,out int mended);
+            if(SpecialRemoved(prefab,at,out bool gone)) return gone;
             LootItem nearest=null;
             float limit=6*6;
             foreach(var item in LootItem.All)
@@ -202,6 +207,7 @@ namespace DebtHunt.World
         {
             if(!ownsCampaign || string.IsNullOrEmpty(word)) return null;
             string prefab=Loaded(word,out int mended);
+            if(SpecialPut(prefab,at)) return null;
             if(!prefabs.TryGetValue(prefab,out var model)) { Debug.LogWarning("Nothing to put down as "+prefab); return null; }
             // The floor of the cabin first, the ground below it only when there is nothing above.
             if(Physics.Raycast(at+Vector3.up*.4f,Vector3.down,out var under,3,~0,QueryTriggerInteraction.Ignore)) at=under.point;

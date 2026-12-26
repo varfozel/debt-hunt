@@ -152,7 +152,8 @@ namespace DebtHunt.World
             None, Friends, Back, Dice, Trash, Lock, Check, Cross, Left, Right, Tree, Moon, Fog, Rain, Drop, Paw, Coin,
             Boots, Lamp, Can, Mushroom, Kit, Wolf, Note, Mic, Sound, Skull, Truck, House, Saw, Mast, Homes, Crate, Den,
             Tower, Fire, Stall, Axe, Person, Ear, Road,
-            Sun, Trap, Braces, Tins, Flood, Atlas, Safe, Swap, Cart, Pot, Bell, Bolt, Lantern, Phones
+            Sun, Trap, Braces, Tins, Flood, Atlas, Safe, Swap, Cart, Pot, Bell, Bolt, Lantern, Phones,
+            Drill, Iron, Loupe
         }
 
         // Paths on a grid of 24: M move, L line, C curve, O circle (x y r), D dot (x y r), Z close.
@@ -212,7 +213,13 @@ namespace DebtHunt.World
             "M 12 4.4 C 8.7 4.4 7.2 6.8 7.2 10 C 7.2 13.8 6.2 15.4 4.6 17 L 19.4 17 C 17.8 15.4 16.8 13.8 16.8 10 C 16.8 6.8 15.3 4.4 12 4.4 Z M 12 4.4 L 12 2.8 M 10 19.6 C 10.4 20.7 11.1 21.2 12 21.2 C 12.9 21.2 13.6 20.7 14 19.6",
             "M 13.6 2.8 L 6 13.4 L 11.2 13.4 L 10 21.2 L 18 10 L 12.5 10 Z",
             "M 8.6 8 L 15.4 8 L 17 18 L 7 18 Z M 6 20.8 L 18 20.8 M 9.4 8 C 9.4 5 14.6 5 14.6 8 M 12 5.6 L 12 3 M 12 10.6 C 13.8 12.6 13.6 15.4 12 15.4 C 10.4 15.4 10.2 12.6 12 10.6",
-            "M 4.6 15 L 4.6 12 C 4.6 7.6 7.8 4.6 12 4.6 C 16.2 4.6 19.4 7.6 19.4 12 L 19.4 15 M 4.6 13.4 L 7.6 13.4 L 7.6 19.6 L 5.8 19.6 C 5 19.6 4.6 19 4.6 18.2 Z M 19.4 13.4 L 16.4 13.4 L 16.4 19.6 L 18.2 19.6 C 19 19.6 19.4 19 19.4 18.2 Z"
+            "M 4.6 15 L 4.6 12 C 4.6 7.6 7.8 4.6 12 4.6 C 16.2 4.6 19.4 7.6 19.4 12 L 19.4 15 M 4.6 13.4 L 7.6 13.4 L 7.6 19.6 L 5.8 19.6 C 5 19.6 4.6 19 4.6 18.2 Z M 19.4 13.4 L 16.4 13.4 L 16.4 19.6 L 18.2 19.6 C 19 19.6 19.4 19 19.4 18.2 Z",
+            // Drill press: foot, post, head with its lever, the bit.
+            "M 4.4 20.6 L 19.6 20.6 M 8 20.6 L 8 9.4 M 5.4 3.4 L 18 3.4 L 18 9.4 L 5.4 9.4 Z M 18 6.4 L 21.4 9.6 M 14.4 9.4 L 14.4 12 M 12.8 12 L 16 12 L 14.4 16.8 Z M 11.4 20.4 L 11.4 18.6 L 17.4 18.6 L 17.4 20.4",
+            // Soldering iron with a thread of smoke, on the coil of its stand.
+            "M 20.6 3.4 L 14.2 9.8 M 18.6 2.4 L 21.6 5.4 L 15.2 11.8 L 12.2 8.8 Z M 13.4 10.6 L 7.2 16.8 L 5.4 18.6 M 3 21 L 9.6 21 M 5 14.6 C 3.4 13 6.4 11.6 4.8 9.8 C 3.6 8.4 5.8 7.2 4.8 5.6",
+            // Loupe over a cut stone.
+            "O 10 9.4 6.6 M 14.8 14.2 L 20.8 20.6 M 7 8.2 L 8.6 6.4 L 11.4 6.4 L 13 8.2 L 10 12.8 Z M 7 8.2 L 13 8.2"
         };
 
         // The strokes of an icon as polylines. A line of one point is a dot, its radius is kept beside it.
@@ -322,14 +329,20 @@ namespace DebtHunt.World
 
         internal static Icon Of(WorldCondition world) => world switch
         {
-            WorldCondition.FullMoon => Icon.Moon, WorldCondition.Fog => Icon.Fog, WorldCondition.Downpour => Icon.Rain,
-            WorldCondition.ShortFuel => Icon.Drop, WorldCondition.Pack => Icon.Paw, WorldCondition.Greedy => Icon.Coin, _ => Icon.Tree
+            WorldCondition.FullMoon => Icon.Moon, WorldCondition.Fog => Icon.Fog, WorldCondition.Downpour => Icon.Rain, _ => Icon.Tree
+        };
+
+        internal static Icon Of(Clause one) => one switch
+        {
+            Clause.Pack => Icon.Paw, Clause.ShortFuel => Icon.Drop, Clause.Greedy => Icon.Coin, Clause.FuelOnly => Icon.Can,
+            Clause.NoForecast => Icon.Ear, Clause.LongNights => Icon.Moon, Clause.NoSecondChance => Icon.Skull, _ => Icon.Kit
         };
 
         internal static Icon Of(NightRule rule) => rule switch
         {
             NightRule.First => Icon.Den, NightRule.Light => Icon.Lamp, NightRule.Pair => Icon.Paw, NightRule.Hearing => Icon.Ear,
-            NightRule.Loner => Icon.Person, _ => Icon.House
+            NightRule.Loner => Icon.Person, NightRule.Silence => Icon.Moon, NightRule.Hunger => Icon.Wolf, NightRule.Wire => Icon.Bolt, NightRule.Voices => Icon.Mic,
+            _ => Icon.House
         };
 
         internal static Icon Of(Perk perk) => perk switch
@@ -343,7 +356,11 @@ namespace DebtHunt.World
             CampaignRules.Job.Read => Icon.Note, CampaignRules.Job.Cook => Icon.Pot, CampaignRules.Job.Mast => Icon.Mast, _ => Icon.Coin
         };
 
-        internal static Icon Of(in CampaignRules.Fitting thing) => thing.prefab==null ? Icon.Tins : Icon.Bolt;
+        internal static Icon Of(in CampaignRules.Fitting thing) => CampaignRules.MachineFor(thing.prefab) switch
+        {
+            CampaignRules.Craft.Metal => Icon.Drill, CampaignRules.Craft.Electric => Icon.Iron, CampaignRules.Craft.Fine => Icon.Loupe,
+            _ => thing.prefab==null ? Icon.Tins : Icon.Bolt
+        };
 
         // A ware as the hand knows it. The trap has no picture on the screen of the walk.
         internal static void Goods(string prefab,Rect r,Color c)

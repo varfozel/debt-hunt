@@ -25,6 +25,7 @@ namespace DebtHunt.World
             if(CampaignState.Active) go.transform.SetParent(CampaignState.Active.transform,false);
             active=go.AddComponent<CampaignDark>();
             active.Build(text,seconds);
+            CampaignSound.Carried(seconds);
         }
 
         // The clock of a test runs far ahead of the seconds in which a man reads.

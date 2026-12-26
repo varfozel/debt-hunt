@@ -75,17 +75,22 @@ namespace DebtHunt.World
         // Whoever has won before owes more. The test says how often, and at the end his own number is there again.
         // The menu counts one win on one code in ten minutes. A test plays several weeks on one code in that time.
         static readonly FieldInfo lastWin=typeof(CampaignMenu).GetField("wonAt",BindingFlags.NonPublic|BindingFlags.Static);
-        int wins,ownWins=-1;
+        int wins,ownWins=-1,ownPlayed;
+        int played;                                                     // campaigns seen to their end: from the first one on there are slips
+        string ownPast;
+        bool keepsPast;                                                 // one campaign after the other, as a player lives through them
         void Winner(int times)
         {
-            if(ownWins<0) ownWins=CampaignProfile.Wins;
+            if(ownWins<0) { ownWins=CampaignProfile.Wins; ownPlayed=CampaignProfile.Played; ownPast=CampaignProfile.TestPast; }
             CampaignProfile.Wins=wins=times;
+            if(!keepsPast) { CampaignProfile.Played=played; CampaignProfile.TestPast=""; CampaignProfile.Signed=Clause.None; }
             lastWin?.SetValue(null,-1e6f);
         }
 
         void PutBack()
         {
-            if(ownWins>=0) CampaignProfile.Wins=ownWins;
+            if(theirs.Count>0) Theirs();
+            if(ownWins>=0) { CampaignProfile.Wins=ownWins; CampaignProfile.Played=ownPlayed; CampaignProfile.TestPast=ownPast; }
             ownWins=-1;
             if(only==null) return;
             try { Restore(); }
@@ -102,7 +107,7 @@ namespace DebtHunt.World
         {
             Slot(seed);
             if(session.Playing || session.Failed) yield return Leave();
-            if(fresh && mode!="join") { Wipe(seed); Winner(wins); }
+            if(fresh && mode!="join") { Wipe(seed); if(!keepsPast) Winner(wins); }
             Need("the menu is ready",session && !session.Playing && !session.Failed);
             bake="";
             double from=Real;
@@ -131,7 +136,7 @@ namespace DebtHunt.World
         }
 
         // How long it is light or dark on a day. The rules know, the tests only ask.
-        static float Lasts(int day,bool night) => night ? CampaignRules.NightLength(day) : CampaignRules.DayLength(day);
+        static float Lasts(int day,bool night) => night ? CampaignRules.NightLength(day,CampaignState.Active ? CampaignState.Active.Signed : Clause.None) : CampaignRules.DayLength(day);
         static float WholeWeek => Enumerable.Range(1,CampaignRules.Nights).Sum(d=>Lasts(d,false)+Lasts(d,true))+CampaignRules.Wait(CampaignRules.LastMorning);
 
         IEnumerator Leave()
@@ -150,6 +155,7 @@ namespace DebtHunt.World
             {
                 Slot(seed);
                 Need("the menu is ready",session && !session.Playing && !session.Failed);
+                if(mode!="solo") StandIns();
                 session.Launch(mode,seed,ip,(ushort)Port);
                 if(late) yield return Soon("he is nearly in",420,()=>session.Failed || session.State,()=>session.Message);
                 else yield return Rest(mode=="solo" ? 2.5f : .15f);     // a guest finds the first forest already standing
@@ -489,17 +495,20 @@ namespace DebtHunt.World
             for(int i=0;i<PlayerInventory.SlotCount;i++) if(!Bag.GetSlot(i)) { Bag.SelectSlot(i); return true; }
             return false;
         }
-        void EmptyPockets() { for(int i=0;i<PlayerInventory.SlotCount;i++) Bag.ServerConsume(i); }
+        void EmptyPockets() { for(int i=0;i<PlayerInventory.SlotCount;i++) Bag.ServerConsume(i); if(Bag.Carried) Bag.ServerConsume(PlayerInventory.Arms); }
 
         // Made by the campaign like every parcel, picked up by the player like every parcel.
         LootItem Hold(string prefab,int count=1)
         {
             Need("the catalogue has "+prefab,State.TestPrefabs.ContainsKey(prefab));
+            if(Bag.Carried) Bag.ServerConsume(PlayerInventory.Arms);
             if(!FreeHand()) Bag.ServerConsume(Bag.SelectedSlotIndex);
             var item=State.TestGive(prefab,Feet+Me.transform.forward*.7f,count);
             item.Interact(Me.gameObject);
-            Need(prefab+" is in the hand",Pick(prefab));
-            return Bag.SelectedItem;
+            // What is heavy lies in the arms and in no pocket.
+            bool heavy=CampaignRules.Heavy(prefab);
+            Need(prefab+" is in the hand",heavy ? Bag.Carried && Bag.Carried.Prefab==prefab : Pick(prefab));
+            return heavy ? Bag.Carried : Bag.SelectedItem;
         }
 
         // --- walking --------------------------------------------------------------------------------------------

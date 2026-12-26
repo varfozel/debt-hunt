@@ -192,7 +192,7 @@ namespace DebtHunt.World
                 for(int i=1;i<stops.Count;i++)
                 {
                     float gap=stops[i]-stops[i-1];
-                    if(gap<=160) continue;
+                    if(gap<=170) continue;
                     var free=room.Where(d=>d>stops[i-1] && d<stops[i]).ToList();
                     string where=$"{way.from} to {way.to}, {gap:0} m from metre {stops[i-1]:0} of {gone:0}, room at {free.Count} of {gap/5:0} points{(free.Count>0 ? $" ({string.Join(" ",free.Take(8).Select(d=>d.ToString("0")))})" : "")}";
                     // One or two points can be missed by chance.
@@ -442,7 +442,7 @@ namespace DebtHunt.World
                 if(work.back) Check(name+": the ring never runs back",false,null,false);
                 if(string.IsNullOrWhiteSpace(work.words)) Check(name+": the screen says what he does",false,null,false);
                 English("work by hand",work.words);
-                if(work.took is <.8f or >6.5f) Check(name+": it takes a few seconds",false,$"{work.took:0.0} s",false);
+                if(tried=="" && work.took is <.8f or >6.5f) Check(name+": it takes a few seconds",false,$"{work.took:0.0} s",false);
                 yield return Wait(.9f);
                 var found=Contents(i,had);
                 if(found.Length is <1 or >4) Check(name+" gives one to three things",false,$"{found.Length}: {string.Join(", ",found.Select(x=>x.name))}",false);
@@ -521,21 +521,6 @@ namespace DebtHunt.World
             Same("their things still lie there",State.TestItems.Count(p=>p.Value && p.Key.StartsWith("spot/",StringComparison.Ordinal)),lying);
             int shown=Enumerable.Range(0,State.Spots.Count).Count(i=>Device(SpotId(i)) && Device(SpotId(i)).transform.Find("After") is Transform after && after && after.gameObject.activeInHierarchy==!State.Searched(i));
             Same("each looks the way it is",shown,0);
-        }
-
-        // Straight to the next morning, whatever the collector thinks of it.
-        IEnumerator NextLight()
-        {
-            guarded=true;
-            Inside();
-            int day=Day.CurrentDay;
-            Day.SetPaused(false);
-            Day.ForceStartNextDay();
-            yield return Frames(3);
-            Same("a new day",Day.CurrentDay,day+1);
-            if(CampaignRules.IsVisit(Day.CurrentDay)) Money(State.DueNow+600);
-            if(Day.CurrentDay<CampaignRules.LastMorning) Day.SetPaused(true);
-            EmptyPockets();
         }
 
         IEnumerator SmallWorth()

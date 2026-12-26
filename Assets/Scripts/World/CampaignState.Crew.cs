@@ -48,6 +48,8 @@ namespace DebtHunt.World
             d.gold+=gold;
             d.bites+=bites;
             d.deaths+=deaths;
+            if(deaths>0) Happens(Tale.Died,actor,PlaceOf(actor));
+            if(bites>0 && actor.GetComponent<PlayerHealth>() is {CurrentHearts:1,IsDead:false}) Happens(Tale.OneHeart,actor);
         }
 
         // The word stays when he leaves the game, so his bag keeps its name.
@@ -67,6 +69,7 @@ namespace DebtHunt.World
             // The game itself marks things under these names, see CampaignHud.Pin.
             else if(name is HudWords.Beast or HudWords.Crate or HudWords.Crows) name+=" "+Mathf.Max(1,players.Count);
             SetWord("name/"+p.netId,name);
+            if(players.TryGetValue("owner",out var host) && host==p) SetWord(HostKey,name);
         }
 
         float walkCheck;
@@ -74,6 +77,7 @@ namespace DebtHunt.World
         {
             if((walkCheck-=dt)>0) return;
             walkCheck=1;
+            WatchLoads();
             foreach(var p in players.Values)
             {
                 if(!p) continue;
@@ -92,6 +96,7 @@ namespace DebtHunt.World
             public int state,day,earned,balance,hits,deaths,cured;
             public Deeds[] crew=Array.Empty<Deeds>();
             public string why="";
+            public string[] story=Array.Empty<string>();
         }
 
         internal Card Summary => Word("card").Length>0 ? JsonUtility.FromJson<Card>(Word("card")) : null;
@@ -113,7 +118,7 @@ namespace DebtHunt.World
                 hits=data.hits,deaths=data.deaths,cured=data.cured,
                 // Profile keys stay with the owner of the campaign.
                 crew=data.deeds.Select(d=>new Deeds {name=d.name,noise=d.noise,walked=d.walked,gold=d.gold,bites=d.bites,deaths=d.deaths}).ToArray(),
-                why=clock.IsPermanentNight ? "hunt" : On(Perished) ? "dead" : ""
+                story=Story(),why=clock.IsPermanentNight ? "hunt" : On(Perished) ? "dead" : ""
             };
             SetWord("card",JsonUtility.ToJson(card));
         }

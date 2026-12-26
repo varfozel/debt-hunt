@@ -58,6 +58,7 @@ namespace DebtHunt.World
             useMouse=Icon(use.rect,lowerMiddle,0,HudLook.UseRise,HudLook.UseIcon,HudIcon.Mouse,Of(HudLook.Light));
             useButton=Icon(useMouse.transform,lowerLeft,0,0,HudLook.UseIcon,HudIcon.MouseLeft,Of(HudLook.Amber));
             useKey=Key(use.rect,lowerMiddle,HudLook.UseIcon,HudLook.SlotSmall+1);
+            downKey=useKey.GetComponentInChildren<TextMeshProUGUI>();
             useText=Text(Box(use.rect,"Words",lowerMiddle,0,HudLook.UseRise,600,HudLook.UseIcon),HudLook.LineSize,Of(HudLook.Light),TextAlignmentOptions.CaplineLeft);
             useText.textWrappingMode=TextWrappingModes.Normal;
         }
@@ -65,6 +66,7 @@ namespace DebtHunt.World
         // Reads the slots every frame. The events of the inventory come before the things themselves on a slow line.
         void Hands(float dt)
         {
+            loaded=inventory.Carried;
             int today=state.Clock.CurrentDay,now=inventory.Pocket;
             bool priced=today!=priceDay,first=selected<0;
             priceDay=today;
@@ -101,13 +103,13 @@ namespace DebtHunt.World
                 Dim(s.plate,s.chosen);
                 Dim(s.line,s.chosen);
             }
-            slotShade=Mathf.MoveTowards(slotShade,slots.Woken ? 1 : any ? HudLook.RestSlot : 0,dt);
+            slotShade=Mathf.MoveTowards(slotShade,any ? slots.Woken ? 1 : HudLook.RestSlot : 0,dt);
             Dim(slotCloud,slotShade);
             // Four empty pockets are not worth looking at. Whoever lies on the bunk has nothing in his hands.
-            if(lies) slots.Rest();
+            if(lies || loaded) slots.Rest();
             // Whoever speaks has the lower part of the screen for himself.
             if(hush>0) slots.Set(Mathf.Min(slots.Shown,1-Ease(hush)));
-            else slots.Step(lies ? 0 : any ? 1 : .5f,dt,.25f,lies ? HudLook.LidLie : 1.2f);
+            else slots.Step(lies || loaded || !any && !slots.Woken && !asking ? 0 : 1,dt,.25f,lies ? HudLook.LidLie : loaded ? .2f : 1.2f);
             Use(changed,dt);
         }
 
@@ -139,13 +141,15 @@ namespace DebtHunt.World
         Block use;
         Image useMouse,useButton;
         RectTransform useKey;
-        TextMeshProUGUI useText;
+        TextMeshProUGUI useText,downKey;
         string useOf="";
-        bool useHealthy;
+        bool useHealthy,loaded;             // loaded: both arms are full
+        float arms,downLeft;                // how far words have gone up out of the way of it
         float useWide,useTall,useLeft;      // useLeft: how long the hint still has to be read
 
         void Use(bool changed,float dt)
         {
+            if(loaded || useOf==Arms) { Burden(dt); return; }
             var held=slot[selected];
             bool healthy=health.CurrentHearts>=health.MaxHearts;
             if(held.prefab.Length>0 && (held.prefab!=useOf || healthy!=useHealthy))
@@ -179,6 +183,42 @@ namespace DebtHunt.World
             use.Step(now ? 1 : 0,dt,.25f,lies ? HudLook.LidLie : other || reads ? .25f : .9f);
         }
 
+        const string Arms="*";
+
+        // He has both arms full: the one key he needs now stands above the thing for a while.
+        void Burden(float dt)
+        {
+            if(useOf!=Arms)
+            {
+                useOf=Arms;
+                useLeft=0;
+                downLeft=HudLook.UseTime;
+                use.Set(0);
+                useText.text=HudWords.Down;
+                useMouse.gameObject.SetActive(false);
+                useKey.gameObject.SetActive(true);
+                downKey.text="G";
+                float wide=Mathf.Ceil(useText.preferredWidth)+1,all=HudLook.UseIcon+HudLook.UseGap+wide,up=size.y*.5f+HudLook.ArmsUse;
+                useTall=HudLook.UseIcon;
+                useWide=all;
+                useText.alignment=TextAlignmentOptions.CaplineLeft;
+                useText.rectTransform.sizeDelta=new Vector2(wide,useTall);
+                Move(useKey,-all*.5f+HudLook.UseIcon*.5f,up);
+                Move(useText.rectTransform,all*.5f-wide*.5f,up);
+            }
+            if(!loaded)
+            {
+                use.Step(0,dt,.25f,.15f);
+                if(use.Shown>0) return;
+                downKey.text="E";
+                useOf="";
+                return;
+            }
+            bool now=downLeft>0 && !(promptOn && askTop>0) && !lies && hush<=0 && lines.Count==0;
+            if(now) downLeft-=dt;
+            use.Step(now ? 1 : 0,dt,.25f,.3f);
+        }
+
         // --- middle of the screen ---------------------------------------------------------------
 
         // A key and what it does. A thing may answer to more than one.
@@ -196,7 +236,7 @@ namespace DebtHunt.World
         Image askCloud;
         readonly Offer[] offers=new Offer[3];
         string asked="";
-        bool usable,facesMap,promptOn;      // promptOn: the words "asked" stand under the crosshair now
+        bool usable,facesMap,askedLoaded,promptOn;      // promptOn: the words "asked" stand under the crosshair now
         float dotSize,snareWide,askTop,keyAt=-9,nodAt=-9;
         Vector2 askSize;
 
@@ -277,8 +317,9 @@ namespace DebtHunt.World
             // What he has just finished is offered for a moment longer, until the campaign has heard of it.
             if(toilPart>=1 && Time.time<toilDone+HudLook.ToilStale && words==asked) words="";
             bool has=promptOn=!string.IsNullOrEmpty(words);
-            if(has && words!=asked)
+            if(has && (words!=asked || loaded!=askedLoaded))
             {
+                askedLoaded=loaded;
                 Ask(words);
                 facesMap=Faces(WorldDevice.Action.Map);
             }
@@ -329,7 +370,7 @@ namespace DebtHunt.World
             }
             if(rows>1) tall+=(rows-1)*HudLook.PromptStep;
             // The first row stands where it always stood. The keys stand below one another, and so do the words.
-            askTop=-HudLook.PromptDrop+offers[0].tall*.5f;
+            askTop=!loaded ? -HudLook.PromptDrop+offers[0].tall*.5f : rows<2 && tall<=HudLook.KeySize*1.7f ? -HudLook.ArmsPrompt+offers[0].tall*.5f : HudLook.ArmsOver+tall;
             askSize=new Vector2(left+wide,tall);
             float x=-askSize.x*.5f,y=askTop;
             foreach(var o in offers)

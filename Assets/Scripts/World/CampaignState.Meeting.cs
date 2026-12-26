@@ -17,6 +17,7 @@ namespace DebtHunt.World
 
         float grace;
         string[] speech;
+        (int,int,int,int,Clause,string) speechOf; // what those words were made of: a friend who comes in changes the debt
 
         void RestoreMeeting()
         {
@@ -34,9 +35,27 @@ namespace DebtHunt.World
         // What he has to say depends on whether he knows you.
         internal string[] Speech()
         {
-            if(speech!=null) return speech;
-            int debt=game.TargetDebt,due=CampaignRules.Due(debt,3,World);
+            var now=(game.TargetDebt,crew,CampaignRules.Tier,Trust,Signed,Word(HostKey));
+            if(speech!=null && now.Equals(speechOf)) return speech;
+            speechOf=now;
+            int debt=game.TargetDebt,due=CampaignRules.Due(debt,3,Signed);
             bool many=crew>1;
+            string rules=$"Same rules. Haul it, mend it, sell it. At dawn of day 3 I come for the first ${due}, the rest by the last morning."+
+                (Signed.Has(Clause.NoSecondChance) ? " Come up short once, and you stay. You signed for that." : "");
+            // Who has signed enough hard terms has a name.
+            if(CampaignRules.Tier>0 && Trust>=CampaignRules.TrustName && Word(HostKey).Length>0) return speech=new[]
+            {
+                $"{Word(HostKey)}. I told the boss you would come back. ${debt}, and he didn't even ask what for.",
+                rules,"You know what comes when it gets dark. So does it."
+            };
+            // He has been here and could not pay. The debt is still the small one.
+            if(CampaignRules.Tier<=0 && Seasoned) return speech=new[]
+            {
+                $"You again. The last time I left with an empty bag. ${debt}, and this time I count twice.",
+                rules,"What is heavy and broken pays, once it is mended. The farther out it stands, the better it is.",
+                "Come up short once, and I take the generator. Twice, and you stay here for good.",
+                "And keep the fence alive when it gets dark. It remembers you, too."
+            };
             return speech=CampaignRules.Tier<=0 ? new[]
             {
                 $"So you're the {(many ? "ones" : "one")} who borrowed ${debt} from my boss. And now you have nothing to pay with.",
@@ -47,8 +66,8 @@ namespace DebtHunt.World
                 "One more thing. When it gets dark, something comes for the best you have. Keep the fence alive. The last one didn't."
             } : new[]
             {
-                $"You again. You paid the last time, so the boss trusts you with more: ${debt}.",
-                $"Same rules. Haul it, mend it, sell it. At dawn of day 3 I come for the first ${due}, the rest by the last morning.",
+                CampaignRules.Tier==1 ? $"You again. You paid the last time, so the boss trusts you with more: ${debt}." : $"You again. ${debt}, as always.",
+                rules,
                 "And keep the fence alive when it gets dark. It remembers you, too."
             };
         }
@@ -64,7 +83,9 @@ namespace DebtHunt.World
         void EndMeeting()
         {
             SetLevel(Met,1);
+            DeckAtFirst();
             SetCall(Call.Leaving);
+            LaySlips(CampaignRules.NextVisit(1));
             dirty=true;
         }
 

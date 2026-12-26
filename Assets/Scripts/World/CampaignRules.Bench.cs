@@ -5,7 +5,7 @@ namespace DebtHunt.World
     // The numbers of the workbench, and the tension of the work as it is felt in the hands.
     public static partial class CampaignRules
     {
-        public const int StartParts=3,MachineParts=2,ScrapParts=2;
+        public const int StartParts=5,MachineParts=2,ScrapParts=2;
         // Below Slack the work crawls, above Taut it sings and the forest hears it, at Breaks it cracks.
         public const float Slack=40,Taut=75,Creaks=85,Breaks=100;
         // Seconds from nothing to a crack at an even pace, and from there back to nothing.
@@ -42,8 +42,6 @@ namespace DebtHunt.World
                 Numb=NumbTime;
                 return true;
             }
-            // Whole again, or somebody else's work goes on in his hands.
-            public void Set(float level) => Level=Math.Clamp(level,0,Breaks-15);
         }
     }
 }

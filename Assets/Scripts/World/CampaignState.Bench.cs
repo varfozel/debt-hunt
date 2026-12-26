@@ -51,6 +51,7 @@ namespace DebtHunt.World
         // Why the piece on the bench cannot be worked on now. Empty: it can.
         string Refusal(string prefab,int done)
         {
+            if(On(Wrecked)) return "The bench is wrecked";
             var craft=CampaignRules.CraftOf(prefab);
             if(!Machine(craft)) return $"Mending it takes the {Name(MachineOf(craft))}";
             if(done==0 && Parts<CampaignRules.PartsFor(prefab)) return $"Mending it takes {Counted(CampaignRules.PartsFor(prefab))}. The tin holds {Parts}";
@@ -90,12 +91,12 @@ namespace DebtHunt.World
             string prefab=Loaded(word,out int mended);
             CampaignRules.Unpack(mended,out int done,out int polish,out int cracks);
             int now=Price(prefab,mended),then=Price(prefab,CampaignRules.Pack(CampaignRules.Whole,polish,cracks));
-            string crack=cracks>0 ? ", cracked" : "",sell=$"\n[R] Sell it: ${now}",why=Refusal(prefab,done);
+            string crack=cracks>0 ? ", cracked" : "",sell=VanRoom>0 ? $"\n[R] Sell it: ${now}. The van takes {VanRoom} more today{(SlipWants(prefab,mended) ? ". The collector wants this one" : "")}" : "\n"+VanShut.TrimEnd('.'),why=Refusal(prefab,done);
             string head=done>=CampaignRules.Whole ? $"{Title(prefab)}{crack}. Mended, ${now}" :
                 done>0 ? $"{Title(prefab)}{crack}. {done}% done, now ${now}, mended ${then}" : $"{Title(prefab)}{crack}. As found ${now}, mended ${then}";
             if(worker!=0 && PlayerHealth.LocalPlayer && worker!=Number(PlayerHealth.LocalPlayer)) return head+"\n[E] Hold to steady it";
-            if(done>=CampaignRules.Whole) return head+(polish<CampaignRules.MostPolish && Powered ? "\n[E] Hold to polish it" : "")+sell;
-            if(why.Length>0) return head+"\n"+why+sell;
+            if(done>=CampaignRules.Whole) return head+(polish<CampaignRules.MostPolish && Powered ? "\n[E] Take it. Hold to polish it" : "\n[E] Take it")+sell;
+            if(why.Length>0) return head+"\n"+why+"\n[E] Take it back"+sell;
             return head+$"\n[E] Hold to mend it{(done==0 ? $". Takes {Counted(CampaignRules.PartsFor(prefab))}" : "")}"+sell;
         }
 
@@ -163,10 +164,11 @@ namespace DebtHunt.World
             if(Working) { Tell(actor,"Somebody is working on it."); return; }
             string prefab=Loaded(word,out _);
             int sum=Price(prefab,mended);
+            if(!TakeInVan()) { Tell(actor,VanShut); return; }
             Lay("");
-            game.AddMoney(sum);
-            data.earned+=sum;
+            Earn(sum);
             Track(actor,gold:sum);
+            Happens(Tale.Sold,actor,Named(prefab),sum);
             Sound("coins",at,.9f,24);
             Say($"+${sum} for the {Name(prefab)}. ${game.CurrentMoney} in the cash box.",4);
             SoldSomething();
@@ -219,11 +221,32 @@ namespace DebtHunt.World
             {
                 string prefab=Loaded(word,out int mended);
                 CampaignRules.Unpack(mended,out int done,out _,out _);
-                string why=Refusal(prefab,done);
-                if(why.Length>0) Tell(actor,why+".");
+                // Mended, or nothing can be done to it now: off the bench with it, so that the next one has room.
+                if(done>=CampaignRules.Whole || Refusal(prefab,done).Length>0) TakeOff(actor);
                 return;
             }
             Sell(actor);
+        }
+
+        // Into his arms, without selling it.
+        internal void TakeOff()
+        {
+            if(NetworkClient.active) CmdTakeOff();
+            else if(PlayerHealth.LocalPlayer) TakeOff(PlayerHealth.LocalPlayer.gameObject);
+        }
+        [Command(requiresAuthority=false)]
+        void CmdTakeOff(NetworkConnectionToClient sender=null) { if(sender?.identity) TakeOff(sender.identity.gameObject); }
+
+        void TakeOff(GameObject actor)
+        {
+            string word=Word(OnBench);
+            if(!Reaches(actor) || word.Length==0 || !prefabs.ContainsKey(Loaded(word,out _))) return;
+            var inv=actor.GetComponent<PlayerInventory>();
+            if(inv.Carried) return;
+            if(worker!=0 && worker!=Number(actor.GetComponent<PlayerHealth>())) { Tell(actor,"Somebody is working on it."); return; }
+            Lay("");
+            IntoArms(inv,word);
+            dirty=true;
         }
 
         void IntoArms(PlayerInventory inv,string word)
@@ -271,7 +294,7 @@ namespace DebtHunt.World
             if(helper==me) helper=0;
             string prefab=Loaded(word,out int mended);
             CampaignRules.Unpack(mended,out int done,out int polish,out int cracks);
-            if(!Machine(CampaignRules.CraftOf(prefab)) || !Powered) { Release(); return; }
+            if(!Machine(CampaignRules.CraftOf(prefab)) || !Powered || On(Wrecked)) { Release(); return; }
             if(worker==0) { worker=me; workerAt=Now-.45; credit=.25f; }
             // Nobody has worked longer than the clock has run. A little is left over for a slow line.
             credit=Mathf.Min(2,credit+(float)(Now-workerAt));
@@ -279,6 +302,8 @@ namespace DebtHunt.World
             float all=slow+normal+hot;
             if(all>credit) { float share=credit/all; slow*=share; normal*=share; hot*=share; all=credit; }
             credit-=all;
+            // A strongbox is drilled open. There is no quiet way to do that.
+            bool drills=prefab==CampaignRules.Strongbox;
             if(word!=written) { labour=done; shine=polish; written=word; }
             if(all>0)
             {
@@ -292,9 +317,10 @@ namespace DebtHunt.World
                 if(done<CampaignRules.Whole)
                     labour=Mathf.Min(CampaignRules.Whole,labour+(slow*CampaignRules.Pace(0)+normal+hot*CampaignRules.Pace(CampaignRules.Taut))/CampaignRules.WorkFor(prefab)*100);
                 else shine=Mathf.Min(CampaignRules.MostPolish,shine+hot);
-                hushed+=slow+normal;
-                rang+=hot;
-                if(hot>0 && clock.IsNight) Hot(hot);
+                float noisy=drills ? all : hot;
+                hushed+=all-noisy;
+                rang+=noisy;
+                if(noisy>0 && clock.IsNight) Hot(noisy);
             }
             var at=scenery.BenchTop;
             if(crack)
@@ -307,6 +333,7 @@ namespace DebtHunt.World
                 {
                     Lay("");
                     AddParts(CampaignRules.ScrapParts);
+                    Happens(Tale.Scrapped,who.gameObject,Named(prefab),CampaignRules.Full(prefab));
                     Say($"The {Name(prefab)} broke for good. {Counted(CampaignRules.ScrapParts)} for the tin, no money.",6);
                     dirty=true;
                     return;

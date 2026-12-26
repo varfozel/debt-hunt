@@ -22,6 +22,9 @@ public class NetworkPlayerSetup : NetworkBehaviour
     [SyncVar] private sbyte look;
     [SyncVar] private Vector3 raven;
     [SyncVar] private short ravenHeading;
+    // What his hands work on, see CampaignLabor.
+    [SyncVar] private byte labor, laborStrain;
+    [SyncVar] private Vector3 laborAt, laborHand;
     private PlayerInventory inventory;
     private PlayerHealth health;
     private PlayerFlashlight torch;
@@ -32,6 +35,8 @@ public class NetworkPlayerSetup : NetworkBehaviour
     private float nextLook, refreshLook, nextGesture, serverGesture, vanish;
     private sbyte sentLook;
     private bool lit;
+    private float nextLabor, setDown;
+    private MeshRenderer[] hidden;
 
     // One of the four debtors, the same on every machine. Solo has no server to choose, he is always the first.
     internal int Person => person > 0 ? person : 1;
@@ -55,6 +60,16 @@ public class NetworkPlayerSetup : NetworkBehaviour
     internal Transform Model => model;
     internal LootItem Shown => model ? displayed : null;
     internal HeldPose Pose => pose;
+
+    // A heavy thing is set down, it does not jump out of his arms: 0 he has it, 1 it stands on the ground.
+    internal const float SetDownTime = .5f;
+    internal float SetDown => setDown > 0 ? Mathf.Clamp01(1 - (setDown - Time.time) / SetDownTime) : 0;
+    internal bool Leaves => setDown > 0;
+
+    internal Labor Labor => isLocalPlayer || !isClient ? CampaignLabor.Now : (Labor)labor;
+    internal Vector3 LaborAt => isLocalPlayer || !isClient ? CampaignLabor.At : laborAt;
+    internal Vector3 LaborHand => isLocalPlayer || !isClient ? CampaignLabor.Hand : laborHand;
+    internal float LaborStrain => isLocalPlayer || !isClient ? CampaignLabor.Strain : laborStrain / 255f;
 
     private void Awake()
     {
@@ -134,7 +149,10 @@ public class NetworkPlayerSetup : NetworkBehaviour
         }
         model = null;
         displayed = null;
-        vanish = 0;
+        vanish = setDown = 0;
+        if (hidden == null) return;
+        foreach (var r in hidden) if (r) r.forceRenderingOff = false;
+        hidden = null;
     }
 
     // A real body has a real fist. The model moves there from the belt of the old figure.
@@ -148,12 +166,36 @@ public class NetworkPlayerSetup : NetworkBehaviour
     private void LateUpdate()
     {
         if (isServer && raven != Vector3.zero && !health.IsDead) raven = Vector3.zero;
-        if (isLocalPlayer) SendLook();
+        if (isLocalPlayer)
+        {
+            SendLook();
+            SendLabor();
+        }
         else if (isClient && socket) ShowItem();
+    }
+
+    // The real thing already stands where it belongs. It is seen there when his arms have brought it down.
+    private bool SettingDown()
+    {
+        if (!model || pose.grip != Grip.Arms || health.IsDead) return false;
+        if (setDown <= 0)
+        {
+            if (displayed && displayed.IsInInventory && heldItemId == displayed.netId) return false;
+            setDown = Time.time + SetDownTime;
+            if (displayed)
+            {
+                hidden = displayed.GetComponentsInChildren<MeshRenderer>();
+                foreach (var r in hidden) r.forceRenderingOff = true;
+            }
+        }
+        if (Time.time < setDown) return true;
+        ClearModel();
+        return false;
     }
 
     private void ShowItem()
     {
+        if (SettingDown()) return;
         if (heldItemId == 0 || health.IsDead)
         {
             if (!model) return;
@@ -192,6 +234,36 @@ public class NetworkPlayerSetup : NetworkBehaviour
         refreshLook = Time.unscaledTime + 1f;
         if (isServer) look = pitch;
         else CmdLook(pitch);
+    }
+
+    // A few numbers when he begins and ends, and while it goes on only when they have changed enough to be seen.
+    private void SendLabor()
+    {
+        var kind = health.IsDead ? Labor.None : CampaignLabor.Now;
+        var strain = (byte)Mathf.RoundToInt(CampaignLabor.Strain * 255);
+        bool same = labor == (byte)kind;
+        if (same && (kind == Labor.None || Time.unscaledTime < nextLabor)) return;
+        if (!same && Time.unscaledTime < nextLabor - .1f) return;
+        Vector3 at = CampaignLabor.At, hand = CampaignLabor.Hand;
+        if (same && Mathf.Abs(strain - laborStrain) < 20 && (at - laborAt).sqrMagnitude < .001f) return;
+        nextLabor = Time.unscaledTime + .2f;
+        if (isServer) SetLabor((byte)kind, at, hand, strain);
+        else CmdLabor((byte)kind, at, hand, strain);
+    }
+
+    [Command]
+    private void CmdLabor(byte kind, Vector3 at, Vector3 hand, byte strain) => SetLabor(kind, at, hand, strain);
+
+    private void SetLabor(byte kind, Vector3 at, Vector3 hand, byte strain)
+    {
+        // Written so that a position that is not a number never passes.
+        if (kind > (byte)Labor.Steady || kind != 0 && !((at - transform.position).sqrMagnitude < 36)) kind = 0;
+        if (!((hand - at).sqrMagnitude < 4)) hand = Vector3.zero;
+        labor = health.IsDead ? (byte)0 : kind;
+        if (kind == 0) return;
+        laborAt = at;
+        laborHand = hand;
+        laborStrain = strain;
     }
 
     [Command(channel = Channels.Unreliable)]

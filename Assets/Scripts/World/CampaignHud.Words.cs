@@ -32,8 +32,10 @@ namespace DebtHunt.World
         internal static string Bite(int level) => level<2 ? "You are bleeding. It smells you from 60 meters. A brew, a medkit or a ration stops it" :
             "Still bleeding. One heart is all you have until it stops";
 
-        internal const string LastNight="LAST NIGHT";
-        internal static string Parts(int n) => n==1 ? "1 part" : n+" parts";
+        internal const string ThisMorning="THIS MORNING",Down="Put it down";
+        internal static string Van(int room,bool night) => night ? "\nThe buyer's van comes by day" : room>90 ? "" : room<1 ? "\nThe buyer's van is full for today" :
+            $"\nThe buyer's van takes {room} more today";
+        internal static string Parts(int n) => n==1 ? "1 spare part" : n+" spare parts";
 
         // Collector: 0 away, 1 on the road, 2 waits, 3 leaves.
         internal static string Payment(int collector,int visit,int due,int owed)
@@ -63,6 +65,8 @@ namespace DebtHunt.World
             "Loot_Boots" => "Boots", "Loot_Kettle" => "Kettle", "Loot_Brandy" => "Brandy", "Loot_Lamp" => "Storm lamp", "Loot_Antlers" => "Antlers",
             "Loot_Radio" => "Radio", "Loot_Coins" => "Coins", "Loot_Glasses" => "Binoculars", "Loot_Watch" => "Watch", "Loot_Camera" => "Camera",
             "Loot_Candlestick" => "Candlestick", "Loot_Samovar" => "Samovar", "Loot_Violin" => "Violin",
+            "Loot_DrillPress" => "Drill press", "Loot_SolderSet" => "Soldering set", "Loot_JewelCase" => "Jeweler's case", "Loot_ToolChest" => "Tool chest",
+            "Loot_Register" => "Cash register", "Loot_Generator" => "Small generator",
             // Something new nobody has told the HUD about.
             _ when prefab.StartsWith("Loot_",System.StringComparison.Ordinal) => prefab.Substring(5), _ => "Mushrooms"
         };

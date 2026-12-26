@@ -177,7 +177,7 @@ namespace DebtHunt.World
             Same("one rescue less",State.Rescues,rescues-1);
             Same("the rangers are on the debt",Bank.TargetDebt,debt+CampaignRules.ReviveCost);
             Same("nothing was taken from the box",Bank.CurrentMoney,400);
-            Same("and are due in full at the next payment",State.DueNow,CampaignRules.Due(debt,3,State.World)+CampaignRules.ReviveCost);
+            Same("and are due in full at the next payment",State.DueNow,CampaignRules.Due(debt,3,State.Signed)+CampaignRules.ReviveCost);
             Same("his pockets are empty",Enumerable.Range(0,PlayerInventory.SlotCount).Count(i=>Bag.GetSlot(i)),0);
             Check("what he carried is nowhere",first!=null && !State.TestItems.ContainsKey(first),first);
             Same("no bag is left",FindObjectsByType<DeathBackpack>(FindObjectsSortMode.None).Length,0);

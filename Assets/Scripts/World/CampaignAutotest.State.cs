@@ -15,6 +15,7 @@ namespace DebtHunt.World
         internal CampaignHunt TestHunt => hunt;
         internal IReadOnlyList<string> TestCargo => cargo;
         internal float TestFuel => fuel;
+        internal List<Vector3> TestWay(int site) { Rank(site); return ways[site]; }   // the road itself, from the cabin on
         internal bool TestKnocked => atDoor>0;                           // somebody has just knocked and waits
 
         // The same check the owner of the campaign makes before anything happens.

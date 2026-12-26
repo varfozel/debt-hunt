@@ -26,7 +26,7 @@ namespace DebtHunt.World
         internal bool CollectorHere => Visit is Call.Arriving or Call.Waiting;
         internal Call Visit => Meeting ? Call.None : Collector;
         internal int VisitDay => CollectorHere ? clock.CurrentDay : CampaignRules.NextVisit(clock.CurrentDay);
-        internal int DueNow => Mathf.Max(0,CampaignRules.Due(game.TargetDebt-Fines,VisitDay,World)+Fines-paidIn);
+        internal int DueNow => Mathf.Max(0,CampaignRules.Due(game.TargetDebt-Fines,VisitDay,Signed)+Fines-paidIn);
         internal int StillOwed => Mathf.Max(0,game.TargetDebt-paidIn);
 
         // --- what things bring ----------------------------------------------------------------------
@@ -151,14 +151,22 @@ namespace DebtHunt.World
             dirty=true;
             if(game.CurrentRunState!=GameManager.RunState.Playing) return;
             int day=clock.CurrentDay;
-            var v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,World);
+            SlipKept();
+            if(game.CurrentRunState!=GameManager.RunState.Playing) return; // what was struck off was the rest of it
+            var v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,Signed);
+            // Nobody comes up short because something was finished in the night.
+            if(v.missing>0 && TakeMended(v.missing) is >0 and var given)
+            {
+                Earn(given);
+                v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,Signed);
+            }
             // Nobody loses for a few dollars while the goods lie in the yard.
             int goods=v.lost ? GoodsAtHome() : 0;
             if(goods>0)
             {
                 int short_=v.missing;
                 Earn(goods);
-                v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,World);
+                v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,Signed);
                 if(!v.lost) Say($"You were ${short_} short. The collector took the rest in goods.",9);
             }
             if(v.taken>0)
@@ -167,6 +175,7 @@ namespace DebtHunt.World
                 paidIn+=v.taken;
             }
             if(!v.lost && !v.strike) PaidInTime(day);
+            SlipBroken(v.lost,v.cleared);
             if(v.cleared) Clear();
             else if(v.lost)
             {
@@ -177,11 +186,13 @@ namespace DebtHunt.World
             else if(v.strike)
             {
                 strikes=1;
+                Happens(Tale.Missed,null,"$"+v.missing);
                 TakeGenerator();
                 Say($"${v.missing} short. The collector took the generator until tomorrow. Next time he takes everything.",12);
             }
             else Say(DueNow==0 ? "The collector counted the money and left. The next payment is already covered." :
                 $"The collector counted the money and left. At dawn of day {CampaignRules.NextVisit(day)} he wants another ${DueNow}.",10);
+            if(day<CampaignRules.LastMorning) LaySlips(CampaignRules.NextVisit(day));
         }
 
         // A payment in time. The buyer hears of it.
@@ -189,6 +200,7 @@ namespace DebtHunt.World
         {
             if(day>=CampaignRules.LastMorning || On(InTime+day)) return;
             SetLevel(InTime+day,1);
+            if(game.CurrentMoney<=CampaignRules.Tight) Happens(Tale.Narrow,null,"$"+game.CurrentMoney);
             if(paidIn<game.TargetDebt) Soon(9,"Paid in time. From today the buyer gives you a little more for everything.",8);
         }
 
@@ -199,6 +211,7 @@ namespace DebtHunt.World
         void PayIn(GameObject actor)
         {
             if(game.IsDebtPaid) { Leave(actor); return; }
+            if(CollectorHere && SlipKept() && game.CurrentRunState!=GameManager.RunState.Playing) return;
             int sum=PayAmount;
             if(DueNow==0 && (sum<=0 || clock.CurrentDay<CampaignRules.AllFrom)) { Tell(actor,"Nothing more is due before the next visit."); return; }
             if(sum<=0)
@@ -230,8 +243,9 @@ namespace DebtHunt.World
         void Clear()
         {
             paidIn=game.TargetDebt;
-            if(CollectorHere) PaidInTime(clock.CurrentDay);
+            if(CollectorHere) { PaidInTime(clock.CurrentDay); SlipBroken(false,true); }
             if(Collector is Call.Arriving or Call.Waiting) SetCall(Call.Leaving);
+            SlipsVoid();
             game.SettleDebt();
             Ask();
         }

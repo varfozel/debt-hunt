@@ -28,7 +28,7 @@ namespace DebtHunt.World
         string InCrate(WorldPoi site,int index)
         {
             var rng=new System.Random(State.TestData.recipe.Stream(WorldRecipe.Domain.Loot,(int)site.kind,index));
-            return CampaignRules.Loot((WorldPoiKind)(int)site.kind,rng.Next(100),rng.Next(6));
+            return CampaignRules.Crated(rng.Next(100),rng.Next(6));
         }
 
         IEnumerable<Step> Riches()

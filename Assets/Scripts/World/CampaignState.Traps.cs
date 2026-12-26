@@ -8,9 +8,9 @@ namespace DebtHunt.World
     // Iron in the grass. It does not ask whose foot it is.
     public sealed partial class CampaignState
     {
-        internal static readonly string[] TrapIds=Enumerable.Range(0,CampaignRules.Traps).Select(i=>"trap/"+i).ToArray();
+        internal static readonly string[] TrapIds=Enumerable.Range(0,CampaignRules.Traps+CampaignRules.RustTraps).Select(i=>"trap/"+i).ToArray();
         internal const int Armed=1,Snapped=2,Bent=3;
-        readonly float[] settled=new float[CampaignRules.Traps];
+        readonly float[] settled=new float[CampaignRules.Traps+CampaignRules.RustTraps];
         float trapBeat;
 
         // --- a pose in the state, shared and saved like everything else ----------------------------------
@@ -29,18 +29,24 @@ namespace DebtHunt.World
 
         void RestoreTraps()
         {
-            if(On("trap/laid")) return;
+            if(On("trap/laid")) { RustAroundDen(); return; }
             SetLevel("trap/laid",1);
             var rng=new System.Random(data.recipe.Stream(WorldRecipe.Domain.Traps));
-            for(int i=0;i<CampaignRules.WildTraps;i++)
+            Scatter(rng,SiteOf(Kind.Danger),0,3,9);
+            Scatter(rng,SiteOf(Kind.Settlement),3,CampaignRules.WildTraps-3,9);
+            RustAroundDen();
+        }
+
+        void Scatter(System.Random rng,WorldPoi site,int first,int count,float apart)
+        {
+            if(!site) return;
+            for(int i=first;i<first+count;i++)
             {
-                var site=SiteOf(i<3 ? Kind.Danger : Kind.Settlement);
-                if(!site) continue;
                 for(int attempt=0;attempt<60;attempt++)
                 {
                     float angle=rng.Next(360),r=site.radius+3+(float)rng.NextDouble()*15;
                     var p=site.transform.position+Quaternion.Euler(0,angle,0)*Vector3.forward*r;
-                    if(!Ground(p,out var floor) || !Free(floor) || Steep(floor) || TrapNear(floor,9)) continue;
+                    if(!Ground(p,out var floor) || !Free(floor) || Steep(floor) || TrapNear(floor,apart)) continue;
                     PutAt(TrapIds[i],floor,rng.Next(360));
                     SetLevel(TrapIds[i],Armed);
                     break;
@@ -119,6 +125,15 @@ namespace DebtHunt.World
             NoiseSystem.EmitNoise(at,45,"Trap");
         }
 
+        void Catches(int trap,WerewolfAI wolf)
+        {
+            var at=TrapAt(trap);
+            Spring(TrapIds[trap],at,Bent);
+            Sound("trap_rattle",at+Vector3.up*.2f,1,45);
+            wolf.ApplyFlareBlind(CampaignRules.TrapWolf,CampaignRules.TrapWolf);
+            Near(at,60,"The trap has the wolf. Now is the time.",5);
+        }
+
         void TickTraps(float dt)
         {
             if((trapBeat-=dt)>0) return;
@@ -136,14 +151,7 @@ namespace DebtHunt.World
                 }
                 WerewolfAI caught=null;
                 foreach(var wolf in hunt.Out) if(On(wolf.transform.position,.95f,1.2f)) caught=wolf;
-                if(caught)
-                {
-                    Spring(id,at,Bent);
-                    Sound("trap_rattle",at+Vector3.up*.2f,1,45);
-                    caught.ApplyFlareBlind(CampaignRules.TrapWolf,CampaignRules.TrapWolf);
-                    Near(at,60,"The trap has the wolf. Now is the time.",5);
-                    continue;
-                }
+                if(caught) { Catches(i,caught); continue; }
                 foreach(var p in players.Values)
                 {
                     if(!p || p.GetComponent<PlayerHealth>().IsDead || !On(p.transform.position,.38f,.35f)) continue;

@@ -17,7 +17,7 @@ namespace DebtHunt.World
         readonly CampaignState campaign;
         int leg, lastDoorFrame=int.MinValue;
         Vector3 goal;
-        float refresh;
+        float refresh,changed=-1;
         bool blocked, beside;
 
         public HuntRoutes(WorldGrid grid)
@@ -154,6 +154,7 @@ namespace DebtHunt.World
             if(Time.frameCount<=campaign.DoorChangedFrame+1)
             {
                 agent.ResetPath();
+                changed=Time.time;
                 return;
             }
             lastDoorFrame=campaign.DoorChangedFrame;
@@ -192,6 +193,13 @@ namespace DebtHunt.World
 
         public void Advance(NavMeshAgent agent)
         {
+            // The ground around a gate or a door is cut anew over several frames. What was found meanwhile may lead all around the fence.
+            if(changed>=0 && Time.time>changed+.5f)
+            {
+                changed=-1;
+                Move(agent,goal);
+                return;
+            }
             if(DoorChanged || (!blocked && (agent.isPathStale ||
                 (agent.hasPath && agent.pathStatus!=NavMeshPathStatus.PathComplete))))
             {

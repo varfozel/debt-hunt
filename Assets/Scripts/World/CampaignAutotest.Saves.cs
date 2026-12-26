@@ -31,7 +31,7 @@ namespace DebtHunt.World
             yield return Do("a thing in the air",400,FlightKept());
             yield return Do("while the bell swings",200,BellKept());
             yield return Do("with the cart in his hands",300,CartKept());
-            yield return Do("bitten, one door wedged, one broken",300,DoorsKept());
+            yield return Do("bitten, one door shut, one broken",300,DoorsKept());
             yield return Must("dawn 2",300,Tomorrow());
             yield return Do("day 2: the crate",400,FindKept(CampaignState.Crate));
             yield return Do("day 2: a container and a wooden box",300,BoxesKept());
@@ -46,14 +46,14 @@ namespace DebtHunt.World
             yield return Must("night 3",60,Evening());
             yield return Do("night 3: what goes wrong tonight",300,TroubleKept());
             yield return Do("night 3: he has eaten",300,FedKept());
-            yield return Do("night 3: dead",400,DeadKept());
         }
 
-        // Out in the middle of it, and in again. The player begins at home, whatever he was doing.
+        // Out in the middle of it, and in again.
         IEnumerator Again(string what,string expected=null,bool alive=true)
         {
             bool still=Day.IsPaused,safe=guarded;
             var before=Snapshot();
+            var stood=Feet;
             yield return Leave();
             yield return Enter(report.seed,false);
             guarded=safe;
@@ -64,7 +64,8 @@ namespace DebtHunt.World
             if(!alive) yield break;
             yield return Wait(1.8f);                                    // the door of an open safe swings open once more
             bool stands=Standing(out string why);
-            Check(what+": he is at home",stands && Flat(Feet,State.Home.transform.position)<24,$"{why}, {Flat(Feet,State.Home.transform.position):0} m from the cabin");
+            // Not even leaving the game brings him home.
+            Check(what+": he is where he was",stands && Flat(Feet,stood)<6,$"{why}, {Flat(Feet,stood):0} m from there");
             Check(what+": his hands and feet are free",Me.IsMovementEnabled && Hull.enabled && !Me.Held && State.HeldUntil==0 && !Me.Burdened && !State.Peering && Eye.fieldOfView>40 && Up,
                 $"moves {Me.IsMovementEnabled}, held {Me.Held}, burdened {Me.Burdened}, peering {State.Peering}, view {Eye.fieldOfView:0}, on the bunk {!Up}");
         }
@@ -258,7 +259,6 @@ namespace DebtHunt.World
 
         static string Hinge(WorldDevice d) => FormattableString.Invariant($"{(d.opened ? "open" : "shut")} at {d.transform.localPosition:0.00} turned {d.transform.localEulerAngles:0}, ")+
             (d.TryGetComponent<Collider>(out var c) && c.enabled ? "solid" : "fallen");
-        static int Bars() => FindObjectsByType<Transform>(FindObjectsSortMode.None).Count(t=>t.name=="Brace");
 
         IEnumerator DoorsKept()
         {
@@ -267,25 +267,20 @@ namespace DebtHunt.World
             Need("there are two doors",home && other);
             EmptyPockets();
             foreach(var d in new[]{home,other}) if(d.opened) { Use(d.id); yield return Frames(2); }
-            Hold("Loot_ScrapMetal");
-            Use(home.id);
-            yield return Frames(2);
             Hunt.Break(other);
             yield return Wait(2);                                       // it falls
-            Need("one is wedged, one is broken",State.Propped(home) && State.On(other.id+"/broken"));
+            Need("one is shut, one is broken",!home.opened && State.On(other.id+"/broken"));
             string one=Hinge(home),two=Hinge(other),first=home.id,second=other.id;
-            int bars=Bars();
             State.TestLevel(CampaignState.BiteId(Body),2);
             guarded=true;
-            yield return Again("bitten, one door wedged, one broken");
+            yield return Again("bitten, one door shut, one broken");
             Same("the bite has not healed",(int)State.Level(CampaignState.BiteId(Body)),2);
-            Same("the wedged door is as it was",Hinge(Device(first)),one);
-            Same("the bar is still under it",Bars(),bars);
+            Same("the shut door is as it was",Hinge(Device(first)),one);
             Same("the broken door is as it was",Hinge(Device(second)),two);
             EmptyPockets();
             Use(first);
             yield return Frames(2);
-            Check("the wedged one opens from inside",Device(first).opened && !State.Propped(Device(first)));
+            Check("the shut one opens",Device(first).opened);
             State.Use(second,Near(second));
             yield return Frames(2);
             Check("the broken one stays broken",State.On(second+"/broken") && Device(second).opened);
@@ -485,7 +480,7 @@ namespace DebtHunt.World
             yield return Again("he has eaten");
             Check("he has still eaten",State.FedTonight && Relics==0,$"fed {State.FedTonight}, {Relics} relics left");
             Same("and still stays there",Roam,roam);
-            Same("as many wolves as before",Hunt.Out.Count(),CampaignRules.Wolves(Day.CurrentDay,State.World));
+            Same("as many wolves as before",Hunt.Out.Count(),CampaignRules.Wolves(Day.CurrentDay,State.Signed));
         }
 
         // The dusk draws them, and nobody writes them down. Whoever loads must not get a quieter night for it.
@@ -495,26 +490,6 @@ namespace DebtHunt.World
             Same("a knock and a voice lie ahead",Ahead(),"knock, voice");
             yield return Again("trouble lies ahead");
             Same("it still does",Ahead(),"knock, voice");
-        }
-
-        // Nobody escapes the price of a death by leaving, and nobody dies twice of it.
-        IEnumerator DeadKept()
-        {
-            Inside();
-            Unbitten();
-            guarded=false;
-            Money(500);
-            Day.SetPaused(false);
-            yield return Dies();
-            yield return Frames(3);
-            int day=Day.CurrentDay,deaths=State.TestData.deaths;
-            yield return Again("dead",null,false);
-            Check("he is still dead",Body.IsDead);
-            yield return Until("dawn does not wait",14,()=>Day.CurrentDay==day+1 && !Day.IsNight,()=>$"day {Day.CurrentDay}, night {Day.IsNight}");
-            yield return Wait(1);
-            Check("the rangers have brought him back",!Body.IsDead && Me.IsMovementEnabled && Standing(out _),$"{Body.CurrentHearts} hearts");
-            Same("for their price",Bank.CurrentMoney,500-CampaignRules.ReviveCost);
-            Same("he died once",State.TestData.deaths,deaths);
         }
 
         // --- a world of an older build --------------------------------------------------------------------------------------------

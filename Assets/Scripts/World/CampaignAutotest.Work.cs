@@ -657,6 +657,8 @@ namespace DebtHunt.World
             Inside();
             yield return Wait(12);
             Spoke("the rule comes first, then the news from the den",since);
+            // He still comes for what lies in the cabin, once less than usual. Between the visits he stays with his meal.
+            State.TestQuiet();
             // First from place to place, as somebody who works, then hidden in the cabin for a long time.
             foreach(bool hides in new[]{false,true})
             {
@@ -806,7 +808,6 @@ namespace DebtHunt.World
 
         // Never the same take twice in a row: so the number changes whenever one is played.
         static readonly FieldInfo takesOf=typeof(CampaignSound).GetField("takes",BindingFlags.NonPublic|BindingFlags.Instance);
-        static int LastTake(string cue) => CampaignSound.Active && takesOf?.GetValue(CampaignSound.Active) is Dictionary<string,int> t && t.TryGetValue(cue,out int i) ? i : -1;
 
         // Somebody who wants nothing but the next change of light. He gets up only for the generator.
         IEnumerator SleepThrough(bool night,float most,Action<float,int> told)
@@ -845,7 +846,7 @@ namespace DebtHunt.World
             yield return EyesBack();
             Check("the hours ran",slept<left*.5f+90,$"{left:0} s of daylight took {slept:0} s");
             Check("the night has only begun",Gone<9,$"{Gone:0.0} s are gone");
-            Same("wolves tonight",Hunt.Out.Count(),CampaignRules.Wolves(day,State.World));
+            Same("wolves tonight",Hunt.Out.Count(),CampaignRules.Wolves(day,State.Signed));
             Day.SetPaused(true);
             yield return Until("the howl is over",12,()=>Hunt.Out.All(w=>w.CurrentState!=WerewolfState.Howling));
         }

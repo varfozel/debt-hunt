@@ -15,7 +15,7 @@ namespace DebtHunt.World
         internal void PathsChanged() => DoorChangedFrame=Time.frameCount;
 
         // The mast carries the radios until the evening of the day it announced.
-        internal bool RadioOnAir => clock && Level(Key(Kind.Radio,"mast"))>=clock.CurrentDay;
+        internal bool RadioOnAir => MastRuns;
 
         // --- prompts --------------------------------------------------------------------------
 
@@ -40,6 +40,7 @@ namespace DebtHunt.World
             string id=device.id;
             int tank=Mathf.CeilToInt(Level(Fuel));
             if(DescribeSiege(device,inv) is string siege) return siege;
+            if(DescribeSlip(device) is string slip) return slip;
             switch(device.action)
             {
                 case UseType.Payment:
@@ -59,7 +60,7 @@ namespace DebtHunt.World
                 }
 
                 case UseType.Door:
-                    return device.opened ? "[E] Close" : "[E] Open";
+                    return device.opened ? "[E] Close" : On(Knocking) && device==HomeDoor ? "[E] Open. A friend would whistle first. Q asks" : "[E] Open";
 
                 case UseType.Chest: return device.opened ? "Empty" : "[E] Open the crate";
 
@@ -79,6 +80,7 @@ namespace DebtHunt.World
 
                 case UseType.Shop: return "[E] Radio: order supplies";
                 case UseType.Map: return "[E] Look at the map";
+                case UseType.Doorpost: return "[E] Read what is cut into the wood";
                 case UseType.Note: return On("note/"+Number(id)) ? "[E] Read the note again" : "[E] Read the note";
 
                 case UseType.Stove:
@@ -98,10 +100,10 @@ namespace DebtHunt.World
 
                 case UseType.Saw:
                     if(On(Jam)) return "[E] Free the log";
-                    if(On(id)) return $"The saw is running. ${CampaignRules.SawPart} every twenty seconds";
+                    if(On(id)) return $"The saw is running. ${SawWage} every twenty seconds";
                     if(!clock.IsNight) return "Saw. It pays after dark only";
                     if(On(Key(Kind.Sawmill,"done"))) return "Everything is sawn for tonight";
-                    return held is CanisterItem ? $"[E] Fill it up and start it. ${CampaignRules.SawPay} for a minute, and the whole forest will hear" :
+                    return held is CanisterItem ? $"[E] Fill it up and start it. ${SawWage*CampaignRules.SawParts} for a minute, and the whole forest will hear" :
                         "Saw. It needs a fuel can";
 
                 case UseType.Fire:
@@ -135,6 +137,7 @@ namespace DebtHunt.World
 
                 case UseType.Mast:
                     if(On(ListenId)) return "Quiet. Somebody is listening";
+                    if(DescribeMast(held) is string runs) return runs;
                     if(clock.IsNight && !Is(held,"Loot_CopperCoil")) return "[E] Listen in for 20 seconds. You will know where the wolf is";
                     if((int)Level(id)==clock.CurrentDay+1) return "The mast is working";
                     return Is(held,"Loot_CopperCoil") ? "[E] Replace the winding" : "The winding is burned out. It needs a copper coil";
@@ -158,7 +161,7 @@ namespace DebtHunt.World
         }
 
         float fuelShown => ownsCampaign ? fuel : Level(Fuel);
-        static string Clean(LootItem item) => item.name.Replace("(Clone)","");
+        internal static string Clean(LootItem item) => item.name.Replace("(Clone)","");
 
         static bool HasGold(PlayerInventory inv)
         {
@@ -174,7 +177,7 @@ namespace DebtHunt.World
             foreach(string word in Word("cart").Split(';'))
             {
                 string name=Loaded(word,out int mended);
-                if(name!=Gold && CampaignRules.CraftOf(name)==CampaignRules.Craft.None && prefabs.TryGetValue(name,out var model) && model.CanBeSold) sum+=Price(name,mended);
+                if(name!=Gold && !SlipWants(name,mended) && CampaignRules.CraftOf(name)==CampaignRules.Craft.None && prefabs.TryGetValue(name,out var model) && model.CanBeSold) sum+=Price(name,mended);
             }
             return sum;
         }
@@ -194,6 +197,7 @@ namespace DebtHunt.World
         // What an item looks like, for the boards of the cart.
         internal GameObject Look(string prefab)
         {
+            if(scenery.SlipLook(prefab) is GameObject likeness) return likeness;
             if(!prefabs.TryGetValue(prefab,out var model)) return null;
             var visual=model.transform.Find("Visual");
             return visual ? visual.gameObject : null;

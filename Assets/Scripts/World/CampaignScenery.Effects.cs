@@ -429,7 +429,7 @@ namespace DebtHunt.World
         void Changed(string id,float value)
         {
             bool on=value>.5f;
-            if(ShowThing(id,value) || ShowSiege(id,on) || ShowBench(id,value)) return;
+            if(ShowSlip(id) || ShowThing(id,value) || ShowSiege(id,on) || ShowBench(id,value)) return;
             if(id.EndsWith("/broken")) { if(state.devices.TryGetValue(id.Substring(0,id.Length-7),out var door)) door.Fallen(on); }
             else if(id==CampaignState.Hostage) Generator.gameObject.SetActive(!on);
             else if(id.EndsWith("/taken") && state.devices.TryGetValue(id.Substring(0,id.Length-5)+"axe",out var axe)) axe.gameObject.SetActive(!on);
@@ -463,6 +463,7 @@ namespace DebtHunt.World
             var view=eye ? eye.transform.position : Vector3.zero;
             bool dark=state.Clock.IsNight || state.Clock.PhaseProgress>.86f || (state.Clock.CurrentDay>1 && state.Clock.PhaseProgress<.05f);
             bool power=state.On(CampaignState.Power);
+            Swing(Time.deltaTime);
             for(int i=0;i<glass.Length;i++)
             {
                 float goal=(i==0 ? dark : i==1 ? power : state.On(state.Key(Kind.Lookout,"lamp"))) ? 1 : 0;
@@ -540,9 +541,9 @@ namespace DebtHunt.World
         // Light does not like him. Lamps and torches begin to stutter when he is near, seen or not.
         internal static float Fear(Vector3 p)
         {
-            float fear=0;
+            float fear=0,reach=CampaignState.LampFear;
             foreach(var w in WerewolfAI.All)
-                if(w && w.IsActiveInWorld && !w.IsAsleep) fear=Mathf.Max(fear,Mathf.Clamp01((18-Vector3.Distance(w.transform.position,p))/9));
+                if(w && w.IsActiveInWorld && !w.IsAsleep) fear=Mathf.Max(fear,Mathf.Clamp01((reach-Vector3.Distance(w.transform.position,p))/9));
             return fear;
         }
 
@@ -935,6 +936,8 @@ namespace DebtHunt.World
                 b.size=Vector3.Scale(b.size,thing.transform.localScale);
                 var middle=Stow(b.size,out bool across);
                 var turn=Quaternion.Euler(0,across ? 90 : 0,0);
+                // The shaft of the saw blade reaches over the side boards, the blade itself stands between them.
+                if(word==CampaignRules.BladeWord && middle.y-b.size.y*.5f<Boards+.01f) middle.y=BedFloor+b.size.y*.5f;
                 thing.transform.localRotation=turn;
                 thing.transform.localPosition=middle-turn*b.center;
                 cargo.Add(thing);

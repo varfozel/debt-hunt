@@ -183,18 +183,21 @@ namespace DebtHunt.World
         }
 
         // As wide as the words are now. It follows them without a jump.
-        void Back(Image patch,float wide,float tall,float dt)
+        void Back(Image patch,float wide,float tall,float dt) =>
+            Back(patch,wide,tall,dt,HudLook.PatchSide,HudLook.PatchOver,night ? Lamplit ? HudLook.PatchDay : HudLook.PatchNight : HudLook.PatchDay);
+
+        void Back(Image patch,float wide,float tall,float dt,float side,float over,float dark)
         {
-            var size=new Vector2(wide+HudLook.PatchSide*2,tall+HudLook.PatchOver*2);
+            var size=new Vector2(wide+side*2,tall+over*2);
             var had=patch.rectTransform.sizeDelta;
             if(had!=size) patch.rectTransform.sizeDelta=had.x<=0 || (had-size).sqrMagnitude<1 ? size : Vector2.Lerp(had,size,1-Mathf.Exp(-9*dt));
-            Dim(patch,Mathf.MoveTowards(patch.canvasRenderer.GetAlpha(),night ? HudLook.PatchNight : HudLook.PatchDay,dt*.5f));
+            Dim(patch,Mathf.MoveTowards(patch.canvasRenderer.GetAlpha(),dark,dt*.8f));
         }
 
         // Small words are lighter by day.
         void Bright(TextMeshProUGUI words)
         {
-            var tone=Of(night ? HudLook.Muted : HudLook.Clear);
+            var tone=Of(night && !Lamplit ? HudLook.Muted : HudLook.Clear);
             if(words.color!=tone) words.color=tone;
         }
 

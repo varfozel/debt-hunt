@@ -26,8 +26,61 @@ namespace DebtHunt.World
                 "mend" => Mends_(goal),
                 "sell/bench" => Presses(goal,KeyCode.R,true),
                 "parts" => Presses(goal,KeyCode.R,false),
+                "sign" or "wire" => Shines(goal),
+                "lean" => Leans_(),
+                "hide" or "quiet" => Indoors(Feet) ? Ducks_(goal) : null,
                 _ => null
             };
+        }
+
+        // The lamp in its eyes, from inside the fence.
+        IEnumerator Shines(CampaignState.Goal goal)
+        {
+            doing="holds it off with the lamp";
+            page.pressed+="lamp on the gate; ";
+            var home=State.Home.transform.position;
+            var gate=goal.at ?? home;
+            var stand=Vector3.MoveTowards(gate,home,7);
+            if(Flat(Feet,stand)>4) yield return March(State.Ground(stand,out var floor) ? floor : stand,3,Heed,30);
+            Me.GetComponent<PlayerFlashlight>().SetOn(true,true);
+            // It is dark, and he is afraid: four times of ten he does not get the light into its eyes.
+            bool blinds=UnityEngine.Random.value<.6f;
+            for(float t=0;t<12 && State.Aim.id==goal.id && !Body.IsDead;t+=Time.deltaTime)
+            {
+                var at=gate;
+                foreach(var wolf in WerewolfAI.All)
+                    if(blinds && wolf && wolf.IsActiveInWorld && Flat(wolf.transform.position,Feet)<22) at=wolf.transform.position+Vector3.up*1.7f;
+                Look(at);
+                yield return null;
+            }
+        }
+
+        // Into the corner farthest from the door, down, and the light off, as the line says.
+        IEnumerator Ducks_(CampaignState.Goal goal)
+        {
+            doing="crouches in the dark";
+            page.pressed+="crouches; ";
+            Vector3 corner=Feet;
+            float far=-1;
+            var door=Device(State.Home.Socket("door")).ClosedAt;
+            foreach(var p in new[]{new Vector3(1.3f,.12f,1.3f),new Vector3(-1.3f,.12f,1.3f),new Vector3(1.3f,.12f,-1.3f),new Vector3(-1.3f,.12f,-1.3f)})
+            {
+                var at=State.Home.transform.TransformPoint(p);
+                if(Flat(at,door)>far) { far=Flat(at,door); corner=at; }
+            }
+            Lamp(false);
+            if(Flat(Feet,corner)>1.2f && Flat(Feet,door)<far-1) yield return March(corner,1,Heed,8);
+            CampaignKeys.Rest();
+            CampaignKeys.Hold(KeyCode.LeftControl);
+            for(float t=0;t<20 && State.Aim.id==goal.id && !Body.IsDead;t+=Time.deltaTime) yield return null;
+            CampaignKeys.Rest();
+        }
+
+        IEnumerator Leans_()
+        {
+            page.pressed+="leans on the door; ";
+            float began=told;
+            yield return Touch(Device(State.Home.Socket("door")),null,KeyCode.E,()=>State.Aim.id!="lean" || told>began+30,30);
         }
 
         IEnumerator Rolls(CampaignState.Goal goal)
@@ -51,16 +104,37 @@ namespace DebtHunt.World
             bool cart=State.Scenery.Cart && goal.at is Vector3 at && Flat(at,State.Scenery.Cart.position)<.6f;
             var thing=cart ? Barrow_ : Marked(goal.at ?? Feet,out _);
             if(!thing) { page.tries++; page.pressed+="nothing to lift there; "; yield return March(goal.at ?? Feet,2,Heed,120); yield break; }
-            yield return Touch(thing,null,cart ? KeyCode.R : KeyCode.E);
+            // The line names the thing. He looks at that one, and what he looks at comes off.
+            if(cart && Named_(goal.text) is int nth and >=0)
+            {
+                yield return Touch(thing,null,KeyCode.None);
+                if(halted=="") { State.Unload(Me.gameObject,nth); yield return Wait(.6f); }
+            }
+            else yield return Touch(thing,null,cart ? KeyCode.R : KeyCode.E);
             if(halted is "no way" or "too long" or "out of reach") Stuck(goal,halted);
             page.pressed+=(cart ? "R at the cart; " : $"lifts {thing.name.Replace("(Clone)","")}; ");
             yield return Wait(.7f);
             if(!Loaded_ && State.Aim.id==goal.id) page.tries++;
         }
 
+        // Which of the things on the cart the line speaks of. The best to mend when it names none.
+        int Named_(string text)
+        {
+            var load=State.TestCargo;
+            for(int i=0;i<load.Count;i++) if(text.Contains(CampaignState.Named(CampaignState.Loaded(load[i],out _)))) return i;
+            int best=-1,most=0;
+            for(int i=0;i<load.Count;i++)
+            {
+                string prefab=CampaignState.Loaded(load[i],out int mended);
+                int value=CampaignRules.Worth(prefab,mended)*10+(State.Machine(CampaignRules.CraftOf(prefab)) ? CampaignRules.Full(prefab) : 0);
+                if(value>most) { most=value; best=i; }
+            }
+            return best;
+        }
+
         IEnumerator Sets(CampaignState.Goal goal)
         {
-            bool cart=goal.id=="load",bench=goal.at is Vector3 b && Flat(b,Anvil.transform.position)<1 && State.Word(CampaignState.OnBench).Length==0;
+            bool cart=goal.id=="load",bench=goal.icon==HudIcon.Hammer && !goal.text.EndsWith("G",StringComparison.Ordinal);
             if(goal.at is Vector3 at && !cart && !bench) yield return March(State.Ground(at,out var floor) && floor.y>at.y-3 ? floor : at,2.2f,Heed,120);
             else if(cart || bench) yield return Touch(cart ? Barrow_ : Anvil);
             if((cart || bench) && halted is "no way" or "too long" or "out of reach") Stuck(goal,halted);
@@ -97,8 +171,7 @@ namespace DebtHunt.World
         {
             int money=Bank.CurrentMoney,parts=State.Parts;
             if(empty) OpenHand();
-            else for(int i=0;i<PlayerInventory.SlotCount;i++)
-                if(Bag.GetSlot(i) is LootItem item && item && CampaignRules.PartsIn(item.Prefab)>0) { Bag.SelectSlot(i); break; }
+            else if(CampaignState.ForParts(false) is LootItem junk && junk) for(int i=0;i<PlayerInventory.SlotCount;i++) if(Bag.GetSlot(i)==junk) Bag.SelectSlot(i);
             yield return Touch(Anvil,null,key);
             if(halted is "no way" or "too long" or "out of reach") Stuck(goal,halted);
             page.pressed+=key+" at the bench; ";

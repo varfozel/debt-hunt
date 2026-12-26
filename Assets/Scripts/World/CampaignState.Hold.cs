@@ -24,15 +24,12 @@ namespace DebtHunt.World
             }
         }
 
-        // Only the old self-tests still ask for these two. They go with them.
-        internal const string Coil="base/coil";
-        internal bool Propped(WorldDevice door) => false;
-
         // --- a lamp in its eyes --------------------------------------------------------------------------------
 
         static readonly RaycastHit[] between=new RaycastHit[8];
-        bool InItsEyes(WerewolfAI wolf)
+        bool InItsEyes(WerewolfAI wolf,out Vector3 lit)
         {
+            lit=default;
             var eyes=wolf.transform.position+Vector3.up*1.75f;
             foreach(var p in players.Values)
             {
@@ -49,7 +46,7 @@ namespace DebtHunt.World
                     var t=between[i].transform;
                     free=t.IsChildOf(wolf.transform) || t.GetComponentInParent<PlayerHealth>() || t.GetComponentInParent<LootItem>() || scenery.IsFence(t);
                 }
-                if(free) return true;
+                if(free) { lit=from; return true; }
             }
             return false;
         }
@@ -78,7 +75,7 @@ namespace DebtHunt.World
 
         static Rules.Repair RepairOf(string what) => what switch
         {
-            DoSurge => Rules.Surge, DoLine => Rules.MendLine, DoBench => Rules.MendBench,
+            DoSurge => Rules.Surge, DoLine => LineJob, DoBench => Rules.MendBench,
             _ => what.StartsWith(DoDoor) ? Rules.MendDoor : Rules.MendGate
         };
 
@@ -91,7 +88,7 @@ namespace DebtHunt.World
             var job=RepairOf(what);
             if(Parts<job.parts) { CampaignHud.Say(job.parts==1 ? "That takes a spare part. Take something apart at the bench." : $"That takes {job.parts} spare parts.",4); return true; }
             var at=device.TryGetComponent<Collider>(out var box) && box.enabled ? box.bounds.center : device.transform.position+Vector3.up;
-            CampaignToil.Begin(what,what switch
+            CampaignToil.Begin("hands/"+what,what switch
             {
                 DoSurge => "Everything into the wire", DoLine => "Splice the fuel line", DoBench => "Set the bench right",
                 _ => what.StartsWith(DoDoor) ? "Hang the door" : "Mend the gate"
@@ -140,6 +137,7 @@ namespace DebtHunt.World
         void FireSurge()
         {
             SetLevel(Surged,1);
+            answered=true;
             Sound(Cue("surge_blow","zap"),scenery.GeneratorPosition,1,140);
             foreach(var raid in raids)
                 if(raid.phase is >Idle and <Hunting)
@@ -188,7 +186,7 @@ namespace DebtHunt.World
 
         void Leans(GameObject actor)
         {
-            if(ownsCampaign && actor.TryGetComponent<PlayerHealth>(out var health) && !health.IsDead && HomeDoor is WorldDevice door && Near(actor,door)) leaned=Time.time+.9f;
+            if(ownsCampaign && actor.TryGetComponent<PlayerHealth>(out var health) && !health.IsDead && HomeDoor is WorldDevice door && Near(actor,door) && DoorUnderAttack) { leaned=Time.time+.9f; answered=true; }
         }
 
         // How fast the door gives way.

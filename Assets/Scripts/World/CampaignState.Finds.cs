@@ -10,6 +10,7 @@ namespace DebtHunt.World
     {
         internal const string Crate="find/crate",Pack="find/pack";
         const int Closed=1,Emptied=2;
+        const int OwnPackDay=3;
         static readonly string[] supplies={"Flare","Medkit","Canister","Trap","Flare","Axe"};
 
         // --- morning -----------------------------------------------------------------------------------
@@ -97,6 +98,9 @@ namespace DebtHunt.World
             }
             string supply=supplies[rng.Next(supplies.Length)];
             if(!prefabs.ContainsKey(supply)) supply="Flare";
+            // The one of day 3 is his own.
+            bool own=id==Pack && day==OwnPackDay && OwnPack;
+            if(own && PackThing is string thing) supply=thing;
             SetLevel(id,Emptied);
             if(id==Crate)
             {
@@ -113,12 +117,14 @@ namespace DebtHunt.World
             Track(actor,gold:cash);
             Place(Again(id+"/contents/0",day),supply,Spot(0,2));
             Place(Again(id+"/contents/1",day),rng.Next(2)==0 ? "Loot_CopperCoil" : "Loot_OldTools",Spot(1,2));
+            if(own) { Say($"“{PackSlip}” ${cash} lay beside it.",12); return; }
             Tell(actor,$"A wet envelope with ${cash} in it, and a debt slip. Same lender, older date.",8);
         }
 
         string DescribeFind(string id)
         {
             bool full=(int)Level(id)==Closed;
+            if(id==Pack && OwnPack && clock.CurrentDay==OwnPackDay) return full ? "[E] Search the backpack. You know this strap" : PackSlip.TrimEnd('.');
             return id==Crate ? full ? "[E] Break open the lender's crate" : "The crate is empty" :
                 full ? "[E] Search the backpack" : "Nothing left in the backpack";
         }
@@ -151,7 +157,7 @@ namespace DebtHunt.World
         void TroubleAtDusk(int day)
         {
             float night=clock.CurrentPhaseDuration;
-            talk=day>=2 ? Random.Range(.25f,.8f)*night : float.PositiveInfinity;
+            talk=Voiced ? CampaignRules.VoicesTalk*.5f : day>=2 ? Random.Range(.25f,.8f)*night : float.PositiveInfinity;
         }
 
         void TickTrouble(float dt)
@@ -160,7 +166,7 @@ namespace DebtHunt.World
             talk=12;
             var set=scenery.Radio ? scenery.Radio.position : Home.transform.position;
             var wolf=hunt.Out.FirstOrDefault();
-            if(!wolf || Vector3.Distance(wolf.transform.position,set)<70) return;
+            if(!wolf || !Voiced && Vector3.Distance(wolf.transform.position,set)<70) return;
             string text=null;
             foreach(var p in players.Values)
             {
@@ -169,14 +175,14 @@ namespace DebtHunt.World
                 {
                     // It knows a lot. It does not always tell the truth.
                     var there=Nearest(wolf.transform.position);
-                    if(Random.value<.25f)
+                    if(Voiced || Random.value<.25f)
                     {
                         var others=Grid.locations.Where(l=>l && l!=there && l.kind!=Kind.Base).ToArray();
                         there=others[Random.Range(0,others.Length)];
                     }
                     text=$"The radio crackles. “…it is {At(there.kind)}… keep the door shut… it is {At(there.kind)}…”";
                     Sound("radio_voice",set,.9f,16);
-                    talk=float.PositiveInfinity;
+                    talk=Voiced ? CampaignRules.VoicesTalk : float.PositiveInfinity;
                 }
                 Tell(p.gameObject,text,9);
             }

@@ -287,7 +287,7 @@ public class PlayerController : NetworkBehaviour
     private Vector3 Wish(Vector2 stick, float dt)
     {
         bool going = stick != Vector2.zero;
-        float pace = isCrouching ? crouchSpeed : isSprinting ? runSpeed : walkSpeed;
+        float pace = isCrouching ? crouchSpeed : Carrying ? CampaignRules.ArmsPace : isSprinting ? runSpeed : walkSpeed;
         pace *= environmentSpeedMultiplier * adrenalineSpeedMultiplier;
         pace *= 1f - (1f - Sideways) * Mathf.Abs(stick.x) * (1f - Mathf.Abs(stick.y)) - (1f - Backwards) * Mathf.Max(0f, -stick.y);
         if (stagger > 0f)

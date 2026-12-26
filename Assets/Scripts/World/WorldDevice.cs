@@ -6,7 +6,7 @@ namespace DebtHunt.World
     public sealed class WorldDevice : MonoBehaviour,IInteractable
     {
         public enum Action { Door, Chest, Sale, Payment, Generator, Shop, Stove, Map, Note, Collector, Saw, Fire, Kitchen,
-            Cart, Truck, Axe, Freight, Mast, Buyer, LadderUp, LadderDown, Lamp, Safe, Find, Trap, Bell, Glass, Bunk, Spot, Gate }
+            Cart, Truck, Axe, Freight, Mast, Buyer, LadderUp, LadderDown, Lamp, Safe, Find, Trap, Bell, Glass, Bunk, Spot, Gate, Slip, Haul, Doorpost }
         public string id;
         public Action action;
         public WorldPoi site;
@@ -149,7 +149,7 @@ namespace DebtHunt.World
             topple=0;
             if(!broken) { swing=opened ? 1 : 0; speed=0; Swing(swing); }
             enabled=true;
-            if(TryGetComponent<Collider>(out var box)) box.enabled=!broken;
+            if(TryGetComponent<Collider>(out var box)) box.isTrigger=broken; // Nobody stumbles over it, but it can be hung again.
             if(pair) pair.Fallen(broken);
         }
 

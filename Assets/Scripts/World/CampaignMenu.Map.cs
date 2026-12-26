@@ -22,6 +22,7 @@ namespace DebtHunt.World
             internal Vector2[] spots;
             internal Kind[] kinds;
             internal (Vector2[] line,bool road)[] ways;
+            internal int[] stock;
             internal int seed,pixels;
             internal float metres;
         }
@@ -30,7 +31,7 @@ namespace DebtHunt.World
         {
             internal int n;
             internal Color32[] ink,water,loop,hatch;
-            internal Rect[] names;
+            internal MapLayout layout;
             internal Vector2 north,ruler;
             internal float bar;
         }
@@ -51,9 +52,12 @@ namespace DebtHunt.World
             {
                 seed=grid.seed,metres=grid.size,pixels=Mathf.Clamp(Mathf.RoundToInt(930*Unit),720,1300),
                 spots=Array.ConvertAll(grid.locations,l=>OnMap(l.transform.position)),
-                kinds=Array.ConvertAll(grid.locations,l=>l.kind),
+                kinds=Array.ConvertAll(grid.locations,l=>l.kind),stock=new int[grid.locations.Length],
                 ways=Array.ConvertAll(grid.routes,r=>(Array.ConvertAll(r.points,OnMap),r.width>=4))
             };
+            // The bow of dots is planned for what lies there now. It only gets shorter.
+            for(int i=0;i<land.stock.Length;i++) land.stock[i]=Mathf.Clamp(state.PiecesLeft(i),0,9);
+            if(Array.TrueForAll(land.stock,s=>s==0)) for(int i=1;i<6 && i<land.stock.Length;i++) land.stock[i]=i<5 ? 8 : 1;    // not dealt yet
             // The marsh comes from the same numbers as in WorldLandscape. The terrain itself does not remember where it is wet.
             var rng=new System.Random(grid.recipe.Stream(Domain.Terrain));
             var offset=new Vector2(rng.Next(20,4000),rng.Next(20,4000));
@@ -96,6 +100,13 @@ namespace DebtHunt.World
             return true;
         }
 
+        // How wide a name is in handwriting, against its height. Measured in the typeface: the worker may not ask for it.
+        static float Written(Kind kind) => kind switch
+        {
+            Kind.Base => 2.82f, Kind.Sawmill => 4, Kind.Radio => 5.74f, Kind.Settlement => 3.26f, Kind.Storage => 3, Kind.Danger => 1.98f,
+            Kind.Lookout => 4, Kind.Camp => 2.96f, Kind.Shelter => 3.57f, Kind.Truck => 2.89f, _ => 5.04f
+        };
+
         // --- the hand that drew it --------------------------------------------------------------------
 
         static Picture Engrave(Land l)
@@ -131,10 +142,15 @@ namespace DebtHunt.World
                     }
                 return Mathf.Sqrt(best);
             }
+            var trodden=new List<Vector2>();
+            foreach(var (line,_) in l.ways) trodden.AddRange(line);
+            var wide=new float[l.spots.Length];
+            for(int i=0;i<wide.Length;i++) wide[i]=Written(l.kinds[i])*MapLayout.Size(i);
+            var plan=pic.layout=new MapLayout(l.spots,wide,l.stock,trodden.ToArray(),p=>From(l.wet,p)>.25f);
             float ToSpot(Vector2 p)
             {
                 float best=1e9f;
-                foreach(var s in l.spots) best=Mathf.Min(best,(p-s).magnitude);
+                foreach(var s in plan.signs) best=Mathf.Min(best,(p-s).magnitude);
                 return best;
             }
 
@@ -223,15 +239,22 @@ namespace DebtHunt.World
             foreach(var (line,road) in ways) if(road) for(int i=1;i<line.Length;i++) Pen(line[i-1],line[i],4.7f,.86f);
             foreach(var (line,road) in ways) if(road) for(int i=1;i<line.Length;i++) Rub(line[i-1],line[i],3.4f);
 
-            pic.names=Label(l,ways);
             for(int i=0;i<l.spots.Length;i++)
             {
-                var p=l.spots[i];
+                var p=plan.signs[i];
                 bool large=i<6;
                 float size=large ? 46 : 36;
                 ink.Clear(p.x*k,p.y*k,size*.42f*k,size*.42f*k,9*k);
-                var name=pic.names[i];
-                ink.Clear(name.center.x*k,name.center.y*k,name.width*.5f*k-6*k,name.height*.5f*k-9*k,10*k);
+                var name=plan.Words(i);
+                ink.Clear(name.center.x*k,name.center.y*k,name.width*.5f*k,name.height*.5f*k-6*k,8*k);
+                // It had to go far from its sign, or stands as close to another one.
+                if(plan.Led(i))
+                {
+                    var end=new Vector2(Mathf.Clamp(p.x,name.xMin,name.xMax),Mathf.Clamp(p.y,name.yMin+3,name.yMax-3));
+                    var way=(end-p).normalized;
+                    Vector2 a=p+way*(size*.5f+3),b=end-way*3;
+                    if(Vector2.Dot(b-a,way)>4) { Rub(a,b,5); Pen(a,b,.8f,.75f); }
+                }
                 foreach(var (line,dot) in Strokes(Of(l.kinds[i])))
                 {
                     Vector2 On(Vector2 v) => p+(v-new Vector2(12,12))*(size/24);
@@ -282,43 +305,15 @@ namespace DebtHunt.World
             return all.ToArray();
         }
 
-        // Every name takes the side where it covers the least.
-        static Rect[] Label(Land l,(Vector2[] line,bool road)[] ways)
-        {
-            var names=new Rect[l.spots.Length];
-            for(int i=0;i<names.Length;i++)
-            {
-                // The cabin wears a red ring, its name stays outside of it.
-                float wide=CampaignState.PlaceName(l.kinds[i]).Length*14.6f+16,tall=34,r=i==0 ? 48 : i<6 ? 25 : 20,best=float.MaxValue;
-                var p=l.spots[i];
-                foreach(var at in new[]{p+new Vector2(0,r+tall*.5f),p-new Vector2(0,r+tall*.5f),p+new Vector2(r+wide*.5f,0),p-new Vector2(r+wide*.5f,0)})
-                {
-                    var box=new Rect(at.x-wide*.5f,at.y-tall*.5f,wide,tall);
-                    float cost=at.x!=p.x ? 60 : 0;
-                    if(box.xMin<Edge-8 || box.xMax>1008-Edge || box.yMin<Edge-8 || box.yMax>1008-Edge) cost+=4000;
-                    for(int j=0;j<names.Length;j++)
-                    {
-                        if(j!=i) cost+=Shared(box,new Rect(l.spots[j].x-26,l.spots[j].y-26,52,52))*4;
-                        if(j<i) cost+=Shared(box,names[j])*6;
-                    }
-                    foreach(var (line,_) in ways) foreach(var q in line) if(box.Contains(q)) cost+=22;
-                    if(cost<best) { best=cost; names[i]=box; }
-                }
-            }
-            return names;
-        }
-
-        static float Shared(Rect a,Rect b) => Mathf.Max(0,Mathf.Min(a.xMax,b.xMax)-Mathf.Max(a.xMin,b.xMin))*
-            Mathf.Max(0,Mathf.Min(a.yMax,b.yMax)-Mathf.Max(a.yMin,b.yMin));
-
         // The compass and the scale go where nothing is.
         static void Corners(Land l,(Vector2[] line,bool road)[] ways,Picture pic)
         {
             float Crowd(Rect r)
             {
                 float sum=0;
-                foreach(var s in l.spots) sum+=Shared(r,new Rect(s.x-30,s.y-30,60,60))*3;
-                foreach(var n in pic.names) sum+=Shared(r,n)*3;
+                foreach(var s in pic.layout.signs) sum+=MapLayout.Shared(r,new Rect(s.x-30,s.y-30,60,60))*3;
+                foreach(var n in pic.layout.names) sum+=MapLayout.Shared(r,n)*3;
+                for(int i=0;i<l.stock.Length;i++) for(int q=0;q<l.stock[i];q++) if(r.Contains(pic.layout.Dot(i,pic.layout.turns[i],q,l.stock[i]))) sum+=200;
                 foreach(var (line,_) in ways) foreach(var q in line) if(r.Contains(q)) sum+=120;
                 return sum;
             }
@@ -337,7 +332,7 @@ namespace DebtHunt.World
             foreach(var at in new[]{new Vector2(Edge+30,972-Edge),new Vector2(970-Edge-wide,972-Edge),new Vector2(500-wide*.5f,972-Edge),new Vector2(Edge+30,Edge+48),new Vector2(970-Edge-wide,Edge+48)})
             {
                 var r=new Rect(at.x-12,at.y-36,wide+24,52);
-                float cost=Crowd(r)+Shared(r,taken)*9;
+                float cost=Crowd(r)+MapLayout.Shared(r,taken)*9;
                 if(cost<best) { best=cost; pic.ruler=at; }
             }
         }
@@ -395,18 +390,19 @@ namespace DebtHunt.World
         // --- the page -----------------------------------------------------------------------------------
 
         static readonly string saw=$"A fuel can earns {Money(CampaignRules.SawPay)} after dark. The saw jams once. The wolf hears it.";
+        string About(WorldPoi place) => System.Array.IndexOf(state.Grid.locations,place) is var site && state.IsStrange(site) ? CampaignRules.StrangeLine(site) : About(place.kind);
         static string About(Kind kind) => kind switch
         {
-            Kind.Base => "Generator, workbench, cash box, stove. The fence holds as long as there is fuel.",
+            Kind.Base => "Generator, workbench, cash box, stove. Without fuel there is no fence.",
             Kind.Sawmill => saw,
             Kind.Radio => "With a coil it tells where the most is left. After dark, listen for the wolf.",
             Kind.Settlement => "One ration a day closes a wound. A bell calls the wolf after dark.",
             Kind.Storage => "Tools or an axe open the containers.",
-            Kind.Danger => "A strongbox. The wolf sleeps here, at least at first.",
+            Kind.Danger => CampaignRules.Dealt ? "A strongbox. When the wolf sleeps elsewhere, rusty traps lie around it." : "A strongbox. The wolf sleeps here, at least at first.",
             Kind.Lookout => "Binoculars, and a lamp the wolf sees, too. It can't climb, but it can shake.",
             Kind.Camp => "A fire keeps the wolf away while it burns.",
             Kind.Shelter => "The trader pays half for what fits a pocket. He has a can of fuel.",
-            Kind.Truck => $"Needs a heavy electric piece, old tools and a fuel can. Leaves at night, from day {CampaignRules.EscapeFrom} on.",
+            Kind.Truck => $"Needs a heavy electric piece, tools and a fuel can. Leaves from night {CampaignRules.EscapeFrom} on.",
             _ => "An axe hangs here."
         };
 
@@ -428,7 +424,7 @@ namespace DebtHunt.World
                 {
                     Kind.Base => state.On(CampaignState.Hostage) ? "generator taken" : (state.On(CampaignState.Power) ? "power on" : "power off")+$", tank at {tank}%",
                     Kind.Sawmill => state.On(state.Key(Kind.Sawmill,"done")) ? "done for today" : "",
-                    Kind.Radio => (int)state.Level(state.Key(Kind.Radio,"mast"))==day+1 ? "working" : "",
+                    Kind.Radio => state.RadioOnAir ? "working" : "",
                     Kind.Settlement => state.On(state.Key(Kind.Settlement,"cooked")) ? "no rations left today" : "",
                     Kind.Storage => Sealed() is var left && left>0 ? $"{left} sealed" : "all open",
                     Kind.Danger => !state.Clock.IsNight && state.SleepsAt==0 ? "the wolf sleeps here" : "",
@@ -454,7 +450,7 @@ namespace DebtHunt.World
                 bool open=errands[i].stand==Stand.Open && errands[i].at!=null;
                 Vector2 at=open ? OnMap(errands[i].at.Value) : nowhere;
                 flagged[i]=-1;
-                for(int j=0;j<land.spots.Length && open;j++) if((land.spots[j]-at).sqrMagnitude<900) { flagged[i]=j; at=land.spots[j]; break; }
+                for(int j=0;j<land.spots.Length && open;j++) if((land.spots[j]-at).sqrMagnitude<900) { flagged[i]=j; at=picture.layout.signs[j]; break; }
                 target[i]=at;
             }
             Arrange();
@@ -479,143 +475,25 @@ namespace DebtHunt.World
             stockWord=string.Join(";",stock);
         }
 
-        // What comes and goes over the finished map: first the red words, then the dots, and none of them where it could be
-        // taken for the neighbour's. Places can be as close together as a village and its shed.
-        readonly List<Rect> filled=new();
-        Rect[] titles=Array.Empty<Rect>();                              // the names as they are drawn, with the check behind them
-        float[] turns=Array.Empty<float>();                             // where the dots stand, seen from their place
-        (Picture,string,string,int,int,Vector2) arranged;
+        // What comes and goes over the finished map: the dots stand where they always stood, the red words find room among them.
+        (Picture,string,string,int,Vector2) arranged;
 
         void Arrange()
         {
-            var now=(picture,hereLine,stockWord,seen,(int)errands[0].stand,target[0]);
+            var now=(picture,hereLine,stockWord,(int)errands[0].stand,target[0]);
             if(now.Equals(arranged)) return;
             arranged=now;
-            int n=land.spots.Length;
-            if(titles.Length!=n) { titles=new Rect[n]; turns=new float[n]; }
-            for(int i=0;i<n;i++)
-            {
-                float wide=Wide(CampaignState.PlaceName(land.kinds[i]),Face.Hand,i<6 ? 24.4f : 21.2f);
-                var at=picture.names[i].center;
-                float check=(seen>>i&1)!=0 && i!=0 ? 28 : 0;
-                titles[i]=new Rect(at.x-wide*.5f-(Before(i) ? check : 0),at.y-14,wide+check,28);
-            }
-            filled.Clear();
-            hereBox=Beside(0,land.spots[0],Girth(0)+5,Wide(hereLine,Face.Hand,19)+12,26);
-            filled.Add(hereBox);
+            var plan=picture.layout;
+            plan.Begin(stock);
+            hereBox=plan.Beside(0,plan.signs[0],MapLayout.Girth(0)+5,Wide(hereLine,Face.Hand,19)+12,26);
             for(int i=0;i<target.Length;i++)
             {
                 flags[i]=default;
                 if(target[i]==nowhere) continue;
                 int own=flagged[i];
-                if(own<0) filled.Add(new Rect(target[i].x-15,target[i].y-15,30,30));
-                flags[i]=Beside(own,target[i],own<0 ? 17 : Girth(own)+(own==0 ? 5 : 0),Wide(errands[i].pay,Face.Hand,20)+38,28);
-                filled.Add(flags[i]);
+                if(own<0) plan.filled.Add(new Rect(target[i].x-15,target[i].y-15,30,30));
+                flags[i]=plan.Beside(own,target[i],own<0 ? 17 : MapLayout.Girth(own)+(own==0 ? 5 : 0),Wide(errands[i].pay,Face.Hand,20)+38,28);
             }
-            for(int i=0;i<n && i<stock.Length;i++) if(stock[i]>0) Scatter(i);
-        }
-
-        // A name to the left of its sign has the check in front, between the two there is no room for it.
-        bool Before(int i) => picture.names[i].center.x<land.spots[i].x-20 && Mathf.Abs(picture.names[i].center.y-land.spots[i].y)<12;
-
-        // How far the sign of a place goes. The cabin wears a ring.
-        static float Girth(int i) => i==0 ? 44 : i<6 ? 26 : 22;
-
-        static float Apart(Rect r,Vector2 p) => Apart(r,new Rect(p.x,p.y,0,0));
-        static float Apart(Rect a,Rect b)
-        {
-            float x=Mathf.Max(0,Mathf.Max(a.xMin-b.xMax,b.xMin-a.xMax)),y=Mathf.Max(0,Mathf.Max(a.yMin-b.yMax,b.yMin-a.yMax));
-            return Mathf.Sqrt(x*x+y*y);
-        }
-
-        // Room for a few red words: at the four sides of the name, or all around the sign, close to it or a little farther off.
-        Rect Beside(int own,Vector2 p,float reach,float wide,float tall)
-        {
-            var best=new Rect();
-            float least=float.MaxValue;
-            for(int i=own<0 ? 4 : 0;i<52;i++)
-            {
-                Vector2 at;
-                float cost=0;
-                if(i<4)
-                {
-                    var name=titles[own];
-                    bool below=name.center.y>p.y+12,above=name.center.y<p.y-12;
-                    if(i==1 && !below || i==2 && !above) continue;
-                    if(i==0 && !below && !above && name.x<p.x || i==3 && !below && !above && name.x>p.x) continue;
-                    at=i switch
-                    {
-                        0 => new Vector2(name.xMax+wide*.5f+5,name.center.y),1 => new Vector2(name.center.x,name.yMax+tall*.5f-1),
-                        2 => new Vector2(name.center.x,name.yMin-tall*.5f+1),_ => new Vector2(name.xMin-wide*.5f-3,name.center.y)
-                    };
-                    cost+=i==0 ? 4 : 10;
-                }
-                else
-                {
-                    int ring=(i-4)/16*13;
-                    float a=(i-4)%16*Mathf.PI/8,x=Mathf.Cos(a),y=Mathf.Sin(a),t=reach;
-                    for(;t<400;t+=2)
-                    {
-                        float dx=Mathf.Max(0,Mathf.Abs(x)*t-wide*.5f),dy=Mathf.Max(0,Mathf.Abs(y)*t-tall*.5f);
-                        if(dx*dx+dy*dy>=(reach+ring)*(reach+ring)) break;
-                    }
-                    at=p+new Vector2(x,y)*t;
-                    cost+=ring;
-                }
-                var box=new Rect(at.x-wide*.5f,at.y-tall*.5f,wide,tall);
-                if(box.xMin<Edge || box.xMax>1000-Edge || box.yMin<Edge || box.yMax>1000-Edge) cost+=9000;
-                for(int q=0;q<=6;q++) if(Wet(new Vector2(Mathf.Lerp(box.xMin,box.xMax,q/6f),box.center.y))) cost+=30;
-                foreach(var f in filled) cost+=Shared(box,f)*8;
-                float mine=Mathf.Max(0,Apart(box,p)-reach);
-                if(own>=0) mine=Mathf.Min(mine,Apart(box,titles[own]));
-                for(int j=0;j<titles.Length;j++)
-                {
-                    cost+=Shared(box,titles[j])*6;
-                    if(j==own) { cost+=Shared(box,new Rect(p.x-20,p.y-20,40,40))*4; continue; }
-                    float room=Girth(j),theirs=Mathf.Min(Mathf.Max(0,Apart(box,land.spots[j])-room),Apart(box,titles[j]));
-                    cost+=Shared(box,new Rect(land.spots[j].x-room,land.spots[j].y-room,2*room,2*room))*4+Mathf.Max(0,16-(theirs-mine))*7;
-                }
-                if(cost>=least) continue;
-                foreach(var (line,_) in land.ways)
-                    for(int q=1;q<line.Length;q++)
-                    {
-                        float len=(line[q]-line[q-1]).magnitude;
-                        for(float t=0;t<len;t+=5) if(box.Contains(Vector2.Lerp(line[q-1],line[q],t/len))) cost+=12;
-                    }
-                if(cost<least) { least=cost; best=box; }
-            }
-            return best;
-        }
-
-        // The dots stand on a bow around their place.
-        Vector2 Dot(int i,float turn,int q)
-        {
-            float a=turn+(q-(stock[i]-1)*.5f)*(i<6 ? .36f : .42f);
-            return land.spots[i]+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*(Girth(i)+7);
-        }
-
-        void Scatter(int i)
-        {
-            float least=float.MaxValue;
-            var name=titles[i].center-land.spots[i];
-            for(int k=0;k<32;k++)
-            {
-                float turn=k*Mathf.PI/16,cost=Vector2.Dot(name.normalized,new Vector2(Mathf.Cos(turn),Mathf.Sin(turn)))*4;
-                for(int q=0;q<stock[i];q++)
-                {
-                    var p=Dot(i,turn,q);
-                    if(p.x<Edge || p.y<Edge || p.x>1000-Edge || p.y>1000-Edge) cost+=900;
-                    // From the dots of a neighbour farther than from words.
-                    foreach(var f in filled) cost+=Mathf.Max(0,(f.width>10 ? 11 : 26)-Apart(f,p))*(f.width>10 ? 9 : 3);
-                    for(int j=0;j<titles.Length;j++)
-                    {
-                        cost+=Mathf.Max(0,8-Apart(titles[j],p))*8;
-                        if(j!=i) cost+=Mathf.Max(0,Girth(j)+20-(land.spots[j]-p).magnitude)*2;
-                    }
-                }
-                if(cost<least) { least=cost; turns[i]=turn; }
-            }
-            for(int q=0;q<stock[i];q++) { var p=Dot(i,turns[i],q); filled.Add(new Rect(p.x-5,p.y-5,10,10)); }
         }
 
         string WayOut(int day)
@@ -664,7 +542,7 @@ namespace DebtHunt.World
             {
                 measured=column*Unit;
                 about=17;
-                foreach(var p in places) about=Fits(About(p.kind),about,column-48);
+                foreach(var p in places) about=Fits(About(p),about,column-48);
             }
             // With much to say above it the list goes on below the edge of the paper.
             float foot=Mathf.Min(H-30,Mathf.Max(paper.yMax,y+places.Length*46+44)),step=Mathf.Clamp((foot-44-y)/places.Length,46,60);
@@ -682,17 +560,18 @@ namespace DebtHunt.World
                 Write(new Rect(x+48,r.y+3,300,28),name,Face.Strong,19,Pale);
                 float at=x+54+Wide(name,Face.Strong,19);
                 if((seen>>i&1)!=0) { Sign(Icon.Check,new Rect(at,r.y+6,18,18),Fade(Amber,.75f)); at+=24; }
-                for(int q=0;q<2;q++) if(flagged[q]==i) { Sign(q==0 ? Icon.Sun : Icon.Moon,new Rect(at,r.y+5,20,20),Amber); at+=26; }
+                for(int q=0;q<flagged.Length;q++) if(flagged[q]==i) { Sign(q==0 ? Icon.Sun : Icon.Moon,new Rect(at,r.y+5,20,20),Amber); at+=26; }
                 for(int q=0;i<stock.Length && q<stock[i];q++,at+=11) Round(new Rect(at+1,r.y+12,7,7),3.5f,Fade(Amber,.85f));
                 float from=Mathf.Max(x+200,at+10);
                 Write(new Rect(from,r.y+4,x+column-from,26),Short(doings[i] ?? "",Face.Text,17,x+column-from),Face.Text,17,Amber,TextAnchor.UpperRight);
-                Write(new Rect(x+48,r.y+27,column-48,26),About(kind),Face.Text,about,Muted);
+                Write(new Rect(x+48,r.y+27,column-48,26),About(places[i]),Face.Text,about,Muted);
             }
             Hint(x+column-Wide("Close",Face.Text,19)-56,foot-14,"E","Close");
             Sign(Icon.Check,new Rect(x,foot-24,20,20),Fade(Amber,.75f));
             Write(new Rect(x+30,foot-30,200,32),"You have been there.",Face.Text,17,Muted,TextAnchor.MiddleLeft);
-            Round(new Rect(x+216,foot-18,8,8),4,Fade(Amber,.85f));
-            Write(new Rect(x+234,foot-30,200,32),"A heavy piece is left.",Face.Text,17,Muted,TextAnchor.MiddleLeft);
+            float beside=x+54+Wide("You have been there.",Face.Text,17);
+            Round(new Rect(beside,foot-18,8,8),4,Fade(Amber,.85f));
+            Write(new Rect(beside+18,foot-30,200,32),"A heavy piece is left.",Face.Text,17,Muted,TextAnchor.MiddleLeft);
             if(Event.current.type==EventType.Repaint) over=touched;
         }
 
@@ -708,44 +587,48 @@ namespace DebtHunt.World
             if(Event.current.type!=EventType.Repaint) return -1;
             float k=paper.width/1000;
             Vector2 On(Vector2 p) => paper.position+p*k;
+            var plan=picture.layout;
+            var signs=plan.signs;
             Image(paper,waterMap,new Color(.16f,.3f,.31f,.85f));
             int touched=-1;
             float near=46*k;
-            for(int i=0;i<land.spots.Length;i++)
+            for(int i=0;i<signs.Length;i++)
             {
-                float d=(Mouse-On(land.spots[i])).magnitude;
+                float d=(Mouse-On(signs[i])).magnitude;
                 if(d<near) { near=d; touched=i; }
             }
-            var cabin=On(land.spots[0]);
-            for(int i=0;i<land.spots.Length;i++)
+            var cabin=On(signs[0]);
+            // Red is where the wolf is at home: by day the place it sleeps at, otherwise its den.
+            int bed=state.Clock.IsNight ? 0 : state.SleepsAt;
+            for(int i=0;i<signs.Length;i++)
             {
-                if(land.kinds[i]!=Kind.Danger) continue;
-                var p=On(land.spots[i]);
+                if(bed>0 ? i!=bed : land.kinds[i]!=Kind.Danger) continue;
+                var p=On(signs[i]);
                 Image(new Rect(p.x-44*k,p.y-44*k,88*k,88*k),hatch,Fade(Stamp,.5f));
             }
-            if(over>=0 && over<land.spots.Length && over!=0)
+            if(over>=0 && over<signs.Length && over!=0)
             {
-                var p=On(land.spots[over]);
+                var p=On(signs[over]);
                 Glow(p.x,p.y,74*k,74*k,Fade(Amber,.55f));
             }
             Image(paper,inkMap,Fade(Pencil,.94f));
             Image(new Rect(cabin.x-50*k,cabin.y-50*k,100*k,100*k),loop,Fade(Stamp,over==0 ? 1 : .8f));
             for(int i=0;i<home;i++) Round(new Rect(cabin.x+(i*11-home*5.5f+1.5f)*k,cabin.y+23*k,8*k,8*k),4*k,Stamp);
-            for(int i=0;i<land.spots.Length;i++)
+            for(int i=0;i<signs.Length;i++)
             {
-                var box=picture.names[i];
+                var box=plan.Words(i);
                 var r=new Rect(paper.x+box.x*k-30,paper.y+box.y*k,box.width*k+60,box.height*k);
                 string name=CampaignState.PlaceName(land.kinds[i]);
-                float size=(i<6 ? 24.4f : 21.2f)*k;
+                float size=MapLayout.Size(i)*k;
                 Write(r,name,Face.Hand,size,Fade(Pencil,.96f),TextAnchor.MiddleCenter);
                 if((seen>>i&1)==0 || i==0) continue;
                 float half=Wide(name,Face.Hand,size)*.5f+3*k;
-                Sign(Icon.Check,new Rect(r.center.x+(Before(i) ? -half-24*k : half),r.center.y-12*k,24*k,24*k),Fade(Stamp,.85f));
+                Sign(Icon.Check,new Rect(r.center.x+(plan.before[i] ? -half-24*k : half),r.center.y-12*k,24*k,24*k),Fade(Stamp,.85f));
             }
-            for(int i=0;i<stock.Length && i<turns.Length;i++)
+            for(int i=0;i<stock.Length && i<signs.Length;i++)
                 for(int q=0;q<stock[i];q++)
                 {
-                    var p=On(Dot(i,turns[i],q));
+                    var p=On(plan.Dot(i,plan.turns[i],q,stock[i]));
                     Glow(p.x,p.y,12*k,12*k,Fade(CampaignSkin.Paper,.95f));
                     Round(new Rect(p.x-4.5f*k,p.y-4.5f*k,9*k,9*k),4.5f*k,Ochre);
                 }

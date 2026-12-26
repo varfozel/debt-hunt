@@ -12,7 +12,7 @@ public partial class WerewolfAI
     [SyncVar] private string jaws = "";   // what he carries: prefab|mended. Every machine hangs the picture of it into his mouth.
     [SyncVar] private Vector3 bed;        // where he sleeps by day, for the ravens and the glasses of every player
 
-    private const float CarrySpeed = 5.6f, Shies = 6f;
+    private const float CarrySpeed = 5.6f, Shies = 4f;
 
     private Vector3 errand, errandGoal, awayTo;
     private string errandWord;
@@ -26,6 +26,8 @@ public partial class WerewolfAI
         or WerewolfState.Fetching or WerewolfState.Seizing or WerewolfState.Carrying;
 
     internal string InJaws => jaws ?? "";
+    internal bool TestSquints => squints;
+    internal Transform TestHeld => held3D;
 
     /// <summary>Where he sleeps, on every machine. Zero: not known yet.</summary>
     internal static Vector3 BedPlace
@@ -46,10 +48,12 @@ public partial class WerewolfAI
     // --- to a place, and look in ---
 
     /// <summary>He goes there, stands and looks in. False: he has other things to do now, ask again.</summary>
-    internal bool Prowl(Vector3 at)
+    internal bool Prowl(Vector3 at, bool runs = false, bool strolls = false)
     {
         if (!Free)
             return false;
+        hurries = runs;
+        idly = strolls;
         if (currentState == WerewolfState.Prowling && (errand - at).sqrMagnitude < 0.25f)
             return true;
         if (currentState is WerewolfState.Leaping or WerewolfState.Recoiling) // First he lands.
@@ -72,7 +76,8 @@ public partial class WerewolfAI
     }
 
     // From far away he gallops, the last thirty meters he walks. Between the two no gait is his own.
-    private float ProwlPace() => (Flat(errandGoal - transform.position) > 32f ? 7.3f : 4.2f) * senses.speed;
+    private bool hurries, idly; // Round to another gate he runs, too. Up and down before it he takes his time.
+    private float ProwlPace() => (idly ? 1.7f : Flat(errandGoal - transform.position) > (hurries ? 8f : 32f) ? 7.3f : 4.2f) * senses.speed;
 
     private static float Flat(Vector3 v) => Mathf.Sqrt(v.x * v.x + v.z * v.z);
 
@@ -107,7 +112,7 @@ public partial class WerewolfAI
 
     // --- at the wire ---
 
-    /// <summary>A run, a leap at the wire, sparks, and it throws him back. Then he stands six meters off and looks in.</summary>
+    /// <summary>A run, a leap at the wire, sparks, and it throws him back. Then he stands some steps off and looks in.</summary>
     internal bool Touch(Vector3 wire)
     {
         if (!Free || currentState is WerewolfState.Leaping or WerewolfState.Recoiling)
@@ -163,7 +168,7 @@ public partial class WerewolfAI
         TriggerHitAnimation(errand);
         BroadcastSound(SoundStun, 0.8f);
         currentState = WerewolfState.Recoiling;
-        errandTimer = 1.05f;
+        errandTimer = 1.65f; // until he is up again
         agent.ResetPath();
         agent.isStopped = true;
         motion = off * 4.6f;
@@ -171,11 +176,64 @@ public partial class WerewolfAI
         SyncNetworkVariables();
     }
 
+    /// <summary>A lamp in his eyes: head aside, a paw before the eyes, two steps back.</summary>
+    internal void Dazzled(Vector3 lamp)
+    {
+        if (!Free || currentState is WerewolfState.Leaping or WerewolfState.Recoiling)
+            return;
+        Vector3 off = transform.position - lamp;
+        off.y = 0f;
+        off = off.sqrMagnitude > 0.01f ? off.normalized : -transform.forward;
+        fetches = false;
+        errand = transform.position - OutOf(transform.position) * Shies; // When he has caught himself he stands where he is.
+        squints = true;
+        currentState = WerewolfState.Recoiling;
+        arrivedAtDestination = false;
+        errandTimer = 0.9f;
+        agent.ResetPath();
+        agent.isStopped = true;
+        motion = off * 0.8f;
+        skid = 0.1f; // He does it himself, step by step. UpdateRecoiling() drives him.
+        SyncNetworkVariables();
+    }
+
+    [SyncVar] private bool squints; // a lamp in his eyes, for the body on every machine
+    /// <summary>The light is on his face. He shows it at once, long before he has had enough of it.</summary>
+    internal void Squint(bool on)
+    {
+        if (squints == on || !IsAuthoritative || (!on && currentState == WerewolfState.Recoiling))
+            return;
+        squints = on;
+        if (on)
+            BroadcastSound(SoundSnarl, 0.7f);
+    }
+
+    // Between two walks along the wire he has his nose on the ground every other time. Every machine counts for itself.
+    private float stoodStill;
+    private int stands;
+    private bool Sniffs()
+    {
+        if (smoothedSpeed > 0.4f)
+        {
+            if (stoodStill > 0.5f) stands++;
+            stoodStill = 0f;
+            return false;
+        }
+        stoodStill += Time.deltaTime;
+        return !squints && (stands & 1) == 1 && stoodStill is > 0.15f and < 2f;
+    }
+
     private void UpdateRecoiling()
     {
         errandTimer -= Time.deltaTime;
+        if (squints)
+        {
+            Vector3 back = transform.forward * -1.9f;
+            motion = Vector3.MoveTowards(motion, errandTimer > 0.3f ? back : Vector3.zero, 7f * Time.deltaTime);
+        }
         if (errandTimer > 0f)
             return;
+        squints = false;
         Vector3 wire = errand;
         GoProwling(SampleNavMeshPoint(wire + OutOf(wire) * Shies, 3f, transform.position));
     }
@@ -218,7 +276,8 @@ public partial class WerewolfAI
         for (int i = 0; i < 24; i++)
         {
             Vector3 p = thing + Quaternion.Euler(0f, i * 30f, 0f) * Vector3.forward * (i < 12 ? 1f : 1.7f);
-            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 1.2f, NavMesh.AllAreas) || den.Housed(hit.position) != housed)
+            // It may lie on a table. He stands on the floor.
+            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 1.2f, NavMesh.AllAreas) && !NavMesh.SamplePosition(p - Vector3.up, out hit, 1.2f, NavMesh.AllAreas) || den.Housed(hit.position) != housed)
                 continue;
             float far = Flat(hit.position - thing), cost = Mathf.Abs(far - 1f) * 3f + Vector3.Distance(hit.position, transform.position) * 0.1f;
             if (cost >= least || Mathf.Abs(hit.position.y - thing.y) > 1.8f)
@@ -241,12 +300,18 @@ public partial class WerewolfAI
         }
         if (agent.pathPending)
             return;
-        if (routes.Blocked && motion.sqrMagnitude < 0.3f)
+        if (routes.Blocked)
         {
+            if (motion.sqrMagnitude >= 0.3f) // The end of a path that ends at the wall is not the thing behind it.
+                return;
             lastKnownPlayerPos = errand; // The door in between is looked up from there.
             if (TryBreakIn())
                 return;
+            // Perhaps the way has only just opened and was looked for too early.
+            float before = errandTimer;
             errandTimer += Time.deltaTime;
+            if ((int)(before / 1.2f) != (int)(errandTimer / 1.2f))
+                SetDestinationSafe(errandGoal = Before(errand));
             if (errandTimer > 5f)
             {
                 fetches = false;
@@ -257,7 +322,10 @@ public partial class WerewolfAI
         errandTimer = 0f;
         if (Flat(errandGoal - transform.position) > 0.45f && !ReachedGoal(0.4f))
             return;
+        if (den.Housed(transform.position) != den.Housed(errand) || Flat(errand - transform.position) > 3.2f)
+            return;
 
+        jawsFrom = errand;
         currentState = WerewolfState.Seizing;
         arrivedAtDestination = true;
         agent.isStopped = true;
@@ -357,6 +425,8 @@ public partial class WerewolfAI
     // Whatever takes him off his errand, a spear, a flare, a trap, the wire, his death: what he held falls where he stands.
     private void LetGo()
     {
+        if (squints && currentState is not (WerewolfState.Prowling or WerewolfState.Recoiling))
+            squints = false;
         if (string.IsNullOrEmpty(jaws) || currentState is WerewolfState.Seizing or WerewolfState.Carrying)
             return;
         string word = jaws;
@@ -495,7 +565,8 @@ public partial class WerewolfAI
         float deep = Mathf.Min(heldSize.x, heldSize.z) * 0.5f;
         Vector3 teeth = jawBone.position + ahead.normalized * 0.12f;
         // He has it by the upper edge.
-        held3D.SetPositionAndRotation(teeth + turn * new Vector3(0f, -heldSize.y * 0.36f, deep * 0.8f), turn * heldTurn);
+        // By one end of it: so it sticks out past his shoulder and is seen from behind, too.
+        held3D.SetPositionAndRotation(teeth + turn * new Vector3(Mathf.Max(heldSize.x, heldSize.z) * 0.36f, -heldSize.y * 0.36f, deep * 0.8f), turn * heldTurn);
         held3D.position -= held3D.rotation * heldMiddle;
         // He snatches it up. It does not appear between his teeth.
         float up = Mathf.SmoothStep(0f, 1f, (Time.time - heldSince) / 0.35f);

@@ -210,6 +210,7 @@ namespace DebtHunt.World
             string id=relic.Key;
             Need("he can pick it up",Press(relic.Value),Why(relic.Value));
             yield return Frames(3);
+            State.TestLevel(CampaignState.Wrecked,0);                    // the wolf was here while nobody was at home
             int money=Bank.CurrentMoney,worth=State.Worth(relic.Value);
             string words=Ask(State.Home.Socket("sale"));
             Check("the bench names the price",words.Contains(worth.ToString()),words);

@@ -15,7 +15,7 @@ namespace DebtHunt.World
         internal Transform Binoculars { get; private set; }
         internal Transform LostCrate { get; private set; }
         internal Transform DeadPack { get; private set; }
-        internal readonly Transform[] TrapBodies=new Transform[CampaignRules.Traps];
+        internal readonly Transform[] TrapBodies=new Transform[CampaignRules.Traps+CampaignRules.RustTraps];
         internal int PackFlock { get; private set; }=-1;
 
         Transform safeDoor,clapper;

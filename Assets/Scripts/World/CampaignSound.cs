@@ -122,7 +122,7 @@ namespace DebtHunt.World
             ["howl"]=4,["roar"]=4,["snarl"]=4,["wolf_death"]=4,["stun"]=4,["growl"]=3,["horn"]=3,["door_hit"]=3,["door_break"]=3,["zap"]=3,
             ["defib"]=3,["engine_start"]=3,["wolf_sniff"]=2,["thunder"]=2,["radio"]=2,["whisper"]=2,["container"]=2,["generator_start"]=2,
             ["generator_stop"]=2,
-            ["wire_touch"]=4,["surge_blow"]=4,["post_snap"]=4,["line_bitten"]=3,["claws_wall"]=3,["door_lean"]=2,["drag"]=3,["trap_snap"]=4,
+            ["wire_touch"]=4,["surge_blow"]=4,["post_snap"]=4,["line_bitten"]=3,["claws_wall"]=3,["door_lean"]=2,["drag"]=3,["crows"]=3,["trap_snap"]=4,
             ["bell"]=4,["stalk"]=3,["whistle"]=3,["tins"]=3,["scratch"]=3,["choke"]=3,["radio_voice"]=3,["listen"]=3,
             ["trap_rattle"]=2,["safe_open"]=2,["saw_jam"]=2,["saw_free"]=2,["ravens_up"]=2,["bench_miss"]=3,["bench_crack"]=4,["bench_creak"]=2,["relic_far"]=3,["relic_take"]=3,["relic_dust"]=2,["find_rare"]=2,["hare_thump"]=2,["bird"]=0,["branch"]=0,["distant"]=0,["crackle_short"]=0,["crackle"]=0
         };

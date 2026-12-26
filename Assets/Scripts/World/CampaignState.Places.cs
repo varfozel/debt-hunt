@@ -89,6 +89,7 @@ namespace DebtHunt.World
             int note=0;
             foreach(var book in scenery.Books) Offer(book.gameObject,home,"note/"+note++,UseType.Note);
             Put(scenery.Safe,home,"safe",UseType.Safe);
+            if(scenery.Doorpost) Put(scenery.Doorpost,home,"doorpost",UseType.Doorpost);
             if(village && scenery.Bell) Put(scenery.Bell,village,"bell",UseType.Bell);
             if(tower) Put(scenery.Binoculars,tower,"glass",UseType.Glass);
             // These two and the traps have the names of their levels, not of a place.
@@ -103,7 +104,9 @@ namespace DebtHunt.World
             for(int i=0;i<TrapIds.Length;i++) Loose(scenery.TrapBodies[i],TrapIds[i],UseType.Trap);
             for(int i=0;i<Grid.Spots.Length;i++) Loose(scenery.SpotAt(i),SpotId(i),UseType.Spot);
             scenery.PutAway();
-            PickScratching(devices.Values.Count(d=>d.action==UseType.Freight));
+            int containers=devices.Values.Count(d=>d.action==UseType.Freight);
+            PickScratching(containers);
+            PickTwo(containers);
             if(cart) cartHome=new Vector4(cart.position.x,cart.position.y,cart.position.z,cart.eulerAngles.y);
         }
 
@@ -163,10 +166,12 @@ namespace DebtHunt.World
         // Menus and ladders belong to the one who presses the key.
         bool UseLocally(WorldDevice device,GameObject actor)
         {
+            if(SlipHands(device,actor)) return true;
             switch(device.action)
             {
                 case UseType.Shop: CampaignMenu.Show(CampaignMenu.Page.Shop); return true;
                 case UseType.Gate: case UseType.Door: case UseType.Generator: return Labours(device,actor);
+                case UseType.Doorpost: CampaignMenu.Show(CampaignMenu.Page.Doorpost); return true;
                 case UseType.Map: CampaignMenu.Show(CampaignMenu.Page.Board); return true;
                 case UseType.Note: CampaignMenu.Read(Number(device.id)); return false;
                 case UseType.LadderUp:
@@ -192,8 +197,10 @@ namespace DebtHunt.World
             void Spend() => inv.ServerConsume(inv.SelectedSlotIndex);
             var site=device.site;
             var at=device.transform.position;
+            if(SlipGone(device) is string gone) { Tell(actor,gone+"."); return; }
             switch(device.action)
             {
+                case UseType.Slip: TakeSlip(device,actor); break;
                 case UseType.Generator: UseGenerator(actor); break;
                 case UseType.Stove: UseStove(actor); break;
                 case UseType.Bunk: LieDown(actor); break;
@@ -231,22 +238,23 @@ namespace DebtHunt.World
                     SetLevel(SawPaid,0);
                     SetLevel(Jam,0);
                     SetLevel(SawStuck,0);
-                    jamAt=UnityEngine.Random.Range(13f,47f);
+                    jamAt=SawJams==1 ? UnityEngine.Random.Range(13f,47f) : NextJam(SawTime);
                     Run(device.id,SawTime);
                     SetLevel(Key(Kind.Sawmill,"done"),1);
-                    Say($"The saw is running. It pays ${CampaignRules.SawPart} every twenty seconds and likes to jam. The whole forest hears it, and so does the wolf.",10);
+                    Say($"The saw is running. It pays ${SawWage} every twenty seconds and likes to jam. The whole forest hears it, and so does the wolf.",10);
                     break;
 
                 case UseType.Mast:
+                    if(AtMast(device,actor,inv,held)) return;
                     if(clock.IsNight && !Is(held,"Loot_CopperCoil")) { Listen(device,actor); return; }
                     int tomorrow=clock.CurrentDay+1;
-                    if((int)Level(device.id)==tomorrow) { Tell(actor,"The radio is already tuned: "+Forecast()); return; }
+                    if((int)Level(device.id)>=tomorrow) { Tell(actor,"The radio is already tuned: "+Forecast()); return; }
                     if(!Is(held,"Loot_CopperCoil")) { Tell(actor,"The winding is burned out. It needs a copper coil."); return; }
                     Spend();
                     SetLevel(device.id,tomorrow);
                     Sound("radio",at,1,40);
                     NoiseSystem.EmitNoise(at,26,"Radio");
-                    Say("Radio mast: "+Forecast(),14);
+                    Say((CampaignRules.Dealt ? "The mast runs until tomorrow. " : "Radio mast: ")+Forecast(),14);
                     Worked(CampaignRules.Job.Mast);
                     break;
 
@@ -296,6 +304,7 @@ namespace DebtHunt.World
                     NoiseSystem.EmitNoise(at,45,"Container");
                     var front=device.transform.TransformPoint(CampaignScenery.LocalBounds(device.transform).center);
                     var toward=Vector3.ProjectOnPlane(actor.transform.position-front,Vector3.up).normalized;
+                    if(OpensStrange(device,actor,front)) break;
                     int things=2+(new System.Random(data.recipe.Stream(WorldRecipe.Domain.Loot,500,Number(device.id))).Next(100)<45 ? 1 : 0);
                     for(int i=0;i<things;i++)
                     {
@@ -327,6 +336,7 @@ namespace DebtHunt.World
             for(int i=1;i<=BigSites;i++) if(ValueLeft(i)>ValueLeft(most)) most=i;
             string text=(most==0 ? "Nothing heavy is left out there." : $"The most is left {At(Grid.locations[most].kind)}: {PiecesLeft(most)} heavy pieces.")+
                 $" Right now the wolf is near the {PlaceName(place.kind).ToLowerInvariant()}.";
+            if(TonightLine is {Length: >0} tonight) text=tonight+" "+text;
             SetWord("radio",text);
             return text;
         }
@@ -443,10 +453,12 @@ namespace DebtHunt.World
                 {
                     if(item.StackCount>1) { Tell(actor,"Mushrooms are better off in your pocket."); return; }
                     if(OfTheNight(item)) { Tell(actor,"The relic won't lie still on the boards. You have to carry it."); return; }
+                    bool weighs=item.Heavy;
                     cargo.Add(Written(item.Prefab,item.mended));
                     inv.ServerConsume(inv.SelectedSlotIndex);
                     PublishCargo();
-                    Sound("crate",cart.position+Vector3.up*.6f,.6f,14);
+                    if(weighs) Sound(Cue("cart_load_heavy","crate"),cart.position+Vector3.up*.6f,1,30);
+                    else Sound("crate",cart.position+Vector3.up*.6f,.6f,14);
                     return;
                 }
                 if(item.Heavy)
@@ -494,6 +506,7 @@ namespace DebtHunt.World
             var inv=actor.GetComponent<PlayerInventory>();
             bool heavy=CampaignRules.Heavy(prefab);
             if(heavy && inv.Carried) { Tell(actor,"Your arms are full. G puts it down."); return; }
+            if(SpecialUnloaded(prefab,index,actor)) return;
             if(!prefabs.ContainsKey(prefab)) return; // from a newer build. Better on the cart than nowhere
             // Nobody lifts it with the shafts in his hands.
             if(heavy) LetGo(actor.GetComponent<PlayerController>());
@@ -525,7 +538,8 @@ namespace DebtHunt.World
             {
                 string prefab=Loaded(cargo[i],out int mended);
                 if(!prefabs.TryGetValue(prefab,out var model) || CampaignRules.Raw(prefab)==0 ||
-                    sold!=null && (prefab==Gold || CampaignRules.CraftOf(prefab)!=CampaignRules.Craft.None)) continue; // broken pieces go over the bench
+                    sold!=null && (prefab==Gold || CampaignRules.CraftOf(prefab)!=CampaignRules.Craft.None || SlipWants(prefab,mended))) continue; // broken pieces go over the bench
+                if(sold!=null && CampaignRules.Heavy(prefab) && !TakeInVan()) continue;
                 sum+=Price(prefab,mended);
                 sold?.Add((prefab,1));
                 cargo.RemoveAt(i);
@@ -549,7 +563,9 @@ namespace DebtHunt.World
             TickListen(dt);
             TickFinds(dt);
             TickTraps(dt);
+            TickDeck(dt);
             TickStock(dt);
+            TickSlips(dt);
             TickPush(dt);
             if(pulled && porter)
             {
@@ -620,11 +636,11 @@ namespace DebtHunt.World
             }
             if(Level(SawPaid)<Mathf.FloorToInt((SawTime-left)*CampaignRules.SawParts/SawTime)) PaySaw();
             // Saved in the middle of a shift: the log is still to come.
-            if(jamAt<0 && Level(SawStuck)==0) jamAt=left*UnityEngine.Random.Range(.2f,.7f);
+            if(jamAt<0 && Level(SawStuck)<SawJams) jamAt=NextJam(left);
             if(left>jamAt) return;
             jamAt=-1;
             jammed=0;
-            SetLevel(SawStuck,1);
+            SetLevel(SawStuck,Level(SawStuck)+1);
             SetLevel(Jam,1);
             Sound("saw_jam",at+Vector3.up,1,200);
             Say("The saw has jammed. Somebody has to free the log.",8);
@@ -633,9 +649,9 @@ namespace DebtHunt.World
         void PaySaw()
         {
             SetLevel(SawPaid,Level(SawPaid)+1);
-            Earn(CampaignRules.SawPart);
+            Earn(SawWage);
             if(Level(SawPaid)<CampaignRules.SawParts) return;
-            Say($"Everything is sawn. That makes ${CampaignRules.SawPay}.",6);
+            Say($"Everything is sawn. That makes ${SawWage*CampaignRules.SawParts}.",6);
         }
 
         bool Moving(PlayerController p) { Hurrying(p); return strides.TryGetValue(p,out var s) && s.speed>.5f; }

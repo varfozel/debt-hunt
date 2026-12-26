@@ -17,7 +17,7 @@ namespace DebtHunt.World
 
         void RestoreBase()
         {
-            fuel=data.fuel>=0 ? data.fuel : CampaignRules.FuelAtStart(World);
+            fuel=data.fuel>=0 ? data.fuel : CampaignRules.FuelAtStart(Signed);
             SetLevel(Fuel,Mathf.Ceil(fuel));
             hunt.Fence();
         }
@@ -155,6 +155,7 @@ namespace DebtHunt.World
         {
             if(On(device.id+"/broken")) { Tell(actor,"The door is off its hinges. Mending it takes a spare part."); return; }
             Set(device,device.opened);
+            if(device.opened && device==HomeDoor) opener=actor;
             Sound("door",device.transform.position,.7f,18);
             NoiseSystem.EmitNoise(device.transform.position,7,"Door");
         }

@@ -64,7 +64,7 @@ namespace DebtHunt.World
             if(InTheShafts) return home<16 && !goal.id.StartsWith("search/",StringComparison.Ordinal) ? Parks() : null;
             if(!carter || State.CartTaken || Day.IsNight) return null;
             float way=Flat(Feet,cart.position),left=Day.PhaseTimeRemaining;
-            if(way<6 && State.CargoCount<CampaignState.CartSize && home>14 && Loose()) return Shafts("puts it on the cart",true);
+            if(way<6 && State.CargoBoards<State.CartBoards && home>14 && Full && Loose()) return Shafts("puts it on the cart",true);
             bool onward=goal.id.StartsWith("search/",StringComparison.Ordinal) && goal.at is Vector3 there && Flat(there,cart.position)>18;
             if(onward && left<way/4+stands/2.4f+45) return null;
             if(Full)

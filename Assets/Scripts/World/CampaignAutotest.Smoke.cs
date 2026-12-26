@@ -142,6 +142,10 @@ namespace DebtHunt.World
         {
             foreach(NightRule rule in Enum.GetValues(typeof(NightRule))) { English("night",CampaignRules.Title(rule)); English("night",CampaignRules.Warning(rule)); }
             foreach(WorldCondition world in Enum.GetValues(typeof(WorldCondition))) { English("forest",CampaignRules.Title(world)); English("forest",CampaignRules.Note(world)); }
+            foreach(var one in CampaignRules.Clauses) { English("clause",CampaignRules.Title(one)); English("clause",CampaignRules.Note(one)); }
+            foreach(int trust in new[]{0,3,8,15}) English("trust",CampaignRules.NextTrust(trust));
+            foreach(DebtHunt.World.Tale tale in Enum.GetValues(typeof(DebtHunt.World.Tale))) for(int i=0;i<2;i++)
+                if(tale!=DebtHunt.World.Tale.None) English("tale",CampaignRules.Tell(tale,i,"Anna","the saw motor","Ben"));
             foreach(Perk perk in Enum.GetValues(typeof(Perk)))
             { English("perk",CampaignRules.Title(perk)); English("perk",CampaignRules.Note(perk)); English("perk",CampaignRules.Source(perk)); }
             foreach(var ware in CampaignRules.Shop) { English("shop",ware.name); English("shop",ware.note); }
@@ -246,6 +250,7 @@ namespace DebtHunt.World
                 Same("too dear stays on the shelf",Bank.CurrentMoney,money);
                 Spoke("it says how much is missing",since,(State.Price(spear)-money).ToString());
             }
+            if(money<State.Price(kit)) { Bank.AddMoney(State.Price(kit)-money); money=Bank.CurrentMoney; }
             State.Buy(kit,Me.gameObject);
             yield return Frames(2);
             Same("paid",Bank.CurrentMoney,money-State.Price(kit));

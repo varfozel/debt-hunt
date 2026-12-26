@@ -113,7 +113,7 @@ namespace DebtHunt.World
             doing="searches: "+name;
             var d=Device(SpotId(i));
             if(!d) { hopeless.Add(i); Check("every small place can be used",false,$"{SpotId(i)} {name} at {Spot3(spot.at)}"); yield break; }
-            yield return Touch(d,null,KeyCode.E,()=>State.Searched(i));
+            for(int k=0;k<(self.greedy ? 2 : 1) && !State.Searched(i) && (k==0 || halted=="");k++) yield return Touch(d,null,KeyCode.E,()=>State.Searched(i));
             if(State.Searched(i))
             {
                 marked.Remove(i);
@@ -132,7 +132,7 @@ namespace DebtHunt.World
         {
             slot=-1;
             if(!self.bench || State.CollectorHere && Bank.CurrentMoney<State.DueNow) return false;
-            int best=self.greedy ? BenchFrom : self.all ? 1 : Day.IsNight ? 25 : 55;
+            int best=self.all || self.greedy ? 1 : Day.IsNight ? 25 : 55;
             for(int i=0;i<PlayerInventory.SlotCount;i++)
             {
                 var item=Bag.GetSlot(i);

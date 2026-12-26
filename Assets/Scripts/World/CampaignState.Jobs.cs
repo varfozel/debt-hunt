@@ -31,7 +31,7 @@ namespace DebtHunt.World
         WorldPoiKind FirstErrand()
         {
             float Far(WorldPoiKind kind,Vector3 from) => SiteOf((Kind)(int)kind) is WorldPoi site ? Vector3.Distance(site.transform.position,from) : 9999;
-            Vector3 home=Home.transform.position,den=SiteOf(Kind.Danger).transform.position;
+            Vector3 home=Home.transform.position,den=(DealtBed(1) is var bed and >0 ? Grid.locations[bed] : SiteOf(Kind.Danger)).transform.position;
             if(Far(WorldPoiKind.Camp,home)<400 && Far(WorldPoiKind.Camp,den)>150) return WorldPoiKind.Camp;
             return CampaignRules.Quiet.OrderBy(k=>Far(k,den)<150).ThenBy(k=>Far(k,home)).First();
         }

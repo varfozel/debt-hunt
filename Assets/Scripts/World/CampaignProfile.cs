@@ -9,9 +9,14 @@ namespace DebtHunt.World
 {
     // What belongs to the person and not to a campaign: name, perks, read notes, settings.
     // Others ask for these values in every frame, so PlayerPrefs is read once and written on change.
-    internal static class CampaignProfile
+    internal static partial class CampaignProfile
     {
         const string Prefix="DebtHunt.";
+        // What a person has lived through counts from this edition on: campaigns, wins, trust, hints. The game before it was another one, with
+        // other rules, and whoever knows only that one is a newcomer here. His old numbers stay in their old places and are not read any more.
+        // Name, settings, perks and read notes are his in every edition.
+        const string Edition=Prefix+"2.";
+        internal const string HintKey="guide2.";
         internal const int NameLength=16, NotesForFilter=6;
         internal const float FovMin=60, FovMax=95, SenseMin=.2f, SenseMax=3;
         internal static event Action Changed;
@@ -25,13 +30,19 @@ namespace DebtHunt.World
 
         static CampaignProfile()
         {
+            Take();
+            Application.focusChanged+=_=>Pace();
+        }
+
+        static void Take()
+        {
             name=Clean(PlayerPrefs.GetString(Prefix+"Name",""));
             microphone=PlayerPrefs.GetString(Prefix+"Microphone","");
             chosen=(Perk)PlayerPrefs.GetInt(Prefix+"Perk",0);
             perks=PlayerPrefs.GetInt(Prefix+"Perks",0);
             notes=PlayerPrefs.GetInt(Prefix+"Notes",0);
-            wins=Mathf.Max(0,PlayerPrefs.GetInt(Prefix+"Wins",0));
-            played=Mathf.Max(wins,PlayerPrefs.GetInt(Prefix+"Played",0));
+            wins=Mathf.Max(0,PlayerPrefs.GetInt(Edition+"Wins",0));
+            played=Mathf.Max(wins,PlayerPrefs.GetInt(Edition+"Played",0));
             quality=Mathf.Clamp((int)Load("Quality",2,0,2),0,2);
             volume=Load("Volume",1,0,1);
             music=Load("Music",.8f,0,1);
@@ -42,7 +53,6 @@ namespace DebtHunt.World
             voice=Load("Voice",1,0,1)>.5f;
             repeats=Load("Repeats",1,0,1)>.5f;
             frames=(int)Load("Frames",0,0,2);
-            Application.focusChanged+=_=>Pace();
         }
 
         // A damaged number in the registry gives the default, not a broken picture.
@@ -133,7 +143,7 @@ namespace DebtHunt.World
             Changed?.Invoke();
         }
 
-        // Every campaign that did not end with the collector. The next debt grows with them.
+        // Every campaign that did not end with the collector. After the first one the debt is a bigger one.
         internal static int Wins
         {
             get => wins;
@@ -141,7 +151,7 @@ namespace DebtHunt.World
             {
                 if(wins==value) return;
                 wins=Mathf.Max(0,value);
-                PlayerPrefs.SetInt(Prefix+"Wins",wins);
+                PlayerPrefs.SetInt(Edition+"Wins",wins);
                 PlayerPrefs.Save();
                 Changed?.Invoke();
             }
@@ -155,7 +165,7 @@ namespace DebtHunt.World
             {
                 if(played==value) return;
                 played=Mathf.Max(0,value);
-                PlayerPrefs.SetInt(Prefix+"Played",played);
+                PlayerPrefs.SetInt(Edition+"Played",played);
                 PlayerPrefs.Save();
                 Changed?.Invoke();
             }

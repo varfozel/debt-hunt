@@ -176,6 +176,7 @@ namespace DebtHunt.World
         // The numbers are its own: growl, step, roar, stun, breath, snarl, stalk.
         internal static bool Say(WerewolfAI wolf,int kind,float volume)
         {
+            CampaignAutotest.Rang(kind==3 ? "stun" : "wolf");
             if(!Active || !wolf) return false;
             // His sleep is a loop, and his death is played when it is seen.
             if(kind==4 || wolf.IsDead) return true;
@@ -217,7 +218,8 @@ namespace DebtHunt.World
                 var here=w.transform.position+Vector3.up*1.3f;
                 float away=Vector3.Distance(here,at);
                 bool asleep=w.IsAsleep,awake=w.IsActiveInWorld && !asleep,after=awake && w.IsChasingPlayer;
-                if(awake) near=Mathf.Min(near,away);
+                bool mute=awake && CampaignState.Silent;
+                if(awake && !mute) near=Mathf.Min(near,away);
                 chase|=after && away<70;
                 if(!b.mouth) b.mouth=w.GetComponent<AudioSource>();
                 if(w.IsDead && !b.dead)
@@ -231,8 +233,8 @@ namespace DebtHunt.World
                 if(b.mouth) b.mouth.mute=asleep || b.dead;
                 Loop(b.sleep,"wolf_sleep",here,.8f,20,asleep);
                 b.air=Toward(b.air,Speaks(b) ? .12f : 1,.35f);
-                Loop(b.breath,"wolf_breath",here,(after ? .8f : .5f)*b.air,after ? 17 : 13,awake);
-                if(!awake || w.CurrentState is not (WerewolfState.Search or WerewolfState.Investigate) || away>30) { b.sniff=Mathf.Max(b.sniff,1.2f); continue; }
+                Loop(b.breath,"wolf_breath",here,(after ? .8f : .5f)*b.air,after ? 17 : 13,awake && !mute);
+                if(!awake || mute || w.CurrentState is not (WerewolfState.Search or WerewolfState.Investigate) || away>30) { b.sniff=Mathf.Max(b.sniff,1.2f); continue; }
                 if((b.sniff-=dt)>0) continue;
                 b.sniff=Random.Range(2.6f,6f);
                 Speak(w,"wolf_sniff",.75f,26);

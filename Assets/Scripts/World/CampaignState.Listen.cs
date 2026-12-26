@@ -112,7 +112,7 @@ namespace DebtHunt.World
                 MarkAll(wolf.transform.position+Vector3.up*1.6f,HudWords.Beast);
                 text+=" Two eyes, over there.";
             }
-            else if(!clock.IsNight && clock.CurrentDay>1) text+=" The wolf is asleep in its den.";
+            else if(!clock.IsNight && (clock.CurrentDay>1 || CampaignRules.Dealt)) text+=SleepsAt>0 ? $" The wolf is asleep {At(Grid.locations[SleepsAt].kind)}." : " The wolf is asleep in its den.";
             foreach(string id in new[]{Crate,Pack})
                 if((int)Level(id)==Closed) MarkAll(PoseOf(id).position+Vector3.up*.6f,id==Crate ? HudWords.Crate : HudWords.Crows);
             Tell(actor,text,10);
@@ -149,7 +149,7 @@ namespace DebtHunt.World
             else Whistle(me.gameObject);
         }
         [Command(requiresAuthority=false)]
-        void CmdWhistle(NetworkConnectionToClient sender=null)
+        internal void CmdWhistle(NetworkConnectionToClient sender=null)
         {
             if(sender?.identity && !Hasty(sender)) Whistle(sender.identity.gameObject);
         }
@@ -159,6 +159,7 @@ namespace DebtHunt.World
             var at=actor.transform.position;
             Sound("whistle",at+Vector3.up*1.6f,.9f,110);
             NoiseSystem.EmitNoise(at,70,"Whistle");
+            WhistledAt(at);
             Track(actor,noise:20);
         }
 
@@ -166,12 +167,12 @@ namespace DebtHunt.World
 
         internal int Scratching { get; private set; }=-1;
         void PickScratching(int containers) => Scratching=containers>1 ? Grid.recipe.Stream(WorldRecipe.Domain.Loot,505)%containers : -1;
-        internal bool Scratches(WorldDevice device) => Scratching>=0 && device.id.EndsWith("freight/"+Scratching) && !On(device.id);
+        internal bool Scratches(WorldDevice device) => Occupied(device.id) || Scratching>=0 && device.id.EndsWith("freight/"+Scratching) && !On(device.id);
 
         void LetOut(Vector3 at)
         {
             Sound("scratch",at,1,70);
-            Sound("crows",at+Vector3.up*3,1,160);
+            Sound("caw",at+Vector3.up*3,1,160);
             NoiseSystem.EmitNoise(at,170,"Container");
             hunt.Lure(at,500,18);
             Say("Something shot out of the container and into the forest. It left everything behind. The wolf will come and look.",9);

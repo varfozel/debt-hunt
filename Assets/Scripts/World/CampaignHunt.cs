@@ -21,7 +21,8 @@ namespace DebtHunt.World
         bool powered;
 
         internal bool Ready => wolves.Count>0;
-        internal Vector3 Lair => lair;
+        // Only the server knows it by itself. The others hear of it through the wolf.
+        internal Vector3 Lair => lair!=Vector3.zero ? lair : WerewolfAI.BedPlace;
         internal IEnumerable<WerewolfAI> Out => wolves.Where(w=>w && w.IsActiveInWorld && !w.IsAsleep);
 
         static GameObject Beast => CoopCatalogue.Load().identities.First(e=>e.prefab.GetComponent<WerewolfAI>()).prefab;
@@ -160,7 +161,7 @@ namespace DebtHunt.World
             stays.Clear();
             foreach(var p in PlayerHealth.AllPlayers) if(p) stays[p]=(p.transform.position,Time.time,0);
             var rule=final ? NightRule.Loner : CampaignRules.Rule(day);
-            int count=final ? 1 : CampaignRules.Wolves(day,state.World);
+            int count=final ? 1 : CampaignRules.Wolves(day,state.Signed);
             // With a full stomach he does not go far.
             if(fed && rule==NightRule.Siege) count=1; // One eats, the other one comes.
             var senses=CampaignRules.Wolf(rule,state.World);
@@ -182,6 +183,7 @@ namespace DebtHunt.World
             if(wolves.Count>0 && wolves[0])
             {
                 bool there=wolves[0].Bed(site>0 ? state.Grid.locations[site].transform.position : den);
+                if(!there && site>0) state.StaysInDen();
                 lair=there && WerewolfAI.BedPlace!=Vector3.zero ? WerewolfAI.BedPlace : den;
             }
             for(int i=0;i<wolves.Count;i++)
@@ -217,6 +219,7 @@ namespace DebtHunt.World
         internal bool Barred(Vector3 p) => Flat(p)<ring+2 && (state.Clock.IsPermanentNight ? powered && !state.AnyTorn : !state.Breached);
 
         internal bool Housed(Vector3 p) => state.Indoors(p);
+        internal bool Spares(PlayerHealth who) => state.Spares(who);
 
         // A room with its door shut. The way in leads through the door.
         internal bool Shut(Vector3 p) => state.ShutDoorNear(p,14);
@@ -294,13 +297,7 @@ namespace DebtHunt.World
 
         internal Vector3 NextTarget(Vector3 from,NightRule rule,float roam,bool final,Transform[] marks,ref int last)
         {
-            // Everybody is at home: round the cabin, out of the light, until the next act.
-            if(!final && Farthest()<ring+4)
-                for(int i=0;i<8;i++)
-                {
-                    var p=home+Quaternion.Euler(0,Random.value*360,0)*Vector3.forward*Random.Range(38f,65f);
-                    if(Settle(p,out var hit)) return hit;
-                }
+            // It has eaten: between two visits it goes back to what lies in its bed.
             if(roam>0)
             {
                 for(int i=0;i<8;i++)
@@ -310,6 +307,13 @@ namespace DebtHunt.World
                 }
                 return lair;
             }
+            // Everybody is at home: round the cabin, out of the light, until the next act.
+            if(!final && Farthest()<ring+4)
+                for(int i=0;i<8;i++)
+                {
+                    var p=home+Quaternion.Euler(0,Random.value*360,0)*Vector3.forward*Random.Range(38f,65f);
+                    if(Settle(p,out var hit)) return hit;
+                }
             var victim=Victim(rule==NightRule.Loner);
             if(victim && (final || Random.value<.8f))
             {
@@ -417,7 +421,7 @@ namespace DebtHunt.World
         // --- the stage of an act ---------------------------------------------------------------------------
 
         // Wolves that can be sent. Not the one that is given.
-        internal WerewolfAI Awake(WerewolfAI but)
+        internal WerewolfAI Upright(WerewolfAI but)
         {
             foreach(var w in wolves) if(w && w!=but && w.IsActiveInWorld && !w.IsAsleep && !w.Beaten) return w;
             return null;
@@ -433,7 +437,7 @@ namespace DebtHunt.World
 
         Vector3 Outward(int gate) => Vector3.ProjectOnPlane(state.Scenery.Gates[gate].position-home,Vector3.up).normalized;
         Vector3 OnGround(Vector3 p) => state.Ground(p,out var floor) ? floor : p;
-        internal Vector3 Front(int gate,float off=6) => OnGround(state.Scenery.Gates[gate].position+Outward(gate)*off);
+        internal Vector3 Front(int gate,float off=6,float aside=0) => OnGround(state.Scenery.Gates[gate].position+Outward(gate)*off+Vector3.Cross(Vector3.up,Outward(gate))*aside);
         internal Vector3 WireAt(int gate) => OnGround(state.Scenery.Gates[gate].position);
         // Four places in the yard, the first one behind the gate.
         internal Vector3 Yard(int gate,int step=0) => OnGround(home+Quaternion.Euler(0,step*105,0)*Outward(gate)*(ring-3.4f));
@@ -493,6 +497,8 @@ namespace DebtHunt.World
         {
             step=victim;
             var door=state.ShutDoorNear(victim,14);
+            // The door of the cabin is part of an act. Between them it leaves it alone.
+            if(door==state.HomeDoor && !state.Breached && !state.Clock.IsPermanentNight) return null;
             if(!door || Vector3.Distance(door.transform.position,wolf)>34) return null;
             // One at a door. The other one keeps circling.
             if(wolves.Exists(w=>w && w.Breaks(door))) return null;
@@ -518,11 +524,7 @@ namespace DebtHunt.World
             NoiseSystem.EmitNoise(door.transform.position,24,"DoorBreak");
         }
 
-        internal bool Break(WorldDevice door)
-        {
-            state.BreakDoor(door);
-            return true;
-        }
+        internal void Break(WorldDevice door) => state.BreakDoor(door);
 
         // --- messages from the wolves -----------------------------------------------------
 
@@ -531,7 +533,7 @@ namespace DebtHunt.World
         internal bool Seized(WerewolfAI wolf,string word) => state.Seized(wolf,word);
         internal void Carried(WerewolfAI wolf,string word) => state.GotAway(wolf,word);
         internal void Dropped(WerewolfAI wolf,string word,Vector3 at) => state.Dropped(wolf,word,at);
-        internal void Howl(Vector3 at) => state.Sound("howl",at+Vector3.up*2,1,1400);
+        internal void Howl(Vector3 at) { if(!CampaignState.Silent) state.Sound("howl",at+Vector3.up*2,1,1400); }
         internal void Bitten(PlayerHealth victim) => state.Bitten(victim);
         internal void Beaten(WerewolfAI wolf) => state.WolfBeaten(wolf);
         internal void Woken(WerewolfAI wolf) => state.WolfWoken(wolf);
@@ -548,10 +550,10 @@ namespace DebtHunt.World
         // A relic in a pocket gives off a scent. The wolf decides whether it gets wind of it and has nothing better to do.
         internal void Call(Vector3 at,float radius)
         {
-            foreach(var wolf in wolves) if(wolf) wolf.Scent(at,radius);
+            foreach(var wolf in wolves) if(wolf) wolf.Scent(at,radius*CampaignState.ScentReach);
         }
         internal void Stirs(WerewolfAI wolf) => state.Stirs(wolf.transform.position);
-        internal void Stalks(WerewolfAI wolf) => state.Sound("stalk",wolf.transform.position+Vector3.up*1.2f,.9f,48);
+        internal void Stalks(WerewolfAI wolf) { if(!CampaignState.Silent) state.Sound("stalk",wolf.transform.position+Vector3.up*1.2f,.9f,48); }
 
         internal void Scare(Vector3 at,float radius)
         {

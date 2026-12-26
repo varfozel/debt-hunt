@@ -324,12 +324,20 @@ public class LootItem : NetworkBehaviour, IInteractable
         }
     }
 
+    // Where it stood before somebody took it: the arms fetch it from there.
+    private Vector3 liftedAt;
+    private Quaternion liftedTurn = Quaternion.identity;
+    internal void Lifted(out Vector3 at, out Quaternion turn) =>
+        (at, turn) = heldLocally ? (liftedAt, liftedTurn) : (transform.position, transform.rotation);
+
     /// <summary>
     /// Attaches this item visually to the local player's hand hold point.
     /// </summary>
     public void AttachToLocalHolder(Transform holdParent, bool visibleInHand)
     {
         bool wasAlreadyHeld = heldLocally;
+        if (!wasAlreadyHeld)
+            (liftedAt, liftedTurn) = (transform.position, transform.rotation);
         Land();
         localInInventory = true;
         heldLocally = true;
@@ -342,6 +350,8 @@ public class LootItem : NetworkBehaviour, IInteractable
             transform.localRotation = Quaternion.identity;
         }
 
+        if (!wasAlreadyHeld && Heavy)
+            DebtHunt.World.CampaignSound.At("carry_lift", transform.position, 0.9f, 16f);
         if (!wasAlreadyHeld && visibleInHand)
         {
             pickupAnimTimer = PickupAnimDuration;
@@ -349,7 +359,7 @@ public class LootItem : NetworkBehaviour, IInteractable
             if (hasCachedOriginalScale)
                 transform.localScale = originalLocalScale * 0.55f;
 
-            if (GameAudioLibrary.Instance != null)
+            if (GameAudioLibrary.Instance != null && !Heavy)
             {
                 AudioClip clip = IsStackable
                     ? GameAudioLibrary.Instance.pickupForageClip

@@ -52,6 +52,7 @@ namespace DebtHunt.World
                 return;
             }
             SetLevel(SafeLevel,1);
+            Happens(Tale.Safe,actor);
             SetLevel("note/"+SafeNote,1);
             Sound("safe_open",at,1,24);
             var front=-device.transform.forward;

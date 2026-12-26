@@ -68,7 +68,7 @@ namespace DebtHunt.World
             foreach(var ware in CampaignRules.Shop) small=Fits(ware.note,small,left-262);
             // What is only for teams is shown to everybody, what the radio does not have at all is not.
             int line=0;
-            for(int i=0;i<wares;i++) if(CampaignRules.Shop[i].team || CampaignRules.Shop[i].prefab=="Canister" || state.Sold(i)) Ware(i,new Rect(x-16,y+line++*row,left,row-8),small);
+            for(int i=0;i<wares;i++) if(CampaignRules.Shop[i].team || state.Signed.Has(Clause.FuelOnly) || CampaignRules.Shop[i].prefab=="Canister" || state.Sold(i)) Ware(i,new Rect(x-16,y+line++*row,left,row-8),small);
             float all=wares*row-8,w=(wide2-14)*.5f,h=(all-14)*.5f;
             for(int i=wares;i<Goods;i++) Card(i,new Rect(x2+Fitting(i)%2*(w+14),y+Fitting(i)/2*(h+14),w,h));
             y+=all+22;
@@ -166,7 +166,7 @@ namespace DebtHunt.World
             CampaignSkin.Goods(ware.prefab,new Rect(r.x+70,y-28,56,56),Fade(can ? Color.Lerp(Pale,Amber,lit) : Muted,quiet));
             Write(new Rect(r.x+146,r.y+12,420,32),ware.name,Face.Strong,23,Fade(Pale,quiet));
             bool say=told>0;
-            Write(new Rect(r.x+146,r.y+44,r.width-262,28),!sold ? ware.team ? "Sold to teams only. It is no use to you alone." : "That was all for today. More tomorrow." :
+            Write(new Rect(r.x+146,r.y+44,r.width-262,28),!sold ? state.Signed.Has(Clause.FuelOnly) && ware.prefab!="Canister" ? "Not for you. You signed for fuel only." : ware.team ? "Sold to teams only. It is no use to you alone." : "That was all for today. More tomorrow." :
                 say ? lack>0 ? "Not enough money." : "Ordered. It lies outside, by the crate." : ware.note,
                 Face.Text,small,say ? lack>0 ? Error : Amber : Fade(Muted,quiet));
             Price(i,r.xMax-22,y-(sold && !can ? 34 : 22),price,can,quiet);
@@ -193,7 +193,7 @@ namespace DebtHunt.World
             if(Reached(10+i)) Outline(new Rect(r.x-4,r.y-4,r.width+8,r.height+8),18,Amber,2);
             var icon=new Rect(r.x+20,r.y+68,70,70);
             if(done || lit>0) Glow(icon.center.x,icon.center.y,86,86,Fade(Amber,done ? .2f+.2f*told : .14f*lit));
-            Sign(Of(thing),icon,done ? Amber : can ? Color.Lerp(Pale,Amber,lit) : Muted);
+            Sign(Of(thing),icon,done ? Amber : can ? Color.Lerp(Pale,Amber,lit) : Fade(Muted,OnSale(i) ? 1 : .45f));
             if(done)
             {
                 string where=state.Ordered(Fitting(i)) ? "At dawn" : "Yours";
@@ -206,7 +206,7 @@ namespace DebtHunt.World
                 Price(i,right,r.y+16,thing.price,can,1);
             }
             Write(new Rect(r.x+22,r.y+152,r.width-44,32),thing.name,Face.Strong,23,Pale);
-            Para(r.x+22,r.y+184,r.width-44,poor ? "Not enough money." : thing.note,Face.Text,18,poor ? Error : Muted,true);
+            Para(r.x+22,r.y+184,r.width-44,poor ? "Not enough money." : !done && !state.Offers(Fitting(i)) ? "Not for you. You signed for fuel only." : thing.note,Face.Text,18,poor ? Error : Muted,true);
         }
     }
 }

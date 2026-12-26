@@ -161,7 +161,8 @@ namespace DebtHunt.World
                 // Swapped code in an older build asks for sounds and models the build does not have yet.
                 bool early=swapped && m.text.Contains("CampaignKit has no");
                 bool wrong=!early && (m.type!=LogType.Warning || grave.Any(m.text.Contains));
-                bool quiet=harmless.Any(m.text.Contains);
+                // Host and guest on one machine write the same file of the profile. Two people do not.
+                bool quiet=harmless.Any(m.text.Contains) || scenario=="net" && m.text.Contains("haring violation");
                 string key=m.type+Regex.Replace(m.text,@"[\d.,-]+","#");
                 if(key.Length>160) key=key.Substring(0,160);
                 if(known.TryGetValue(key,out var old)) { old.count++; continue; }
@@ -297,6 +298,14 @@ namespace DebtHunt.World
             "chart" => Chart(),
             "retrace" => Retrace(),
             "goods" => Backbone(),
+            "acts" => Acts(),
+            "hands" => Answers(),
+            "guard" => Guard(),
+            "sitting" => Sitting(),
+            "orders" => Orders(),
+            "deck" => Cards_(),
+            "legacy" => Legacy(),
+            "campaign" => Campaigns(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)
         };
 
@@ -315,7 +324,7 @@ namespace DebtHunt.World
             report.started=DateTime.Now.ToString("s");
             report.batch=Application.isBatchMode;
             report.seed=Argument("-dhseed",Home);
-            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" or "saves" ? 3600 : scenario is "walk" or "income" or "balance" or "hunted" ? 9000 : 2400);
+            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" or "saves" ? 3600 : scenario is "walk" or "income" or "balance" or "hunted" or "campaign" ? 9000 : 2400);
             Application.runInBackground=true;
             Application.logMessageReceivedThreaded+=Heard;
             Write($"{scenario}: game {report.game}, Unity {report.unity}, {report.graphics}, {report.device}");
@@ -346,6 +355,7 @@ namespace DebtHunt.World
             Clock();
             Watching();
             if(living) Diarist();
+            if(keeps_ && living) Keeps_();
             if(reading) Reader();
             // Somebody may be sitting in front of the loudspeakers.
             if(AudioListener.volume>0 && !loud)

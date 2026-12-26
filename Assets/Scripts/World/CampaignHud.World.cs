@@ -415,7 +415,7 @@ namespace DebtHunt.World
                     end=Mathf.Max(end,l.x+half);
                     tall=Mathf.Max(tall,l.y+l.tall-HudLook.SayPadY);
                 }
-            if(end>first) crowd.Keep(first,HudLook.SayRise-y,end,HudLook.SayRise+tall-y);
+            if(end>first) crowd.Keep(first,SayRise-y,end,SayRise+tall-y);
             if(peers) return;
 
             // Four corners: a ring with a number beside it, and the lines that belong to it.
@@ -440,8 +440,8 @@ namespace DebtHunt.World
                 crowd.Keep(x-ring-Mathf.Max(HudLook.RingWords,cash.number.preferredWidth),y-under,x,y);
                 if(paymentGroup.alpha>.02f) crowd.Keep(x-HudLook.Side-payment.preferredWidth,y-under-HudLook.PayDrop-20,x,y-under);
             }
-            if(morning.Shown>.02f) crowd.Keep(x-HudLook.Side-HudLook.CardWide,y-HudLook.CardTop-morningTall,x,y-HudLook.CardTop);
-            if(tin.Shown>.02f) crowd.Keep(x-HudLook.Side-tinText.preferredWidth,-y+HudLook.TinRise,x,-y+HudLook.TinRise+24);
+            if(morning.Shown>.02f) crowd.Keep(x-HudLook.Side-HudLook.CardWide-HudLook.CardPad,y-HudLook.CardTop-morningTall-HudLook.CardPad,x,y-HudLook.CardTop+HudLook.CardPad);
+            if(tin.Shown>.02f) crowd.Keep(x-HudLook.Side-tinText.preferredWidth,-y+HudLook.TinRise,x,-y+HudLook.TinRise+48);
             if(machine.block.Shown>.02f)
             {
                 crowd.Keep(x-ring-HudLook.RingWords,-y,x,-y+HudLook.Bottom+HudLook.Ring);
@@ -463,11 +463,17 @@ namespace DebtHunt.World
                 crowd.Keep(-HudLook.DotRoom,-HudLook.DotRoom,HudLook.DotRoom,HudLook.DotRoom);
             }
             if(toil.Shown>.02f) crowd.Keep(-Mathf.Max(toilWide,HudLook.ToilRing)*.5f,-HudLook.ToilWords-HudLook.KeySize*.5f,Mathf.Max(toilWide,HudLook.ToilRing)*.5f,HudLook.ToilRing*.5f);
-            if(bench.Shown>.02f) crowd.Keep(-HudLook.BenchRing*.5f-8,-HudLook.BenchWords-HudLook.KeySize*.5f,HudLook.BenchRing*.5f+8,HudLook.BenchRing*.5f+8);
+            if(bench.Shown>.02f)
+            {
+                // The factors stand outside the ring, the name above it, the prices and the key below.
+                float half=Mathf.Max(HudLook.BenchZones+20,Mathf.Max(benchCloud.sizeDelta.x,benchTitle.preferredWidth)*.5f);
+                crowd.Keep(-half,-HudLook.BenchWords-HudLook.KeySize*.5f,half,HudLook.BenchTitle+14);
+            }
             if(snare.Shown>.02f) crowd.Keep(-snareWide*.5f,-HudLook.PromptDrop-HudLook.KeySize*.5f,snareWide*.5f,HudLook.SnareRing*.5f);
             float row=(HudLook.SlotWide+HudLook.SlotGap)*slot.Length*.5f;
             if(slots.Shown>.02f) crowd.Keep(-row,-y,row,-y+HudLook.SlotRise+HudLook.SlotTall);
-            if(use.Shown>.02f) crowd.Keep(-HudLook.HeldAside-useWide*.5f,-y,-HudLook.HeldAside+useWide*.5f,-y+HudLook.UseRise+useTall);
+            if(use.Shown>.02f && useOf==Arms) crowd.Keep(-useWide*.5f,HudLook.ArmsUse,useWide*.5f,HudLook.ArmsUse+useTall);
+            else if(use.Shown>.02f) crowd.Keep(-HudLook.HeldAside-useWide*.5f,-y,-HudLook.HeldAside+useWide*.5f,-y+HudLook.UseRise+useTall);
             if(title.Shown>.02f)
             {
                 // It grows while it stands there. The signs beside it keep the room it will need at the end.

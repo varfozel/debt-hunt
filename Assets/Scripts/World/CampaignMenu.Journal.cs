@@ -29,7 +29,7 @@ namespace DebtHunt.World
             paidPart=0;
             for(int i=0;i<3;i++)
             {
-                int day=visitDays[i],sum=CampaignRules.Due(debt,day,state.World);
+                int day=visitDays[i],sum=CampaignRules.Due(debt,day,state.Signed);
                 var mood=paid>=sum ? Mood.Done : day<state.VisitDay ? Mood.Missed : day==state.VisitDay ? Mood.Next : Mood.Later;
                 visits[i]=("Day "+day,Money(sum),mood switch
                 {
@@ -159,6 +159,12 @@ namespace DebtHunt.World
             Sign(Of(state.World),new Rect(x2,y+4,46,46),Muted);
             Write(new Rect(x2+68,y-2,room-68,34),CampaignRules.Title(state.World),Face.Strong,22,Pale);
             y+=32+Para(x2+68,y+31,room-68,CampaignRules.Note(state.World),Face.Text,19,Muted)+42;
+            if(state.Signed!=Clause.None)
+            {
+                Sign(Icon.Note,new Rect(x2,y+4,46,46),Muted);
+                Write(new Rect(x2+68,y-2,room-68,34),"You signed",Face.Strong,22,Pale);
+                y+=32+Para(x2+68,y+31,room-68,CampaignRules.Names(state.Signed)+".",Face.Text,19,Amber)+42;
+            }
             Sign(Icon.Mast,new Rect(x2,y+4,46,46),Muted);
             Write(new Rect(x2+68,y-2,room-68,34),CampaignState.PlaceName(Kind.Radio),Face.Strong,22,Pale);
             y+=31;

@@ -10,15 +10,18 @@ namespace DebtHunt.World
     {
         // The first piece that anybody mended. Until then the first day teaches the bench.
         internal const string FirstMend="first/mend";
-        const float LoadTime=13,Trot=5;     // seconds for a piece from the ground to the boards; meters a second with empty hands
+        const float LoadTime=26,Trot=5;     // seconds for a piece from the ground to the boards; meters a second with empty hands
+        const float Margin=32;              // what he should have left of the light when he comes home with the cart
         const int Den=5;
 
         // --- what he sees at a glance --------------------------------------------------------------
 
         LootItem arms;                      // the heavy thing in his hands
-        LootItem yard_,open_,near_,machine_,can_; // at home: the best to mend, the best that stands outside the cabin; out there: beside the cart, a machine, a can
+        LootItem ready_,yard_,open_,machine_,can_; // at home: the best to sell, to mend, the best that stands outside the cabin; out there: a machine, a can
         string benchWord="",benchPrefab="",cargoWord="",cargoBest,cargoMachine;
-        int benchDone,benchCracks,cargoFull;
+        int benchDone,benchCracks,cargoFull,cargoDear;
+        int onFoot;                         // the day on which he was sent from home to search, and not with the cart
+        bool pressed;                       // what is broken has to go, too, and with it the payment is covered
         int worth,free,tools;               // of his pockets: what they sell for, how many are empty, which one holds a machine
         bool relicHeld,canHeld,arrived;
         Craft aimCraft;                     // the machine the goal speaks of
@@ -40,10 +43,10 @@ namespace DebtHunt.World
             cartAt=scenery.Cart ? scenery.Cart.position : Home.transform.position;
             ReadBench();
             ReadCargo();
-            yard_=open_=near_=machine_=can_=null;
-            int best=0,outside=0;
-            float close=float.MaxValue,closest=float.MaxValue,cans=45*45;
-            int room=CartBoards-CargoBoards;
+            TakeStock(inv);
+            ready_=yard_=open_=machine_=can_=null;
+            int best=0,outside=0,dear=0;
+            float closest=float.MaxValue,cans=45*45;
             foreach(var item in LootItem.All)
             {
                 if(!item || item.IsInInventory || !item.isActiveAndEnabled) continue;
@@ -58,14 +61,13 @@ namespace DebtHunt.World
                     if((home || d<55*55) && d<closest) { closest=d; machine_=item; }
                     continue;
                 }
-                if(!heavy || CampaignRules.Raw(item.Prefab)==0) continue;
-                if(home)
-                {
-                    int gain=Gain(item.Prefab,item.mended),price=CampaignRules.Worth(item.Prefab,item.mended);
-                    if(gain>best) { best=gain; yard_=item; }
-                    if(price>outside && !Indoors(at)) { outside=price; open_=item; }
-                }
-                else if(toCart<50*50 && CampaignRules.Boards(item.Prefab)<=room && toCart<close) { close=toCart; near_=item; }
+                if(!heavy || !home || CampaignRules.Raw(item.Prefab)==0) continue;
+                int gain=Gain(item.Prefab,item.mended),price=CampaignRules.Worth(item.Prefab,item.mended);
+                // What he has begun comes first.
+                if(gain>0 && item.mended>0) gain+=1000;
+                if(gain>best) { best=gain; yard_=item; }
+                if(price>dear && !SlipWants(item.Prefab,item.mended) && (pressed || CampaignRules.CraftOf(item.Prefab)!=Craft.None && Mended(item.Prefab+"|"+item.mended))) { dear=price; ready_=item; }
+                if(price>outside && !Indoors(at)) { outside=price; open_=item; }
             }
         }
 
@@ -93,11 +95,13 @@ namespace DebtHunt.World
             cargoFull=machinesOn;
             cargoBest=cargoMachine=null;
             int best=0;
+            cargoDear=0;
             foreach(string one in word.Split(';'))
             {
                 string prefab=Loaded(one,out int mended);
                 if(prefab.Length==0) continue;
                 if(Wanted(prefab)) cargoMachine=prefab;
+                if(CampaignRules.Heavy(prefab)) cargoDear=Mathf.Max(cargoDear,CampaignRules.Worth(prefab,mended));
                 int gain=Gain(prefab,mended);
                 if(gain>best) { best=gain; cargoBest=prefab; }
             }
@@ -187,7 +191,7 @@ namespace DebtHunt.World
             return least;
         }
 
-        static float Pace(int boards) => CampaignRules.CartPace(boards,true);
+        static float Pace(int boards) => .72f*CampaignRules.CartPace(boards,true); // nobody keeps it on the road and at full speed all the way
 
         // Seconds from here to the site with the cart, n pieces onto it, and home again.
         float Takes(Vector3 here,int site,int n)
@@ -197,28 +201,27 @@ namespace DebtHunt.World
             return Vector3.Distance(here,cartAt)/Trot+there/Pace(CargoBoards)+n*LoadTime+Road(site)/Pace(CargoBoards+n);
         }
 
-        // The big place that is worth the most of what fits on the cart and into the light that is left. He sticks to it.
+        // The big place where he can load the most of what he can turn into money, in the light that is left. He sticks to it.
         int Trip(Vector3 here,float light,int room)
         {
             int day=clock.CurrentDay;
             if(tripDay!=day) { tripDay=day; trip=-1; }
             if(room<1) return -1;
-            if(trip>0 && PiecesLeft(trip)>0 && (!CartHome || light>Takes(here,trip,1)+15)) return trip;
+            if(SlipTrip(here,light,room) is var wish and >0) return trip=wish;
+            if(trip>0 && PiecesLeft(trip)>0 && (!CartHome || light>Takes(here,trip,1)+Margin)) return trip;
             int best=-1;
             float most=0;
             for(int i=1;i<=Den && i<Grid.locations.Length;i++)
             {
                 int left=PiecesLeft(i),n=Mathf.Min(left,room);
-                if(n<1 || i==Den && (day<2 || room<3)) continue;
-                while(n>0 && light<Takes(here,i,n)+35) n--;
+                if(n<1 || i==Den && (day<2 || room<3 || !Has(Craft.Metal))) continue; // nobody opens the strongbox without the drill
+                while(n>0 && light<Takes(here,i,n)+Margin) n--;
                 if(n<1) continue;
-                float value=ValueLeft(i)*n/(float)left;
-                int rank=Rank(i);
+                // The light that is left over is good for a second way.
+                float value=Load(i,n)+.6f*Mathf.Max(0,light-Takes(here,i,n)-Margin);
                 // The first way is the short one, and it brings the first machine.
-                if(day==1 && rank==1) value+=9000;
-                var craft=CampaignRules.MachineFor(CampaignRules.MachineAt(rank)??"");
-                if(craft!=Craft.None && !Machine(craft)) value+=250;
-                if(rank==4 && !Machine(Craft.Fine) || i==Den) value*=.4f;
+                if(day==1 && Rank(i)==1) value+=9000;
+                if(i==Den) value*=.4f;
                 if(i==SleepsAt) value*=.8f;
                 if(value>most) { most=value; best=i; }
             }
@@ -238,6 +241,8 @@ namespace DebtHunt.World
             if(game.IsDebtPaid) return "The debt is paid. What you earn now is your own";
             if(due<=0) return "The next payment is covered";
             bool soon=VisitDay==clock.CurrentDay+1;
+            // He takes what is mended for what is missing.
+            if(cash<due && cash+mendedHome>=due) return soon || CollectorHere ? "What is mended covers the payment. The collector takes it" : "What is mended covers the next payment";
             string when=soon ? "He comes at dawn" : VisitDay>=CampaignRules.LastMorning ? "He comes on the last morning" : $"He comes at dawn of day {VisitDay}";
             return cash>=due ? $"${due} is in the cash box. {when}" : $"${cash} of ${due} for the collector. {when}";
         }
@@ -245,15 +250,20 @@ namespace DebtHunt.World
         Goal Day(PlayerHealth me,Vector3 here)
         {
             bool home=Fenced(here),mine=CartPuller==me.transform,friend=CartTaken && !mine;
-            float left=clock.IsPaused ? CampaignRules.DayLength(clock.CurrentDay) : clock.PhaseTimeRemaining;
+            float left=clock.PhaseTimeRemaining; // also while the first morning stands still
             var door=Device("door",1.1f);
             if(arms) return Arms(here,home);
-            if(Bleeding(me) && Cure(me,here,home) is {id: "wound"} cure) return cure;
-            if(home && !mine) return Yard(here,left,door);
+            if(me.CurrentHearts<me.MaxHearts && Cure(me,here,home) is {id: not null} cure) return cure;
+            if(home && !mine)
+            {
+                var next=Yard(here,left,door);
+                onFoot=next.id.StartsWith("search",System.StringComparison.Ordinal) ? clock.CurrentDay : 0;
+                return next;
+            }
 
             float walk=Vector3.Distance(here,door)/Trot;
             float toCart=Vector3.Distance(here,cartAt);
-            if(machine_ && !CampaignRules.Heavy(machine_.Prefab) && free>0 && left>walk+40)
+            if(machine_ && !Fenced(machine_.transform.position) && !CampaignRules.Heavy(machine_.Prefab) && free>0 && left>walk+40)
             {
                 found=machine_;
                 return new("gather",$"Take {Named(machine_.Prefab)}. It fits a pocket",HudIcon.Tools,machine_.transform.position+Vector3.up*.3f,Teaches(machine_.Prefab));
@@ -273,20 +283,18 @@ namespace DebtHunt.World
                 if(left>toCart/Trot+back/Pace(CargoBoards)+30)
                     return new("cart/back","The cart is still out there. Fetch it",HudIcon.Pack,cartAt+Vector3.up,CargoBoards>0 ? "What stands on it is gone by morning" : "Without it nothing heavy comes home");
             }
-            if(Fallen(here) is LootItem lost && free>0)
-            {
-                found=lost;
-                return new("gather","Take what you found",HudIcon.Pack,lost.transform.position+Vector3.up*.3f,Debt());
-            }
-            if(CartHome && Trip(here,left,CartBoards-CargoBoards) is var site and >0) return Out(site);
+            if(Lost(here) is {id: not null} lost) return lost;
+            if(SlipErrand(here,left) is {id: not null} errand) return errand;
+            // Sent out on foot he goes on until he has what he was sent for.
+            if(CartHome && !(onFoot==clock.CurrentDay && (starved || fuelLack>CampaignRules.CanisterFuel) && free>0) && Trip(here,left,CartBoards-CargoBoards) is var site and >0) return Out(site);
             if(free==0) return new("home/full","Your pockets are full. Bring it home",HudIcon.Pack,Device("sale",1),Debt());
             return Small(here,left,door) ?? new("home","Get back to the cabin",HudIcon.House,door,"There is work at the bench");
         }
 
-        Goal Out(int site) => new("cart",clock.CurrentDay==1 && !On(FirstMend) ? "Take the cart. What pays is heavy" : $"Take the cart to {The(site)}",HudIcon.Pack,cartAt+Vector3.up,
-            clock.CurrentDay==1 && !On(FirstMend) ? $"It fits no pocket. {Capital(The(site))} is the nearest place that has it" : Why(site));
+        Goal Out(int site) => new("cart",clock.CurrentDay==1 && !On(FirstMend) && site!=slipSite ? "Take the cart. What pays is heavy" : $"Take the cart to {The(site)}",HudIcon.Pack,cartAt+Vector3.up,
+            clock.CurrentDay==1 && !On(FirstMend) && site!=slipSite ? $"It fits no pocket. {Capital(The(site))} is the nearest place that has it" : Why(site));
 
-        string Why(int site) => site==SleepsAt ? "It sleeps where the most is left. Watch the ravens" : site==Den ? "It sleeps there. Crouch, and don't run" :
+        string Why(int site) => site==slipSite && Promised!=CampaignRules.Want.None ? SlipWhy : site==SleepsAt && clock.CurrentDay<3 ? "It sleeps there today. Crouch, and don't run" : site==SleepsAt ? "It sleeps where the most is left. Watch the ravens" : site==Den ? SleepsAt>0 ? "It sleeps elsewhere. Mind the traps in the grass" : "It sleeps there. Crouch, and don't run" :
             PiecesLeft(site) is var n && n==1 ? "One heavy piece is still there" : $"{n} heavy pieces are still there";
         string The(int site) => "the "+(Grid.locations[site].kind==Kind.Danger ? "den" : SiteName(site));
         static string Capital(string s) => s.Length==0 ? s : char.ToUpperInvariant(s[0])+s.Substring(1);
@@ -302,24 +310,47 @@ namespace DebtHunt.World
         {
             int room=CartBoards-CargoBoards,day=clock.CurrentDay;
             Lane(cartAt,-1,true,out var bend,out float back);
-            if(left<back/Pace(CargoBoards)+toCart/Trot+30) turned=day;
-            var thing=machine_ && CampaignRules.Heavy(machine_.Prefab) && CampaignRules.Boards(machine_.Prefab)<=room ? machine_ : near_;
+            float way_=back/Pace(CargoBoards)+toCart/Trot;
+            if(left<way_+Margin) turned=day;
             bool late=turned==day;
             int site=late ? -1 : Trip(here,left,room);
+            var thing=late ? null : Piece(site,room);
+            // What is left there does not fit on the boards any more.
+            if(site>0 && !thing && SiteAt(cartAt)==site) site=-1;
+            // As long as he holds the shafts he brings it closer: arms are slower than wheels.
+            if(thing && Vector3.Distance(thing.transform.position,cartAt)>(mine ? 24 : 50)) thing=null;
             arrived=site>0 && thing;
-            if(!late && thing)
+            if(!late && SlipHere(here) is {id: not null} slip) return slip;
+            if(!mine && !late && Lost(here) is {id: not null} lost) return lost;
+            if(thing)
             {
-                bool first=CargoBoards==0 && day==1 && !On(FirstMend),machine=thing==machine_;
+                bool first=CargoBoards==0 && day==1 && !On(FirstMend),machine=Wanted(thing.Prefab);
                 string what=machine ? $"{Capital(Named(thing.Prefab))} goes home first" : first ? "Too heavy for a pocket. The cart takes six" : $"Load the cart with {Named(thing.Prefab)}";
                 return new("load",first && machine ? "Load the drill press first" : what,HudIcon.Pack,thing.transform.position+Vector3.up*.5f,
                     machine ? Teaches(thing.Prefab) : first ? "Take it in both arms and lay it on the boards" : "",CargoBoards,CartBoards);
             }
-            if(site>0 && site!=SiteAt(cartAt))
+            // Without parts all this stays scrap. The crates of the place hold them, and so does what stands beside the road. But on the way
+            // out every stop costs the time for a piece, and the piece is worth more.
+            float spare=site>0 ? left-Takes(here,site,Mathf.Min(room,PiecesLeft(site)))-Margin-40 : left-way_-Margin-25;
+            if(!late && (lack>0 || fuelLack>0) && free>0 && spare>0)
             {
-                if(!mine) return new("cart/back","Take the cart again",HudIcon.Pack,cartAt+Vector3.up,$"It goes to {The(site)}");
-                Lane(cartAt,site,false,out var via,out float way);
-                return new("site/"+site,$"Bring the cart to {The(site)}",HudIcon.Pack,Grid.locations[site].transform.position+Vector3.up*1.4f,
-                    "Stay on the road. Between the trees it crawls",CargoBoards,CartBoards,false,via+Vector3.up*1.2f,way);
+                if(lack>0 && Chest_(here) is WorldDevice crate && crate) return new("crate","You need parts. Open the crate",HudIcon.Search,crate.transform.position+Vector3.up*.7f,Lacks());
+                int spot=Beside(cartAt);
+                if(spot>=0) return new("search/"+spot,(Spots[spot].kind==SpotKind.Fuel ? "You need fuel. Search " : "You need parts. Search ")+WorldSpots.The(Spots[spot].kind),HudIcon.Search,Spots[spot].at+Vector3.up*1.4f,
+                    Spots[spot].kind==SpotKind.Fuel ? "The fence drinks fuel every night" : Lacks());
+            }
+            if(site>0)
+            {
+                // With a thing in the hand E lays it on the boards, and these are for what is heavy.
+                bool small=CargoBoards<CartBoards && PlayerInventory.LocalInventory is var bag && bag && bag.SelectedItem;
+                if(!mine) return new("cart/back","Take the cart again",HudIcon.Pack,cartAt+Vector3.up,small ? "Empty your hand first. The boards are for what is heavy" : $"It goes to {The(site)}");
+                Lane(cartAt,site,false,out var bow,out float way);
+                // On the grounds of the place the mark leads to the next piece itself.
+                var piece=SiteAt(cartAt)==site ? Piece(site,room) : null;
+                Vector3? via=bow+Vector3.up*1.2f;
+                if(piece) { via=null; way=0; }
+                return new("site/"+site,$"Bring the cart to {The(site)}",HudIcon.Pack,(piece ? piece.transform.position : Grid.locations[site].transform.position)+Vector3.up*1.4f,
+                    "Stay on the road. Between the trees it crawls",CargoBoards,CartBoards,false,via,way);
             }
             if(!mine) return new("cart/back","Take the cart again",HudIcon.Pack,cartAt+Vector3.up,late ? "The light is going" : "It goes home now",0,0,late);
             if(Fenced(cartAt)) return new("park","Let go of the cart",HudIcon.Pack,cartAt+Vector3.up,"E. It stands well here");
@@ -346,8 +377,19 @@ namespace DebtHunt.World
                 return Parts>=CampaignRules.MachineParts ? new("bolt",$"Bolt {Named(prefab)} to the bench",HudIcon.Hammer,bench,$"It takes {CampaignRules.MachineParts} parts. {Teaches(prefab)}") :
                     new("lay","Put it down beside the bench. G",HudIcon.Hammer,bench,$"It takes {CampaignRules.MachineParts} parts, and you have {Parts}");
             }
-            if(home) return Word(OnBench).Length==0 ? new("lay",$"Lay {Named(prefab)} on the bench",HudIcon.Hammer,bench,$"${Price(prefab,arms.mended)} now, ${Price(prefab,CampaignRules.Whole)} mended") :
-                new("lay",Indoors(here) ? "Put it down here. G" : "Bring it into the cabin and put it down",HudIcon.House,Device("bunk",.8f),"The bench is taken. What stands outside is the first thing it takes");
+            if(home && SlipWants(prefab,arms.mended)) return new("lay",Indoors(here) ? "Put it down here. G" : "Bring it into the cabin and put it down",HudIcon.House,Device("bunk",.8f),SlipWhy);
+            ReadBench();
+            Loaded(benchWord,out int lies);
+            bool opens=Gain(prefab,arms.mended)>0,empty=benchWord.Length==0;
+            // Only what is mended goes into the van, unless the payment asks for more.
+            bool sells=VanRoom>0 && (pressed || Mended(prefab+"|"+arms.mended) || CampaignRules.CraftOf(prefab)==Craft.None);
+            // The goal says what the prompt at the bench offers. What nobody can work on makes room for the next piece.
+            if(home && (empty || opens && Gain(benchPrefab,lies)==0 && !SlipOnBench)) return new("lay",$"Lay {Named(prefab)} on the bench",HudIcon.Hammer,bench,
+                opens ? Fixes(prefab) : sells ? $"The van takes it today: ${Price(prefab,arms.mended)}" : Mended(prefab+"|"+arms.mended) ? "The van takes no more today" :
+                    Has(CampaignRules.CraftOf(prefab)) ? "The machine for it has to be bolted on first" : "Without the machine for it nobody can mend it");
+            // By day the yard is as good as the cabin, and the cart waits for its next load.
+            if(home) return
+                new("lay",Indoors(here) || !clock.IsNight && clock.PhaseTimeRemaining>60 ? "Put it down here. G" : "Bring it into the cabin and put it down",HudIcon.House,Device("bunk",.8f),!clock.IsNight && clock.PhaseTimeRemaining>60 ? "The bench is taken. Its turn comes later" : "What stands outside is the first thing it takes");
             float far=Vector3.Distance(here,cartAt);
             if(far<80 && !CartHome) return CampaignRules.Boards(prefab)<=CartBoards-CargoBoards ?
                 new("load","Lay it on the cart",HudIcon.Pack,cartAt+Vector3.up,"",CargoBoards,CartBoards) :
@@ -364,37 +406,67 @@ namespace DebtHunt.World
             Vector3 bench=Device("sale",1),table=Device("pay",.9f);
             bool lesson=day==1 && !On(FirstMend);
             if(left<40) return Evening(here,door);
+            // The dark must never find the tank empty.
+            if(left<Late_ && !lesson && !On(Hostage) && Level(Fuel)<TonightNeeds && (canHeld || Can() || fuelLack>Spare && Orders())) return Engine(here,false);
             if(Broke(bench,door) is {id: not null} mend) return mend;
-            if(Bolts(bench) is {id: not null} bolt) return bolt;
+            // With the parts for it at once. To look for them he goes later, when what is mended has been sold.
+            var bolts=Bolts(bench);
+            bool parted=bolts is {} b && !b.id.StartsWith("search",System.StringComparison.Ordinal);
+            if(parted) return bolts.Value;
             // The first piece is mended on the first day, the clock stands still for it. Later the light belongs to the forest.
             if((lesson || day==1 && benchDone>=CampaignRules.Whole) && Work(here,true) is {id: not null} first) return first;
             if(worth>0) return Pocketed(bench);
+            if(Sells(bench) is {id: not null} sale) return sale;
             if(due>0 && cash>=due && (VisitDay==day+1 || cash>=due+200))
                 return new("pay",$"Put ${due} on the table in the cabin",HudIcon.Coin,table,VisitDay==day+1 ? "The collector takes it at dawn" : $"The collector takes it at dawn of day {VisitDay}",due,due);
-            // Whoever is at home with a can or the money for one thinks of the night.
-            bool dry=!On(Hostage) && Level(Fuel)<TonightNeeds;
-            if(dry && (canHeld || Can() || Orders())) return Engine(here,false);
-            int room=CartBoards-CargoBoards,site=dusk==day || !scenery.Cart || CartTaken ? -1 : Trip(here,left,Mathf.Max(room,1));
-            if(site>0 && dusk!=day)
+            if(SlipErrand(here,left) is {id: not null} errand) return errand;
+            // Only whoever is about to go stops it.
+            Goal Leaves(Goal next) => On(Power) && left>90 ? new("power/off","Stop the generator",HudIcon.Can,scenery.GeneratorPosition,"By day it burns fuel for nothing") : next;
+            // A can he has goes into the tank. He buys one only when the light is nearly gone and nothing else has turned up.
+            if(!On(Hostage) && Level(Fuel)<TonightNeeds && (canHeld || Can())) return Engine(here,false);
+            // The radio has one can a day. When that is not enough for tonight the drums come before the cart.
+            if(!On(Hostage) && fuelLack>CampaignRules.CanisterFuel+Spare && Small(here,left,door) is {} drums && target>=0 && Spots[target].kind==SpotKind.Fuel) return Leaves(drums);
+            int room=CartBoards-CargoBoards,site=!scenery.Cart || CartTaken ? -1 : Trip(here,left,Mathf.Max(room,1));
+            // Enough waits at home to be mended. More of it brings nothing without parts.
+            bool rather=starved;
+            var small=rather || site<=0 ? Small(here,left,door) : null;
+            // Farther away he looks on the road, with the cart.
+            if(rather && small is {} parts && (site<=0 || target>=0 && (Spots[target].at-here).sqrMagnitude<140*140)) return Leaves(parts);
+            if(site>0)
             {
-                if(room<Mathf.Min(3,PiecesLeft(site))) return new("fetch/cart","Clear the cart for the next load",HudIcon.Pack,cartAt+Vector3.up,"R takes a thing off. Inside the cabin it is safest",CargoBoards,CartBoards);
-                return Out(site);
+                if(room<Mathf.Min(3,PiecesLeft(site))) return new("fetch/cart","Clear the cart for the next load",HudIcon.Pack,cartAt+Vector3.up,"R takes a thing off",CargoBoards,CartBoards);
+                return Leaves(Out(site));
             }
             if(CartTaken && !CartHome) return Beside(here,99);
+            if(lack>0 && small is {} more) return Leaves(more);
             if(Work(here,false) is {id: not null} job) return job;
-            if(Small(here,left,door) is {id: not null} spot && dusk!=day) return spot;
-            dusk=day;
-            return Evening(here,door);
+            return small is {} last ? Leaves(last) : Evening(here,door);
         }
+        const float Late_=130;       // seconds before dark: from here on the fuel comes before everything else
+        const float Spare=12;       // so much may be missing for the night without costing him seventy dollars
 
         // What the night has broken, as long as the tin has parts for it.
         Goal? Broke(Vector3 bench,Vector3 door)
         {
-            if(On(Line) && Parts>0) return new("line","Mend the fuel line",HudIcon.Hammer,scenery.GeneratorPosition,"Hold E, one part. Without it the generator won't start");
+            if(On(Line) && Parts>=LineParts) return new("line","Mend the fuel line",HudIcon.Hammer,scenery.GeneratorPosition,(LineParts==1 ? "Hold E, one part." : $"Hold E, {LineParts} parts.")+" Without it the generator won't start");
             for(int i=0;i<scenery.Gates.Count && i<gateIds.Length;i++)
                 if(On(gateIds[i]) && Parts>0) return new("gate",$"Mend the {GateName(i)}",HudIcon.Hammer,GateSpot(i),"Hold E, one part. An open gate is no fence");
             if(Broken && Parts>0) return new("fix","Mend the cabin door",HudIcon.Hammer,door,"Hold E, one part");
             if(On(Wrecked) && Parts>=CampaignRules.MendBench.parts) return new("fix/bench","Set the bench right",HudIcon.Hammer,bench,$"Hold E, {CampaignRules.MendBench.parts} parts. The machines are still in place");
+            return null;
+        }
+
+        // Only by daylight, and only as long as the van has room.
+        Goal? Sells(Vector3 bench)
+        {
+            if(VanRoom<1) return null;
+            ReadBench();
+            Loaded(benchWord,out int mended);
+            int price=PriceOnBench();
+            if(price>0 && Gain(benchPrefab,mended)==0 && !SlipOnBench && (pressed || benchDone>=CampaignRules.Whole || CampaignRules.CraftOf(benchPrefab)==Craft.None))
+                return new("sell/bench",$"Sell {Named(benchPrefab)}: ${price}",HudIcon.Coin,bench,benchDone>=CampaignRules.Whole ? "R at the bench. Or go on polishing, for a little more" :
+                    CampaignRules.CraftOf(benchPrefab)!=Craft.None ? "R at the bench. Without the machine for it nobody can mend it" : "R at the bench");
+            if(price==0 && ready_) return new("fetch",$"Carry {Named(ready_.Prefab)} to the bench and sell it",HudIcon.Coin,ready_.transform.position+Vector3.up*.5f,"The van is here by day only, and it has room");
             return null;
         }
 
@@ -418,24 +490,20 @@ namespace DebtHunt.World
         Goal? Scarce(int need,Vector3 bench)
         {
             string more=Parts==1 ? $"This takes {need}, and you have one" : $"This takes {need}, and you have {(Parts==0 ? "none" : Parts.ToString())}";
-            var inv=PlayerInventory.LocalInventory;
-            for(int i=0;inv && i<PlayerInventory.SlotCount;i++)
-            {
-                var item=inv.GetSlot(i);
-                if(item && !CampaignRules.Heavy(item.Prefab) && CampaignRules.PartsIn(item.Prefab)>0)
-                    return new("parts",$"Take {Named(item.Prefab)} apart for parts",HudIcon.Hammer,bench,$"Hold it and press R at the bench. {more}");
-            }
+            if(ForParts(false) is LootItem junk && junk)
+                return new("parts",$"Take {Named(junk.Prefab)} apart for parts",HudIcon.Hammer,bench,$"Hold it and press R at the bench. {more}");
             if(clock.IsNight) return null;
-            int spot=NextSpot(Home.transform.position);
-            if(spot<0 || clock.PhaseTimeRemaining<Vector3.Distance(Home.transform.position,Spots[spot].at)/2.3f+45) return null;
+            int spot=NextSpot(Home.transform.position,true);
+            if(spot<0 || Spots[spot].kind==SpotKind.Fuel || clock.PhaseTimeRemaining<Vector3.Distance(Home.transform.position,Spots[spot].at)/2.3f+45) return null;
             return new("search/"+spot,"You need parts. Search "+WorldSpots.The(Spots[spot].kind),HudIcon.Search,Spots[spot].at+Vector3.up*1.4f,more);
         }
 
         Goal Pocketed(Vector3 bench)
         {
-            // Old tools bring fifteen dollars, or two parts. The second is worth more as long as the tin is nearly empty.
-            if(Parts<3 && Scarce(3,bench) is {id: "parts"} apart) return new("parts",apart.text,HudIcon.Hammer,bench,"Hold it and press R at the bench. Gates, doors and machines all need parts");
-            return new("sell",$"Sell what you carry: ${worth}",HudIcon.Coin,bench,Debt());
+            // Old tools bring fifteen dollars, or two parts, and a part turns twenty dollars into a hundred and more.
+            if((lack+PocketParts>0 || clock.CurrentDay<CampaignRules.Nights) && ForParts(true) is LootItem junk && junk)
+                return new("parts",$"Take {Named(junk.Prefab)} apart for parts",HudIcon.Hammer,bench,"Hold it and press R at the bench. Gates, doors and machines all need parts");
+            return new("sell",$"Sell what you carry: ${worth}",HudIcon.Coin,bench,benchWord.Length>0 ? "Take it in your hand and press E at the bench" : Debt());
         }
 
         // The bench. Null: there is nothing to do at it, or no way to do it.
@@ -444,22 +512,22 @@ namespace DebtHunt.World
             Vector3 bench=Device("sale",1);
             ReadBench();
             if(On(Wrecked)) return null;
-            if(benchWord.Length>0)
+            // What was promised lies there until he comes, or until the next piece needs the bench.
+            if(benchWord.Length>0 && !SlipOnBench)
             {
                 Loaded(benchWord,out int mended);
-                if(Gain(benchPrefab,mended)==0)
+                bool idle=Gain(benchPrefab,mended)==0;
+                if(idle && Sells(bench) is {id: not null} sale) return sale;
+                if(!idle)
                 {
-                    int price=PriceOnBench();
-                    if(price<=0) return null;
-                    bool whole=benchDone>=CampaignRules.Whole;
-                    return new("sell/bench",$"Sell {Named(benchPrefab)}: ${price}",HudIcon.Coin,bench,whole ? "R at the bench. Or go on polishing, for a little more" :
-                        CampaignRules.CraftOf(benchPrefab)!=Craft.None ? "R at the bench. Without the machine for it nobody can mend it" : "R at the bench");
-                }
                 int parts=CampaignRules.PartsFor(benchPrefab);
                 if(benchDone==0 && Parts<parts) return Scarce(parts,bench);
                 if(!Powered) return CanStart ? Engine(here,false) : null;
-                return new("mend",$"Mend {Named(benchPrefab)}: ${Price(benchPrefab,mended)} now, ${Price(benchPrefab,CampaignRules.Whole)} mended",HudIcon.Hammer,bench,
+                bool box=benchPrefab==CampaignRules.Strongbox;
+                return new("mend",box ? $"Drill the strongbox open: ${Price(benchPrefab,mended)} now, ${Price(benchPrefab,CampaignRules.Whole)} open" :
+                    $"Mend {Named(benchPrefab)}: ${Price(benchPrefab,mended)} now, ${Price(benchPrefab,CampaignRules.Whole)} mended",HudIcon.Hammer,bench,
                     clock.IsNight ? "Hold E, and let go before it cracks. It hears loud work" : "Hold E. Let go before it cracks");
+                }
             }
             if(!CanStart && !Powered) return null;
             string next=CartHome && cargoBest!=null ? cargoBest : yard_ ? yard_.Prefab : null;
@@ -481,20 +549,26 @@ namespace DebtHunt.World
             bool low=!On(Hostage) && Level(Fuel)<TonightNeeds;
             if(low && (canHeld || Can())) return Engine(here,left<35);
             if(!On(Hostage) && !Powered && left<30 && CanStart) return Engine(here,true);
-            if(low && Orders()) return Engine(here,false);
-            if(Shelter(here,door) is {id: not null} save) return save;
-            if(left>=30 && Work(here,false) is {id: not null} job) return job;
+            if(low && fuelLack>Spare && Orders()) return Engine(here,false);
+            // What he has begun he finishes. The wolf takes the best thing, and that is no broken one.
+            if(benchWord.Length>0 && (left>=12 || benchDone>0) && Work(here,false) is {id: "mend"} begun) return begun;
+            if(left>=12 && Parts>=CampaignRules.MachineParts && Bolts(Device("sale",1)) is {id: "bolt" or "fetch"} bolt) return bolt;
+            if(Shelter(here,door,true) is {id: not null} dear) return dear;
+            if(left>=12 && Work(here,false) is {id: not null} job) return job;
+            if(Shelter(here,door,false) is {id: not null} save) return save;
             if(Late(here,door)) return Holds(door,false);
             if(left<30 && Ajar) return new("door",Indoors(here) ? "Shut the door. It gets dark" : "Go in and shut the door. It gets dark",HudIcon.House,door,"The wolf comes out at night");
             return new("evening","Get ready for the night",HudIcon.Moon,null,On(Hostage) ? "No generator: no fence and no bench tonight" :
                 low ? $"The fence needs {TonightNeeds} fuel tonight. The tank holds {Mathf.CeilToInt(Level(Fuel))}" : "The tank holds enough for tonight");
         }
 
-        // What stands in the yard is taken without a sound. Behind the door it costs the wolf twenty seconds.
-        Goal? Shelter(Vector3 here,Vector3 door)
+        // What stands in the yard is taken without a sound. Behind the door it costs the wolf twenty seconds. Dear: only what is mended.
+        Goal? Shelter(Vector3 here,Vector3 door,bool dear)
         {
-            if(open_) return new("fetch",$"Carry {Named(open_.Prefab)} into the cabin",HudIcon.House,open_.transform.position+Vector3.up*.5f,"What stands outside is the first thing it takes");
-            if(CartHome && CargoBoards>0 && !CartTaken) return new("fetch/cart","Bring what is on the cart inside",HudIcon.House,cartAt+Vector3.up,"R takes a thing off. What stands outside is the first thing it takes",0,0);
+            const int much=100;
+            if(open_ && (!dear || CampaignRules.Worth(open_.Prefab,open_.mended)>=much))
+                return new("fetch",$"Carry {Named(open_.Prefab)} into the cabin",HudIcon.House,open_.transform.position+Vector3.up*.5f,"What stands outside is the first thing it takes");
+            if(CartHome && cargoDear>=(dear ? much : 1) && !CartTaken) return new("fetch/cart","Bring what is on the cart inside",HudIcon.House,cartAt+Vector3.up,"R takes a thing off. What stands outside is the first thing it takes",0,0);
             return null;
         }
 
@@ -503,13 +577,14 @@ namespace DebtHunt.World
         // A place he can reach, search and come back from. Null: there is none.
         Goal? Small(Vector3 here,float left,Vector3 door)
         {
-            int spot=NextSpot(here);
+            // Too little fuel for the fence costs more than a piece that waits another day.
+            int spot=NextSpot(here,lack>0 && fuelLack<=CampaignRules.CanisterFuel);
             if(spot<0) return null;
             var s=Spots[spot];
             if(left<(Vector3.Distance(here,s.at)+Vector3.Distance(s.at,door))/4.2f+35) return null;
-            bool fuel=!On(Hostage) && Level(Fuel)<TonightNeeds && !canHeld;
-            string more=Parts<3 ? "The bench needs parts, and so does every gate" : fuel ? $"Tonight the fence needs {TonightNeeds} fuel. The tank holds {Mathf.CeilToInt(Level(Fuel))}" : Debt();
-            return new("search/"+spot,(fuel && s.kind==SpotKind.Fuel ? "You need fuel. Search " : Parts<3 ? "You need parts. Search " : "Search ")+WorldSpots.The(s.kind),HudIcon.Search,s.at+Vector3.up*1.4f,more);
+            bool fuel=fuelLack>0;
+            string more=lack>0 && s.kind!=SpotKind.Fuel ? Lacks() : fuel ? $"Tonight the fence needs {TonightNeeds} fuel. The tank holds {Mathf.CeilToInt(Level(Fuel))}" : Debt();
+            return new("search/"+spot,(fuel && s.kind==SpotKind.Fuel ? "You need fuel. Search " : lack>0 && s.kind!=SpotKind.Fuel ? "You need parts. Search " : "Search ")+WorldSpots.The(s.kind),HudIcon.Search,s.at+Vector3.up*1.4f,more);
         }
 
         // Only what he can do now is a goal. The rest stands in the line of the wound.
@@ -517,10 +592,22 @@ namespace DebtHunt.World
         {
             var inv=PlayerInventory.LocalInventory;
             if(!inv) return default;
+            bool bleeds=Bleeding(me);
+            string hurt=bleeds ? "Use the medkit. You are bleeding" : "Use the medkit. You have one heart left";
             for(int i=0;i<PlayerInventory.SlotCount;i++)
-                if(Is(inv.GetSlot(i),"Medkit")) return new("wound","Use the medkit. You are bleeding",HudIcon.Medkit,null,"Take it in your hand and press the left button",0,0,clock.IsNight);
+                if(Is(inv.GetSlot(i),"Medkit")) return new("wound",hurt,HudIcon.Medkit,null,"Take it in your hand and press the left button",0,0,clock.IsNight);
             int need=BrewNeeds(me.GetComponent<PlayerController>()),have=inv.CountUnits("forest_mushroom");
-            if(home && have>=need) return new("wound","Make a brew on the stove. You are bleeding",HudIcon.Bite,Device("stove",.8f),"As long as you bleed it can smell you",0,0,clock.IsNight);
+            if(home && have>=need) return new("wound",bleeds ? "Make a brew on the stove. You are bleeding" : "Make a brew on the stove. You have one heart left",HudIcon.Bite,Device("stove",.8f),bleeds ? "As long as you bleed it can smell you" : "It gives back a heart",0,0,clock.IsNight);
+            if(!clock.IsNight && !On(Key(Kind.Settlement,"cooked")) && devices.TryGetValue(Key(Kind.Settlement,"kitchen"),out var pot) && (pot.transform.position-here).sqrMagnitude<60*60)
+                return new("wound/eat","Eat something here. It gives back a heart",HudIcon.Bite,pot.transform.position+Vector3.up*.8f,bleeds ? "It stops the bleeding, too" : "You have one heart left");
+            if(!home) return default;
+            foreach(var item in LootItem.All)
+                if(item && !item.IsInInventory && item.isActiveAndEnabled && Is(item,"Medkit") && Fenced(item.transform.position) && free>0)
+                    return new("wound/box","Pick up the medkit by the crate",HudIcon.Medkit,item.transform.position+Vector3.up*.3f,bleeds ? "You are bleeding" : "You have one heart left");
+            // Dying costs more than a medkit. But the fence comes first, and the payment of tomorrow.
+            int spare=game.CurrentMoney-(fuelLack>Spare ? Price(canWare) : 0)-(!game.IsDebtPaid && VisitDay==clock.CurrentDay+1 ? Mathf.Max(0,DueNow-mendedHome) : 0);
+            if(kitWare>=0 && Sold(kitWare) && free>0 && spare>=Price(kitWare))
+                return new("wound/buy",$"Order a medkit on the radio: ${Price(kitWare)}",HudIcon.Medkit,Device("radio",.4f),bleeds ? "You are bleeding, and it can smell you" : "You have one heart left. The next bite is the last");
             return default;
         }
 

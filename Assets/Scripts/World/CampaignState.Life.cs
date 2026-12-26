@@ -19,7 +19,7 @@ namespace DebtHunt.World
         internal int Fines => (int)Level(Fine);
 
         // A friend who joins brings one more with him. Nobody takes it away when he leaves.
-        void CountRescues() => SetLevel(RescuesAll,Mathf.Max(Level(RescuesAll),CampaignRules.RescuesFor(data.crew,data.tier<=1)));
+        void CountRescues() => SetLevel(RescuesAll,Mathf.Max(Level(RescuesAll),CampaignRules.RescuesFor(data.crew,data.tier<=1,Signed)));
 
         // Two for every day: its light, then its dark. Never zero.
         int Half => clock.CurrentDay*2+(clock.IsNight ? 1 : 0);
@@ -54,6 +54,7 @@ namespace DebtHunt.World
             data.hits++;
             Track(victim.gameObject,bites:1);
             if(victim.IsDead) return;
+            if(Indoors(victim.transform.position)) { bittenAtHome[victim]=clock.CurrentDay; SetLevel(BiteId(victim)+AtHomeToo,clock.CurrentDay); }
             var id=BiteId(victim);
             if(Level(id)<1)
             {
@@ -61,6 +62,16 @@ namespace DebtHunt.World
                 Tell(victim.gameObject,"You are bleeding, and the wolf can smell it. A brew, a medkit or a ration in the village stops it. Until then crouch with your light off.",11);
             }
             SaveNow(); // Quitting does not close a wound.
+        }
+
+        // In a first campaign the cabin costs everybody one bite a night. After that it goes for the things in there.
+        const string AtHomeToo="/home";
+        readonly Dictionary<PlayerHealth,int> bittenAtHome=new();
+        internal bool Spares(PlayerHealth who)
+        {
+            if(data.tier>1 || !who || !clock.IsNight || clock.IsPermanentNight || !Indoors(who.transform.position)) return false;
+            if(!bittenAtHome.TryGetValue(who,out int day)) bittenAtHome[who]=day=(int)Level(BiteId(who)+AtHomeToo);
+            return day==clock.CurrentDay;
         }
 
         float drip;
@@ -189,6 +200,7 @@ namespace DebtHunt.World
             }
             if(back==0) return 0;
             Charge(back);
+            if(!passing) Sound("rangers",scenery.Gates[0].position+Vector3.up,1,110);
             if(!passing) Say($"The rangers carried {who} back to the cabin. {Bill(back)} {CampaignRules.Again(Rescues)}",10);
             return back;
         }
@@ -222,6 +234,7 @@ namespace DebtHunt.World
         // Before the last hunt nobody is left lying.
         void Raise()
         {
+            if(Signed.Has(Clause.NoRangers)) return; // Nobody means nobody.
             int slot=0;
             foreach(var p in players.Values)
             {
@@ -379,7 +392,7 @@ namespace DebtHunt.World
             for(int i=0;i<meanwhile.Count && i<3;i++) text.Append('\n').Append(meanwhile[i]);
             text.Append("\n\nWhat you carried is gone. ").Append(Bill(back)).Append('\n').Append(CampaignRules.Again(Rescues));
             Darken(text.ToString(),9);
-            if(clock.IsNight) Soon(9,CampaignRules.Dusk(clock.CurrentDay),10);
+            if(clock.IsNight) Soon(9,DuskText(clock.CurrentDay),10);
         }
 
         void Darken(string text,float seconds)
@@ -408,6 +421,7 @@ namespace DebtHunt.World
                 SetLevel(RescuesUsed,Level(RescuesUsed)+1);
                 Wake(p,0);
                 Deliver("Flare");
+                Sound("rangers",scenery.Gates[0].position+Vector3.up,1,110);
                 Say($"The rangers carried {NameOf(p.gameObject)} back to the cabin. {CampaignRules.Again(Rescues)}");
             }
         }

@@ -223,10 +223,11 @@ namespace DebtHunt.World
                 CrouchId=Animator.StringToHash("Crouch"),GroundedId=Animator.StringToHash("Grounded"),
                 HoldingId=Animator.StringToHash("Holding"),LightId=Animator.StringToHash("Light"),
                 CartId=Animator.StringToHash("Cart"),ClimbId=Animator.StringToHash("Climb"),DeadId=Animator.StringToHash("Dead"),
-                SpearId=Animator.StringToHash("Spear"),UseId=Animator.StringToHash("Use"),ThrowId=Animator.StringToHash("Throw"),
+                SpearId=Animator.StringToHash("Spear"),CarryId=Animator.StringToHash("Carry"),UseId=Animator.StringToHash("Use"),ThrowId=Animator.StringToHash("Throw"),
                 SwingId=Animator.StringToHash("Swing"),ThrustId=Animator.StringToHash("Thrust"),HitId=Animator.StringToHash("Hit"),
                 VaultId=Animator.StringToHash("Vault"),VaultLightId=Animator.StringToHash("VaultLight"),
                 MoveId=Animator.StringToHash("Move"),RiseId=Animator.StringToHash("GetUp"),OffId=Animator.StringToHash("Off");
+            const float Aslant=62;  // so far he turns from the door his shoulder is on
             const float Rungs=1.4f; // He does 2.1 metres of ladder in a second. Played that fast it would be a scramble.
 
             internal readonly PlayerHealth health;
@@ -272,6 +273,15 @@ namespace DebtHunt.World
             // Hands.
             LootItem shown;
             Quaternion hang=Quaternion.identity;
+
+            // A heavy thing in both arms, and work that takes both hands.
+            float embrace,hoist,squat,toil,phase,stoop,strain;
+            bool loads;
+            Labor labor;              // stays what it was while the hands come back from it
+            Vector3 laborAt,laborHand,loadAt,layAt;
+            Quaternion loadTurn=Quaternion.identity,layTurn=Quaternion.identity;
+            CampaignLabor.Prop prop;
+            Fingers grasps;
             float lit,holding,both,kick,pull,talk;
             Vector3 jolt,jolting;     // a blow throws the chest this way, degrees
             int posed=-9;
@@ -439,6 +449,7 @@ namespace DebtHunt.World
                 if(!arms.Whole || steps==null) arms=null;
                 if(mine) { Shade(true); return; }
                 if(fistR && setup) setup.Carry(fistR);
+                grasps=new Fingers(bones);
                 if(!fistL) return;
                 lamp=Torch.Build(figure);
                 lamp.gameObject.SetActive(false);
@@ -544,6 +555,15 @@ namespace DebtHunt.World
                     // Who is brought back a little over the ground lies on it already.
                     float level=(stands || risen<1) && hop<=0 ? now.y-Mathf.Clamp(gap,-.06f,risen<1 ? 1.2f : .34f) : now.y-.08f;
                     steps.Near=near;
+                    steps.Laden=loads;
+                    float low=loads && !motor.IsCrouching ? embrace*Depth : 0;
+                    float sinks=toil>0 && !motor.IsCrouching ? CampaignLabor.Sink(labor,laborAt.y-now.y)*toil : 0;
+                    squat=Mathf.Lerp(squat,low*Mathf.Lerp(.46f,.2f,Mathf.Clamp01(layAt.y-Root.y-.2f))+sinks,1-Mathf.Exp(-13*dt));
+                    steps.Squat=squat;
+                    // The shoulder goes first: he turns away from the door and leans back against it.
+                    if(labor==Labor.Door && toil>0 && !own) yaw=Mathf.Atan2(laborAt.x-now.x,laborAt.z-now.z)*Mathf.Rad2Deg-Aslant;
+                    steps.Brace=labor is Labor.Door or Labor.Push ? toil : 0;
+                    steps.Stem=labor==Labor.Door ? Quaternion.Euler(0,Aslant,0)*Vector3.back*.3f : Vector3.back*.3f;
                     steps.Follow(now,level,yaw,stands && hop<=0,own,motor.IsCrouching,pulls,dt,fresh || thrown);
                     facing=steps.Facing;
                     at=steps.At+Vector3.down*(low*tuck);
@@ -582,6 +602,14 @@ namespace DebtHunt.World
                     float w=stray*stray*(3-2*stray);
                     at=Vector3.Lerp(at,strayAt,w);
                     turn=Quaternion.Slerp(turn,strayTurn,w);
+                }
+                if(toil>0 && labor is (Labor.Door or Labor.Push))
+                {
+                    // Close enough that shoulder or palms are really on it.
+                    var to=laborAt-now;
+                    to.y=0;
+                    float miss=to.magnitude-(labor==Labor.Door ? .36f : .62f);
+                    at+=to.normalized*(Mathf.Clamp(miss,-.35f,.45f)*Mathf.SmoothStep(0,1,toil));
                 }
                 // Between the shafts he stands a little further back, where the short ones reach them too.
                 if(pull>0) at-=turn*Vector3.forward*(.1f*pull);
@@ -669,6 +697,20 @@ namespace DebtHunt.World
             void Knobs(float dt)
             {
                 bool climbing=climb>=0,free=!down && !climbing && !pulls && !leaps && !rests;
+                loads=!down && !climbing && setup && setup.Model && setup.Pose.grip==Grip.Arms;
+                var does=free && !loads && hop<=0 && setup ? setup.Labor : Labor.None;
+                if(does!=Labor.None)
+                {
+                    if(does!=labor && toil<=0) { labor=does; phase=0; }
+                    if(does==labor) { laborAt=setup.LaborAt; laborHand=setup.LaborHand; }
+                    strain=Mathf.Lerp(strain,setup.LaborStrain,1-Mathf.Exp(-8*dt));
+                }
+                // One kind of work ends before the next one begins.
+                toil=Mathf.MoveTowards(toil,does!=Labor.None && does==labor ? 1 : 0,dt*3.2f);
+                if(toil<=0 && does==Labor.None) labor=Labor.None;
+                phase+=dt*CampaignLabor.Pace(labor,strain);
+                if(loads || does!=Labor.None) free=false;
+                Set(CarryId,loads && !setup.Leaves);
                 var spear=setup ? setup.Shown as HuntingWeaponItem : null;
                 kick*=Mathf.Exp(-9*dt);
                 if(spear && charged && !spear.Ready) { kick=1; Act(ThrustId,UseId,.1f); }
@@ -825,6 +867,163 @@ namespace DebtHunt.World
                 else if(old) foreach(var r in old.GetComponentsInChildren<Renderer>(true)) r.enabled=!away;
             }
 
+            // --- both hands full -----------------------------------------------------------------------
+
+            // So far the back goes down: to the thing on the ground and up with it, or to what he works on.
+            float Bow(float dt)
+            {
+                float want=0;
+                if(embrace>0) want=52*Mathf.Clamp(1.2f-(layAt.y-Root.y),.1f,1)*Depth*(motor.IsCrouching ? .3f : 1)-6*hoist*(motor.IsCrouching ? 0 : 1);
+                if(toil>0 && labor!=Labor.None)
+                {
+                    float bend=CampaignLabor.Stoop(labor,laborAt.y-Root.y);
+                    if(motor.IsCrouching) bend*=.35f;
+                    // The back works too: with the crank a little, with the starter a lot.
+                    if(labor==Labor.Surge) bend-=20*CampaignLabor.Pull(phase);
+                    else if(labor==Labor.Crank) bend+=3*Mathf.Cos(phase*2*Mathf.PI);
+                    else if(labor==Labor.Door) bend+=1.5f*Mathf.Sin(Time.time*9)*strain;
+                    want+=bend*Mathf.SmoothStep(0,1,toil);
+                }
+                stoop=Mathf.Lerp(stoop,want,1-Mathf.Exp(-14*dt));
+                return stoop;
+            }
+            // He is down before the thing is, and comes up after it.
+            float Depth => Mathf.SmoothStep(0,1,(1-hoist)*1.45f);
+            Vector3 Root => steps!=null ? steps.At : last;
+
+            // The chest as a place: between both shoulders, level, looking where they look.
+            void Chest(out Vector3 middle,out Quaternion way)
+            {
+                Vector3 l=armL.at.position,r=armR.at.position;
+                middle=(l+r)*.5f;
+                way=Quaternion.LookRotation(Vector3.Cross(Vector3.ProjectOnPlane(r-l,Vector3.up),Vector3.up));
+            }
+
+            // The thing lies against the chest on both forearms. It comes up from the ground with him and goes down again the same way.
+            void Embrace(float dt)
+            {
+                bool leaves=loads && setup.Leaves;
+                if(!loads || armL==null || armR==null)
+                {
+                    embrace=Mathf.MoveTowards(embrace,0,dt*4);
+                    if(embrace<=0) hoist=0;
+                    if(embrace>0) Hug(Mathf.SmoothStep(0,1,embrace));
+                    return;
+                }
+                bool begins=shown!=setup.Shown && !leaves;
+                embrace=Mathf.MoveTowards(embrace,1,dt*(hoist<.5f ? 3.6f : 5));
+                Chest(out var middle,out var way);
+                var pose=setup.Pose;
+                var half=pose.Half;
+                float size=tall/1.75f;
+                var at=middle+way*pose.Rests(size,Waist);
+                // It gives with every step, a little after him.
+                if(steps!=null && steps.Walks) at.y+=.011f*Mathf.Cos(steps.Stride01*4*Mathf.PI-.9f);
+                var turn=way*Quaternion.Euler(-7,0,0);
+                if(begins || fresh && !leaves)
+                {
+                    hoist=fresh ? 1 : 0;
+                    // On the other machines it still lies where he took it from.
+                    if(!pose.Lay(setup.Shown,Root,out layAt,out layTurn))
+                    {
+                        layAt=Root+way*new Vector3(0,half.y,.34f+half.z);
+                        layTurn=way;
+                    }
+                }
+                if(leaves)
+                {
+                    // Down to where the real one stands. When it went on the cart or the bench it just leaves his arms that way.
+                    var real=setup.Shown;
+                    layTurn=real && !real.IsInInventory ? real.transform.rotation*Quaternion.Inverse(pose.turn) : way;
+                    layAt=real && !real.IsInInventory ? real.transform.position+layTurn*(pose.turn*pose.box.center)
+                        : Root+way*new Vector3(0,.95f+half.y,.55f+half.z);
+                    hoist=1-setup.SetDown;
+                }
+                else if(embrace>=1 || hoist>0) hoist=Mathf.MoveTowards(hoist,1,dt/.6f); // first the hands go to it
+                float up=Mathf.SmoothStep(0,1,hoist);
+                // Up along the legs, not through them.
+                var between=Vector3.Lerp(layAt,at,up)+way*Vector3.forward*(.14f*Mathf.Sin(up*Mathf.PI));
+                loadAt=between;
+                loadTurn=Quaternion.Slerp(layTurn,turn,up);
+                float holds=Mathf.SmoothStep(0,1,embrace);
+                // What stands on the ground is let go before he comes up.
+                if(leaves) { holds*=1-Mathf.SmoothStep(0,1,(setup.SetDown-.82f)/.18f); embrace=Mathf.Min(embrace,Mathf.Max(.01f,1-Mathf.Clamp01((setup.SetDown-.82f)/.18f))); }
+                Hug(holds);
+            }
+            float Waist => (setup ? setup.Person : 1) switch { 1 => .24f, 3 => .19f, 4 => .17f, _ => .15f }; // from the shoulders to the coat before the belly
+
+            HeldPose hugged;
+            void Hug(float weight)
+            {
+                if(loads) hugged=setup.Pose;
+                if(weight<=0 || hugged.grip!=Grip.Arms) return;
+                hugged.Palms(false,Mathf.SmoothStep(0,1,(.62f-hoist)/.4f),out var left,out var right);
+                Lay(armL,foreL,palmL,fistL,Moved(left),-1,weight);
+                Lay(armR,foreR,palmR,fistR,Moved(right),1,weight);
+                grasps?.Close(true,left.curl,weight);
+                grasps?.Close(false,right.curl,weight);
+
+                CampaignLabor.Palm Moved(CampaignLabor.Palm p)
+                {
+                    p.at=loadAt+loadTurn*p.at;
+                    p.thumb=loadTurn*p.thumb;
+                    p.fingers=loadTurn*p.fingers;
+                    return p;
+                }
+            }
+
+            // The work of his hands.
+            void Toil()
+            {
+                bool works=toil>0 && labor!=Labor.None && armL!=null && armR!=null;
+                if(!works)
+                {
+                    prop?.Draw(Labor.None,default,Vector3.up,default,false);
+                    return;
+                }
+                Chest(out var middle,out _);
+                CampaignLabor.Hands(labor,laborAt,laborHand,figure.position,middle,phase,strain,false,out var left,out var right);
+                float w=Mathf.SmoothStep(0,1,toil);
+                Lay(armL,foreL,palmL,fistL,left,-1,w);
+                Lay(armR,foreR,palmR,fistR,right,1,w);
+                grasps?.Close(true,left.curl,w);
+                grasps?.Close(false,right.curl,w);
+            }
+
+            // After everything else, for it lies in the fist as that is now.
+            void Tooled()
+            {
+                if(toil<=0 || labor==Labor.None || !fistR) return;
+                prop??=new CampaignLabor.Prop(figure.parent,figure.gameObject.layer);
+                var parent=figure.parent;
+                CampaignLabor.Hands(labor,laborAt,laborHand,figure.position,last+Vector3.up*1.4f,phase,strain,false,out _,out var right);
+                float turn=phase*2*Mathf.PI;
+                var ahead=Vector3.ProjectOnPlane(laborAt-figure.position,Vector3.up).normalized;
+                var hub=labor==Labor.Crank ? right.at-(ahead*Mathf.Cos(turn)+Vector3.up*Mathf.Sin(turn))*CampaignLabor.Crank :
+                    laborHand!=Vector3.zero ? laborHand : laborAt;
+                prop.Draw(labor,parent.InverseTransformPoint(fistR.position),parent.InverseTransformDirection(fistR.forward),
+                    parent.InverseTransformPoint(hub),toil>.6f);
+            }
+
+            // Brings a hand to a place with a pose of its own. The forearm takes half of the turn, or the wrist would look wrung.
+            void Lay(Joint arm,Joint fore,Joint palm,Transform fist,in CampaignLabor.Palm to,int side,float weight)
+            {
+                if(arm==null || fore==null || palm==null || !fist || weight<=0) return;
+                var closed=to.Fist*Quaternion.Inverse(fist.rotation)*palm.at.rotation;
+                var inside=Quaternion.Inverse(palm.at.rotation)*(fist.position-palm.at.position);
+                var wrist=Vector3.Lerp(palm.at.position,to.at-closed*inside,weight);
+                closed=Quaternion.Slerp(palm.at.rotation,closed,weight);
+                // The elbow hangs, a little away from the ribs.
+                var body=Quaternion.Euler(0,facing,0);
+                Reach(arm.at,fore.at,palm.at,wrist,body*new Vector3(side*.55f,-1,-.45f)*(40*weight));
+                var axis=(palm.at.position-fore.at.position).normalized;
+                var twist=closed*Quaternion.Inverse(palm.at.rotation);
+                float half=Mathf.Atan2(Vector3.Dot(new Vector3(twist.x,twist.y,twist.z),axis),twist.w)*Mathf.Rad2Deg;
+                fore.at.rotation=Quaternion.AngleAxis(Mathf.DeltaAngle(0,2*half)*.6f,axis)*fore.at.rotation;
+                // No wrist bends further than this, whatever it lies on.
+                palm.at.rotation=closed;
+            }
+
             // --- own body ----------------------------------------------------------------------------
 
             int shade=-1;
@@ -873,15 +1072,16 @@ namespace DebtHunt.World
                     if(busy) steps.Let();
                     steps.Pose(figure.position,dt);
                 }
-                lit=Mathf.MoveTowards(lit,torch.IsOn && !busy && !pulls && !rests ? 1 : 0,dt*5);
-                holding=Mathf.MoveTowards(holding,!busy && !pulls && !leaps && !rests && setup && setup.Model ? 1 : 0,dt*5);
+                bool full=loads || toil>0;
+                lit=Mathf.MoveTowards(lit,torch.IsOn && !busy && !pulls && !rests && !full ? 1 : 0,dt*5);
+                holding=Mathf.MoveTowards(holding,!busy && !pulls && !leaps && !rests && !full && setup && setup.Model ? 1 : 0,dt*5);
                 pull=Mathf.MoveTowards(pull,pulls && !busy ? 1 : 0,dt*3);
-                bool two=setup && setup.Shown is HuntingWeaponItem && !torch.IsOn && !busy && !pulls && !leaps && !rests &&
+                bool two=setup && setup.Shown is HuntingWeaponItem && !torch.IsOn && !busy && !pulls && !leaps && !rests && !full &&
                     knobs.ContainsKey(SpearId);
                 both=Mathf.MoveTowards(both,two ? 1 : 0,dt*5);
                 // Who gets up from the ground looks around only when he stands.
                 risen=Mathf.MoveTowards(risen,1,dt/1.8f);
-                bool idle=arms!=null && !busy && !pulls && !leaps && !rests && !two && hop<=0 && tuck<=0 && risen>=1 && steps.Grounded &&
+                bool idle=arms!=null && !busy && !pulls && !leaps && !rests && !two && !full && hop<=0 && tuck<=0 && risen>=1 && steps.Grounded &&
                     !motor.IsCrouching && !Acts();
                 easy=Mathf.MoveTowards(easy,idle ? 1 : 0,dt*(idle ? 4 : 9));
                 if(!busy)
@@ -909,10 +1109,12 @@ namespace DebtHunt.World
                         }
                         // The clip for a jog is bent for a sprint.
                         float jog=steps!=null ? steps.Jogs : 0;
-                        Bend(spine,back*.3f,nod*.1f+18*tuck-3*jog,right);
-                        Bend(chest,back*.35f,nod*.15f+14*tuck-2.5f*jog,right);
-                        Bend(ribs,back*.35f,nod*.15f-.6f*lift,right);
-                        Bend(neck,nape*.45f,nod*.2f+2.5f*jog,right);
+                        // Down to the ground for a heavy thing, over the work, against the cart.
+                        float bow=Bow(dt),calm=1-.7f*Mathf.Max(embrace,toil);
+                        Bend(spine,back*.3f,nod*.1f*calm+18*tuck-3*jog+bow*.4f,right);
+                        Bend(chest,back*.35f,nod*.15f*calm+14*tuck-2.5f*jog+bow*.36f,right);
+                        Bend(ribs,back*.35f,nod*.15f*calm-.6f*lift+bow*.24f,right);
+                        Bend(neck,nape*.45f,nod*.2f+2.5f*jog-bow*.3f,right);
                         Bend(head,nape*.55f,nod*.4f,right);
                     }
                     Face(Quaternion.Euler(nod,yaw,0)*Vector3.forward,awake);
@@ -924,6 +1126,8 @@ namespace DebtHunt.World
                     }
                     else if(fistL) Swing(armL,-fistL.up,torch.LightDirection,lit);
                     Weapon(Quaternion.Euler(nod,yaw,0)*Vector3.forward,right);
+                    Embrace(dt);
+                    Toil();
                     if(tuck>0) Tuck();
                     if(brace>0) Lean();
                     if(pull>0) Shafts();
@@ -939,6 +1143,7 @@ namespace DebtHunt.World
                     if(Time.frameCount>posed+1) keepers[i].Fresh();
                     keepers[i].Keep(dt,loose);
                 }
+                if(!busy) Tooled();
                 posed=Time.frameCount;
                 Speak(dt);
                 if(sight!=null && near && !down && (all.eye.transform.position-last).sqrMagnitude<12*12) sight.Look(Interest(dt),rest,dt);
@@ -1201,10 +1406,17 @@ namespace DebtHunt.World
             {
                 var thing=setup ? setup.Model : null;
                 if(!thing || !fistR) { shown=null; return; }
-                bool visible=!pulls && climb<0 && !rests;
+                bool visible=!pulls && climb<0 && !rests && toil<.5f;
                 if(thing.gameObject.activeSelf!=visible) thing.gameObject.SetActive(visible);
                 if(!visible) return;
                 var pose=setup.Pose;
+                if(pose.grip==Grip.Arms)
+                {
+                    shown=setup.Shown;
+                    thing.rotation=loadTurn*pose.turn;
+                    thing.position=loadAt-thing.rotation*pose.box.center;
+                    return;
+                }
                 if(pose.grip==Grip.Handle)
                 {
                     var ahead=Vector3.ProjectOnPlane(fistR.forward,Vector3.up);
@@ -1237,7 +1449,7 @@ namespace DebtHunt.World
                     if(torch.Grip!=grip) torch.Grip=grip;
                     if(grip)
                     {
-                        if(!pulls && climb<0 && !rests) Torch.Put(lamp,fistL.position,fistL.forward,-fistL.up);
+                        if(!pulls && climb<0 && !rests && !loads && toil<=.3f) Torch.Put(lamp,fistL.position,fistL.forward,-fistL.up);
                         else
                         {
                             // Both hands are busy: the torch hangs on the strap of the backpack.
@@ -1292,9 +1504,59 @@ namespace DebtHunt.World
         }
     }
 
+    // The fingers of a body. The clips close them, a flat palm needs them open.
+    internal sealed class Fingers
+    {
+        static readonly string[] names={"Index","Middle","Ring","Little"},parts={"Proximal","Intermediate","Distal"};
+        static readonly float[] fold={78,88,52};
+        readonly Transform[] left=new Transform[12],right=new Transform[12];
+        readonly Quaternion[] openL=new Quaternion[12],openR=new Quaternion[12];
+        readonly Vector3 hingeL=Vector3.left,hingeR=Vector3.left;
+
+        // Asked before the first clip has moved him: then they are open as they were modelled.
+        internal Fingers(Dictionary<string,Transform> bones)
+        {
+            hingeL=Learn(bones,"Left","Hand_L",left,openL);
+            hingeR=Learn(bones,"Right","Hand_R",right,openR);
+        }
+
+        static Vector3 Learn(Dictionary<string,Transform> bones,string side,string fist,Transform[] at,Quaternion[] open)
+        {
+            for(int i=0;i<12;i++)
+            {
+                at[i]=CampaignBodies.Bone(bones,side+names[i/3]+parts[i%3]);
+                if(at[i]) open[i]=at[i].localRotation;
+            }
+            Transform knuckle=at[3],tip=at[5],middle=CampaignBodies.Bone(bones,fist);
+            var best=Vector3.left;
+            if(!knuckle || !tip || !middle) return best;
+            // Which way a finger closes depends on the exporter. The right way brings its tip into the fist.
+            float least=float.MaxValue;
+            for(int k=0;k<6;k++)
+            {
+                var way=k switch { 0 => Vector3.left, 1 => Vector3.right, 2 => Vector3.back, 3 => Vector3.forward, 4 => Vector3.up, _ => Vector3.down };
+                knuckle.localRotation=open[3]*Quaternion.AngleAxis(50,way);
+                float far=(tip.position-middle.position).sqrMagnitude;
+                if(far<least) { least=far; best=way; }
+            }
+            knuckle.localRotation=open[3];
+            return best;
+        }
+
+        // The clip writes them anew every frame, so nothing has to be remembered.
+        internal void Close(bool isLeft,float curl,float weight)
+        {
+            var at=isLeft ? left : right;
+            var open=isLeft ? openL : openR;
+            var hinge=isLeft ? hingeL : hingeR;
+            for(int i=0;i<12;i++)
+                if(at[i]) at[i].localRotation=Quaternion.Slerp(at[i].localRotation,open[i]*Quaternion.AngleAxis(fold[i%3]*curl,hinge),weight);
+        }
+    }
+
     // --- hands ------------------------------------------------------------------------------------------
 
-    internal enum Grip { Shaft, Handle, Palm }
+    internal enum Grip { Shaft, Handle, Palm, Arms }
 
     // How a thing lies in a hand. A fist: +Z forward along the thing, +Y its top, the origin in the middle of the closed fingers.
     // Loot has its pivot in the middle, so every kind needs the point where it is held.
@@ -1319,6 +1581,90 @@ namespace DebtHunt.World
         internal float round;      // radius of what the fingers close around
         internal Bounds box;       // of the mesh, for what lies on the palm
         internal float weight;     // 0 like nothing, 1 it pulls the arm down
+        internal Vector3 hold;     // what is no box: half its width where the palms lie, how high above its middle, how far ahead. Nothing: a box
+
+        // --- a heavy thing in both arms. Its own space: the middle of it, x to his right, z away from him ---
+        internal Vector3 Half
+        {
+            get
+            {
+                var e=box.extents*scale;
+                return Mathf.Abs((turn*Vector3.right).x)>.5f ? e : new Vector3(e.z,e.y,e.x);
+            }
+        }
+
+        // Where the thing itself was when he took it. False: far away, out of a cart or out of nothing.
+        internal bool Lay(LootItem item,Vector3 feet,out Vector3 middle,out Quaternion way)
+        {
+            middle=feet;
+            way=Quaternion.identity;
+            if(!item) return false;
+            item.Lifted(out var at,out var facing);
+            way=facing*Quaternion.Inverse(turn);
+            middle=at+facing*box.center;
+            var far=middle-feet;
+            return far.x*far.x+far.z*far.z<2.6f*2.6f && far.y>-1 && far.y<2;
+        }
+
+        // From the middle between the shoulders. Low things lie as high as the elbows, tall ones hang lower: he has to see over them.
+        internal Vector3 Rests(float size,float waist)
+        {
+            var h=Half;
+            float low=-.44f*size,top=.02f*size;
+            return new Vector3(0,Mathf.Min(low+h.y,top-h.y),waist*size+h.z);
+        }
+
+        // Where both hands hold it. Low things from below, near their edges, tall ones by the sides as far down as the arms go.
+        // close: before the own eye, where they should be seen.
+        // ground: it still stands there, nobody gets below it. Then he has it by its sides.
+        internal void Palms(bool close,float ground,out CampaignLabor.Palm left,out CampaignLabor.Palm right)
+        {
+            var h=Half*(close ? near/scale : 1);
+            var held=hold*(close ? near : scale);
+            // Of what he holds low he would see no hand at all. Before his own eye they lie higher, where it is slimmer.
+            if(close && hold.x>0 && hold.y<0) held=new Vector3(hold.x*.86f,.12f,hold.z)*near;
+            // So far below its middle an arm still gets.
+            float deep=close ? .11f-h.y : .54f+Mathf.Min(-.44f+h.y,.02f-h.y);
+            bool below=h.y<=deep+.05f;
+            float ahead=Mathf.Min(h.z*2-.05f,close ? .13f : below ? .27f : .22f)-h.z;
+            left=One(-1);
+            right=One(1);
+            if(ground<=0) return;
+            below=false;
+            deep=-.3f*h.y;
+            ahead=Mathf.Min(h.z*2-.05f,.22f)-h.z;
+            left=Mixed(left,One(-1));
+            right=Mixed(right,One(1));
+
+            CampaignLabor.Palm Mixed(CampaignLabor.Palm a,CampaignLabor.Palm b)
+            {
+                a.at=Vector3.Lerp(a.at,b.at,ground);
+                // Round the edge, not through it.
+                a.at.x+=Mathf.Sign(a.at.x)*.05f*Mathf.Sin(ground*Mathf.PI);
+                var turn=Quaternion.Slerp(a.Fist,b.Fist,ground);
+                a.thumb=turn*Vector3.forward;
+                a.fingers=turn*Vector3.down;
+                return a;
+            }
+
+            CampaignLabor.Palm One(int side)
+            {
+                if(held.x>0)
+                {
+                    return CampaignLabor.Palm.Flat(new Vector3(side*held.x,held.y,held.z),new Vector3(-side,.12f,0),
+                        new Vector3(0,-.28f,.95f),side,.1f);
+                }
+                if(below)
+                {
+                    float x=Mathf.Clamp(h.x-.05f,.07f,.24f);
+                    // The hand comes from the outside and carries the edge, the fingers go on under it.
+                    return CampaignLabor.Palm.Flat(new Vector3(side*x,-h.y,Mathf.Max(ahead,-h.z*.5f)),new Vector3(-side*.18f,1,0),
+                        new Vector3(-side*.5f,.05f,.85f),side,.1f);
+                }
+                return CampaignLabor.Palm.Flat(new Vector3(side*h.x,-deep,ahead),new Vector3(-side,.12f,0),
+                    new Vector3(0,-.28f,.95f),side,.1f);
+            }
+        }
 
         // Only what can be seen is copied. The loot keeps its network life where it is.
         internal static Transform Copy(LootItem item,Transform parent,List<MeshRenderer> sources,out HeldPose pose)
@@ -1381,6 +1727,12 @@ namespace DebtHunt.World
             thing.localScale=Vector3.one*pose.scale;
             thing.localRotation=pose.turn;
             thing.localPosition=pose.turn*(pose.at*-pose.scale);
+            if(pose.grip!=Grip.Arms) return thing;
+            // At its true size, whatever it hangs on.
+            thing.SetParent(parent,true);
+            float real=root.lossyScale.x*pose.scale,here=parent.lossyScale.x;
+            thing.localScale=Vector3.one*(real/Mathf.Max(.0001f,here));
+            foreach(var r in thing.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode=sources==null ? ShadowCastingMode.On : ShadowCastingMode.Off;
             return thing;
         }
 
@@ -1391,6 +1743,8 @@ namespace DebtHunt.World
 
         const float Skin=.019f; // from the middle of the fist down to the skin of the palm
         static readonly Vector3 Across=new Vector3(-.84f,-.03f,-.54f),Open=new Vector3(.84f,.05f,.54f);
+
+        internal static bool Bulky(LootItem item) => item && CampaignRules.Heavy(CampaignState.Clean(item));
 
         internal static HeldPose Of(LootItem item,Bounds box)
         {
@@ -1406,6 +1760,22 @@ namespace DebtHunt.World
             HeldPose Shaft(Vector3 at,Quaternion turn,float scale,Vector3 fist,Vector3 axis,Quaternion seen,float raise) => new HeldPose {
                 grip=Grip.Shaft,at=at,turn=turn,scale=scale,near=scale,curl=.88f,fist=fist,axis=axis.normalized,seen=seen,raise=raise };
 
+            if(Bulky(item))
+            {
+                // Its long side across his chest, its front to him: so he sees what he carries.
+                var load=new HeldPose { grip=Grip.Arms,turn=Quaternion.Euler(0,box.size.z>box.size.x*1.15f ? 90 : 0,0),scale=1,weight=1,curl=.1f };
+                load.box=box;
+                // The head stands on a narrow neck, the drill on a thin post: he takes the one below its shoulders, the other by its long head.
+                load.hold=CampaignState.Clean(item) switch
+                {
+                    "Loot_Bust" => new Vector3(.145f,-.13f,.02f),
+                    "Loot_DrillPress" => new Vector3(.285f,.24f,0),
+                    _ => default
+                };
+                // Before the own eye a little smaller, or he would see nothing else.
+                load.near=Mathf.Clamp(.29f/Mathf.Max(.01f,load.Half.x),.72f,1);
+                return load;
+            }
             if(item is HuntingWeaponItem)
             {
                 // One hand at the hip, below the picture, the other one far in front: so a spear has weight and reach.

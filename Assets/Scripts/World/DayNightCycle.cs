@@ -106,6 +106,7 @@ public class DayNightCycle : NetworkBehaviour
     private float phaseElapsed = 0f;
     private float currentPhaseDuration = 420f;
     private bool isPaused = false;
+    internal float MoreNight { get; set; } // Seconds more for every night, by a clause. The same on every machine.
     internal float Haste = 1f; // Hours that nobody is awake for run faster.
     private bool isCycleFinished = false;
     private bool isEndlessMode = false;
@@ -535,7 +536,9 @@ public class DayNightCycle : NetworkBehaviour
     {
         EnsureDefaultSchedules();
         int index = Mathf.Clamp(dayNumber - 1, 0, daySchedules.Length - 1);
-        return daySchedules[index];
+        var one = daySchedules[index];
+        one.nightDurationSeconds += MoreNight;
+        return one;
     }
 
     private void UpdateLighting(float progress)

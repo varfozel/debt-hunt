@@ -38,7 +38,9 @@ namespace DebtHunt.World
             new() {name="bold",nights=true,jobs=true,bench=true,plans=true},
             new() {name="lazy",walks=true,wit=3,reach=190,plans=true},
             new() {name="strong",nights=true,jobs=true,bench=true,plans=true,greedy=true,wit=.1f,hand=.95f},
-            new() {name="newcomer",wit=1.2f,hand=.55f},
+            new() {name="newcomer",wit=1.2f,hand=.55f,runs=.75f,looks=2,picks=1.5f,counts=3,heals=true},
+            new() {name="average",plans=true,greedy=true,wit=.8f,hand=.7f,runs=.7f},
+            new() {name="careless",plans=true,greedy=true,wit=1.5f,hand=.5f,runs=.45f,pace=.9f},
             new() {name="stays",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=0,heals=true},
             new() {name="carries",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=0,cart=false,heals=true},
             new() {name="mends",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=0,bench=true,all=true,heals=true},
@@ -255,7 +257,9 @@ namespace DebtHunt.World
                     yield return self.greedy ? Strives() : Deed();
                     CampaignKeys.Stick=Vector2.zero;
                     yield return null;
+                    if(self.greedy && CampaignDark.On && !Body.IsDead) { CampaignDark.Close(); yield return Frames(3); }
                     string bad=Wrong();
+                    for(int i=0;i<60 && bad!=null && self.greedy;i++) { yield return Wait(1); bad=Bank.CurrentRunState==End.Playing ? Wrong() : null; }   // the moment in which he gets up again
                     if(bad!=null) { Check($"everything is in order after '{doing}'",false,bad); break; }
                     // Nobody decides forty times in a second.
                     idle=Time.time-clock<.1f && Flat(at,Feet)<.1f ? idle+1 : 0;
@@ -345,7 +349,7 @@ namespace DebtHunt.World
         bool ForSale(LootItem item) => item && !Named(item,"ForestMushroom") && !Named(item,"Loot_GoldBar") && State.Worth(item)>0;
         int Wares() => Enumerable.Range(0,PlayerInventory.SlotCount).Sum(i=>ForSale(Bag.GetSlot(i)) ? State.Worth(Bag.GetSlot(i)) : 0);
         // An empty hand sells everything but the gold at once. With four full pockets he starts with one thing.
-        void OfferUp() { if(!FreeHand()) for(int k=0;k<PlayerInventory.SlotCount;k++) if(ForSale(Bag.GetSlot(k))) { Bag.SelectSlot(k); break; } }
+        void OfferUp() { if(!FreeHand() || State.Word(CampaignState.OnBench).Length>0) for(int k=0;k<PlayerInventory.SlotCount;k++) if(ForSale(Bag.GetSlot(k))) { Bag.SelectSlot(k); break; } }
 
         // How far he can make out a thing on the ground, and only where nothing stands before it.
         bool Visible(Vector3 at,float far)
@@ -447,13 +451,6 @@ namespace DebtHunt.World
 
         // As he has been told: the lamp on him, never the back.
         void FaceHim(WerewolfAI him) { Look(him.transform.position+Vector3.up*1.3f); Lamp(true); }
-
-        IEnumerator StareDown(float seconds)
-        {
-            doing="keeps the lamp on the wolf";
-            CampaignKeys.Rest();
-            for(float t=0;t<seconds && Circler() is WerewolfAI him && !Body.IsDead;t+=Time.deltaTime) { FaceHim(him); yield return null; }
-        }
 
 
         // Dazed by the light he is open. That is what the spear is for.

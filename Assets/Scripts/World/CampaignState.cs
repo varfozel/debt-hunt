@@ -60,7 +60,7 @@ namespace DebtHunt.World
         }
 
         // Not the first campaign of its owner: slips, the deck of nights, the pack of the last run. Decided once, saved and known to every guest.
-        const string SeasonedKey="seasoned";
+        internal const string SeasonedKey="seasoned";
         internal bool Seasoned => On(SeasonedKey);
 
         internal float Level(string id) => levels.TryGetValue(id,out float v) ? v : 0;
@@ -107,6 +107,7 @@ namespace DebtHunt.World
             if(isServer) return;
             foreach(var level in shared) levels[level.Key]=level.Value;
             Bind();
+            ApplyClauses();
             foreach(var change in changes)
                 if(devices.TryGetValue(change.Key,out var device)) device.Apply(change.Value);
             changes.Callback+=Changed;
@@ -123,13 +124,12 @@ namespace DebtHunt.World
         public void Initialize()
         {
             data=Grid.Campaign;
-            // A game from before this was counted keeps the ordinary debt.
-            if(data.tier==0 && data.debt==0 && CampaignProfile.Played>0) levels[SeasonedKey]=1;
-            if(data.tier==0) data.tier=data.debt==0 ? 1+CampaignProfile.Wins : 2;
-            CampaignRules.Tier=data.tier-1;
             foreach(var mark in data.marks) levels[mark.id]=mark.value;
+            BringLegacy();
+            ChooseDeck();
             if(isServer) foreach(var level in levels) shared[level.Key]=level.Value;
             Bind();
+            ApplyClauses();
             game.RestoreCampaign(data);
             clock.lastMorning=true;
             clock.RestoreCampaign(data);
@@ -169,6 +169,7 @@ namespace DebtHunt.World
             // Last of all. A world that was restored only by half must never be saved over the good one.
             ownsCampaign=true;
             dirty=true;
+            WatchDeeds();
         }
 
         // Every machine has the same list of sockets, so a new thing needs only a name and a day.
@@ -192,7 +193,9 @@ namespace DebtHunt.World
             OrdersAtDawn();
             RelicsAtDawn();
             NightIsOver(day);
+            SlipsAtDawn();
             DebtAtDawn(day);
+            DeckAtDawn(day);
             data.called=!CampaignRules.IsVisit(day);
             dirty=true;
         }
@@ -203,6 +206,7 @@ namespace DebtHunt.World
             Keys();
             Lean();
             CampaignToil.Tick(this);
+            TickHauling();
             if(clock && game && scenery) { Listen(); TickGoals(); }
         }
 
@@ -278,6 +282,7 @@ namespace DebtHunt.World
         // Some of what is heard can also be seen.
         void SoundHere(string clip,Vector3 position,float volume,float range)
         {
+            CampaignAutotest.Rang(clip);
             CampaignSound.At(clip,position,volume,range);
             if(clip=="tins" && scenery) scenery.Rattle(position);
             if(clip is "bench_crack" or "bench_miss" && scenery) scenery.BenchCracks();
@@ -294,6 +299,7 @@ namespace DebtHunt.World
             game.fixedDebt=true;
             clock=GetComponent<DayNightCycle>();
             World=CampaignRules.Condition(Grid.recipe.Stream(WorldRecipe.Domain.Condition));
+            BindDeck();
             foreach(var entry in CoopCatalogue.Load().identities)
                 if(entry.prefab.TryGetComponent<LootItem>(out var loot)) prefabs[entry.prefab.name]=loot;
             if(CampaignAutotest.Wanted) CampaignAutotest.StandIn(prefabs);
@@ -339,6 +345,7 @@ namespace DebtHunt.World
             }
             BindPlaces();
             BindSiege();
+            BindSlips();
         }
 
         // One more thing to use. Its id depends on the place alone, so every machine agrees on it.
@@ -573,7 +580,7 @@ namespace DebtHunt.World
             }
             inv.OnInventoryChanged+=InventoryChanged;
             // Whoever comes in the dark has not heard what was said at dusk.
-            if(clock.IsNight && game.CurrentRunState==GameManager.RunState.Playing) Tell(player.gameObject,CampaignRules.Dusk(clock.CurrentDay),10);
+            if(clock.IsNight && game.CurrentRunState==GameManager.RunState.Playing) Tell(player.gameObject,DuskText(clock.CurrentDay),10);
             dirty=true;
         }
 

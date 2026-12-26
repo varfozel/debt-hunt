@@ -12,7 +12,7 @@ namespace DebtHunt.World
     // the other parts draw. OnGUI returns at once while nothing is open.
     public sealed partial class CampaignMenu : MonoBehaviour
     {
-        public enum Page { None, Pause, Settings, Shop, Board, Journal, Note, Decision, Ending }
+        public enum Page { None, Pause, Settings, Shop, Board, Journal, Note, Decision, Ending, Doorpost }
 
         static CampaignMenu active;
         WorldExplorer session;
@@ -78,7 +78,7 @@ namespace DebtHunt.World
         {
             if(!active) return;
             if(to==Page.None) Close();
-            else if(active.Ready) active.Go(to,Page.None,to is Page.Shop or Page.Board ? "ui_open" : null);
+            else if(active.Ready) active.Go(to,Page.None,to is Page.Shop or Page.Board or Page.Doorpost ? "ui_open" : null);
         }
 
         internal static void Read(int note)
@@ -178,7 +178,7 @@ namespace DebtHunt.World
             came=Mathf.MoveTowards(came,1,Time.unscaledDeltaTime*(page is Page.Decision or Page.Ending ? .8f : 6));
             Learn(false);
             if(changed==Time.frameCount) return;
-            bool thing=page is Page.Shop or Page.Board or Page.Note;
+            bool thing=page is Page.Shop or Page.Board or Page.Note or Page.Doorpost;
             if(thing && (health.IsDead || standing!=Page.None)) { Close(); return; }
             var at=player.transform.position;
             if(page==Page.Shop && state.Scenery.Radio && (at-stood).sqrMagnitude>1 &&
@@ -234,17 +234,25 @@ namespace DebtHunt.World
                 Run.Defeated when !Hunted && !Perished => Perk.FirstAid, _ => Perk.None
             };
             if(perk!=Perk.None) CampaignProfile.Unlock(perk);
-            // A guest who drops out on the last page and comes back sees it a second time. That is still one campaign.
-            if(state.Grid.seed!=wonSeed || Time.realtimeSinceStartup-wonAt>600)
+            // A world that an older edition has saved can be played to its end, but it is no campaign of this one.
+            if(state.Birth==0) return;
+            // Whoever drops out on the last page and comes back sees it a second time. That is still one campaign, and one win.
+            bool again=state.Grid.seed==wonSeed && Time.realtimeSinceStartup-wonAt<=600 && state.Birth==wonBirth;
+            if(!again) again=!CampaignProfile.Record(state.RunOf(player,run));
+            if(again) return;
+            CampaignProfile.Played++;
+            if(run!=Run.Defeated)
             {
-                CampaignProfile.Played++;
-                if(run!=Run.Defeated) CampaignProfile.Wins++;
+                CampaignProfile.Wins++;
+                trusted=CampaignRules.Points(state.Signed);
             }
+            wonBirth=state.Birth;
             wonSeed=state.Grid.seed;
             wonAt=Time.realtimeSinceStartup;
         }
 
-        static int wonSeed;
+        int trusted;                        // points this campaign has just earned
+        static int wonSeed,wonBirth;
         static float wonAt=-1e6f;
 
         // --- what this player knows ---------------------------------------------------------------
@@ -299,6 +307,7 @@ namespace DebtHunt.World
                 case Page.Note: Letter(); break;
                 case Page.Decision: Crossroads(); break;
                 case Page.Ending: Ending(); break;
+                case Page.Doorpost: Doorpost(); break;
             }
             End();
         }

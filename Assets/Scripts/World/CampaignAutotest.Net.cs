@@ -22,9 +22,13 @@ namespace DebtHunt.World
             Slow();
             ClearFlags();
             CampaignOnline.Welcome=false;                                // a test never asks the router for anything
+            if(Argument("-dhdeck")!=null) yield return Do("he has seen one campaign",5,Seen());
             yield return Must("open the game",900,Opens());
             yield return Must("a friend comes",900,FriendComes());
+            yield return Pair("terms",120,SameTerms());
             yield return Pair("see",120,SeeEachOther(1.6f));
+            yield return Pair("cards",60,SameCards());
+            if(Argument("-dhdeck")!=null) yield return Pair("knock",200,HostIsOutside());
             yield return Pair("voice",300,HostTalks());
             yield return Pair("meet",300,HostMeets());
             yield return Pair("use",240,HostUses());
@@ -33,6 +37,7 @@ namespace DebtHunt.World
             yield return Pair("bench",300,HostBench());
             yield return Pair("cart",400,HostCart());
             yield return Pair("goods",300,HostGoods());
+            yield return Pair("slips",300,HostSlips());
             yield return Pair("throw",240,HostSeesThrow());
             yield return Pair("trap",300,HostSeesTrap());
             yield return Pair("safe",500,HostSeesSafe());
@@ -43,6 +48,7 @@ namespace DebtHunt.World
             yield return Pair("tower",300,HostTower());
             yield return Pair("dark",500,HostInTheDark());
             yield return Pair("relics",400,HostRelics());
+            yield return Pair("siege",900,HostSiege());
             yield return Pair("hold",240,HostHolds());
             yield return Pair("dawn",240,HostDawn());
             yield return Pair("crate",300,HostSeesFind(CampaignState.Crate));
@@ -54,6 +60,7 @@ namespace DebtHunt.World
             yield return Pair("bye",240,HostEnds());
             yield return Must("the same game a day later",900,OpensAgain());
             yield return Must("the friend comes into the middle of it",900,FriendComes());
+            yield return Pair("terms",120,SameTerms());
             yield return Pair("middle",240,HostTells());
             yield return Pair("last",600,HostLast());
             yield return Do("the end",200,LastWord());
@@ -65,7 +72,10 @@ namespace DebtHunt.World
             ClearFlags();
             yield return Do("he turns back twice",900,LosesPatience());
             yield return Must("come in",1500,ComesIn(true));
+            yield return Pair("terms",120,SameTerms());
             yield return Pair("see",120,SeeEachOther(-1.6f));
+            yield return Pair("cards",60,SameCards());
+            if(Argument("-dhdeck")!=null) yield return Pair("knock",200,GuestOpens());
             yield return Pair("voice",300,GuestTalks());
             yield return Pair("meet",300,GuestMeets());
             yield return Pair("use",240,GuestUses());
@@ -74,6 +84,7 @@ namespace DebtHunt.World
             yield return Pair("bench",300,GuestBench());
             yield return Pair("cart",400,GuestCart());
             yield return Pair("goods",300,GuestGoods());
+            yield return Pair("slips",300,GuestSlips());
             yield return Pair("throw",240,GuestThrows());
             yield return Pair("trap",300,GuestTraps());
             yield return Pair("safe",500,GuestOpensSafe());
@@ -84,6 +95,7 @@ namespace DebtHunt.World
             yield return Pair("tower",300,GuestTower());
             yield return Pair("dark",500,GuestInTheDark());
             yield return Pair("relics",400,GuestRelics());
+            yield return Pair("siege",900,GuestSiege());
             yield return Pair("hold",240,GuestLate());
             yield return Pair("dawn",240,GuestDawn());
             yield return Pair("crate",300,GuestFinds(CampaignState.Crate,3));
@@ -94,6 +106,7 @@ namespace DebtHunt.World
             yield return Pair("return",600,GuestReturns());
             yield return Pair("bye",240,GuestIsLeft());
             yield return Must("come into the middle",1500,ComesIn(false));
+            yield return Pair("terms",120,SameTerms());
             yield return Pair("middle",240,GuestCompares());
             yield return Pair("last",600,GuestLast());
             yield return Do("the end",200,LastWord());
@@ -222,6 +235,7 @@ namespace DebtHunt.World
 
         IEnumerator Opens()
         {
+            SignForTwo();
             yield return Enter(report.seed,true,"host");
             Check("this side owns the campaign",State.Owner && State.isServer && NetworkServer.active);
             Day.SetPaused(true);                                         // the first day is shorter than what two people try out on it

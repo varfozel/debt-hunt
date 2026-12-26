@@ -59,7 +59,8 @@ namespace DebtHunt.World
             goalRow=Box(goal.rect,"Row",upperLeft,HudLook.Side,0,HudLook.GoalWide,HudLook.GoalTall);
             goalGroup=goalRow.gameObject.AddComponent<CanvasGroup>();
             goalGroup.alpha=0;
-            goalPatch=Backing(goalRow,upperLeft,HudLook.Ring+HudLook.RingGap-HudLook.PatchSide,-HudLook.PatchOver);
+            goalPatch=Backing(goalRow,upperLeft,HudLook.Ring+HudLook.RingGap-HudLook.PlateSide,-HudLook.PlateOver);
+            goalPatch.pixelsPerUnitMultiplier=HudLook.PlateCorner;
             float left=(HudLook.Ring-HudLook.GoalIcon)*.5f,lift=(HudLook.GoalTall-HudLook.GoalIcon)*.5f,round=(HudLook.GoalIcon-HudLook.GoalGlow)*.5f;
             goalGlow=Picture(Box(goalRow,"Glow",upperLeft,left+round,lift+round,HudLook.GoalGlow,HudLook.GoalGlow),HudArt.Glow,Of(HudLook.Amber));
             Centre(goalGlow.rectTransform);
@@ -97,6 +98,8 @@ namespace DebtHunt.World
         {
             var next=state.Aim;
             bool has=!string.IsNullOrEmpty(next.id) && !string.IsNullOrEmpty(next.text);
+            // The card of the morning speaks of the money. The goal says it again when the card is gone.
+            if(CardStands && next.icon==HudIcon.Coin) has=false;
             float age=Time.time-goesSince;
             if(hush>0) spokeAt=Time.time;
             // Whoever stands before him has heard him out. The line is for those who have walked away.
@@ -153,7 +156,8 @@ namespace DebtHunt.World
                 Move(goalRow,stands.x,stands.y);
             }
 
-            Back(goalPatch,Mathf.Max(goalWide,Mathf.Max(goalNote is {Length: >0} ? goalMore.preferredWidth : 0,goalCount.enabled ? HudLook.GoalBarWide+90 : 0)),goalTall,dt);
+            Back(goalPatch,Mathf.Max(goalWide,Mathf.Max(goalNote is {Length: >0} ? goalMore.preferredWidth : 0,goalCount.enabled ? HudLook.GoalBarWide+90 : 0)),goalTall,dt,
+                HudLook.PlateSide,HudLook.PlateOver,!night ? HudLook.PlateDay : Lamplit ? HudLook.PlateHome : HudLook.PlateNight);
             Bright(goalMore);
 
             // New or further than before: amber that cools down. In a hurry it does not cool, it breathes.
@@ -222,11 +226,16 @@ namespace DebtHunt.World
 
         void Paint(HudIcon icon)
         {
-            if(goalPicture==icon && goalIcon.sprite==HudArt.Icon(icon)) return;
+            var shows=HudArt.Icon(icon==HudIcon.Pack && Carted(goalId) ? HudIcon.Cart : icon);
+            if(goalPicture==icon && goalIcon.sprite==shows) return;
             goalPicture=icon;
-            goalIcon.sprite=HudArt.Icon(icon);
-            if(icon!=HudIcon.Check) goalSign.icon.sprite=HudArt.Icon(icon);
+            goalIcon.sprite=shows;
+            if(icon!=HudIcon.Check) goalSign.icon.sprite=shows;
         }
+
+        // Goals of the cart carry the picture of the cart, and only what goes into the pockets that of a backpack.
+        static bool Carted(string id) => id is "cart" or "load" or "park" or "push" || id.StartsWith("cart/",System.StringComparison.Ordinal) ||
+            id.StartsWith("site/",System.StringComparison.Ordinal) || id is "slip/cart" or "fetch/cart";
 
         void Fulfil()
         {

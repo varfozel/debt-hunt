@@ -59,7 +59,9 @@ namespace DebtHunt.World
         }
 
         // By day a weak letter drowns in the sky, by night a strong one costs the eyes their dark. Before shut eyes nothing rests.
-        float Quiet(float rest) => lies ? 0 : state.Clock.IsNight ? rest : Mathf.Lerp(rest,1,HudLook.DayLift);
+        float Quiet(float rest) => lies ? 0 : state.Clock.IsNight && !Lamplit ? rest : Mathf.Lerp(rest,1,HudLook.DayLift);
+        // In the cabin with the lamps on the walls are as bright as by day.
+        bool Lamplit => housed && state.Powered;
 
         // --- clock ------------------------------------------------------------------------
 
@@ -102,7 +104,7 @@ namespace DebtHunt.World
                 seconds=-1;
                 sun.block.Wake(HudLook.WakeStart);
                 // An ordinary forest has nothing to tell about itself.
-                Tell(first && state.World!=default ? Topic.World : night && !last ? Topic.Rule : Topic.None);
+                Tell(first && state.World!=default ? Topic.World : night && !last && state.Foretold ? Topic.Rule : Topic.None);
                 Herald();
                 CardOfTheDay(first);
             }
@@ -152,7 +154,7 @@ namespace DebtHunt.World
             titleBig.fontSize=HudLook.StampSize;
             titleBig.fontSize=HudLook.StampSize*Mathf.Min(1,HudLook.StampWide/Mathf.Max(1,titleBig.preferredWidth));
             titleBig.color=Of(last ? HudLook.Blow : HudLook.Light);
-            titleSmall.text=last ? "" : night ? CampaignRules.Title(CampaignRules.Rule(day)).ToUpperInvariant() :
+            titleSmall.text=last ? "" : night ? state.Foretold ? CampaignRules.Title(CampaignRules.Rule(day)).ToUpperInvariant() : "" :
                 CampaignRules.IsVisit(day) ? HudWords.Payday : "";
             titleSince=Time.time;
         }
@@ -198,7 +200,7 @@ namespace DebtHunt.World
         void Note(float dt)
         {
             float age=Time.time-noteSince;
-            if(topic==Topic.World && age>HudLook.WorldTime && wanted==Topic.World) Tell(night && !last ? Topic.Rule : Topic.None);
+            if(topic==Topic.World && age>HudLook.WorldTime && wanted==Topic.World) Tell(night && !last && state.Foretold ? Topic.Rule : Topic.None);
             // The old words go out before the new ones come, and those do not say the same while the title still says it.
             bool heralded=title.Shown>0 || Time.time<titleSince+HudLook.StampWait+HudLook.StampTime;
             // As long as the first morning stands there is one thing to learn at a time, and it is not what the moon does. After that
@@ -335,7 +337,7 @@ namespace DebtHunt.World
             bool matters=!last && (!night || atHome);
             cash.block.Step(matters ? Quiet(HudLook.RestMoney) : 0,dt);
             // The next payment is a thought for the cabin. On the road the sum is enough.
-            float line=Mathf.MoveTowards(paymentGroup.alpha,atHome || paid || cash.block.Woken ? 1 : 0,dt*1.2f);
+            float line=Mathf.MoveTowards(paymentGroup.alpha,!CardStands && (atHome || paid || cash.block.Woken) ? 1 : 0,dt*(CardStands ? 5 : 1.2f));
             if(line!=paymentGroup.alpha) paymentGroup.alpha=line;
             if(line<=0) return;
             Back(paymentPatch,payment.preferredWidth,HudLook.LineSize*1.3f,dt);

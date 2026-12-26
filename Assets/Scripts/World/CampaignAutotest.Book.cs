@@ -150,6 +150,8 @@ namespace DebtHunt.World
                     _ => "waiting"
                 };
             }
+            if(Does("goes out with") || Does("goes home with the") || Does("takes the cart") || Does("loads the") || Does("unloads the") || Does("goes out on foot")) return "the cart";
+            if(Does("picks up") && reachFor && reachFor.Heavy) return "loading";
             if(Does("picks up")) return reachFor ? SourceOf(reachFor,Plain(reachFor)) is "other" ? "fuel" : SourceOf(reachFor,Plain(reachFor)) : spending;
             if(Does("searches: ")) return SmallBy+now.Substring(10);
             if(Does("searches ")) return BigBy+now.Substring(9);

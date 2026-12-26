@@ -204,6 +204,7 @@ namespace DebtHunt.World
             Same("true size, all shown",State.Scenery.Cart.Cast<Transform>().Count(t=>t.name=="Cargo"),5);
             Around("pace on the road with six",CampaignRules.CartPace(6,true),3.5,.01);
             Around("pace of the empty one",CampaignRules.CartPace(0,true),5,.01);
+            Same("a machine is worth nothing to a buyer",State.Price("Loot_DrillPress",0)+State.Price("Loot_SolderSet",0)+State.Price("Loot_JewelCase",0),0);
             Around("off the road",CampaignRules.CartPace(6,false),2,.01);
             Barrow.Interact(Me.gameObject);
             yield return Frames(3);
@@ -232,7 +233,7 @@ namespace DebtHunt.World
             Check("it can be taken",State.Remove(best,at) && State.CargoCount==4 && !State.TestCargo.Contains(word));
             Check("only once",!State.Remove(best,at));
             State.Best(out var next,out _,out _);
-            Check("then the next one",next is not null && next!=word && CampaignRules.Raw(CampaignState.Loaded(next,out _))==60,next);
+            Check("then the next one",next is not null && next!=word && CampaignRules.Raw(CampaignState.Loaded(next,out _))==CampaignRules.Raw(Clockwork),next);
             var den=State.TestHunt.Lair;
             var back=State.Put(word,den);
             Check("it lies beside the bed",At(back) && back.mended==CampaignRules.Pack(100,12,0) && Flat(back.transform.position,den)<4.5f,back ? back.transform.position : Vector3.zero);
@@ -373,7 +374,7 @@ namespace DebtHunt.World
             Flag("goods-down");
             yield return Meet("goods-pull",60);
             Flag("goods-behind");
-            for(double end=Real+7;Real<end;)
+            for(double from=Real;Real<from+7 && Me && (Real<from+1 || session.Playing && State && State.CartTaken);)
             {
                 if(State.Ground(State.Scenery.Cart.TransformPoint(0,0,1.9f),out var floor)) Warp(floor);
                 yield return null;

@@ -33,8 +33,8 @@ namespace DebtHunt.World
         {
             all=false;
             if(!inv) return 0;
-            // What can be mended goes onto the bench first. The strongbox is sold as it is, and the trader wants nothing heavy.
-            if(inv.Carried) return half || CampaignRules.CraftOf(inv.Carried.Prefab)!=CampaignRules.Craft.None ? 0 : Worth(inv.Carried);
+            // What can be mended goes onto the bench first, and the trader wants nothing heavy.
+            if(inv.Carried) return half || CampaignRules.CraftOf(inv.Carried.Prefab)!=CampaignRules.Craft.None || VanRoom==0 ? 0 : Worth(inv.Carried);
             int one=Worth(inv.SelectedItem,half);
             if(one>0) return one;
             all=true;
@@ -99,10 +99,14 @@ namespace DebtHunt.World
                     if(Worth(inv.GetSlot(i))>0 && !Kept(inv.GetSlot(i))) Part(i);
                 if(!half) sum+=SellCart(actor.transform.position,sold);
             }
-            else if(sum>0) Part(inv.SelectedSlotIndex);
+            else if(sum>0)
+            {
+                if(inv.Carried) TakeInVan();
+                Part(inv.SelectedSlotIndex);
+            }
             if(sum<=0)
             {
-                Tell(actor,half ? "The trader is waiting for something to buy." : "Nothing to sell. The loot is out in the forest.");
+                Tell(actor,!half && inv.Carried && VanRoom==0 ? VanShut : half ? "The trader is waiting for something to buy." : "Nothing to sell. The loot is out in the forest.");
                 return;
             }
             Earn(sum);
@@ -284,7 +288,8 @@ namespace DebtHunt.World
             "Loot_Generator" => "small generator", "Loot_ToolChest" => "tool chest", "Loot_Pump" => "water pump", "Loot_Television" => "television",
             "Loot_Stove" => "electric stove", "Loot_Projector" => "projector", "Loot_Register" => "cash register", "Loot_Clock" => "grandfather clock",
             "Loot_Bust" => "marble bust", "Loot_Strongbox" => "strongbox", "Loot_DrillPress" => "drill press", "Loot_SolderSet" => "soldering set",
-            "Loot_JewelCase" => "jeweler's case", _ => "mushrooms"
+            "Loot_JewelCase" => "jeweler's case",
+            CampaignRules.BladeWord => "saw blade", CampaignRules.StoveWord => "iron stove", CampaignRules.BellWord => "bell", _ => "mushrooms"
         };
 
         // The one in the hand: sell, put, use what.
@@ -354,8 +359,10 @@ namespace DebtHunt.World
             if(!best) { Tell(inv.gameObject,"Stand next to the backpack of the one who died."); return; }
             inv.ServerConsume(slot);
             var at=best.transform.position+Vector3.up*.8f;
+            string whom=best.OwnerHealth ? NameOf(best.OwnerHealth.gameObject) : "a friend";
             Sound("defib",at,1,40);
             best.RequestServerFieldRevive(1,28);
+            Happens(Tale.Raised,inv.gameObject,whom:whom);
         }
 
         // --- mushrooms ----------------------------------------------------------------

@@ -13,9 +13,9 @@ namespace DebtHunt.World
         // The list of NEWPLAN.md, and what was there before it.
         static readonly (string prefab,int price)[] prices=
         {
-            ("Loot_Boots",30),("Loot_Kettle",40),("Loot_Brandy",45),("Loot_Lamp",60),("Loot_Antlers",70),("Loot_Radio",75),("Loot_Coins",90),
-            ("Loot_Glasses",95),("Loot_Watch",110),("Loot_Camera",130),("Loot_Candlestick",140),("Loot_Samovar",160),("Loot_Violin",190),
-            ("Loot_ScrapMetal",50),("Loot_OldTools",85),("Loot_CopperCoil",120),("Loot_SwampArtifact",220),("Loot_MilitaryCase",300),("Loot_GoldBar",420)
+            ("Loot_Boots",10),("Loot_Kettle",15),("Loot_Brandy",15),("Loot_Lamp",25),("Loot_Antlers",20),("Loot_Radio",25),("Loot_Coins",40),
+            ("Loot_Glasses",45),("Loot_Watch",60),("Loot_Camera",70),("Loot_Candlestick",50),("Loot_Samovar",60),("Loot_Violin",80),
+            ("Loot_ScrapMetal",10),("Loot_OldTools",15),("Loot_CopperCoil",20),("Loot_SwampArtifact",70),("Loot_MilitaryCase",90),("Loot_GoldBar",300)
         };
         (string prefab,int price)[] Modelled => prices.Where(p=>State.TestPrefabs.ContainsKey(p.prefab)).ToArray();
 

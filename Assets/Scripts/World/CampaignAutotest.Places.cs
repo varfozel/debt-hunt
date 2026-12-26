@@ -30,7 +30,6 @@ namespace DebtHunt.World
             yield return Do("medkit",60,Kit());
             yield return Do("tank",60,Tank());
             yield return Do("military case",30,Case());
-            yield return Do("sawmill",240,Sawmill());
             yield return Do("radio mast",60,Mast());
             yield return Do("settlement kitchen",60,Kitchen());
             yield return Do("storage",120,Storage());
@@ -40,6 +39,8 @@ namespace DebtHunt.World
             yield return Do("shed",30,Shed());
             yield return Do("handcart",600,Cart());
             yield return Do("doors",200,Doors());
+            yield return Must("a night for the saw",60,Evening());
+            yield return Do("sawmill",240,Sawmill());
             yield return Do("the next morning",120,Morning());
             yield return Do("the cart stays where it was left",900,CartAfterLoading());
             yield return Do("walk to every place",2400,Tour());
@@ -558,28 +559,12 @@ namespace DebtHunt.World
                 Check(id+" is shut for the wolf",d.TryGetComponent<NavMeshObstacle>(out var carve) && carve.enabled);
                 if(first)
                 {
-                    Hold("Loot_ScrapMetal");
-                    Use(id);
-                    yield return Frames(2);
-                    Check(id+" is propped",State.Propped(d) && Count("Loot_ScrapMetal")==0 && !d.opened);
-                    Use(id);
-                    yield return Frames(2);
-                    Check(id+" opens and the prop falls",d.opened && !State.Propped(d));
-                    Use(id);
-                    yield return Frames(2);
-                    Hold("Loot_ScrapMetal");
-                    Use(id);
-                    yield return Frames(2);
-                    Need(id+" is propped again",State.Propped(d));
-                    Check(id+" holds the wolf once",!Hunt.Break(d) && !d.opened);
-                    yield return Frames(2);
-                    Check(id+" has lost its prop",!State.Propped(d) && !d.opened);
-                    Check(id+" gives way without a prop",Hunt.Break(d));
+                    Hunt.Break(d);
                     yield return Frames(2);
                     Check(id+" is broken",State.On(id+"/broken") && d.opened);
                     State.Use(id,Me.gameObject);
                     yield return Frames(2);
-                    Check(id+" cannot be shut again tonight",d.opened);
+                    Check(id+" cannot be shut again before it is mended",d.opened);
                 }
                 else
                 {
@@ -601,16 +586,7 @@ namespace DebtHunt.World
             yield return Frames(3);
             Day.SetPaused(true);
             Same("a new day",Day.CurrentDay,day+1);
-            foreach(var id in broken)
-            {
-                string door=id.Substring(0,id.Length-7);
-                Check(door+" is mended",!State.On(id));
-                Use(door);
-                yield return Frames(2);
-                Check(door+" works again",!Device(door).opened);
-                Use(door);
-                yield return Frames(2);
-            }
+            foreach(var id in broken) Check(id.Substring(0,id.Length-7)+" is still broken: nobody has mended it",State.On(id));
             foreach(var key in new[]{State.Key(Kind.Shed,"taken"),State.Key(Kind.Camp,"burnt"),State.Key(Kind.Settlement,"cooked"),State.Key(Kind.Sawmill,"done")})
                 Check(key+" starts over",!State.On(key));
             Check("the axe hangs again",Device(State.Key(Kind.Shed,"axe")).gameObject.activeInHierarchy);
