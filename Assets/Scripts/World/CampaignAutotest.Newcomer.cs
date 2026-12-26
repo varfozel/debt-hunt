@@ -474,6 +474,7 @@ namespace DebtHunt.World
                     else yield return Wait(2);
                     yield break;
                 }
+                case "sleep":
                 case "wait":
                 case "broken":
                 case "evening":
@@ -487,6 +488,8 @@ namespace DebtHunt.World
                         yield break;
                     }
                     if(door && door.opened && !State.On(door.id+"/broken")) { yield return Touch(door); page.pressed+="E at the door; "; yield break; }
+                    // Lying there he waits for the dawn, or for whatever gets him up.
+                    if(goal.id=="sleep" && bunk && !State.Lies(Me)) { yield return Touch(bunk); page.pressed+="E at the bunk; "; yield break; }
                     yield return Wait(1);
                     yield break;
                 }
@@ -499,13 +502,14 @@ namespace DebtHunt.World
         {
             CampaignKeys.Rest();
             yield return Wait(3);
-            if(State.Aim.id=="dry" && Bank.CurrentMoney>=State.Price(0))
+            int ware=State.Aim.id switch { "dry" => 0, "wound/buy" => 1, _ => -1 };
+            if(ware>=0 && Bank.CurrentMoney>=State.Price(ware))
             {
                 int money=Bank.CurrentMoney;
-                CampaignKeys.Strike(KeyCode.Alpha1);
+                CampaignKeys.Strike(KeyCode.Alpha1+ware);
                 yield return Wait(.8f);
-                page.pressed+=$"1 on the radio, ${money-Bank.CurrentMoney} spent; ";
-                if(leaf!=null) leaf.fuel+=money-Bank.CurrentMoney;
+                page.pressed+=$"{ware+1} on the radio, ${money-Bank.CurrentMoney} spent; ";
+                if(leaf!=null && ware==0) leaf.fuel+=money-Bank.CurrentMoney;
                 yield return Wait(1);
             }
             CampaignKeys.Strike(KeyCode.Escape);

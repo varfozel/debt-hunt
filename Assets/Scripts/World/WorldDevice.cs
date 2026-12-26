@@ -18,7 +18,8 @@ namespace DebtHunt.World
         WorldDevice pair;
         NavMeshObstacle obstacle;
 
-        public void Door(Vector3 position,Quaternion facing,WorldDevice other=null)
+        // flat: how it stands open, if not as it was built. Then its pins run along with it, out of the depth of the wall to the inner side.
+        public void Door(Vector3 position,Quaternion facing,WorldDevice other=null,Pose? flat=null)
         {
             pair=other;
             rest=transform.localPosition;
@@ -26,7 +27,14 @@ namespace DebtHunt.World
             closed=position;
             shut=facing;
             settled=Time.time+6;
-            Hang();
+            Hang(flat==null);
+            if(flat is Pose wall)
+            {
+                rest=wall.position;
+                rotation=wall.rotation;
+                far=true;
+                Swing(1);
+            }
             // The pins belong to the frame, so one leaf of a pair is the other one in the mirror.
             if(name=="KitLeaf" && TryGetComponent<MeshFilter>(out var shape) &&
                 (hinge.x>0 ? CampaignKit.Find("DH_KIT_LEAF_V02") : CampaignKit.Find("DH_KIT_LEAF_V01")) is {} twin)
@@ -60,13 +68,13 @@ namespace DebtHunt.World
             else opened=used;
         }
 
-        bool down;
+        bool down,far;                          // far: it has half a turn to go and takes longer
         Vector3 hinge;                          // in the space of the leaf
         float swing=1,speed,topple,settled,shake; // 0 shut, 1 open
         const float Widest=95;                  // a door that opens further shuts somebody up in the corner behind it
 
         // The place that stays where it is while the leaf goes from shut to open.
-        void Hang()
+        void Hang(bool built=true)
         {
             var turn=Quaternion.Inverse(shut)*rotation;
             float angle=Mathf.DeltaAngle(0,turn.eulerAngles.y)*Mathf.Deg2Rad;
@@ -76,7 +84,7 @@ namespace DebtHunt.World
             float c=1-Mathf.Cos(angle),n=Mathf.Sin(angle),d=c*c+n*n;
             hinge=new Vector3((c*way.x+n*way.z)/d,0,(c*way.z-n*way.x)/d);
             float wide=Mathf.Abs(angle)*Mathf.Rad2Deg;
-            if(wide<=Widest) return;
+            if(wide<=Widest || !built) return;
             var open=At(Widest/wide);
             rest=open.position;
             rotation=open.rotation;
@@ -112,7 +120,7 @@ namespace DebtHunt.World
                 return;
             }
             float goal=opened ? 1 : 0,way=opened ? 1 : -1;
-            speed+=way*16*dt;
+            speed+=way*(far ? 9 : 16)*dt;
             swing+=speed*dt;
             shake=Mathf.Max(0,shake-2.2f*dt);
             if((swing-goal)*way>=0)
@@ -160,6 +168,11 @@ namespace DebtHunt.World
 
         Pose Lying => new(closed+shut*new Vector3(0,.07f,.25f*Inner),shut*Quaternion.Euler(86*Inner,0,4));
         Matrix4x4 Frame => transform.parent ? transform.parent.localToWorldMatrix : Matrix4x4.identity;
+        internal Vector3 TestMiddle(float open)
+        {
+            var pose=At(open);
+            return Frame.MultiplyPoint3x4(pose.position);
+        }
         // The foot of the shut door and the way into the house, also while the leaf stands open.
         internal Vector3 ClosedAt => Frame.MultiplyPoint3x4(closed);
         internal Vector3 Inward => Frame.MultiplyVector(shut*Vector3.forward).normalized*Inner;

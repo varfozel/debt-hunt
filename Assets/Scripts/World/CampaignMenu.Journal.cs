@@ -112,7 +112,7 @@ namespace DebtHunt.World
                     // Nobody would try this by himself.
                     float end=area.y+Settings.Keys(area)+26;
                     Rule(area.x,end,area.width,.1f);
-                    Para(area.x,end+22,area.width,"By day the bunk brings the dusk nearer. Everybody has to lie down. Nobody sleeps through a night here.",Face.Text,21,Muted);
+                    Para(area.x,end+22,area.width,"On the bunk the hours run: by day until dusk, by night only once it is gone for tonight. Everybody has to lie down.",Face.Text,21,Muted);
                     break;
             }
         }

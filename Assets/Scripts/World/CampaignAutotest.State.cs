@@ -36,6 +36,7 @@ namespace DebtHunt.World
         internal bool TestNear(GameObject actor,string id) => devices.TryGetValue(id,out var device) &&
             (Near(actor,device) || handles.Exists(d=>d && d.id==id && Near(actor,d)));
         internal bool TestInShop(GameObject actor) => devices.TryGetValue(Home.Socket("radio"),out var radio) && Near(actor,radio,4.5f);
+        internal IEnumerable<string> TestKinds => prefabs.Keys;
         internal LootItem TestGive(string prefab,Vector3 floor,int count=1) => Give(prefab,floor,count);
         internal void TestTank(float amount) { fuel=amount; SetLevel(Fuel,Mathf.Ceil(fuel)); }
         internal void TestLevel(string id,float value) => SetLevel(id,value);

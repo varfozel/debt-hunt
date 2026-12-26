@@ -21,6 +21,19 @@ namespace DebtHunt.World
             if(!eye || !hands || motion.Length==0) return;
             posed++;
             Day.SetPaused(true);
+            foreach(int side in new[]{-1,1})
+            {
+                if(!hands.Rests(side,out string kind,out bool known,out float off,out float along,out float turned)) continue;
+                string key=(kind??"?")+(side<0 ? " left" : " right");
+                // Straight ahead at least the fingers of both hands are in the picture, or the thing flies by itself.
+                if(Mathf.Abs(Mathf.DeltaAngle(0,eye.transform.eulerAngles.x))<4)
+                {
+                    var had=fingers.TryGetValue(key,out var c) ? c : (0,0);
+                    fingers[key]=(had.Item1+1,had.Item2+(hands.Shows(side) ? 0 : 1));
+                }
+                var was=palms.TryGetValue(key,out var w) ? w : (0,0f,0f,0f,0f,true);
+                palms[key]=(was.Item1+1,Mathf.Max(was.Item2,off),Mathf.Min(was.Item3,off),Mathf.Max(was.Item4,along),Mathf.Max(was.Item5,turned),was.Item6 && known);
+            }
             float tall=Mathf.Tan(eye.fieldOfView*.5f*Mathf.Deg2Rad),wide=tall*16/9;
             bool In(Vector3 world,out Vector2 at)
             {
@@ -51,6 +64,11 @@ namespace DebtHunt.World
             }
         }
 
+        // Thing and hand: frames, farthest off, deepest in, farthest along, most turned, measured at all.
+        readonly SortedDictionary<string,(int,float,float,float,float,bool)> palms=new();
+        // Frames he looks straight ahead, and those without a finger in the picture.
+        readonly SortedDictionary<string,(int,int)> fingers=new();
+
         IEnumerator Sleeves()
         {
             Outfit();
@@ -59,6 +77,8 @@ namespace DebtHunt.World
             EmptyPockets();
             float view=CampaignProfile.Fov;
             posed=opened=turned=fetched=0;
+            palms.Clear();
+            fingers.Clear();
             openIn.Clear(); turnedIn.Clear(); worst=head="";
             var home=State.Home.transform;
             Vector3 yard=home.TransformPoint(1.5f,0,-6.5f);
@@ -72,6 +92,17 @@ namespace DebtHunt.World
             {
                 float from=(float)pitchField.GetValue(Eye.GetComponent<PlayerCamera>());
                 for(float t=0;t<seconds;t+=Time.deltaTime) { pitchField.SetValue(Eye.GetComponent<PlayerCamera>(),Mathf.Lerp(from,down,t/seconds)); yield return null; }
+            }
+            // Without a window the mouse is not his: the view is turned directly. Degrees in a second.
+            IEnumerator Turns(float aside,float down,float seconds)
+            {
+                var eyes=Eye.GetComponent<PlayerCamera>();
+                for(float t=0;t<seconds;t+=Time.deltaTime)
+                {
+                    legs.transform.Rotate(0,aside*Time.deltaTime,0);
+                    pitchField.SetValue(eyes,Mathf.Clamp((float)pitchField.GetValue(eyes)-down*Time.deltaTime,-80,80));
+                    yield return null;
+                }
             }
             IEnumerator Looks() { yield return Glance(78,.35f); yield return Glance(-78,.5f); yield return Glance(5,.3f); }
             try
@@ -90,14 +121,13 @@ namespace DebtHunt.World
                         motion="looks about with "+prefab;
                         yield return Looks();
                         motion="walks with "+prefab;
-                        CampaignKeys.Stick=new Vector2(.4f,1); CampaignKeys.Mouse=new Vector2(4,0);
-                        yield return Wait(.7f);
-                        CampaignKeys.Mouse=new Vector2(-9,2);
-                        yield return Wait(.3f);
-                        CampaignKeys.Stick=default; CampaignKeys.Mouse=default;
+                        CampaignKeys.Stick=new Vector2(.4f,1);
+                        yield return Turns(120,0,.7f);
+                        yield return Turns(-270,60,.3f);
+                        CampaignKeys.Stick=default;
                         motion="crouches with "+prefab;
                         CampaignKeys.Hold(KeyCode.C); yield return Wait(.4f); CampaignKeys.Hold(KeyCode.C,false); yield return Wait(.3f);
-                        if(prefab==heavy[0]) { motion="is bitten with "+prefab; Body.TakeDamage(1); yield return Wait(.6f); Body.RestoreHearts(Body.MaxHearts); }
+                        if(prefab==heavy[0]) { motion="is bitten with "+prefab; Body.TakeDamage(1); yield return Wait(.6f); Body.RestoreHearts(Body.MaxHearts); if(!Bag.Carried) { State.TestHand(Me,prefab); yield return Wait(.9f); } }
                         foreach(float down in new[]{5f,45f,-30f})
                         {
                             motion=$"sets down {prefab} looking {down:0}";
@@ -124,9 +154,7 @@ namespace DebtHunt.World
                             motion=$"sets down {prefab} and turns";
                             var it=Bag.Carried;
                             CampaignKeys.Strike(KeyCode.G);
-                            CampaignKeys.Mouse=new Vector2(turn,0);
-                            yield return Wait(.4f);
-                            CampaignKeys.Mouse=default;
+                            yield return Turns(turn*30,0,.4f);
                             yield return Wait(.5f);
                             if(!it || it.IsInInventory) continue;
                             var there=it.transform.position+home.forward*away+home.right*aside;
@@ -137,9 +165,7 @@ namespace DebtHunt.World
                             motion=$"lifts {prefab} from {away:0.0} m";
                             CampaignKeys.Strike(KeyCode.E);
                             yield return Frames(2);
-                            CampaignKeys.Mouse=new Vector2(turn,turn*.4f);
-                            yield return Wait(.4f);
-                            CampaignKeys.Mouse=default;
+                            yield return Turns(turn*30,turn*12,.4f);
                             yield return Wait(.6f);
                             if(Bag.Carried) fetched++;
                         }
@@ -232,6 +258,11 @@ namespace DebtHunt.World
             string Most(Dictionary<string,int> of) => string.Join(", ",of.OrderByDescending(p=>p.Value).Take(14).Select(p=>p.Key+" "+p.Value));
             Note($"{posed} frames with arms in {(heavy.Length+small.Length)} things, {fetched} lifts from further away");
             Check("no open end of a sleeve is ever in the picture",posed>3000 && opened==0,$"{opened} times in {posed} frames: {Most(openIn)}{worst}");
+            foreach(var p in palms) Note(FormattableString.Invariant($"palm {p.Key,-22} off {p.Value.Item2*100:0.0} cm, in {-p.Value.Item3*100:0.0} cm, along {p.Value.Item4*100:0.0} cm, turned {p.Value.Item5:0} degrees, {p.Value.Item1} frames{(p.Value.Item6 ? "" : ", NOT MEASURED: it needs a row in CampaignGrips")}"));
+            Check("every heavy thing lies in both palms",palms.Count==2*heavy.Length && palms.All(p=>p.Value.Item6 && p.Value.Item2<.02f && p.Value.Item3>-.01f && p.Value.Item4<.03f),
+                $"{palms.Count} of {2*heavy.Length} hands, wrong: "+string.Join(", ",palms.Where(p=>!p.Value.Item6 || p.Value.Item2>=.02f || p.Value.Item3<=-.01f || p.Value.Item4>=.03f).Select(p=>p.Key)));
+            Check("straight ahead he sees the fingers of both hands",fingers.Count==2*heavy.Length && fingers.All(f=>f.Value.Item2==0),
+                $"{fingers.Count} of {2*heavy.Length} hands, {fingers.Sum(f=>f.Value.Item1)} frames, without: "+string.Join(", ",fingers.Where(f=>f.Value.Item2>0).Select(f=>$"{f.Key} {f.Value.Item2} of {f.Value.Item1}")));
             Check("no arm stands on its head",turned==0,$"{turned} times: {Most(turnedIn)}{head}");
             Day.SetPaused(false);
             Lamp(false);

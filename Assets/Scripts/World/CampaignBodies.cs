@@ -1581,6 +1581,7 @@ namespace DebtHunt.World
         internal float round;      // radius of what the fingers close around
         internal Bounds box;       // of the mesh, for what lies on the palm
         internal float weight;     // 0 like nothing, 1 it pulls the arm down
+        internal string kind;      // which heavy thing, for the places of the palms
         internal Vector3 hold;     // what is no box: half its width where the palms lie, how high above its middle, how far ahead. Nothing: a box
 
         // --- a heavy thing in both arms. Its own space: the middle of it, x to his right, z away from him ---
@@ -1627,6 +1628,16 @@ namespace DebtHunt.World
             float deep=close ? .11f-h.y : .54f+Mathf.Min(-.44f+h.y,.02f-h.y);
             bool below=h.y<=deep+.05f;
             float ahead=Mathf.Min(h.z*2-.05f,close ? .13f : below ? .27f : .22f)-h.z;
+            if(CampaignGrips.Known(kind))
+            {
+                // Laid on its true surface. By its sides he has it on the ground as well.
+                left=CampaignGrips.Palm(kind,-1,close,close ? near : scale);
+                right=CampaignGrips.Palm(kind,1,close,close ? near : scale);
+                if(close || ground<=0) return;
+                left=Mixed(left,CampaignGrips.Palm(kind,-1,true,scale));
+                right=Mixed(right,CampaignGrips.Palm(kind,1,true,scale));
+                return;
+            }
             left=One(-1);
             right=One(1);
             if(ground<=0) return;
@@ -1765,6 +1776,7 @@ namespace DebtHunt.World
                 // Its long side across his chest, its front to him: so he sees what he carries.
                 var load=new HeldPose { grip=Grip.Arms,turn=Quaternion.Euler(0,box.size.z>box.size.x*1.15f ? 90 : 0,0),scale=1,weight=1,curl=.1f };
                 load.box=box;
+                load.kind=CampaignState.Clean(item);
                 // The head stands on a narrow neck, the drill on a thin post: he takes the one below its shoulders, the other by its long head.
                 load.hold=CampaignState.Clean(item) switch
                 {

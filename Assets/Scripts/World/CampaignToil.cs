@@ -79,6 +79,7 @@ namespace DebtHunt.World
         static void Stop()
         {
             On=Bench=Steadies=Pushes=false;
+            CampaignStance.Forget();
             Words="";
             Part=Tension=0;
             slow=normal=hot=0;
@@ -149,6 +150,7 @@ namespace DebtHunt.World
             Done=CampaignRules.Whole;
             MendedAt=Time.time;
             again=true;
+            pressed=1; // and this press, however short it was, is none that takes it into his arms
         }
 
         // Every frame.
@@ -157,7 +159,7 @@ namespace DebtHunt.World
             if(weighs!=null) Weigh(state);
             if(!On) return;
             var me=PlayerHealth.LocalPlayer;
-            if(!me || me.IsDead || CampaignMenu.Open || !state.Live || (me.transform.position-from).sqrMagnitude>1.5f ||
+            if(!me || me.IsDead || CampaignMenu.Open || !state.Live || (me.transform.position-from).sqrMagnitude>(CampaignStance.Taken && !CampaignStance.On ? .2f : 1.5f) ||
                 Bench && me.CurrentHearts<hearts)
             {
                 Keep();
@@ -166,6 +168,7 @@ namespace DebtHunt.World
                 return;
             }
             hearts=me.CurrentHearts;
+            Stand(state,me);
             if(Bench) { Work(state,me); return; }
             // A place that is on has been searched already. A gate or a line that is on is still broken, and has an answer of its own.
             if(!Input.GetKey(KeyCode.E) || then==null && state.On(id))
@@ -188,6 +191,20 @@ namespace DebtHunt.World
             if(answer!=null) { answer(); return; }
             finished=done;
             state.Use(done,me.gameObject);
+        }
+
+        // Where he stands at the bench. Everything else he does from wherever he is.
+        static void Stand(CampaignState state,PlayerHealth me)
+        {
+            if(!me.TryGetComponent<PlayerController>(out var legs)) return;
+            if(!Input.GetKey(KeyCode.E)) CampaignStance.Release();
+            else if(Bench || state.Bench && id==state.Bench.id || id=="hands/bench")
+            {
+                // Two stand side by side, the one who works on the left.
+                float aside=Bench && Steadies ? .4f : Bench && state.Helper!=0 ? -.4f : 0;
+                CampaignStance.Ask(legs,state.Scenery.BenchFoot(aside,out var aim),aim);
+            }
+            if(CampaignStance.On) from=me.transform.position;
         }
 
         static void Keep()

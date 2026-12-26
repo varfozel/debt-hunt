@@ -90,6 +90,9 @@ namespace DebtHunt.World
         public static int VanPlaces(string prefab) => prefab==Strongbox ? 3 : 1;
         public static int VanHolds(int day,int players) => (day<VanGrows ? van : vanLater)[Math.Clamp(players,1,4)-1];
 
+        // What the collector gives for goods at the door. He is no buyer: the van pays the whole price.
+        public static int Pledged(int price) => price*4/5;
+
         // Which of these prices together come nearest to the sum from above. Empty: all of them are not enough.
         public static List<int> Cover(IReadOnlyList<int> prices,int sum)
         {

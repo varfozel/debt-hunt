@@ -12,7 +12,7 @@ namespace DebtHunt.World
     {
         enum Page { Front, Solo, Host, Join, Settings, Keys }
         const ushort UsualPort=7777;
-        const string WelcomeKey="DebtHunt.Welcome", PortKey="DebtHunt.Port";
+        const string WelcomeKey="DebtHunt.Welcome", PortKey="DebtHunt.Port", ForestKey="DebtHunt.Forest";
 
         // One old debt on its slip of paper. The words are ready before anybody looks at it.
         sealed class Slip
@@ -47,12 +47,15 @@ namespace DebtHunt.World
             CampaignSkin.Prepare();
             Refresh();
             // The world of the scene is ready at once, so it is the one for the first evening.
-            Select(slips.Exists(s=>s.seed==grid.seed) ? Fresh() : grid.seed);
+            Select(Last!=0 || slips.Exists(s=>s.seed==grid.seed) ? Fresh() : grid.seed);
         }
 
         // --- saved games --------------------------------------------------------------------------
 
-        static int Fresh() => UnityEngine.Random.Range(100000,1000000);
+        // The forest of the newest campaign, also when its saved game is thrown away: never the same one twice running.
+        internal static int Last { get => PlayerPrefs.GetInt(ForestKey,0); set => PlayerPrefs.SetInt(ForestKey,value); }
+        internal int Offered => value;
+        internal int Fresh() => CampaignRules.Wood(CampaignProfile.Wins,Last,UnityEngine.Random.Range,seed=>seed==value || slips.Exists(s=>s.seed==seed));
 
         float again=float.MaxValue;         // a file that somebody else is holding is looked at once more
         void Refresh()
@@ -325,8 +328,10 @@ namespace DebtHunt.World
             step=0;
             heard=null;
             part=.02f;
-            hint=UnityEngine.Random.Range(0,hints.Length);
+            // Somebody who has never been there gets the first ones in their order: they are what he needs on the first day.
+            hint=CampaignProfile.Played==0 && slips.Count==0 ? 0 : UnityEngine.Random.Range(0,hints.Length);
             bar=0;
+            if(!joins) Last=seed;
             CampaignProfile.Save();
             CampaignMenu.Settings.Close();
             session.Launch(mode,seed,at,udp);
@@ -653,8 +658,8 @@ namespace DebtHunt.World
             y+=CampaignMenu.Settings.Keys(new Rect(area.x,y,area.width,area.height))+34;
             Rule(area.x,y,area.width,.1f);
             y+=26;
-            Para(area.x,y,Mathf.Min(area.width,860),"By day, search the forest, sell what you find at the workbench and put the money on the table in the cabin. "+
-                "By night, keep the generator running and the doors shut. Later the days are too short, and you will have to walk home in the dark. "+
+            Para(area.x,y,Mathf.Min(area.width,860),"By day, fetch the heavy things with the cart, mend them at the bench and sell them to the buyer while his van is there. "+
+                "By night the wolf comes for what is still in the cabin, so keep the fence alive and stand at the gate with your flashlight. "+
                 visits,Face.Text,21,Muted);
         }
 
@@ -672,9 +677,14 @@ namespace DebtHunt.World
 
         static readonly string[] hints=
         {
+            // the first evening
+            "A place that was searched stays empty. The real money is far away, heavy and broken.",
             visits+" Each time he takes only what is due, and the rest waits for his next visit.",
-            "Miss one payment and the collector takes the generator until the next dawn. Miss another and he takes everything.",
             "The fence holds the wolf off as long as there is fuel, and every touch costs some. When a gate is torn, mend it before it comes back.",
+            "Shine your flashlight in the wolf's eyes when it touches the wire. Twice, and it has to look for another gate.",
+            "The wolf takes the best thing you have, and first of all what stands outside. Bring it in, or sell it before dark.",
+            // and everything else
+            "Miss one payment and the collector takes the generator until the next dawn. Miss another and he takes everything.",
             $"As long as you bleed, the wolf can smell you. A brew of {CampaignRules.MushroomsPerBrew} forest mushrooms, a medkit or a ration in the Village stops it.",
             "Scrap, old tools and coils are worth more as spare parts than as money. Take them apart at the bench.",
             $"The sawmill pays {Money(CampaignRules.SawPay)} once a night, {Money(CampaignRules.SawPart)} at a time. The saw jams once, so somebody has to stay, and the whole forest hears it.",
@@ -689,10 +699,7 @@ namespace DebtHunt.World
             "Blind the wolf with a flare, then use the shock spear. Without the flare it barely feels it.",
             "Walk past the crows, never run. The wolf hears them take off from far away.",
             "A light in the night that never sways is not your friend's flashlight.",
-            "A place that was searched stays empty. The real money is far away, heavy and broken.",
-            "Shine your flashlight in its eyes when it touches the wire. Twice, and it has to look for another gate.",
-            "By day the wolf sleeps under the ravens. From day 3 on that is where the most is left to fetch. Crouch there, and don't run.",
-            "It takes the best thing you have, and first of all what stands outside. Bring it in, or sell it before dark."
+            "By day the wolf sleeps under the ravens. From day 3 on that is where the most is left to fetch. Crouch there, and don't run."
         };
         int hint;
         float bar,hintAge;

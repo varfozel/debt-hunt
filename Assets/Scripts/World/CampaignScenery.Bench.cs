@@ -11,6 +11,15 @@ namespace DebtHunt.World
         static readonly Vector3 benchTop=new(2.68f,.868f,-1.11f);
         internal Vector3 BenchTop => state.Home.transform.TransformPoint(benchTop)+Vector3.up*.15f;
 
+        // Where one stands to work at it, and what he looks at. Before a tall piece a little farther back and higher. aside: to his right.
+        internal Vector3 BenchFoot(float aside,out Vector3 aim)
+        {
+            float tall=Mathf.InverseLerp(.35f,.6f,pieceHigh);
+            aim=BenchTop+Vector3.up*(.2f+.06f*tall);
+            return state.Home.transform.TransformPoint(benchTop.x-1.06f-.12f*tall,0,benchTop.z-aside);
+        }
+        float pieceHigh;
+
         readonly Transform[] machines=new Transform[4];
         readonly Transform[] bits=new Transform[10];
         readonly Transform[] tins=new Transform[3];
@@ -131,6 +140,7 @@ namespace DebtHunt.World
             pieceName=name;
             if(piece) Destroy(piece.gameObject);
             piece=null;
+            pieceHigh=0;
             if(name.Length==0) return;
             var home=state.Home.transform;
             var at=home.TransformPoint(benchTop);
@@ -140,6 +150,7 @@ namespace DebtHunt.World
             piece.name="On the bench";
             pieceAt=piece.position;
             pieceTurn=piece.rotation;
+            foreach(var r in piece.GetComponentsInChildren<Renderer>()) pieceHigh=Mathf.Max(pieceHigh,r.bounds.max.y-at.y);
         }
 
         void MoveBench()

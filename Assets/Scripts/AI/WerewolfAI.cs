@@ -839,6 +839,10 @@ public partial class WerewolfAI : NetworkBehaviour
         if (sourceTag == "ElectricFenceRepel" || (sourceTag == "DoorBreak" && currentState != WerewolfState.Asleep))
             return;
 
+        // Gone for tonight: only what is loud calls him back, and the campaign says so.
+        if (den != null && !resting && !mortal && den.Unheard(sourceTag, radius))
+            return;
+
         radius *= senses.hearing;
         float distToNoise = Vector3.Distance(transform.position, noisePos);
         if (distToNoise > radius)
@@ -3290,8 +3294,8 @@ public partial class WerewolfAI : NetworkBehaviour
 
             if (thief && !resting && !mortal && !InHisWay(candidate.transform.position))
                 continue;
-            // The yard has its peace until an act has opened it.
-            if (den != null && !resting && !mortal && (den.Barred(candidate.transform.position) || den.Spares(candidate)))
+            // The yard has its peace until an act has opened it, and then only for the one that has torn its gate, not for the one that was driven off.
+            if (den != null && !resting && !mortal && (den.Barred(candidate.transform.position) || den.KeepsOut(this, candidate.transform.position) || den.Spares(candidate)))
                 continue;
 
             Transform playerTr = candidate.transform;

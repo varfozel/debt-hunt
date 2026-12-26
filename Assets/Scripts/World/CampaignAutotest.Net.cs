@@ -42,6 +42,7 @@ namespace DebtHunt.World
             yield return Pair("arms",400,HostArms());
             yield return Pair("anvil",400,HostAnvil());
             yield return Pair("goals",200,HostTwoGoals());
+            if(Argument("-dhonly") is string named && named.Contains("aims")) yield return Pair("aims",900,BothAimed(true));
             yield return Pair("slips",300,HostSlips());
             yield return Pair("road",240,HostRoad());
             yield return Pair("throw",240,HostSeesThrow());
@@ -56,21 +57,25 @@ namespace DebtHunt.World
             yield return Pair("relics",400,HostRelics());
             yield return Pair("siege",900,HostSiege());
             yield return Pair("stands",700,HostStands());
+            yield return Pair("spared",400,SparedInside(true));
             yield return Pair("gone",120,GoneBoth(true));
             yield return Pair("hold",240,HostHolds());
             yield return Pair("dawn",240,HostDawn());
             yield return Pair("crate",300,HostSeesFind(CampaignState.Crate));
             yield return Pair("bunk",240,HostLiesDown());
             yield return Pair("eve",240,HostEve());
-            yield return Pair("collector",300,HostCollector());
+            yield return Pair("collector",300,Pledges_(true));
             yield return Pair("pack",300,HostSeesFind(CampaignState.Pack));
+            yield return Pair("two",600,TwoWolves(true));
             yield return Pair("fifth",240,HostFifth());
             yield return Pair("return",600,HostWaits());
+            yield return Pair("rest",400,HostRests());
             yield return Pair("bye",240,HostEnds());
             yield return Must("the same game a day later",900,OpensAgain());
             yield return Must("the friend comes into the middle of it",900,FriendComes());
             yield return Pair("terms",120,SameTerms());
             yield return Pair("middle",240,HostTells());
+            yield return Pair("awake",300,HostAwakes());
             yield return Pair("last",600,HostLast());
             yield return Do("the end",200,LastWord());
         }
@@ -98,6 +103,7 @@ namespace DebtHunt.World
             yield return Pair("arms",400,GuestArms());
             yield return Pair("anvil",400,GuestAnvil());
             yield return Pair("goals",200,GuestTwoGoals());
+            if(Argument("-dhonly") is string named && named.Contains("aims")) yield return Pair("aims",900,BothAimed(false));
             yield return Pair("slips",300,GuestSlips());
             yield return Pair("road",240,GuestRoad());
             yield return Pair("throw",240,GuestThrows());
@@ -112,20 +118,24 @@ namespace DebtHunt.World
             yield return Pair("relics",400,GuestRelics());
             yield return Pair("siege",900,GuestSiege());
             yield return Pair("stands",700,GuestStands());
+            yield return Pair("spared",400,SparedInside(false));
             yield return Pair("gone",120,GoneBoth(false));
             yield return Pair("hold",240,GuestLate());
             yield return Pair("dawn",240,GuestDawn());
             yield return Pair("crate",300,GuestFinds(CampaignState.Crate,3));
             yield return Pair("bunk",240,GuestLiesDown());
             yield return Pair("eve",240,GuestEve());
-            yield return Pair("collector",300,GuestCollector());
+            yield return Pair("collector",300,Pledges_(false));
             yield return Pair("pack",300,GuestFinds(CampaignState.Pack,2));
+            yield return Pair("two",600,TwoWolves(false));
             yield return Pair("fifth",240,GuestFifth());
             yield return Pair("return",600,GuestReturns());
+            yield return Pair("rest",400,GuestRests());
             yield return Pair("bye",240,GuestIsLeft());
             yield return Must("come into the middle",1500,ComesIn(false));
             yield return Pair("terms",120,SameTerms());
             yield return Pair("middle",240,GuestCompares());
+            yield return Pair("awake",300,GuestAwakes());
             yield return Pair("last",600,GuestLast());
             yield return Do("the end",200,LastWord());
         }
@@ -186,6 +196,7 @@ namespace DebtHunt.World
             Flag("at-"+name);
             yield return Meet("at-"+name,420);
             yield return body;
+            GoalNow_(name);
         }
 
         IEnumerator LastWord()
@@ -667,21 +678,6 @@ namespace DebtHunt.World
 
         // --- the collector --------------------------------------------------------------------------------------------------------------------
 
-        IEnumerator HostCollector()
-        {
-            EmptyPockets();
-            Day.SetPaused(false);
-            while(Day.CurrentDay<3) { Day.ForceStartNextDay(); yield return Rest(.5f); }
-            Money(State.DueNow);
-            Flag("day3",Day.CurrentDay+" "+State.DueNow);
-            yield return Soon("he is here",30,()=>State.Collector==CampaignState.Call.Waiting);
-            Flag("waiting");
-            yield return Meet("paid",120);
-            Same("paid by the guest",State.DueNow,0);
-            Same("the box is empty",Bank.CurrentMoney,0);
-            Day.SetPaused(true);
-        }
-
         IEnumerator HostFifth()
         {
             Day.SetPaused(false);
@@ -695,20 +691,6 @@ namespace DebtHunt.World
             Same("a guest who presses twice pays once",State.PaidIn,paid+due);
             Same("the rest stays in the box",Bank.CurrentMoney,300);
             Flag("counted");
-        }
-
-        IEnumerator GuestCollector()
-        {
-            string text="";
-            yield return Meet("day3",60,t=>text=t);
-            yield return Soon("the third day here, too",10,()=>Day.CurrentDay==3);
-            yield return Soon("the same sum is due",10,()=>State.DueNow==int.Parse(text.Split(' ')[1]),()=>State.DueNow);
-            yield return Meet("waiting",60);
-            yield return Soon("his truck stands at the gate",10,()=>State.Collector==CampaignState.Call.Waiting && State.Scenery.Truck.gameObject.activeInHierarchy);
-            FreeHand();
-            yield return Approach(Device(State.Home.Socket("collector")));
-            yield return Soon("the guest can pay",10,()=>State.DueNow==0,()=>State.DueNow);
-            Flag("paid");
         }
 
         IEnumerator GuestFifth()
@@ -735,8 +717,8 @@ namespace DebtHunt.World
             Strip(Friend);
             foreach(var prefab in new[]{"Loot_ScrapMetal","Loot_CopperCoil"})
                 Need(prefab+" for the friend",State.TestHand(Friend.GetComponent<PlayerController>(),prefab));
-            Need("a stove for his arms",State.TestHand(Friend.GetComponent<PlayerController>(),"Loot_Stove"));
             Friend.TakeDamage(1);
+            Need("a stove for his arms",State.TestHand(Friend.GetComponent<PlayerController>(),"Loot_Stove"));
             yield return Rest(1);
             int items=State.TestItems.Values.Count(i=>i),since=said.Count,heavies=Heavies();
             Flag("packed");

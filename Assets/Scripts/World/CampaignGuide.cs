@@ -37,7 +37,7 @@ namespace DebtHunt.World
             return id switch
             {
                 "heart" => me.CurrentHearts==1, "stalk" => Stalked(here), "chase" => Hunted(here), "asleep" => !night && Asleep(here),
-                "trap" => Trap(here), "throw" => night && Junk(), "answer" => night && state.ActNow==1, "light" => night && torch && torch.IsOn,
+                "trap" => Trap(here), "throw" => night && Junk() && !Hides, "answer" => night && Answers, "light" => night && torch && torch.IsOn,
                 "arms" => Heavy(), "bench" => !Heavy() && Benched(here), "van" => !night && Benched(here),
                 "flare" => Carries("Flare"), "fuel" => !night && state.On(CampaignState.Power), "safe" => !state.SafeOpen,
                 "smell" or "bed" or "bed/dealt" or "dusk" or "short" or "tab" => !night,
@@ -45,6 +45,9 @@ namespace DebtHunt.World
                 _ => true
             };
         }
+        // Never two orders at the same time: who is sent inside is not told to throw things at it.
+        bool Hides => state.Aim.id is "inside" or "door" or "hide" or "quiet" or "lean";
+        bool Answers => state.Aim.id is "sign" or "wire";
         static bool Heavy() => PlayerInventory.LocalInventory is {} bag && bag && bag.SelectedItem is LootItem load && load && CampaignRules.Heavy(load.Prefab);
         bool Benched(Vector3 here) => state.AtBench || state.Bench && (state.Bench.transform.position-here).sqrMagnitude<4*4;
 
@@ -74,7 +77,7 @@ namespace DebtHunt.World
             else if(CampaignVoice.Fooled) Hint("echo","That was not your friend.",7);
             else if(Hunted(here)) Hint("chase","Lose it: light off, crouch behind a log or a rock. Space climbs over logs and low fences.",8);
             else if(Trap(here)) Hint("trap","A bear trap in the grass. It holds the wolf as well as it holds you. Pick it up with E, set it with the left button.",9);
-            else if(night && Junk() && Near(here)) Hint("throw","It's close. Throw scrap or tools with the left button and it will go and look where they land.",8);
+            else if(night && Junk() && !Hides && Near(here)) Hint("throw","It's close. Throw scrap or tools with the left button and it will go and look where they land.",8);
             else if(!night && Asleep(here)) Hint("asleep","It's asleep. Crouch and don't run.",7);
             // Everything below has time until nobody speaks and no sentence stands there.
             else if(CampaignHud.Speaks) return;
@@ -84,12 +87,12 @@ namespace DebtHunt.World
                 Hint("bench","Hold E and the tension climbs. High up the work goes twice as fast, and the forest hears it. At the top the piece cracks. Let go in time.",10);
             else if(!night && state.On(CampaignState.FirstMend) && state.AtBench)
                 Hint("van","The buyer's van comes by day and holds only a few heavy pieces. What it can't take has to wait here.",9);
-            else if(night && day>1 && state.ActNow==1 && state.Powered)
+            else if(night && day>1 && state.ActNow==1 && state.Powered && Answers)
                 Hint("answer","Go out and stop it, with your lamp, the surge or the door. If nobody answers, it comes back at once.",8);
             else if(!night && !clock.IsPaused && left<75 && (here-state.Home.transform.position).sqrMagnitude<400 && state.Best(out _,out _,out _))
                 Hint("smell","It smells what you keep. The more waits at home, the more often it comes.",8);
             else if(!night && day<3 && state.SleepsAt>0) Hint("bed/dealt",$"The ravens circle over the {state.SiteName(state.SleepsAt)}. It sleeps there today, and its den stands empty.",9);
-            else if(!night && state.SleepsAt>0) Hint("bed",$"It no longer sleeps in its den. The ravens circle over the {state.SiteName(state.SleepsAt)}: that is where it lies today.",9);
+            else if(!night && day<CampaignRules.LastMorning && state.SleepsAt>0) Hint("bed",$"It no longer sleeps in its den. The ravens circle over the {state.SiteName(state.SleepsAt)}: that is where it lies today.",9);
             else if(day==1 && !night && !clock.IsPaused && left<60) Hint("dusk","The light is going. At night it comes to the fence, and it wants the best thing you have.");
             else if(day==1 && !night && state.On(CampaignState.FirstSale) && clock.PhaseProgress is >.25f and <.7f)
                 Hint("tab","Hold Tab to see everything on the screen for a moment. Tap it for the journal and the map.");

@@ -452,7 +452,9 @@ namespace DebtHunt.World
             HaveCurrent();
             Hunt.Fence();
 
-            // A real bite, out in the yard of the forest.
+            // A real bite, out in the yard of the forest. In the first night of a first campaign it bites nobody once it is gone, so this is a later one.
+            int tier=State.TestData.tier;
+            State.TestTier(2);
             Hunt.Calm();
             Flag("bite-out");
             yield return Meet("bite-there",60);
@@ -474,6 +476,7 @@ namespace DebtHunt.World
             yield return Rest(1);
             Flag("bite-had",$"{Friend.CurrentHearts} {State.Level(CampaignState.BiteId(Friend))} {Lifted(Friend)}");
             yield return Meet("bite-same",60);
+            State.TestTier(tier);
             if(His.Carried) His.ServerConsume(PlayerInventory.Arms);
             State.TestLevel(CampaignState.BiteId(Friend),0);
             Friend.Heal(2);
@@ -587,26 +590,296 @@ namespace DebtHunt.World
             Flag("gone-listens");
             yield return Meet("gone-listens",60);
             if(host) State.TestGone();
-            yield return Soon("both know that it is gone for tonight",10,()=>State.On(CampaignState.GoneTonight) && said.Skip(before).Any(t=>t.Contains("It is gone for tonight")));
+            yield return Soon("both know that it is gone for tonight",10,()=>State.On(CampaignState.GoneTonight) && said.Any(t=>t.Contains("It is gone for tonight")),()=>$"level {State.Level(CampaignState.GoneTonight)}, said just now: {string.Join(" / ",said.Skip(before))}");
             Flag("gone-known");
             yield return Meet("gone-known",60);
             if(host) { State.TestLevel(CampaignState.GoneTonight,0); friendGuarded=guarded=false; }
         }
 
+        // --- every day and every night has a goal, on both machines -------------------------------------------------------
+
+        // Chosen afresh after every chapter. What fails in the choosing leaves the old line standing, and nobody notices.
+        readonly HashSet<string> aimed_=new();
+        void GoalNow_(string chapter)
+        {
+            var me=PlayerHealth.LocalPlayer;
+            if(!session.Playing || !State || !me || me.IsDead || CampaignTalk.On || Bank.CurrentRunState!=GameManager.RunState.Playing) return;
+            string phase=$"day {Day.CurrentDay}{(Day.IsNight ? " night" : "")}",text,wrong="";
+            try { var goal=State.TestChoose(me); text=goal.id=="" ? "" : goal.text; }
+            catch(Exception e) { text=""; wrong=e.ToString(); }
+            if(aimed_.Add(phase) || string.IsNullOrEmpty(text)) Check($"{phase}, after '{chapter}': there is a goal",!string.IsNullOrEmpty(text),wrong!="" ? wrong : text);
+        }
+
+        // --- the third morning: the guest pays what is in the box, the collector takes the rest in goods -------------------
+
+        const string Warns_="Then the van has no room for the strongbox today";
+        string SellLine_() => State.Prompt(Device(State.Home.Socket("sale"))).Split('\n').FirstOrDefault(l=>l.StartsWith("[R] Sell")) ?? "";
+        // What there is to give, as this machine sees it, and the books.
+        string AtHome_() => string.Join(";",State.TestPledged.OrderBy(w=>w,StringComparer.Ordinal));
+        string Books_() => $"due {State.DueNow}, paid in {State.PaidIn}, debt {Bank.TargetDebt}, cash {Bank.CurrentMoney}, strikes {State.Strikes}, given {State.TestGave}, left {AtHome_()}";
+
+        IEnumerator Pledges_(bool host)
+        {
+            const int Short=100;
+            string tv=Fixed_("Loot_Television"),box=Fixed_(CampaignRules.Strongbox),his="",table=State.Home.Socket("sale");
+            if(host)
+            {
+                EmptyPockets();
+                friendGuarded=guarded=true;
+                Day.SetPaused(false);
+                while(Day.CurrentDay<3) { Day.ForceStartNextDay(); yield return Rest(.5f); }
+                Bare();
+                Money(State.DueNow-Short);
+                State.TestVan(Mathf.Max(0,State.VanRoom-CampaignRules.VanPlaces(CampaignRules.Strongbox)));
+                State.TestBench(tv);
+                Need("an opened strongbox in the yard",State.Put(box,State.Home.transform.position+new Vector3(5,0,1)));
+                yield return Rest(1);
+                Flag("day3",Day.CurrentDay+" "+State.DueNow);
+            }
+            else
+            {
+                yield return Meet("day3",60,t=>his=t);
+                yield return Soon("the third day here, too",10,()=>Day.CurrentDay==3);
+                yield return Soon("the same sum is due",10,()=>State.DueNow==int.Parse(his.Split(' ')[1]),()=>State.DueNow);
+            }
+            Need("the bench can be reached",Reach(Device(table),out var spot)>0);
+            Warp(spot.foot);
+            yield return Rest(1);
+            string line=SellLine_(),covers=State.TestCovers(Short)+" / "+State.TestCovers(400);
+            Check("selling this one would shut out the strongbox, he is warned",line.Contains(Warns_),line);
+            Flag("sell-line",line);
+            yield return Meet("sell-line",30,t=>his=t);
+            Same("the same line on both screens",line,his);
+            Flag("covers",covers);
+            yield return Meet("covers",30,t=>his=t);
+            Same("the same pieces cover the same sum",covers,his);
+            Check("the television first, the strongbox last",State.TestCovers(Short)==tv,covers);
+            int since=said.Count,paid=State.PaidIn,due=State.DueNow;
+            if(host)
+            {
+                Yard(4);
+                yield return Soon("he is here",30,()=>State.Collector==CampaignState.Call.Waiting);
+                Flag("waiting");
+                yield return Meet("paid",120);
+                yield return Soon("he settles",100,()=>State.Collector==CampaignState.Call.Leaving,()=>State.Collector);
+                Flag("settled");
+            }
+            else
+            {
+                yield return Meet("waiting",60);
+                yield return Soon("his truck stands at the gate",10,()=>State.Collector==CampaignState.Call.Waiting && State.Scenery.Truck.gameObject.activeInHierarchy);
+                FreeHand();
+                yield return Approach(Device(State.Home.Socket("collector")));
+                yield return Soon("the guest pays what there is",10,()=>Bank.CurrentMoney==0 && State.DueNow==Short,()=>$"cash {Bank.CurrentMoney}, due {State.DueNow}");
+                Flag("paid");
+                yield return Meet("settled",120);
+            }
+            string told="";
+            yield return Soon("he says what he took",20,()=>(told=said.Skip(since).FirstOrDefault(t=>t.StartsWith($"You were ${Short} short. The collector took ")) ?? "")!="",()=>string.Join(" / ",said.Skip(since)));
+            yield return Rest(1);
+            Flag("told-goods",told);
+            yield return Meet("told-goods",30,t=>his=t);
+            Same("the same sentence",told,his);
+            string books=Books_();
+            Flag("books",books);
+            yield return Meet("books",30,t=>his=t);
+            Same("the same books afterwards",books,his);
+            Same("he took the television",State.TestGave,tv);
+            Same("the strongbox stays",AtHome_(),box);
+            Same("nothing in the box, no strike",$"{Bank.CurrentMoney} {State.Strikes}","0 0");
+            int gives=CampaignRules.Pledged(State.Price("Loot_Television",CampaignRules.Pack(CampaignRules.Whole,0,0)));
+            Note($"due was {due}, paid in {paid} to {State.PaidIn}, the television counts ${gives} today");
+            Check("what is over counts for the fifth day",gives<=Short || told.Contains($"${gives-Short} of it counts for day 5"),told);
+            Flag("goods-end");
+            yield return Meet("goods-end",30);
+            if(host) { Bare(); Day.SetPaused(true); friendGuarded=guarded=false; }
+        }
+
+        // --- bitten in the cabin once tonight: the next blow costs the thing in his arms ---------------------------------
+
+        IEnumerator SparedInside(bool host)
+        {
+            string tv="Loot_Television",his="";
+            int tier=2;
+            if(host)
+            {
+                tier=State.TestData.tier;
+                Day.SetPaused(false);
+                if(!Day.IsNight) { Day.ForceStartNight(); yield return Rest(2); }
+                Day.SetPaused(true);
+                friendGuarded=guarded=false;
+                State.TestQuiet();
+                Bare();
+                State.TestTier(1);
+                State.TestBench("");
+                State.TestLevel(CampaignState.Power,0);
+                Hunt.Fence();
+                Friend.Heal(2);
+                Body.Heal(2);
+                foreach(var who in new[]{Friend,Body}) State.TestLevel(CampaignState.BiteId(who)+"/home",Day.CurrentDay);
+            }
+            Inside(!host);
+            if(host) Warp(InRoom(-.7f,-.7f));
+            Flag("spared-in");
+            yield return Meet("spared-in",60);
+            if(host)
+            {
+                Check("both are spared in there",Hunt.Spares(Friend) && Hunt.Spares(Body));
+                Need("a television in his arms",State.TestHand(Friend.GetComponent<PlayerController>(),tv));
+                yield return Soon("he holds it",5,()=>Lifted(Friend)!="",()=>Lifted(Friend));
+                int hearts=Friend.CurrentHearts;
+                Flag("spared-holds",hearts.ToString());
+                yield return NextAct(-1);
+                yield return Soon("the blow knocks it out of his arms",150,()=>Lifted(Friend)=="",()=>State.TestRaid);
+                Same("it costs no heart",Friend.CurrentHearts,hearts);
+                yield return Soon("the wolf gets away with it",120,()=>State.Word(CampaignState.Took).Contains(tv),()=>State.TestRaid);
+                Same("and still no heart",Friend.CurrentHearts,hearts);
+                Flag("spared-took",State.Word(CampaignState.Took));
+                yield return Meet("spared-end",60);
+                State.TestRepose();
+                State.TestTier(tier);
+                HaveCurrent();
+                Bare();
+                Unbitten();
+            }
+            else
+            {
+                int hearts=0;
+                yield return Meet("spared-holds",60,t=>hearts=int.Parse(t));
+                yield return Soon("it is in his arms",5,()=>Bag.Carried);
+                bool jaws=false;
+                var took=Meet("spared-took",300,t=>his=t);
+                bool fell=false;
+                while(took.MoveNext()) { fell|=!Bag.Carried; jaws|=fell && Abroad.Any(w=>w.InJaws.StartsWith(tv)); yield return took.Current; }
+                Check("his arms are empty here, too",fell && !Bag.Carried);
+                Check("he sees it in the jaws",jaws);
+                Same("no heart lost",Body.CurrentHearts,hearts);
+                yield return Soon("the same is gone",5,()=>State.Word(CampaignState.Took)==his,()=>State.Word(CampaignState.Took));
+                Flag("spared-end");
+            }
+        }
+
+        // --- the third night: two wolves, and nobody lifts a finger ---------------------------------------------------
+
+        int Wire_(string act) => Mathf.RoundToInt(State.Level(act));
+        // The gate the goal has to speak of, from what this machine knows.
+        string LeadGate_()
+        {
+            // Which of the two it is depends on the one it has followed so far. When one is alone out there it can only be that one.
+            int one=Wire_(CampaignState.Act),two=Wire_(CampaignState.Act2);
+            bool only=one==0 && two>=2;
+            return State.GateName(only ? Mathf.RoundToInt(State.Level(CampaignState.Act2Gate)) : State.GateNow);
+        }
+        string Card_() => string.Join(" / ",State.MorningRows().Select(r=>r.text+" | "+r.more));
+        static int Things_(string word) => word.Split(';',StringSplitOptions.RemoveEmptyEntries).Length;
+
+        IEnumerator TwoWolves(bool host)
+        {
+            string whole="|"+CampaignRules.Pack(CampaignRules.Whole,0,0),his="";
+            if(host)
+            {
+                friendGuarded=guarded=true;
+                Day.SetPaused(false);
+                while(Day.CurrentDay<3) { Day.ForceStartNextDay(); yield return Rest(.5f); }
+                if(!Day.IsNight) { Day.ForceStartNight(); yield return Rest(2); }
+                Day.SetPaused(true);
+                Bare();
+                Same("the third night has two wolves",WerewolfAI.All.Count(w=>w),2);
+                State.TestQuiet();
+                State.TestTank(100);
+                HaveCurrent();
+                State.TestLoad("Loot_Television","Loot_Register","Loot_Stove");
+                State.TestBench("Loot_Clock"+whole);
+                if(!State.Put("Loot_Register"+whole,Inside_())) Check("a mended register in the cabin",false);
+            }
+            Inside();
+            Flag("two-in");
+            yield return Meet("two-in",120);
+            if(host) { yield return NextAct(-1); Flag("two-begins"); }
+            else yield return Meet("two-begins",150);
+            yield return Soon("both are on their way",10,()=>Wire_(CampaignState.Act)>0 && Wire_(CampaignState.Act2)>0,()=>$"{Wire_(CampaignState.Act)} and {Wire_(CampaignState.Act2)}");
+            Check("each at a gate of its own",Wire_(CampaignState.ActGate)!=Wire_(CampaignState.Act2Gate),$"{Wire_(CampaignState.ActGate)} and {Wire_(CampaignState.Act2Gate)}");
+            string gates=$"{Wire_(CampaignState.ActGate)} {Wire_(CampaignState.Act2Gate)}";
+            Flag("two-gates",gates);
+            yield return Meet("two-gates",60,t=>his=t);
+            Same("the same two gates",gates,his);
+            // What the screen says of a gate has to be the gate of the one that is further along; and its mark lies there.
+            var wrong=new List<string>();
+            var seen=new HashSet<string>();
+            float off=0,end=Time.time+420,quiet=0;
+            string stood="";
+            int on=0,beside=0;
+            float farthest=0;
+            while(Time.time<end && quiet<4)
+            {
+                var aim=State.Aim;
+                string gate=LeadGate_(),now=aim.id+gate;
+                if(aim.id is "sign" or "wire" && aim.text!=null)
+                {
+                    seen.Add(aim.id);
+                    // It is chosen a few times in a second: only what has stood for one counts.
+                    if(!aim.text.Contains(gate)) { if(stood!=now) { stood=now; off=Time.time; } else if(Time.time>off+2.5f) { wrong.Add($"{aim.text}, expected {gate}"); off=Time.time+60; } }
+                    else stood="";
+                    if(aim.at is not Vector3 mark) wrong.Add(aim.id+" without a mark");
+                    else if(Flat(mark,State.Home.transform.position)>40) wrong.Add($"mark at {Flat(mark,State.Home.transform.position):0} m");
+                    else if(aim.id=="wire" && aim.text.Contains(gate))
+                    {
+                        // The one at this gate, as it stands on this machine.
+                        int at=Mathf.RoundToInt(State.Level(Wire_(CampaignState.Act2) is >=3 and <9 && Wire_(CampaignState.Act)<Wire_(CampaignState.Act2) ? CampaignState.Act2Gate : CampaignState.ActGate));
+                        var there=Abroad.OrderBy(w=>Flat(w.transform.position,State.Scenery.Gates[at].position)).FirstOrDefault();
+                        if(there && Flat(there.transform.position,State.Scenery.Gates[at].position)<8)
+                        {
+                            float gap=Vector3.Distance(mark,there.transform.position+Vector3.up*1.75f);
+                            if(gap<1.6f) on++; else { beside++; farthest=Mathf.Max(farthest,gap); }
+                        }
+                    }
+                }
+                else stood="";
+                quiet=Wire_(CampaignState.Act)==0 && Wire_(CampaignState.Act2)==0 ? quiet+.25f : 0;
+                yield return Rest(.25f);
+            }
+            Check("the goal speaks of the gate that counts",wrong.Count==0,string.Join(" / ",wrong.Take(4)));
+            Note("seen on the way: "+string.Join(", ",seen));
+            Check("the mark lies on the eyes of the wolf at the wire",on>3 && beside<=on/4,$"{on} times on them, {beside} times beside, up to {farthest:0.0} m");
+            Check("the two are through with it",quiet>=4,host ? State.TestRaid : "");
+            string took=State.Word(CampaignState.Took),broke=State.Word(CampaignState.Smashed);
+            Check("with a friend more than one thing is gone",Things_(took)>=2,took);
+            Check("and one is cracked",Things_(broke)>=1,broke);
+            string card=Card_();
+            Flag("two-card",card);
+            yield return Meet("two-card",240,t=>his=t);
+            Same("the same card of the morning",Card_(),his);
+            Check("it says what is gone and what is broken",card.Contains("It took ") && card.Contains(" and broke "),card);
+            Flag("two-end");
+            yield return Meet("two-end",60);
+            if(host)
+            {
+                State.TestRepose();
+                State.TestBench("");
+                State.TestLoad();
+                for(int i=0;i<State.Scenery.Gates.Count;i++) State.TestLevel(CampaignState.GateId(i),0);
+                Hunt.Fence();
+                HaveCurrent();
+                Bare();
+                friendGuarded=guarded=false;
+            }
+        }
+
         // --- the clock, as each of them reads it -------------------------------------------------------------------------
 
-        // Does the line under the number say that the first morning waits? And what does the page say.
-        static bool Waits_() => FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Exclude,FindObjectsSortMode.None).Any(t=>t.enabled && t.text.Contains("It waits while you are home"));
+        // What the line under the number says, and what the page says.
+        static bool Waits_() => CampaignHud.TestClock.Contains(HudWords.UntilSale);
         string dial_="";
         IEnumerator Dial_()
         {
             bool waits=Waits_(),stands=Day.IsPaused;
             CampaignMenu.Show(CampaignMenu.Page.Board);
             yield return Rest(.6f);
-            bool dark=FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Exclude,FindObjectsSortMode.None).Any(t=>t.enabled && t.text.Contains("dark in "));
+            bool dark=CampaignMenu.TestTime.StartsWith("dark in ");
             CampaignMenu.Close();
             yield return Rest(.4f);
             dial_=$"stands {stands}, waits {waits}, the page counts {dark}";
+            Note($"the clock says '{CampaignHud.TestClock}', the page '{CampaignMenu.TestTime}'");
         }
         IEnumerator BothClocks(bool host)
         {
@@ -693,5 +966,21 @@ namespace DebtHunt.World
             Flag("goals-end");
             yield return Meet("goals-end",60);
         }
+    }
+
+    public sealed partial class CampaignState
+    {
+        internal Goal TestChoose(PlayerHealth me) => Choose(me);
+        internal List<string> TestPledged => Pledges().ConvertAll(p=>p.word);
+        internal string TestGave => Word(GaveKey);
+        internal void TestVan(int taken) => SetLevel(VanLoad,clock.CurrentDay*100+taken);
+    }
+    internal sealed partial class CampaignHud
+    {
+        internal static string TestClock => active ? active.until : "no HUD";
+    }
+    public sealed partial class CampaignMenu
+    {
+        internal static string TestTime => active ? active.timeLine : "no menu";
     }
 }

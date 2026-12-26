@@ -182,6 +182,7 @@ namespace DebtHunt.World
                     }
                     text=$"The radio crackles. “…it is {At(there.kind)}… keep the door shut… it is {At(there.kind)}…”";
                     Sound("radio_voice",set,.9f,16);
+                    Startle("The radio talks. Nobody sleeps now.");
                     talk=Voiced ? CampaignRules.VoicesTalk : float.PositiveInfinity;
                 }
                 Tell(p.gameObject,text,9);

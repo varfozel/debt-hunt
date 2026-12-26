@@ -33,6 +33,7 @@ namespace DebtHunt.World
                 yield return Do("apart, and sold as it is",60,ApartAndSold());
                 yield return Do("short sells, long mends",60,ShortAndLong());
                 yield return Do("what stays when he stops",120,Stops());
+                yield return Do("he is led to his place",90,Stands());
                 yield return Do("one crack, two cracks",60,Cracks());
                 yield return Do("mended and polished",240,Polishes());
                 yield return Do("with closed eyes",120,ByEar());
@@ -278,6 +279,113 @@ namespace DebtHunt.World
                 Same($"he {why}: nobody is at work any more",State.Worker,0u);
                 Outfit();
             }
+        }
+
+        // From wherever he begins, he ends before the piece and sees it, he may look around, and he is free at once.
+        IEnumerator Stands()
+        {
+            Outfit();
+            var home=State.Home.transform;
+            var foot=State.Scenery.BenchFoot(0,out _);
+            float Yaw() => Mathf.DeltaAngle(home.eulerAngles.y+90,Me.transform.eulerAngles.y);
+            var legs=Me.GetComponent<PlayerController>();
+            foreach(string why in new[]{"looks around","lets go","walks","opens a page","is hit"})
+            {
+                State.TestLay(Set);
+                yield return AtAnvil();
+                foot=State.Scenery.BenchFoot(0,out _);
+                Warp(home.TransformPoint(1.5f,0,-.55f));
+                Look(State.Scenery.BenchTop);
+                yield return Frames(4);
+                var began=Feet;
+                CampaignKeys.Strike(KeyCode.E);
+                CampaignKeys.Hold(KeyCode.E);
+                yield return Wait(.6f);
+                float off=Flat(Feet,foot);
+                Check("he stands before the piece",CampaignStance.On && off<.12f && Mathf.Abs(Yaw())<8,$"{off:0.00} m off, {Yaw():0} degrees, led {Flat(Feet,began):0.00} m",false);
+                if(why=="looks around")
+                {
+                    // Without a window the mouse is not his, so the body is turned as the mouse would.
+                    for(float t=0;t<.8f;t+=Time.deltaTime) { Me.transform.Rotate(0,120*Time.deltaTime,0); yield return null; }
+                    yield return Frames(2);
+                    Check("he may look around while he works, but not away",Yaw() is >25 and <39 && CampaignToil.Bench,Yaw());
+                }
+                if(why=="lets go") { CampaignKeys.Hold(KeyCode.E,false); yield return Wait(.7f); }
+                if(why=="walks") { CampaignKeys.Stick=new Vector2(0,-1); yield return Frames(3); }
+                if(why=="opens a page") { CampaignMenu.Show(CampaignMenu.Page.Board); yield return Frames(3); }
+                if(why=="is hit") { PlayerHealth.LocalPlayer.TakeDamage(1); yield return Frames(3); }
+                if(why!="looks around")
+                {
+                    float then=Yaw();
+                    Check($"he {why}: he is free",!CampaignStance.On);
+                    yield return Frames(6);
+                    Check("and his view stays where it was",Mathf.Abs(Mathf.DeltaAngle(Yaw(),then))<.5f,Yaw()-then,false);
+                    if(why=="lets go")
+                    {
+                        // The same key again, and he has not moved the mouse.
+                        yield return LetGo();
+                        yield return Rest(.3f);
+                        bool idle=!CampaignToil.On;
+                        CampaignKeys.Strike(KeyCode.E);
+                        CampaignKeys.Hold(KeyCode.E);
+                        float late=0;
+                        while(late<1 && !CampaignToil.Bench) { late+=Time.deltaTime; yield return null; }
+                        Check("and the next E goes on with it",idle && late<=.2f && CampaignToil.Bench,$"after {late:0.00} s",false);
+                    }
+                }
+                CampaignKeys.Stick=default;
+                if(why=="opens a page") CampaignMenu.Close();
+                if(why=="is hit") PlayerHealth.LocalPlayer.RestoreHearts(PlayerHealth.LocalPlayer.MaxHearts);
+                yield return LetGo();
+                Outfit();
+            }
+            // Where something or somebody is in the way he works from where he stands.
+            foreach(var (what,places) in new[]{("something on his place",new[]{0f}),("things all around",new[]{0f,-.75f,.75f}),("nothing in the way",new float[0])})
+                foreach(var from in new[]{new Vector3(1.5f,0,-.5f),new Vector3(1.5f,0,-1.75f),new Vector3(1.15f,0,-1.1f)})
+                {
+                    State.TestLay(Set);
+                    yield return AtAnvil();
+                    var began=home.TransformPoint(from);
+                    Warp(began);
+                    Look(State.Scenery.BenchTop);
+                    yield return Frames(4);
+                    var stuff=new List<GameObject>();
+                    foreach(float z in places)
+                    {
+                        var at=foot+home.right*-.05f+home.forward*z;
+                        if(Flat(at,Feet)<.6f) continue;
+                        var box=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        box.transform.SetPositionAndRotation(at+Vector3.up*.35f,home.rotation);
+                        box.transform.localScale=new Vector3(.5f,.7f,.5f);
+                        stuff.Add(box);
+                    }
+                    Physics.SyncTransforms();
+                    CampaignKeys.Strike(KeyCode.E);
+                    CampaignKeys.Hold(KeyCode.E);
+                    float late=0;
+                    while(late<1 && !CampaignToil.Bench) { late+=Time.deltaTime; yield return null; }
+                    yield return Wait(.9f);
+                    bool works=CampaignToil.Bench && CampaignToil.Pushes;
+                    Check($"{what}: work begins at once and goes on",late<=.2f && works,$"after {late:0.00} s, {stuff.Count} boxes, {Flat(Feet,began):0.00} m led, stance {CampaignStance.On}",false);
+                    foreach(var box in stuff) Destroy(box);
+                    yield return LetGo();
+                    Outfit();
+                }
+            // The last percent falls in the first moment of a press: that is no short press on a whole piece.
+            State.TestLay(Set+"|"+CampaignRules.Pack(99,0,0));
+            yield return AtAnvil();
+            int sessions=0;
+            for(int i=0;i<40 && Lies(out int done,out _,out _) && done<CampaignRules.Whole;i++)
+            {
+                CampaignKeys.Strike(KeyCode.E);
+                CampaignKeys.Hold(KeyCode.E);
+                for(float t=0;t<.1f+.02f*i && Lies(out done,out _,out _) && done<CampaignRules.Whole;t+=Time.deltaTime) yield return null;
+                if(CampaignToil.Bench) sessions++;
+                CampaignKeys.Hold(KeyCode.E,false);
+                yield return Frames(3);
+            }
+            yield return LetGo();
+            Check("what is finished under his hand stays on the bench",!Bag.Carried && Lies(out int all,out _,out _) && all==CampaignRules.Whole,$"{State.Word(CampaignState.OnBench)}, begun {sessions} times");
         }
 
         IEnumerator Cracks()

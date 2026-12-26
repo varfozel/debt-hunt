@@ -44,7 +44,7 @@ namespace DebtHunt.World
             yield return Meet("hears",60,t=>theirs=t);
             Same("both hear the same words",theirs,string.Join(" | ",State.Speech()));
             Check("he talks of the debt of two",State.Speech().Any(l=>l.Contains(Bank.TargetDebt.ToString())),State.Speech()[0]);
-            Same("nobody is told what to do meanwhile",State.Aim.id,"");
+            yield return Soon("nobody is told what to do meanwhile",5,()=>State.Aim.id=="",()=>State.Aim.id);
             int line=CampaignTalk.Index;
             Flag("hurry");
             yield return Soon("the friend can hurry him along",10,()=>CampaignTalk.Index>line || !CampaignTalk.On,()=>CampaignTalk.Index);
@@ -85,7 +85,7 @@ namespace DebtHunt.World
             CampaignKeys.On=false;
             string his="";
             yield return Meet("ended",90,t=>his=t);
-            Same("the same goal on both screens",State.Aim.id,his);
+            Check("each has a thing to do, and there is one cart",State.Aim.id!="" && his!="" && !(State.Aim.id=="cart" && his=="cart"),$"{State.Aim.id}, the host: {his}");
             // Only the host knows that it is paused. Here it just does not move.
             float left=Day.PhaseTimeRemaining;
             yield return Rest(2);
@@ -369,7 +369,7 @@ namespace DebtHunt.World
             yield return Rest(3);
             Same("nobody waits at the open door for one who is far away",State.Aim.id,"door");
             Inside();
-            yield return Soon("nothing more to do than to wait",10,()=>State.Aim.id=="wait",()=>State.Aim.id);
+            yield return Soon("nothing more to do than to wait",10,()=>State.Aim.id is "wait" or "sleep",()=>State.Aim.id);
             Flag("shut-again");
             Unbitten();
             friendGuarded=guarded=false;

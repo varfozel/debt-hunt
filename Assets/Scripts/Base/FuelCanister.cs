@@ -25,6 +25,7 @@ public class FuelCanister : NetworkBehaviour, IInteractable
         cachedColliders = GetComponentsInChildren<Collider>(true);
         cachedRenderers = GetComponentsInChildren<Renderer>(true);
         cachedRigidbody = GetComponent<Rigidbody>();
+        LootItem.LayUnderfoot(gameObject, cachedColliders);
     }
 
     public override void OnStartClient()

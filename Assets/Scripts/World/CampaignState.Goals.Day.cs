@@ -67,8 +67,10 @@ namespace DebtHunt.World
                 if(gain>0 && item.mended>0) gain+=1000;
                 if(gain>best) { best=gain; yard_=item; }
                 if(price>dear && VanFits(item.Prefab) && !SlipWants(item.Prefab,item.mended) && (pressed || CampaignRules.CraftOf(item.Prefab)!=Craft.None && Mended(item.Prefab+"|"+item.mended))) { dear=price; ready_=item; }
-                if(price>outside && !Indoors(at) && !Theirs(at,here) && !(item==setDown_ && Time.time-setAt<90 && (at-Home.transform.position).sqrMagnitude<5*5)) { outside=price; open_=item; }
+                if(price>outside && !Indoors(at) && !OnPorch(Home.transform.InverseTransformPoint(at)) && !Theirs(at,here) && !(item==setDown_ && Time.time-setAt<90 && (at-Home.transform.position).sqrMagnitude<5*5)) { outside=price; open_=item; }
             }
+            // The cabin has no place left for it: on the porch it stands as well as it can.
+            if(open_ && !FreePlace(open_,Home.transform.position,out _,false)) open_=null;
         }
 
         // A machine that is not on the bench yet.
@@ -193,7 +195,7 @@ namespace DebtHunt.World
             return least;
         }
 
-        static float Pace(int boards) => .72f*CampaignRules.CartPace(boards,true); // nobody keeps it on the road and at full speed all the way
+        static float Pace(int boards) => Mathf.Min(3.2f,.72f*CampaignRules.CartPace(boards,true)); // nobody keeps it on the road and at full speed all the way
 
         // Seconds from here to the site with the cart, n pieces onto it, and home again.
         float Takes(Vector3 here,int site,int n)
@@ -211,16 +213,19 @@ namespace DebtHunt.World
             // On the last morning no way is short enough any more: what stands at home counts.
             if(room<1 || day>=CampaignRules.LastMorning && !game.IsDebtPaid && CartHome || CartHome && (Barred("cart") || Barred("site"))) return -1;
             if(SlipTrip(here,light,room) is var wish and >0) return trip=wish;
-            if(trip>0 && PiecesLeft(trip)>0 && (!CartHome || light>Takes(here,trip,CartTaken ? 1 : Mathf.Min(2,PiecesLeft(trip)))+(CartTaken ? 0 : Margin))) return trip;
+            bool bare=waits==0 && mendedHome==0 && CartHome;
+            if(trip>0 && PiecesLeft(trip)>0 && (!CartHome || light>Takes(here,trip,CartTaken || bare ? 1 : Mathf.Min(2,PiecesLeft(trip)))+(CartTaken ? 0 : bare ? 10 : Margin))) return trip;
             int best=-1;
             float most=0;
+            // With nothing at home to mend or to sell even a single piece is worth the day, and he may come home in the last light.
+            float margin=bare ? 14 : Margin;
             for(int i=1;i<=Den && i<Grid.locations.Length;i++)
             {
                 int left=PiecesLeft(i),n=Mathf.Min(left,room);
                 if(n<1 || i==Den && (day<2 || room<3 || !Has(Craft.Metal))) continue; // nobody opens the strongbox without the drill
-                while(n>0 && light<Takes(here,i,n)+Margin) n--;
+                while(n>0 && light<Takes(here,i,n)+margin) n--;
                 // For a single piece nobody gives away half a day.
-                if(n<Mathf.Min(2,left) || n<1) continue;
+                if(n<Mathf.Min(bare ? 1 : 2,left) || n<1) continue;
                 // The light that is left over is good for a second way.
                 float value=Load(i,n)+.6f*Mathf.Max(0,light-Takes(here,i,n)-Margin);
                 // The first way is the short one, and it brings the first machine.
@@ -340,7 +345,7 @@ namespace DebtHunt.World
             if(!late && SlipHere(here) is {id: not null} slip) return slip;
             if(!mine && !late && Lost(here) is {id: not null} lost) return lost;
             // Three pieces and no parts for them: what the place has in its crates is worth more than a fourth.
-            if(thing && !late && lack>0 && free>0 && waits+cargoMends>=3 && Parts+pocketParts<2*(waits+cargoMends) && SiteAt(cartAt)==site && left>way_+Margin+40 && Chest_(here) is WorldDevice chest && chest)
+            if(thing && !late && lack>0 && free>0 && waits+cargoMends>=(Parts+pocketParts<2 ? 1 : 3) && Parts+pocketParts<2*(waits+cargoMends) && SiteAt(cartAt)==site && left>way_+Margin+40 && Chest_(here) is WorldDevice chest && chest)
                 return new("crate","You need parts. Open the crate",HudIcon.Search,chest.transform.position+Vector3.up*.7f,Lacks());
             if(thing)
             {
@@ -352,13 +357,15 @@ namespace DebtHunt.World
             // Without parts all this stays scrap. The crates of the place hold them, and so does what stands beside the road. But on the way
             // out every stop costs the time for a piece, and the piece is worth more.
             float spare=site>0 ? left-Takes(here,site,Mathf.Min(room,PiecesLeft(site)))-Margin-40 : left-way_-Margin-25;
-            if(!late && (lack>0 || fuelLack>0) && free>0 && spare>0)
+            if(!late && (lack>0 || fuelLack>0) && free>0 && spare>(stops_ ? 0 : 20))
             {
                 if(lack>0 && Chest_(here) is WorldDevice crate && crate) return new("crate","You need parts. Open the crate",HudIcon.Search,crate.transform.position+Vector3.up*.7f,Lacks());
                 int spot=Beside(cartAt);
+                stops_=spot>=0;
                 if(spot>=0) return new("search/"+spot,(Spots[spot].kind==SpotKind.Fuel ? "You need fuel. Search " : "You need parts. Search ")+WorldSpots.The(Spots[spot].kind),HudIcon.Search,Spots[spot].at+Vector3.up*1.4f,
                     Spots[spot].kind==SpotKind.Fuel ? "The fence drinks fuel every night" : Lacks());
             }
+            else stops_=false;
             if(site>0)
             {
                 // With a thing in the hand E lays it on the boards, and these are for what is heavy.
@@ -453,7 +460,7 @@ namespace DebtHunt.World
             bool lesson=day==1 && !On(FirstMend),taken=BenchTaken(here);
             if(left<40) return Evening(here,door);
             // The dark must never find the tank empty.
-            if(left<Late_ && !lesson && Whole_ && Level(Fuel)<TonightNeeds+Eve && (canHeld || Can() || Buys)) return Engine(here,false);
+            if(left<Late_ && !lesson && Whole_ && (Low_ && (canHeld || Can()) || Level(Fuel)<TonightNeeds+Eve && Buys)) return Engine(here,false);
             if(Broke(bench,door) is {id: not null} mend) return mend;
             // With the parts for it at once. To look for them he goes later, when what is mended has been sold.
             var bolts=Bolts(bench);
@@ -462,15 +469,20 @@ namespace DebtHunt.World
             if(day==1 && !lesson && Whole_ && Buys) return Engine(here,false);
             // The first piece is mended on the first day, the clock stands still for it. Later the light belongs to the forest.
             if((lesson || day==1 && benchDone>=CampaignRules.Whole) && Work(here,true) is {id: not null} first) return first;
+            // What has been begun is finished first, and what is finished leaves the bench. Then come the small things out of his pockets.
+            if(!lesson && !pressed && benchDone is >0 and <CampaignRules.Whole && Work(here,false) is {id: "mend" or "power"} begun) return begun;
+            if(!taken && benchDone>=CampaignRules.Whole && Sells(bench) is {id: "sell/bench"} done) return done;
             if(worth>0 && !Barred("sell") && !Barred("parts")) return Pocketed(bench);
             if(!taken && Sells(bench) is {id: not null} sale) return sale;
             // First the can, when what is mended at home covers the rest of the payment. Else he has paid and sits in the dark.
             if(due>0 && VisitDay==day+1 && Whole_ && fuelLack>Spare && cash>=due && cash<due+Price(canWare) && Orders() && cash+mendedHome-Price(canWare)>=due) return Engine(here,false);
-            if(due>0 && cash>=due && (VisitDay==day+1 || cash>=due+200))
+            // Paid too early he has not even the seventy dollars left. Until the evening there is time to earn them.
+            bool keeps=Whole_ && fuelLack>Spare && left>Late_ && canWare>=0 && Sold(canWare) && cash<due+Price(canWare);
+            if(due>0 && cash>=due && !keeps && (VisitDay==day+1 || cash>=due+200))
                 return new("pay",$"Put ${due} on the table in the cabin",HudIcon.Coin,table,VisitDay==day+1 ? "The collector takes it at dawn" : $"The collector takes it at dawn of day {VisitDay}",due,due);
             if(SlipErrand(here,left) is {id: not null} errand) return errand;
             // Only whoever is about to go stops it.
-            Goal Leaves(Goal next) => On(Power) && left>90 && !taken ? new("power/off","Stop the generator",HudIcon.Can,scenery.GeneratorPosition,"By day it burns fuel for nothing") : next;
+            Goal Leaves(Goal next) => On(Power) && left>90 && !taken && !LastHour ? new("power/off","Stop the generator",HudIcon.Can,scenery.GeneratorPosition,"By day it burns fuel for nothing") : next;
             // A can he has goes into the tank. He buys one only when the light is nearly gone and nothing else has turned up.
             if(Whole_ && Level(Fuel)<Mathf.Min(TonightNeeds,Pours) && (canHeld || Can())) return Engine(here,false);
             // The radio has one can a day. When that is not enough for tonight the drums come before the cart.
@@ -482,6 +494,11 @@ namespace DebtHunt.World
             var small=rather || site<=0 ? Small(here,left,door) : null;
             // Farther away he looks on the road, with the cart.
             if(rather && small is {} parts && (site<=0 || full || target>=0 && (Spots[target].at-here).sqrMagnitude<140*140)) return Leaves(parts);
+            // Two at home: one stays with the bench as long as there is work for it, the other one takes the cart. There is only one of those, too.
+            bool two=PlayerHealth.AllPlayers.Count>1;
+            if(site>0 && two && !taken && AnyMate() && Work(here,false) is {id: not null} stays) return stays;
+            if(site>0 && two && Theirs(cartAt,here)) return Small(here,left,door) is {} near_ ? Leaves(near_) :
+                new("push",$"Go with the cart to {The(site)}",HudIcon.Pack,cartAt+Vector3.up,"Two load faster than one");
             if(site>0)
             {
                 if(room<Mathf.Min(3,PiecesLeft(site))) return new("fetch/cart","Clear the cart for the next load",HudIcon.Pack,cartAt+Vector3.up,"R takes a thing off",CargoBoards,CartBoards);
@@ -602,7 +619,10 @@ namespace DebtHunt.World
         // What the evening and the bench still take out of the tank before the night is over. Else it is short from dusk on, when the way out is dark.
         float Eve => clock.IsNight || clock.PhaseTimeRemaining>Late_ ? 0 : (On(Power) ? clock.PhaseTimeRemaining*CampaignRules.FuelPerSecond : 0)+(waits>0 || benchWord.Length>0 ? 14 : 0);
         // More than the radio can bring him today. Somebody without the seventy dollars has only the drums.
-        bool Dry => fuelLack>(Orders() ? CampaignRules.CanisterFuel : 0)+Spare;
+        bool stops_;  // he is stopping at something beside the road: the seconds that run meanwhile do not call him back
+        bool Dry => fuelLack>(Orders() ? CampaignRules.CanisterFuel+30 : Spare); // no night drinks all it is said to need, and the drums cost him the way with the cart
+        // A can fills three quarters of the tank. When it is nearly full it takes nothing, and the can waits until there is room.
+        bool Low_ => Level(Fuel)<Mathf.Min(TonightNeeds+Eve,CampaignRules.TankSize-(clock.IsNight ? 55 : 30));
         bool short_;
         bool Buys
         {
@@ -629,7 +649,7 @@ namespace DebtHunt.World
                 if(!game.IsDebtPaid && VisitDay==clock.CurrentDay+1)
                 {
                     int have=game.CurrentMoney+mendedHome,brings=benchWord.Length>0 ? CampaignRules.Full(benchPrefab) : yard_ ? CampaignRules.Full(yard_.Prefab) : 0;
-                    if(have<DueNow && have+brings>=DueNow) return false;
+                    if(have<DueNow && have+CampaignRules.Pledged(brings)>=DueNow) return false;
                 }
                 float hours=left*CampaignRules.FuelPerSecond,wolf=On(GoneTonight) ? 0 : .6f*Mathf.Max(0,TonightNeeds-hours);
                 return spare<hours+wolf+(begun ? 4 : 14) && spare>0;
@@ -642,10 +662,10 @@ namespace DebtHunt.World
         Goal Evening(Vector3 here,Vector3 door)
         {
             float left=clock.PhaseTimeRemaining;
-            bool low=Whole_ && Level(Fuel)<TonightNeeds+Eve;
+            bool low=Whole_ && Low_;
             if(low && (canHeld || Can())) return Engine(here,left<35);
             if(Whole_ && !Powered && left<30 && CanStart) return Engine(here,true);
-            if(low && Buys) return Engine(here,false);
+            if(Whole_ && Buys) return Engine(here,false);
             if(On(Power) && left>60 && Thirsty(true)) return new("power/off","Stop the generator",HudIcon.Can,scenery.GeneratorPosition,"By day it burns fuel for nothing");
             // What he has begun he finishes. The wolf takes the best thing, and that is no broken one.
             if(benchWord.Length>0 && (left>=12 || benchDone>0) && Work(here,false) is {id: "mend"} begun) return begun;
@@ -732,16 +752,19 @@ namespace DebtHunt.World
             var at=scenery.GeneratorPosition;
             float tank=Level(Fuel);
             int need=TonightNeeds;
-            bool night=clock.IsNight,low=tank<need+Eve;
+            bool night=clock.IsNight,low=Low_;
             string holds=$"Tonight the fence needs {need} fuel. The tank holds {Mathf.CeilToInt(tank)}";
             if(!night && tank>=need) holds="It is enough for the fence. The bench burns more";
             if(night) holds=$"Until dawn the fence needs {need} fuel. The tank holds {Mathf.CeilToInt(tank)}";
             if(tank>0 && !On(Power) && (hurry && (night || clock.PhaseTimeRemaining<15 || !canHeld && !Can()) || !low || !night && tank>Pours && clock.PhaseTimeRemaining>Late_ || !canHeld && !Can() && !Orders()))
                 return new("power","Start the generator",HudIcon.Can,at,night || hurry ? "Without power there is no fence and no bench" : "The bench needs power",0,0,hurry);
-            if(canHeld) return new("fuel","Pour the fuel can into the generator",HudIcon.Can,at,holds,0,0,hurry && tank<=0);
-            if(Can() is LootItem can && can) return new("can","Pick up the fuel can by the crate",HudIcon.Can,can.transform.position+Vector3.up*.4f,
+            // Into a full tank nothing goes. What the night wants beyond it is the can that waits.
+            bool room=CampaignRules.TankSize-tank>=25;
+            if(canHeld && room) return new("fuel","Pour the fuel can into the generator",HudIcon.Can,at,holds,0,0,hurry && tank<=0);
+            if(room && Can() is LootItem can && can) return new("can","Pick up the fuel can by the crate",HudIcon.Can,can.transform.position+Vector3.up*.4f,
                 free==0 ? "Your pockets are full. Put something down first" : holds,0,0,hurry && tank<=0);
             if(Orders()) return new("dry",$"Order a fuel can on the radio: ${Price(canWare)}",HudIcon.Can,Device("radio",.4f),holds,0,0,hurry && tank<=0);
+            if(!room) return new("evening","Get ready for the night",HudIcon.Moon,null,"The tank is full");
             return new("dry/poor","No fuel, and no way to get more tonight",HudIcon.House,Device("door",1.1f),"Shut the door and stay in the dark",0,0,true);
         }
 
@@ -767,6 +790,11 @@ namespace DebtHunt.World
         }
         bool? benchMine;
         PlayerHealth mate_;             // the one at the bench
+        bool AnyMate()
+        {
+            foreach(var p in PlayerHealth.AllPlayers) if(p && p!=PlayerHealth.LocalPlayer && !p.IsDead && Fenced(p.transform.position)) return true;
+            return false;
+        }
         // Somebody else at home with empty arms is nearer to it, and carries it in.
         bool Theirs(Vector3 at,Vector3 here)
         {

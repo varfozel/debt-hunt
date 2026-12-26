@@ -13,8 +13,12 @@ namespace DebtHunt.World
             Quick();
             yield return Must("the keys are ours",5,Fingers());
             yield return Must("start",900,Enter(report.seed));
+            State.TestStill=true;   // else the grace of the first day starts the clock again, and the wolf comes between
             yield return Do("the clock waits",5,Still());
             if(Argument("-dhwho","")=="plan") { yield return Do("plan of the room",60,PlanOfRoom()); yield break; }
+            yield return Do("a floor strewn with small things",120,Strewn_());
+            if(Argument("-dhwho","")=="strewn") { yield return Do("leave",90,Leave()); yield break; }
+            if(Argument("-dhwho","")=="cart") { foreach(var load in CartLoads_) yield return Do("on the cart: "+string.Join(", ",load),60,RoadFree_(load)); yield return Do("leave",90,Leave()); yield break; }
             yield return Do("an empty room",120,Ways_("nothing stands there"));
             for(int k=0;k<Loads_.Length;k++)
             {
@@ -25,12 +29,71 @@ namespace DebtHunt.World
                 yield return Do($"load {n+1}: all ways with ten",300,Ways_("ten pieces"));
             }
             yield return Do("the file keeps the row",600,RowSaved_());
+            Check("the clock has stood all the time",Day.CurrentDay==1 && !Day.IsNight,$"day {Day.CurrentDay}{(Day.IsNight ? ", night" : "")}");
             yield return Do("under the roof of the porch",60,OnPorch_());
             yield return Do("the bench gives its piece to the row",60,BenchToRow_());
             yield return Do("what lies in the way tidies itself up",120,Tidies_());
             yield return Must("the second evening",240,ToNight(2));
             yield return Do("the wolf fetches a piece out of the row",400,WolfInRow_());
             yield return Do("leave",90,Leave());
+        }
+
+        static readonly string[][] CartLoads_=new[]{"Loot_Clock","Loot_Bust","Loot_Register","Loot_Projector","Loot_Stove","Loot_DrillPress","Loot_Strongbox","Loot_Generator","Loot_Pump","Loot_Television","Loot_ToolChest"}
+            .Select(p=>new[]{p}).Concat(new[]
+            {
+                new[]{"Loot_Clock","Loot_Bust","Loot_Television","Loot_Register","Loot_Projector","Loot_Clock"},
+                new[]{"Loot_Television","Loot_Clock","Loot_Clock","Loot_Bust","Loot_Bust","Loot_Television"},
+                new[]{"Loot_Stove","Loot_Generator","Loot_Clock","Loot_ToolChest"}
+            }).ToArray();
+
+        // On a road with the shafts in his hands: with the cart behind him, and with the cart before him, as he has it when he takes it looking at it.
+        IEnumerator RoadFree_(string[] load)
+        {
+            if(State.CartTaken) State.Use(Barrow.id,Me.gameObject);
+            yield return Frames(3);
+            State.TestLoad(load);
+            yield return Rest(.6f);
+            var road=State.Grid.routes.OrderByDescending(r=>r.points.Length).First();
+            int j=road.points.Length/2;
+            Vector3 a=road.points[j],b=road.points[j+3],way=Vector3.ProjectOnPlane(b-a,Vector3.up).normalized;
+            foreach(bool ahead in new[]{false,true})
+            {
+                float yaw=Quaternion.LookRotation(way).eulerAngles.y;
+                // The shafts point against the way of the cart's own front.
+                var at=a+(ahead ? way*1.2f : -way*1.2f);
+                State.Scenery.CartAt(new Vector4(at.x,a.y,at.z,ahead ? yaw : yaw+180));
+                var foot=State.Scenery.Cart.TransformPoint(0,0,ahead ? -.95f : -1.75f);
+                Warp(State.Ground(foot,out var floor) ? floor : foot,yaw);
+                Look(Eye.transform.position+way*8);
+                yield return Frames(4);
+                if(!State.CartTaken) Barrow.Interact(Me.gameObject);
+                yield return Frames(3);
+                Check("he has the shafts",State.CartTaken && State.CartPuller==Me.transform);
+                string bad=State.Scenery.TestStowed(out string where);
+                if(!ahead) { Check("nothing in another thing, nothing far over the edge",bad=="",bad+where); Note(where); }
+                float most=0,sum=0;
+                int n=0;
+                string what="";
+                CampaignKeys.On=true;
+                for(float t=0;t<3;t+=Time.deltaTime)
+                {
+                    var flat=Vector3.ProjectOnPlane(b-Me.transform.position,Vector3.up).normalized;
+                    Look(Eye.transform.position+(Vector3.Dot(flat,way)>.3f ? flat : way)*8);
+                    CampaignKeys.Stick=Vector2.up;
+                    yield return null;
+                    if(t<.6f) continue;
+                    float now=State.Scenery.TestHidden(Eye,out string by);
+                    if(now>most) { most=now; what=by; }
+                    sum+=now;
+                    n++;
+                }
+                CampaignKeys.Rest();
+                CampaignKeys.On=false;
+                float side=Vector3.Dot(Vector3.ProjectOnPlane(State.Scenery.Cart.TransformPoint(0,0,.4f)-Me.transform.position,Vector3.up).normalized,Me.transform.forward);
+                Check(ahead ? "the road is free with the cart before him" : "the road is free with the cart behind him",most<(load.Length>1 ? .15f : .06f),$"at most {most*100:0} %, on average {sum/Mathf.Max(1,n)*100:0} % hidden by {what}; cart {(side>0 ? "before" : "behind")} him, eye {Eye.transform.position.y-Feet.y:0.00} m, field {Eye.fieldOfView:0}");
+                State.Use(Barrow.id,Me.gameObject);
+                yield return Frames(3);
+            }
         }
 
         static readonly string[][] Loads_=
@@ -88,6 +151,81 @@ namespace DebtHunt.World
                 float far=new Vector2(Mathf.Max(0,Mathf.Abs(off.x)-box.size.x*.5f),Mathf.Max(0,Mathf.Abs(off.z)-box.size.z*.5f)).magnitude;
                 if(far<.5f) Check($"{item.Prefab} leaves the bench free",false,$"{far:0.00} m from {State.Home.transform.InverseTransformPoint(p):0.00}");
             }
+        }
+
+        // One of everything that fits a pocket on his way from the door to the bench, a stove in his arms: as fast as over an empty floor.
+        IEnumerator Strewn_()
+        {
+            ClearRow_();
+            var small_=State.TestKinds.Where(k=>!CampaignRules.Heavy(k)).OrderBy(k=>k!="Flare").ThenBy(k=>k,System.StringComparer.Ordinal).ToArray();
+            Note(string.Join(", ",small_));
+            if(!State.HomeDoor.opened) State.Use(State.HomeDoor.id,Me.gameObject);
+            yield return Rest(1.2f);
+            var way=new List<Vector3>();
+            Check("there is a way",State.TestWay(InRoom(0,-2.2f),InRoom(1.5f,-1.1f),way));
+            var lie=new List<LootItem>();
+            float empty=0;
+            foreach(bool strewn in new[]{false,true})
+            {
+                if(strewn)
+                {
+                    int solid=0;
+                    for(int i=0;i<small_.Length;i++)
+                    {
+                        var p=way[2+i*(way.Count-3)/small_.Length];
+                        var item=State.TestGive(small_[i],p+State.Home.transform.right*(.22f*(i%3-1)));
+                        if(!item) { Note($"{small_[i]}: not given"); continue; }
+                        lie.Add(item);
+                        if(item.GetComponentsInChildren<Collider>().Any(c=>!c.isTrigger && c.enabled)) solid++;
+                    }
+                    yield return Rest(1);
+                    Check("they lie there, and a hand can meet them",lie.Count>=25 && solid==lie.Count,$"{lie.Count} of {small_.Length}, {solid} with a box");
+                }
+                Warp(way[0]);
+                Look(way[4]+Vector3.up*1.6f);
+                Lift("Loot_Stove");
+                yield return Rest(.6f);
+                float time=0,still=0,most=0,high=0;
+                int k=0;
+                CampaignKeys.On=true;
+                while(time<9 && Flat(Feet,way[^1])>.3f)
+                {
+                    while(k<way.Count-1 && Flat(Feet,way[k])<.35f) k++;
+                    Look(new Vector3(way[k].x,Eye.transform.position.y,way[k].z));
+                    CampaignKeys.Stick=Vector2.up;
+                    var was=Feet;
+                    yield return null;
+                    time+=Time.deltaTime;
+                    still=time>.3f && Flat(was,Feet)<.25f*Time.deltaTime ? still+Time.deltaTime : 0;
+                    most=Mathf.Max(most,still);
+                    high=Mathf.Max(high,Feet.y-way[0].y);
+                }
+                CampaignKeys.Rest();
+                CampaignKeys.On=false;
+                string how=$"{time:0.00} s, stood for {most:0.00} s, {high:0.00} m up, at {State.Home.transform.InverseTransformPoint(Feet):0.00}";
+                Check(strewn ? "with a stove over all of it to the bench" : "with a stove over the empty floor to the bench",Flat(Feet,way[^1])<=.3f && most<.2f,how);
+                if(strewn) Check("nothing slows him down",time<empty+.25f && high<.12f,$"{how}; empty {empty:0.00} s");
+                else empty=time;
+                Bag.ServerConsume(PlayerInventory.Arms);
+                yield return Frames(3);
+            }
+            int found=0;
+            string lost="";
+            foreach(var item in lie)
+            {
+                Vector3 to=item.GetComponentInChildren<Collider>().bounds.center,from=to+new Vector3(.12f,1.4f,.08f);
+                if(Physics.RaycastAll(from,to-from,2,~0,QueryTriggerInteraction.Ignore).Any(h=>h.collider.transform.IsChildOf(item.transform))) found++; else lost+=item.Prefab+" ";
+            }
+            Same("a look still meets every one of them",found,lie.Count);
+            if(lost!="") Note(lost);
+            var flare=lie[0];
+            Warp(way[0]);
+            flare.Interact(Me.gameObject);
+            yield return Rest(.6f);
+            Check("and it can be picked up",flare.IsInInventory,flare.Prefab);
+            EmptyPockets();
+            foreach(var item in lie) if(item && !item.IsInInventory) item.OnSold();
+            yield return Frames(4);
         }
 
         IEnumerator TwoMore_()
@@ -159,15 +297,23 @@ namespace DebtHunt.World
             Look(InRoom(0,1.5f));
             Lift("Loot_Clock");
             yield return Rest(.5f);
+            State.TestLoad(CartLoads_[11]);
+            yield return Rest(.8f);
+            State.Scenery.TestStowed(out string stowed);
             string before=RowNow_();
             int count=Row_.Length;
             yield return Leave();
             yield return Enter(report.seed,false);
+            State.TestStill=true;
             Day.SetPaused(true);
             yield return Frames(6);
             var row=Row_;
             string after=RowNow_();
             Note(after);
+            yield return Rest(.8f);
+            State.Scenery.TestStowed(out string again);
+            Check("the cart is stowed as before",stowed.Length>0 && again==stowed,stowed+" / "+again);
+            State.TestLoad();
             Same("one more than stood there: what he carried",row.Length,count+1);
             Check("each in the same place, in the same state",before.Split(';').All(t=>after.Split(';').Contains(t)),before);
             Check("and that one has a place, too",row.All(i=>State.ShelfOf(i)>=0),after);
@@ -293,11 +439,19 @@ namespace DebtHunt.World
             }
             Check("eight pieces and all ways are free",State.WaysOpen(out int got),System.Convert.ToString(got,2));
             ClearRow_();
+            State.TestLoad(CartLoads_[11]);
+            yield return Rest(1);
+            State.Scenery.TestStowed(out string stowed);
+            Flag("row-cart",stowed);
+            yield return Meet("row-cart-same",60);
+            State.TestLoad();
             Flag("row-end");
         }
 
         IEnumerator GuestRow_()
         {
+            var small=LootItem.All.Where(i=>i && !i.Heavy).ToArray();
+            Check("nothing small stops the guest",small.Length>0 && Physics.GetIgnoreLayerCollision(LootItem.Underfoot,Me.gameObject.layer) && small.All(i=>i.GetComponentsInChildren<Collider>(true).All(c=>c.gameObject.layer==LootItem.Underfoot)),small.Length);
             Bag.DropSelectedItem();
             for(int i=0;i<4;i++)
             {
@@ -318,6 +472,10 @@ namespace DebtHunt.World
                 yield return Soon($"{i}: the same row on both machines",5,()=>RowTold_()==told,()=>RowTold_()+" / "+told);
                 Flag("row-same"+i);
             }
+            string load=null,here="";
+            yield return Meet("row-cart",60,t=>load=t);
+            yield return Soon("the cart is stowed the same on both machines",8,()=> { State.Scenery.TestStowed(out here); return here==load && load.Length>0; },()=>here+" / "+load);
+            Flag("row-cart-same");
             yield return Meet("row-end",60);
         }
 

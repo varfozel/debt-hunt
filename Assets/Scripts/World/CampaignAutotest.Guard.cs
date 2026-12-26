@@ -128,9 +128,11 @@ namespace DebtHunt.World
             float clock=Time.time;
             var hours=new NightHours(this);
             int told=hits;
+            var words=new Orders_(this);
             void Watch()
             {
                 hours.Watch();
+                words.Watch();
                 if(State.TestData.hits!=told)
                 {
                     told=State.TestData.hits;
@@ -147,6 +149,7 @@ namespace DebtHunt.World
             }
             while(Day.IsNight && !Body.IsDead && t<320)
             {
+                if(!weighed && night==3 && Hunt.Out.Count()>1) { weighed=true; ThiefOrOther_(); }
                 int now=(int)State.Level(CampaignState.Act),g=(int)State.Level(CampaignState.ActGate);
                 if(now!=act || now>0 && g!=gate)
                 {
@@ -210,6 +213,7 @@ namespace DebtHunt.World
             if(night>1) { guardNights++; guardLost+=things; guardBites+=bites; }
             Note(FormattableString.Invariant($"guard night {night}: acts {acts}{line} | took '{took}' | bites {bites} | fuel used {100-State.TestFuel:0} | parts used {9-State.Parts} | bench {bench:0} s, longest {longest:0} s | visits {State.TestVisits}"));
             hours.Tell(night,Body.IsDead);
+            words.Tell(night);
             Check($"night {night}: he lived",!Body.IsDead);
             if(Day.IsNight) Day.SkipToDawn();
             yield return Frames(8);

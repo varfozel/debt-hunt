@@ -64,6 +64,7 @@ namespace DebtHunt.Art
         float task, put, workPhase, workStrain;
         Labor work;
         Vector3 workAt, workHand;
+        Quaternion facing = Quaternion.identity; // of the arms at work, against the view
         CampaignLabor.Prop prop;
         Camera view;
         bool Loaded => thing && pose.grip == Grip.Arms;
@@ -377,6 +378,29 @@ namespace DebtHunt.Art
             arm.Rim(cut, out elbow, out wrist);
             return true;
         }
+        // For the tests: how far the skin of the palm is from where it should lie on the heavy thing, metres: off it (less than nothing: in it) and
+        // along it, and how many degrees the hand is turned against it.
+        internal bool Rests(int side, out string kind, out bool known, out float off, out float along, out float turned)
+        {
+            off = along = turned = 0;
+            kind = pose.kind;
+            known = CampaignGrips.Fits(kind, pose.Half);
+            var arm = side < 0 ? left.arm : right.arm;
+            if (!thing || !Loaded || leave > 0 || hoist < 1 || load < 1 || !arm.Real()) return false;
+            if (!known) return true;
+            var palm = CampaignGrips.Palm(kind, side, true, pose.near);
+            var way = thing.localRotation * Quaternion.Inverse(pose.turn);
+            var middle = thing.localPosition + thing.localRotation * (pose.box.center * thing.localScale.x);
+            arm.Fist(out var fist, out var hand);
+            var gap = fist - (middle + way * palm.at);
+            var into = way * CampaignGrips.Into(kind, side, true);
+            off = -Vector3.Dot(gap, into);
+            along = (gap + into * off).magnitude;
+            turned = Quaternion.Angle(hand, way * palm.Fist);
+            return true;
+        }
+        // For the tests: is a finger of this hand inside the picture?
+        internal bool Shows(int side) => (side < 0 ? left.arm : right.arm).Seen(view ? view : GetComponent<Camera>());
         internal string Doing => $"load {load:0.00} hoist {hoist:0.00} leave {leave:0.00} task {task:0.00} {work} reach {reach:0.00} toss {toss:0.00} use {use:0.00} chop {chop:0.00} run {run:0.00} air {air:0.00} lean {leaning:0.00} lit {lit:0.00} stow {stow:0.00} thing {(held ? held.name : "-")}";
 
         void Clicks()
@@ -656,7 +680,12 @@ namespace DebtHunt.Art
             Light(grip, thumb, turn2 * beam, burns);
             if (load > 0 || Loaded) Bear(dt);
             if (task > 0) Labors();
-            else prop?.Draw(Labor.None, default, Vector3.up, default, false);
+            else
+            {
+                below = 0;
+                prop?.Draw(Labor.None, default, Vector3.up, default, false);
+                if (space.localRotation != Quaternion.identity) space.localRotation = facing = Quaternion.identity;
+            }
         }
 
         // --- a heavy thing ------------------------------------------------------------------------------
@@ -671,6 +700,15 @@ namespace DebtHunt.Art
             float part = Mathf.Clamp01(h.x / (Front * tan * wide)), high = Mathf.Clamp(.27f / Mathf.Max(.01f, part), .1f, .6f);
             float edge = tan * (2 * high - 1), top = Mathf.Min(-.11f, edge * (edge < 0 ? Front + 2 * h.z : Front));
             loadRest = new Vector3(0, top - h.y, Front + h.z);
+            // In a narrow view the lower hand would hang below the picture, and the thing would fly by itself: then it is held a little higher.
+            pose.Palms(true, 0, out var l, out var r);
+            float lift = 0;
+            foreach (var palm in new[] {l, r})
+            {
+                var tips = loadRest + palm.at + palm.fingers * .06f;
+                lift = Mathf.Max(lift, -.75f * tan * tips.z - tips.y);
+            }
+            loadRest.y += Mathf.Min(lift, .09f);
             hoist = 0;
             load = 0;
             var body = motor.transform;
@@ -742,10 +780,11 @@ namespace DebtHunt.Art
 
         // On the line from the eye to its place, but never so far that the arm would end inside the picture: from the hand it goes on
         // for 42 cm down and 30 cm back, and there it has to be below the lower edge.
+        float below; // degrees he looks further down than the arms are drawn for
         Vector3 Near(Vector3 at)
         {
             if (!view) view = GetComponent<Camera>();
-            float edge = 1.15f * Mathf.Tan((view ? view.fieldOfView : 60) * .5f * Mathf.Deg2Rad), down = edge * at.z + at.y;
+            float edge = 1.15f * Mathf.Tan(((view ? view.fieldOfView : 60) * .5f + Mathf.Max(0, below)) * Mathf.Deg2Rad), down = edge * at.z + at.y;
             return down > .01f ? at * Mathf.Min(1, (.42f + .3f * edge) / down) : at;
         }
 
@@ -755,6 +794,12 @@ namespace DebtHunt.Art
             Vector3 feet0 = motor.transform.position, chest = transform.position + Vector3.down * .27f;
             CampaignLabor.Hands(work, workAt, workHand, feet0, chest, workPhase, workStrain, true, out var l, out var r);
             float way = Ease(task);
+            // He may look around at his work, and the arms stay there.
+            if (CampaignStance.Taken) facing = Quaternion.Inverse(transform.rotation) * CampaignStance.Frame(transform);
+            var frame = transform.rotation * facing;
+            below = Mathf.DeltaAngle(frame.eulerAngles.x, transform.eulerAngles.x);
+            space.localRotation = Quaternion.Slerp(Quaternion.identity, facing, way);
+            Vector3 Seen(Vector3 world) => Quaternion.Inverse(frame) * (world - transform.position);
             Do(left, l);
             var fist = Do(right, r);
             prop ??= new CampaignLabor.Prop(space, space.gameObject.layer);
@@ -762,13 +807,13 @@ namespace DebtHunt.Art
             var ahead = Vector3.ProjectOnPlane(workAt - feet0, Vector3.up).normalized;
             var hub = work == Labor.Crank ? r.at - (ahead * Mathf.Cos(turn) + Vector3.up * Mathf.Sin(turn)) * CampaignLabor.Crank :
                 workHand != Vector3.zero ? workHand : workAt;
-            prop.Draw(work, fist, transform.InverseTransformDirection(r.thumb), transform.InverseTransformPoint(hub) *
-                (fist.magnitude / Mathf.Max(.01f, transform.InverseTransformPoint(r.at).magnitude)), task > .85f);
+            prop.Draw(work, fist, Quaternion.Inverse(frame) * r.thumb, Seen(hub) * (fist.magnitude / Mathf.Max(.01f, Seen(r.at).magnitude)),
+                task > .85f);
 
             Vector3 Do(Hand hand, CampaignLabor.Palm p)
             {
-                var at = Near(transform.InverseTransformPoint(p.at));
-                hand.arm.Rise(at, Quaternion.Inverse(transform.rotation) * p.Fist, new Vector3(-hand.side * .16f, .68f, .7f),
+                var at = Near(Seen(p.at));
+                hand.arm.Rise(at, Quaternion.Inverse(frame) * p.Fist, new Vector3(-hand.side * .16f, .68f, .7f),
                     new Vector3(-hand.side * .05f, .85f, .5f), p.curl, way);
                 return at;
             }
@@ -1210,6 +1255,8 @@ namespace DebtHunt.Art
             Goes(into, curl, way);
         }
 
+        // Meters its shoulder has gone forward, because the arm is too short.
+
         // The same, but the arm comes up from below the picture: the forearm along line, the elbow straight under the hand and not
         // before the eye, where it would be as thick as a leg. The shoulder gives way, and that nobody sees.
         internal void Rise(Vector3 fist, Quaternion grip, Vector3 line, Vector3 bone, float curl, float way)
@@ -1327,6 +1374,24 @@ namespace DebtHunt.Art
         }
 
         // The open end of the sleeve in the world, as the bones have it now: two rings, where the cloth of all four persons is cut.
+        internal bool Seen(Camera eye)
+        {
+            foreach (var joint in joints)
+            {
+                if (!joint) continue;
+                var p = eye.transform.InverseTransformPoint(joint.position);
+                float tall = p.z * Mathf.Tan(eye.fieldOfView * .5f * Mathf.Deg2Rad);
+                if (p.z > 0 && Mathf.Abs(p.y) < tall && Mathf.Abs(p.x) < tall * 1.6f) return true;
+            }
+            return false;
+        }
+
+        internal void Fist(out Vector3 at, out Quaternion grip)
+        {
+            at = shoulder + now.lean + now.bone * thick + now.line * thin + now.hand * socketAt;
+            grip = now.hand * socketTurn;
+        }
+
         internal void Rim(Vector3[] cut, out Vector3 elbow, out Vector3 wrist)
         {
             int half = cut.Length / 2;

@@ -941,22 +941,65 @@ namespace DebtHunt.World
                 cargo.Add(thing);
                 sizes.Add(b);
             }
-            // The tallest first, to the end away from the shafts: whoever pulls sees over the rest.
-            var order=new int[words.Length];
-            for(int i=0;i<order.Length;i++) order[i]=i;
-            System.Array.Sort(order,(a,b)=>Mathf.Abs(sizes[a].size.y-sizes[b].size.y)>.01f ? sizes[b].size.y.CompareTo(sizes[a].size.y) : a.CompareTo(b));
-            foreach(int i in order)
+            // The tallest first, to the end away from the shafts. A full load has to be stacked, and what is laid down first decides what stands on top:
+            // of a few orders, the same ones on every machine, the one that leaves most of the road to him who has the cart before him.
+            var tallest=new int[words.Length];
+            for(int i=0;i<tallest.Length;i++) tallest[i]=i;
+            System.Array.Sort(tallest,(a,b)=>Mathf.Abs(sizes[a].size.y-sizes[b].size.y)>.01f ? sizes[b].size.y.CompareTo(sizes[a].size.y) : a.CompareTo(b));
+            var rng=new System.Random(5);
+            var order=(int[])tallest.Clone();
+            var spots=new (Vector3 middle,bool across)[words.Length];
+            var best=new (Vector3 middle,bool across)[words.Length];
+            float least=float.MaxValue;
+            for(int round=0;round<(words.Length>1 ? 10 : 1) && least>.02f;round++)
+            {
+                if(round>0) for(int i=order.Length-1;i>0;i--) { int k=rng.Next(i+1); (order[i],order[k])=(order[k],order[i]); }
+                for(int pack=0;pack<2;pack++)
+                {
+                    Bare();
+                    foreach(int i in order) if(cargo[i]) { spots[i].middle=Stow(sizes[i].size,pack==1,out bool across); spots[i].across=across; }
+                    float hides=Hides(spots,sizes);
+                    if(hides>=least-.001f) continue;
+                    least=hides;
+                    System.Array.Copy(spots,best,spots.Length);
+                }
+            }
+            for(int i=0;i<words.Length;i++)
             {
                 if(!cargo[i]) continue;
                 var thing=cargo[i];
                 var b=sizes[i];
-                var middle=Stow(b.size,out bool across);
-                var turn=Quaternion.Euler(0,across ? 90 : 0,0);
+                var middle=best[i].middle;
+                var turn=Quaternion.Euler(0,best[i].across ? 90 : 0,0);
                 // The shaft of the saw blade reaches over the side boards, the blade itself stands between them.
                 if(words[i]==CampaignRules.BladeWord && middle.y-b.size.y*.5f<Boards+.01f) middle.y=BedFloor+b.size.y*.5f;
                 thing.transform.localRotation=turn;
                 thing.transform.localPosition=middle-turn*b.center;
             }
+        }
+
+        // The share of the middle of his picture that is covered, for an eye at the shafts that looks along the cart. Lower heaps win when it is the same.
+        float Hides((Vector3 middle,bool across)[] spots,List<Bounds> sizes)
+        {
+            const int n=12;
+            const float eyeY=1.75f,eyeZ=-.9f;
+            int covered=0;
+            float top=0;
+            for(int i=0;i<spots.Length;i++) if(cargo[i]) top=Mathf.Max(top,spots[i].middle.y+sizes[i].size.y*.5f);
+            for(int a=0;a<n;a++)
+                for(int b=0;b<n;b++)
+                {
+                    float sx=(a+.5f)/n*1.03f-.515f,sy=(b+.5f)/n*.58f-.29f;
+                    for(int i=0;i<spots.Length;i++)
+                    {
+                        if(!cargo[i]) continue;
+                        var size=sizes[i].size;
+                        var m=spots[i].middle;
+                        float far=m.z-(spots[i].across ? size.x : size.z)*.5f-eyeZ;
+                        if(Mathf.Abs(sx*far-m.x)<(spots[i].across ? size.z : size.x)*.5f && Mathf.Abs(eyeY+sy*far-m.y)<size.y*.5f) { covered++; break; }
+                    }
+                }
+            return covered/(float)(n*n)+.01f*top;
         }
 
         // The bed from above in little squares, and how high the load stands in each. Above the side boards it may reach a hand beyond them.
@@ -973,8 +1016,8 @@ namespace DebtHunt.World
                 }
         }
 
-        // The lowest place where it stands firmly, near the axle rather than at the end; what is tall at the far end. Answers with the middle of the thing, in meters of the cart.
-        static Vector3 Stow(Vector3 size,out bool across)
+        // The lowest place where it stands firmly, near the axle or, near, close to the shafts; what is tall at the far end. Answers with the middle of the thing, in meters of the cart.
+        static Vector3 Stow(Vector3 size,bool near,out bool across)
         {
             across=false;
             float best=float.MaxValue,floor=BedFloor;
@@ -991,7 +1034,8 @@ namespace DebtHunt.World
                         if(top>=best) continue;
                         int firm=0;
                         for(int j=z;j<z+d;j++) for(int i=x;i<x+w;i++) if(heap[j*Wide+i]>top-.05f) firm++;
-                        float cost=top+.6f*(1-firm/(float)(w*d))+(size.y>.55f ? .08f*(1.3f-(BedZ+(z+d*.5f)*Square)) : .0005f*Mathf.Abs(BedZ+(z+d*.5f)*Square-.39f));
+                        float cost=top+.6f*(1-firm/(float)(w*d))+(size.y>.5f ? .08f*(1.3f-(BedZ+(z+d*.5f)*Square)) :
+                            near ? .02f*(BedZ+(z+d*.5f)*Square+.3f)+.001f*d : .0005f*Mathf.Abs(BedZ+(z+d*.5f)*Square-.39f));
                         if(cost>=best) continue;
                         best=cost;
                         floor=top;

@@ -148,6 +148,7 @@ namespace DebtHunt.World
         {
             CampaignKeys.Rest();
             if(run) CampaignKeys.Hold(KeyCode.LeftShift);
+            regard=$"{name}, from {Spot3(line[0])} to {Spot3(line[line.Count-1])}{(run ? ", running" : "")}";
             int i=1,hangs=0;
             float clock=0,still=0,beat=0;
             Vector3 mark=Feet,hung=default;
@@ -286,6 +287,7 @@ namespace DebtHunt.World
 
         IEnumerator PressE(Component target)
         {
+            regard=target is WorldDevice device ? device.id : target.name;
             Need("he can reach it",Reach(target,out var spot)>0);
             Warp(spot.foot);
             Calmly();
@@ -502,6 +504,7 @@ namespace DebtHunt.World
 
         bool TryOver(Vector3 foot,Vector3 way)
         {
+            regard=$"what can be climbed from {Spot3(foot)} towards {Quaternion.LookRotation(way).eulerAngles.y:0} degrees";
             Warp(foot,Quaternion.LookRotation(way).eulerAngles.y);
             Calmly();
             groundField.SetValue(Me,true);
@@ -740,6 +743,7 @@ namespace DebtHunt.World
                 int best=0;
                 for(int i=1;i<open.Count;i++) if(open[i].over>open[best].over) best=i;
                 var from=open[best];
+                regard=$"what he gets up to from {Spot3(from.foot)}{(from.way.Length>0 ? ", "+from.way : "")}";
                 open[best]=open[^1];
                 open.RemoveAt(open.Count-1);
                 for(int a=0;a<12;a++)
@@ -784,7 +788,7 @@ namespace DebtHunt.World
             foreach(var w in trip.where.Take(25)) Note("  halt "+w);
         }
 
-        IEnumerator Roads(bool run)
+        IEnumerator Roads(bool run,Func<int,bool> only=null)
         {
             guarded=true;
             Hunt.Calm();
@@ -793,6 +797,7 @@ namespace DebtHunt.World
             foreach(var road in session.Grid.routes)
             {
                 string name=$"road {n++} from {road.from} to {road.to}";
+                if(only!=null && !only(n-1)) continue;
                 var line=new List<Vector3>();
                 foreach(var p in run ? road.points : road.points.Reverse()) if(State.Ground(p,out var floor)) line.Add(floor);
                 if(line.Count<2) continue;
@@ -945,16 +950,16 @@ namespace DebtHunt.World
         }
 
         // Somebody who hammers on the keys. Most ways to get caught are found by people like that.
-        IEnumerator Wild(float seconds)
+        IEnumerator Wild(float seconds,int first=0)
         {
             guarded=true;
             Hunt.Calm();
-            var rng=new Random(report.seed*31+7);
+            var rng=new Random(report.seed*31+7+first);
             float Rand(float a,float b) => a+(float)rng.NextDouble()*(b-a);
             var sites=session.Grid.locations.Where(l=>l).ToArray();
             float next=0,move=0,look=0,reach=0;
             Vector3 anchor=default;
-            int places=0,caught=0,lost=0;
+            int places=first,caught=0,lost=0;
             for(float clock=0;clock<seconds;clock+=Time.deltaTime)
             {
                 if(clock>=next)
@@ -971,6 +976,7 @@ namespace DebtHunt.World
                         found=Footing(p,out foot);
                     }
                     places++;
+                    regard=$"wild keys, begun at {Spot3(foot)}";
                     Warp(foot,Rand(0,360));
                     Calmly();
                     anchor=Feet;
@@ -1020,7 +1026,7 @@ namespace DebtHunt.World
                 reach=0;
             }
             CampaignKeys.Rest();
-            Measure("places of the wild keys",places);
+            Measure("places of the wild keys",places-first);
             Same("times caught by wild keys",caught,0);
             Same("times lost by wild keys",lost,0);
         }

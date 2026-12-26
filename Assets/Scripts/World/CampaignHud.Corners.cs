@@ -236,8 +236,8 @@ namespace DebtHunt.World
             // The lines about the work stand in its place. They step aside first.
             bool crowded=workSeen && workTop<HudLook.NoteDrop+goalRoom+Room()-5;
             note.Step(lies || wanted!=topic || topic==Topic.None || (crowded && note.Shown<=0) ? 0 : full ? 1 :
-                // The first night has no rule to remember, only a name.
-                topic==Topic.Rule && CampaignRules.Rule(day)==NightRule.First ? 0 : Quiet(HudLook.RestClock),dt,.5f,.7f);
+                // The first night has no rule to remember, only a name. When it is gone for tonight, its habits matter no more.
+                topic==Topic.Rule && (CampaignRules.Rule(day)==NightRule.First || state.On(CampaignState.GoneTonight)) ? 0 : Quiet(HudLook.RestClock),dt,.5f,.7f);
         }
 
         float noteTall;
@@ -399,8 +399,9 @@ namespace DebtHunt.World
                     if(tank>=0 && (on!=working || gone!=taken || now>tank || low!=scarce || soon && !warns && !on)) machine.block.Wake(HudLook.WakeLong);
                     tank=now; working=on; taken=gone; scarce=low; dry=empty; minutes=whole; warns=soon; pours=can; tonight=needs;
                     machine.number.SetText(HudWords.Percent,gone ? 0 : now);
-                    duty.text=soon || gone ? HudWords.Generator(gone,on,now,low,needs,night,state.On(CampaignState.Line),can) : "";
-                    bool danger=night && (!on || now<=HudLook.TankAlarm);
+                    // The last night has no dawn the tank could last for.
+                    duty.text=(soon || gone) && !(on && last && !state.On(CampaignState.Line)) ? HudWords.Generator(gone,on,now,low,needs,night,state.On(CampaignState.Line),can) : "";
+                    bool danger=night && (!on || low && now<=HudLook.TankAlarm);
                     var tone=danger ? HudLook.Alarm : low || !on ? HudLook.Amber : HudLook.Muted;
                     duty.color=Of(tone);
                     machine.arc.color=Of(danger ? HudLook.Alarm : on ? HudLook.Amber : HudLook.Muted);

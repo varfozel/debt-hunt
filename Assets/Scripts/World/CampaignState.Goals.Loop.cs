@@ -49,11 +49,38 @@ namespace DebtHunt.World
             }
         }
 
+        const float StandsFor=60;           // so long he may stand before the same line and nothing may change
+        Vector3 stuckAt;
+        float stuckSince;
+        int stuckWorld;
+        bool stuckTold;
+
+        // Four times a second. One line in the log when a goal stands and he neither goes anywhere nor changes anything: then the goal asks
+        // for what cannot be done, or he does not understand it. Waiting for the dawn and hiding are meant to be still.
+        void Stuck(Vector3 here)
+        {
+            int now=WorldNow(aim.id,aim.text);
+            bool calm=aim.id.Length==0 || clock.IsPaused || aim.id is "wait" or "sleep" or "hide" or "quiet" or "lean" or "steady" or "broken";
+            if(calm || now!=stuckWorld || (here-stuckAt).sqrMagnitude>3*3)
+            {
+                stuckWorld=now;
+                stuckAt=here;
+                stuckSince=Time.time;
+                stuckTold=false;
+                return;
+            }
+            if(stuckTold || Time.time-stuckSince<StandsFor) return;
+            stuckTold=true;
+            var bag=PlayerInventory.LocalInventory;
+            string hands=arms ? arms.Prefab : bag && bag.SelectedItem ? bag.SelectedItem.Prefab : "empty";
+            Debug.LogWarning(System.FormattableString.Invariant($"STANDS {StandsFor:0} s before the goal {aim.id} '{aim.text}', day {clock.CurrentDay}{(clock.IsNight ? " night" : "")}, at {here.x:0.0} {here.y:0.0} {here.z:0.0}, ${game.CurrentMoney}, hands {hands}, free pockets {free}, fuel {Level(Fuel):0}, parts {Parts}"));
+        }
+
         // Called with every new goal line.
         void Track(in Goal next)
         {
             // What the wolf does is no circle, and at night he is meant to wait between its visits.
-            if(next.id.Length==0 || clock.IsNight && ActNow>0 || next.id is "wait" or "evening" or "hide" or "quiet" or "sign" or "wire" or "inside" or "door") return;
+            if(next.id.Length==0 || clock.IsNight && ActNow>0 || next.id is "wait" or "sleep" or "evening" or "hide" or "quiet" or "sign" or "wire" or "thief" or "inside" or "door") return;
             int now=WorldNow(next.id,next.text);
             if(now==lastTrack) return;
             lastTrack=now;

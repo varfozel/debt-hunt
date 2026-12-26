@@ -188,6 +188,9 @@ namespace DebtHunt.World
             yield return Must("start",900,Enter(report.seed));
             yield return Do("no open sleeve",1500,Sleeves());
             if(Environment.GetEnvironmentVariable("DH_ONLY")=="arms") yield break;
+            yield return Do("the floor is empty again",10,Swept());
+            yield return Do("the open leaf",60,LeafAside_());
+            yield return Do("the floor before the bench",60,BeforeBench_());
             yield return Must("night 2",200,NightFor(2));
             yield return Do("a lamp in its eyes",200,LampHolds());
             yield return Do("the surge",200,SurgeThrows());
@@ -203,6 +206,17 @@ namespace DebtHunt.World
             yield return Do("what friends do not defend breaks",60,Shatters());
             yield return Do("in the middle of an act: leave and come back",600,ComesBack());
             yield return Do("the rest of a night nobody sees",60,Unseen());
+        }
+
+        // The things for the sleeves still lie about, and the wolf would take those instead of what a step has laid out for it.
+        IEnumerator Swept()
+        {
+            EmptyPockets();
+            State.TestLoad();
+            State.TestBench("");
+            foreach(var item in LootItem.All.Where(i=>i && !i.IsInInventory && CampaignRules.Heavy(i.Prefab) && State.Fenced(i.transform.position)).ToArray()) item.OnSold();
+            yield return Frames(4);
+            Check("nothing heavy lies about",!State.Best(out string word,out _,out _),word);
         }
 
         IEnumerator NightFor(int night)
@@ -300,13 +314,13 @@ namespace DebtHunt.World
             yield return Wait(1.5f);
             Vector3 foot=door.ClosedAt,inside=door.Inward,right=Vector3.Cross(Vector3.up,inside),leaf=door.GetComponent<Collider>().bounds.center;
             leaf.y=foot.y;
-            var behind=right*Mathf.Sign(Vector3.Dot(leaf-foot,right));
             Need("the door stands open",door.opened,leaf-foot);
 
-            Warp(leaf+behind*.42f);
+            // It lies along the wall. Whoever stands in the wood when it opens gets out into the room.
+            Warp(leaf+inside*.2f);
             yield return Frames(2);
-            yield return Strides(leaf-behind*3,1.2f);
-            Check("out of the corner behind the open leaf",Vector3.Dot(Feet-leaf,behind)<-.3f,FormattableString.Invariant($"{Vector3.Dot(Feet-leaf,behind):0.00} m from the leaf"));
+            yield return Strides(leaf+inside*3,1.2f);
+            Check("out of the open leaf",Vector3.Dot(Feet-leaf,inside)>.8f,FormattableString.Invariant($"{Vector3.Dot(Feet-leaf,inside):0.00} m from the leaf"));
 
             Warp(foot);
             yield return Frames(2);

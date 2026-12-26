@@ -40,6 +40,13 @@ public class PlayerCamera : MonoBehaviour
     private Vector3 currentBobOffset;
     private Camera view;
 
+    /// <summary>How far he looks down, degrees.</summary>
+    internal float Pitch
+    {
+        get => verticalRotation;
+        set => verticalRotation = Mathf.Clamp(value, minVerticalAngle, maxVerticalAngle);
+    }
+
     internal float Tilt; // The body rolls over a rail.
     internal Vector3? Glass; // The binoculars he looks through. The eyes go there, and the view becomes narrow.
     private const float GlassView = DebtHunt.World.HudLook.GlassView;

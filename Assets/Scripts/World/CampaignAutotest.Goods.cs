@@ -136,7 +136,7 @@ namespace DebtHunt.World
         void InYard()
         {
             var cart=State.Scenery.Cart;
-            foreach(float z in new[]{.5f,-.6f,1.4f}) foreach(float x in new[]{1.9f,-1.9f,2.4f,-2.4f})
+            foreach(float z in new[]{.5f,-.6f,1.4f,-1.3f,2.1f}) foreach(float x in new[]{1.9f,-1.9f,2.4f,-2.4f,1.6f,-1.6f})
                 if(State.Ground(cart.TransformPoint(x,0,z),out var floor) && CampaignState.Clear(floor,.45f)) { Warp(floor); Look(cart.position+cart.forward*.5f+Vector3.up*.7f); return; }
             Need("room beside the cart",false);
         }

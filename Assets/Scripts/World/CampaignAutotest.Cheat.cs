@@ -10,6 +10,7 @@ namespace DebtHunt.World
     public sealed partial class CampaignState
     {
         internal int TestHeavyHome => HeavyAtHome;
+        internal string TestCovers(int missing) => Words(Covering(missing));
         internal string TestLies => LiesInYard(out string word,out _) ? word : "";
     }
 
@@ -26,6 +27,7 @@ namespace DebtHunt.World
             yield return Must("enter",600,Enter(Home));
             yield return Do("a wrecked bench still buys",120,WreckedBuys());
             yield return Do("machines stay in the yard",60,MachinesStay());
+            yield return Do("the collector is no buyer",900,NoBuyer());
             yield return Must("evening 3",300,ToNight(3));
             yield return Do("the cart outside the fence",200,CartOutside(false));
             yield return Do("somebody beside it",300,CartOutside(true));
@@ -76,6 +78,51 @@ namespace DebtHunt.World
             Same("what he holds in his arms counts",State.TestHeavyHome-before,Rules.Worth(Tv,Rules.Pack(Rules.Whole,0,0)));
             Bag.ServerConsume(PlayerInventory.Arms);
             yield return Frames(2);
+        }
+
+        // Letting him have the pieces must not be a second van that pays the whole price.
+        IEnumerator NoBuyer()
+        {
+            guarded=true;
+            yield return ToDay(2);
+            yield return Clean();
+            State.TestBench("");
+            State.TestLoad();
+            Money(10);
+            Inside();
+            Day.SetPaused(false);
+            Day.ForceStartNight();
+            yield return Frames(3);
+            State.TestQuiet();
+            int since=said.Count;
+            yield return Wait(29);
+            Same("he says in the evening that goods count less",said.Skip(since).Count(s=>s.Contains("for less than the buyer pays")),1);
+            Day.SkipToDawn();
+            yield return Frames(6);
+            Same("day",Day.CurrentDay,3);
+            string box=Fixed_(Rules.Strongbox),bench=State.Home.Socket("sale");
+            Need("he gets to the bench",Reach(Device(bench),out var spot)>0);
+            Warp(spot.foot);
+            State.TestBench(Fixed_(Tv));
+            yield return Rest(1);
+            Check("a television alone is sold without a word",State.Prompt(Device(bench)).Contains("[R] Sell it"),State.Prompt(Device(bench)));
+            State.Put(box,State.Home.transform.position+new Vector3(5,0,1));
+            for(float t=Time.unscaledTime;Time.unscaledTime<t+.3f;) yield return null;
+            Check("beside an opened strongbox he is warned",State.Prompt(Device(bench)).Contains("Then the van has no room for the strongbox today"),State.Prompt(Device(bench)));
+            Same("the strongbox goes last",State.TestCovers(100),Fixed_(Tv));
+            State.TestBench("");
+            Same("and only when nothing else is enough",State.TestCovers(100),box);
+            int due=State.DueNow,gives=Rules.Pledged(State.Price(Rules.Strongbox,Rules.Pack(Rules.Whole,0,0))),paid=State.PaidIn,room=State.VanRoom;
+            Money(due-100);
+            since=said.Count;
+            yield return Collector();
+            yield return HeLeaves();
+            yield return Wait(12);
+            Same("no strike",State.Strikes,0);
+            Same("four fifths of the price, all of it paid in",State.PaidIn-paid,due-100+gives);
+            Same("nothing comes back as money",Bank.CurrentMoney,0);
+            Same("the van is as it was",State.VanRoom,room);
+            Check("he says what it counts for",said.Skip(since).Any(s=>s.Contains($"${gives-100} of it counts for day 5")),string.Join(" / ",said.Skip(since)));
         }
 
         // Twenty meters outside the fence.

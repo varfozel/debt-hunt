@@ -64,7 +64,54 @@ namespace DebtHunt.World
 
         // --- the words at the crosshair --------------------------------------------------------------------
 
-        string DescribeBench(PlayerInventory inv)
+        // Whoever carries something for the bench need not hit the wood with his eyes: the floor in front of it will do.
+        internal WorldDevice BenchFor(PlayerInventory inv,Ray look)
+        {
+            const float Reach=2.5f,Wide=35;
+            if(!inv || Bench is not {} bench || !bench || !Indoors(inv.transform.position)) return null;
+            // From a pocket only if the goal sends him here with it. Otherwise the bench would speak whenever he has scrap about him.
+            if(!Belongs(inv.SelectedItem) && !(aim.id is "bolt" or "parts" or "sell" or "sell/now" && !inv.Carried && Brings(inv))) return null;
+            if(!bench.TryGetComponent<BoxCollider>(out var wood)) return null;
+            // Where his eyes meet the floor, and the wood next to that.
+            float down=look.origin.y-Home.transform.position.y,far=look.direction.y<-.05f ? Mathf.Min(4,down/-look.direction.y) : 4;
+            var near=wood.ClosestPoint(look.origin);
+            if(new Vector2(near.x-look.origin.x,near.z-look.origin.z).sqrMagnitude>Reach*Reach) return null;
+            var at=wood.ClosestPoint(look.GetPoint(far));
+            return Vector3.Angle(at-look.origin,look.direction)<=Wide || Vector3.Angle(near-look.origin,look.direction)<=Wide ? bench : null;
+        }
+
+        bool Belongs(LootItem held)
+        {
+            if(!held) return false;
+            var craft=CampaignRules.MachineFor(held.Prefab);
+            return craft!=Craft.None ? !Machine(craft) : CampaignRules.CraftOf(held.Prefab)!=Craft.None || Pocketed(held.Prefab);
+        }
+        bool Brings(PlayerInventory inv)
+        {
+            for(int i=0;i<PlayerInventory.SlotCount;i++) if(Belongs(inv.GetSlot(i))) return true;
+            return false;
+        }
+
+        // The goal sends him here with something that is still in his pocket: the key that takes it in his hand.
+        string FromPocket(PlayerInventory inv)
+        {
+            if(aim.id is not ("bolt" or "parts") || inv!=PlayerInventory.LocalInventory || inv.Carried) return "";
+            var junk=aim.id=="parts" ? ForParts(false) : null;
+            for(int i=0;i<PlayerInventory.SlotCount;i++)
+            {
+                var item=inv.GetSlot(i);
+                if(!item || item==inv.SelectedItem || !(aim.id=="bolt" ? CampaignRules.MachineFor(item.Prefab)!=Craft.None && Belongs(item) : item==junk)) continue;
+                return $"[{i+1}] Take {Named(item.Prefab)} in your hand\n";
+            }
+            return "";
+        }
+
+        string DescribeBench(PlayerInventory inv) 
+        {
+            string pocket=FromPocket(inv),hand=DescribeHand(inv);
+            return pocket.Length==0 ? hand : hand.Contains('[') ? pocket+hand : pocket.TrimEnd();
+        }
+        string DescribeHand(PlayerInventory inv)
         {
             var held=inv.SelectedItem;
             string hand=held ? held.Prefab : null,word=Word(OnBench),lies=word.Length>0 ? Loaded(word,out _) : null;
@@ -110,6 +157,7 @@ namespace DebtHunt.World
             int now=Price(prefab,mended),then=Price(prefab,CampaignRules.Pack(CampaignRules.Whole,polish,cracks));
             string crack=cracks>0 ? ", cracked" : "",wants=SlipWants(prefab,mended) ? ". The collector wants this one" : "",
                 sell=!VanFits(prefab) ? "\n"+VanWhy(prefab).TrimEnd('.') : CampaignRules.VanPlaces(prefab) is >1 and var places ? $"\n[R] Sell {Named(prefab)}, ${now}. It fills {Few(places)} places of the van{wants}" :
+                ShutsOut(prefab) ? $"\n[R] Sell {Named(prefab)}, ${now}. Then the van has no room for the strongbox today{wants}" :
                 $"\n[R] Sell it: ${now}. The van takes {VanRoom} more today{wants}",why=Refusal(prefab,done);
             bool box=prefab==CampaignRules.Strongbox;
             string whole=box ? "open" : "mended";

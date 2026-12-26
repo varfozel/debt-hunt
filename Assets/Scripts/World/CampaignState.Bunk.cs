@@ -6,7 +6,8 @@ using UnityEngine;
 
 namespace DebtHunt.World
 {
-    // The bunk in the cabin, by day only: the night has to be lived through. When everybody who is alive lies down, the hours run, and the generator burns as much as ever.
+    // The bunk in the cabin. When everybody who is alive lies down, the hours run, and the generator burns as much as ever. By day until dusk;
+    // the night has to be lived through, only its rest, when it is gone for tonight, may be slept away.
     // Whatever happens at the cabin gets them up again.
     public sealed partial class CampaignState
     {
@@ -15,8 +16,13 @@ namespace DebtHunt.World
         static string LieId(Component player) => LieKey+player.GetComponent<NetworkIdentity>().netId;
 
         readonly Dictionary<PlayerController,Vector3> lying=new();
+        // A guest's last steps to the bed arrive a moment after his key. They are no reason to get up.
+        const float Settles=.8f;
+        readonly Dictionary<PlayerController,float> settles=new();
         (int day,bool night) lain;
         float startled;
+        string stir="";                    // what has startled them
+        const string AtWire="Something touched the wire. Nobody sleeps now.";
 
         // Every machine knows who lies there and whether the hours run.
         [SyncVar] bool dozing;
@@ -28,8 +34,21 @@ namespace DebtHunt.World
         {
             if(game.CurrentRunState!=GameManager.RunState.Playing || clock.IsPermanentNight || clock.IsPaused) return "Nobody sleeps now.";
             if(CollectorHere) return "The collector is here. Nobody sleeps now.";
-            if(startled>0) return "Something touched the wire. Nobody sleeps now.";
-            return clock.IsNight ? "Nobody sleeps at night." : null;
+            if(startled>0) return stir;
+            if(!clock.IsNight) return null;
+            if(clock.CurrentDay>=CampaignRules.Nights) return "Nobody sleeps in the last night.";
+            if(!On(GoneTonight)) return "Not while it is still out there";
+            // A guest has no hunt of his own, so the wolves themselves are asked.
+            foreach(var wolf in WerewolfAI.All) if(wolf && wolf.IsActiveInWorld && !wolf.IsAsleep && Fenced(wolf.transform.position)) return "It is inside the fence. Nobody sleeps now.";
+            foreach(var p in PlayerHealth.AllPlayers) if(p && !p.IsDead && !Fenced(p.transform.position)) return "Not while somebody is outside the fence";
+            return null;
+        }
+
+        // Something happens, and nobody sleeps through it.
+        void Startle(string what,float seconds=6)
+        {
+            startled=seconds;
+            stir=what;
         }
 
         void LieDown(GameObject actor)
@@ -39,6 +58,7 @@ namespace DebtHunt.World
             if(Restless() is string why) { Tell(actor,why,5); return; }
             if(lying.Count==0) lain=(clock.CurrentDay,clock.IsNight);
             lying[me]=me.transform.position;
+            if(isServer && !me.GetComponent<NetworkIdentity>().isLocalPlayer) settles[me]=Time.time+Settles;
             SetLevel(LieId(me),1);
             int up=players.Values.Count(p=>p && !lying.ContainsKey(p) && !p.GetComponent<PlayerHealth>().IsDead);
             Tell(actor,up==0 ? "You close your eyes. A step gets you up." : up==1 ? "You lie down. One of you is still up." : $"You lie down. {up} of you are still up.",5);
@@ -64,7 +84,17 @@ namespace DebtHunt.World
         void GetUp(PlayerController who)
         {
             lying.Remove(who);
-            if(who) SetLevel(LieId(who),0);
+            if(!who) return;
+            SetLevel(LieId(who),0);
+            // By night nobody sleeps on while somebody walks about.
+            if(!clock.IsNight || !dozing) return;
+            foreach(var p in lying.Keys.ToArray())
+            {
+                lying.Remove(p);
+                if(!p) continue;
+                SetLevel(LieId(p),0);
+                Tell(p.gameObject,"Somebody got up, and you are awake.",4);
+            }
         }
 
         void TickBunk(float dt)
@@ -77,7 +107,14 @@ namespace DebtHunt.World
                 string why=lain!=(clock.CurrentDay,clock.IsNight) ? "" : Restless();
                 foreach(var p in lying.Keys.ToArray())
                 {
+                    if(!lying.ContainsKey(p)) continue; // Somebody else has woken him.
+                    if(p && settles.TryGetValue(p,out float till))
+                    {
+                        if(Time.time<till) lying[p]=p.transform.position;
+                        else settles.Remove(p);
+                    }
                     if(p && why==null && !p.GetComponent<PlayerHealth>().IsDead && (p.transform.position-lying[p]).sqrMagnitude<.36f) continue;
+                    if(why!=null) dozing=false;         // All of them get up, and each is told why.
                     GetUp(p);
                     if(p && why is {Length:>0}) Tell(p.gameObject,why,5);
                 }
@@ -90,7 +127,7 @@ namespace DebtHunt.World
         string DescribeBunk()
         {
             if(Lies(PlayerHealth.LocalPlayer)) return "[E] Get up";
-            return Restless() ?? "[E] Lie down until dusk";
+            return Restless() ?? (clock.IsNight ? "[E] Lie down until dawn" : "[E] Lie down until dusk");
         }
     }
 }

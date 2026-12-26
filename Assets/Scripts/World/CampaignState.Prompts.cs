@@ -212,7 +212,7 @@ namespace DebtHunt.World
         internal void Zapped(Vector3 at,float costs=0)
         {
             Sound(Cue("wire_touch","zap"),at+Vector3.up,1,90);
-            startled=6;
+            Startle(AtWire);
             Burn(costs);
             if(isServer) RpcZap(at);
             else scenery.Zap(at);

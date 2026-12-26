@@ -125,6 +125,8 @@ namespace DebtHunt.World
             var home=State.Home.transform.position;
             if(State.TestItems.Values.FirstOrDefault(i=>i && !i.IsInInventory && Named(i,"Medkit") && Flat(i.transform.position,home)<State.Scenery.Ring) is LootItem kit && Fits(kit) && !refused.Contains(kit))
                 return Fetch(kit,"his medkit");
+            // On the last morning the collector stands in the yard, and every dollar is his.
+            if(Day.CurrentDay>=CampaignRules.LastMorning) return null;
             return !Full && State.Sold(1) && Bank.CurrentMoney>=State.Price(1)+State.Price(0) && !orders.ContainsKey((Day.CurrentDay,Day.IsNight,1)) ? Order(1) : null;
         }
 

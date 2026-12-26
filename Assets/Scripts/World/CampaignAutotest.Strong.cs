@@ -11,7 +11,7 @@ using End=GameManager.RunState;
 namespace DebtHunt.World
 {
     // The yardstick: somebody who knows the rules plays a whole campaign with the keys. By day he hauls heavy things with the cart, he mends them on
-    // fuel and parts, at night he stands at the gate with the lamp. Three hands (strong, average, careless), and with -dhrefuse fuel, cart, defence,
+    // fuel and parts, at night he stands at the gate with the lamp. Three hands (strong, average, careless; attentive is average with an eye on the tank), and with -dhrefuse fuel, cart, defence,
     // mending or far he does without one of them: each of these must lose the campaign. Every decision is a line "plan:" in the log.
     internal sealed partial class CampaignAutotest
     {
@@ -144,7 +144,7 @@ namespace DebtHunt.World
             {
                 if(Count("Medkit")>0) return Bandage();
                 if(Heal() is IEnumerator cure) { triedAt=told; return cure; }
-                if(Bank.CurrentMoney>=State.Price(1)+(Day.CurrentDay<3 ? 0 : 60) && State.Sold(1) && !Full && Single_("medkit")) return Order(1);
+                if(Bank.CurrentMoney>=State.Price(1)+(Day.CurrentDay<3 ? 0 : 60)+(State.VisitDay==Day.CurrentDay ? State.DueNow : 0) && State.Sold(1) && !Full && Single_("medkit")) return Order(1);
                 if(Parcel() is LootItem kit && Named(kit,"Medkit")) return Fetch(kit,"his medkit");
             }
             if(!Without("fuel"))
@@ -186,6 +186,9 @@ namespace DebtHunt.World
             string lies=OnTheBench;
             if(lies.Length>0)
             {
+                // The bench says it: after this one the van has no room for the strongbox. So the strongbox goes first.
+                if(Buys && State.ShutsOut(CampaignState.Loaded(lies,out _)) && Pieces_().FirstOrDefault(p=>p.word!=lies && CampaignState.Loaded(p.word,out _)==CampaignRules.Strongbox && Whole_(p.word)) is var box &&
+                    box.word!=null && Able("box")) return Brings(box);
                 if(RawToo && Fits_(lies)) return SellsPiece();
                 if(Whole_(lies) && Fits_(lies)) return SellsPiece();
                 if(Buys && Any(Whole_) && Next_(out var sold)) return Brings(sold);
@@ -216,8 +219,13 @@ namespace DebtHunt.World
         bool Single_(string what) { string key=Day.CurrentDay+(Day.IsNight ? "n" : "d")+what; tries_.TryGetValue(key,out int n); tries_[key]=n+1; return n<1; }
 
         // What stays in the tank by day. Whoever knows the game works for the van until it is full, everything else can wait for the night: the engine runs then anyway.
-        float Reserve_ => self.name!="strong" || CansHere>0 || !Any(Whole_) && !Whole_(OnTheBench) && Buys ? 25 : Mathf.Min(State.TonightNeeds,70);
-        bool Spares_ => self.name=="strong" && !Day.IsNight && State.TestFuel<Reserve_-3;
+        // Average reads what stands under the generator and keeps that; the other one, called average, has never looked.
+        bool Average_ => self.name=="average" || Reads_;
+        bool Reads_ => self.name=="attentive";
+        // The tank and the cans at hand must last for the night. One can counts as well as long as the shop still has it and the cash box can pay for it.
+        float HoldsBack_ => Mathf.Clamp(State.TonightNeeds-CampaignRules.CanisterFuel*(CansHere+(State.Sold(0) && Bank.CurrentMoney>=State.Price(0)+(State.CollectorHere ? State.DueNow : 0) ? 1 : 0)),0,95);
+        float Reserve_ => Reads_ ? HoldsBack_ : self.name!="strong" || CansHere>0 || !Any(Whole_) && !Whole_(OnTheBench) && Buys ? 25 : Mathf.Min(State.TonightNeeds,70);
+        bool Spares_ => (self.name=="strong" || Reads_) && !Day.IsNight && State.TestFuel<Reserve_-(Reads_ ? 0 : 3);
         // Power for the bench. False: there is none to be had. Start: what has to be done first.
         bool Current(out IEnumerator start)
         {
@@ -349,8 +357,8 @@ namespace DebtHunt.World
                 float now=CampaignToil.Tension;
                 if(push && now>was && Time.deltaTime>0) slope=Mathf.Lerp(slope,(now-was)/Time.deltaTime*CampaignRules.ClimbTime/100,.4f);
                 was=now;
-                var (up,low)=self.name=="strong" ? slope>1.15f ? (74f,62f) : (86f,74f) : self.name=="average" ? (68f,45f) : (76f,35f);
-                handDelay_=self.name=="strong" ? .15f : self.name=="average" ? .3f : .45f;
+                var (up,low)=self.name=="strong" ? slope>1.15f ? (74f,62f) : (86f,74f) : Average_ ? (68f,45f) : (76f,35f);
+                handDelay_=self.name=="strong" ? .15f : Average_ ? .3f : .45f;
                 if(CampaignToil.Numb>0) { push=true; acts=-1; }
                 else if(acts<0 && (push ? now>=up : now<=low)) acts=t+handDelay_*UnityEngine.Random.Range(.7f,1.35f);
                 else if(acts>=0 && t>=acts) { push=!push; acts=-1; }
@@ -443,7 +451,7 @@ namespace DebtHunt.World
         }
         static int Polished(string word) { CampaignState.Loaded(word,out int m); CampaignRules.Unpack(m,out _,out int polish,out _); return polish; }
 
-        float LampAfter => self.name=="strong" ? .5f : self.name=="average" ? 1.8f : 3.5f;
+        float LampAfter => self.name=="strong" ? .5f : Average_ ? 1.8f : 3.5f;
         // An act: to its gate, the lamp in its eyes, the surge when that takes too long, the door when the gate is down.
         IEnumerator Defends()
         {
@@ -805,7 +813,7 @@ namespace DebtHunt.World
                 yield break;
             }
             var cart=State.Scenery.Cart;
-            if(!Without("cart") && cart && Flat(cart.position,Feet)<90 && State.CartBoards-State.CargoBoards>=CampaignRules.Boards(Bag.Carried.Prefab))
+            if((!Without("cart") || seat>0) && cart && !State.CartHome && Flat(cart.position,Feet)<90 && State.CartBoards-State.CargoBoards>=CampaignRules.Boards(Bag.Carried.Prefab))
             {
                 doing="loads the cart";
                 float since=Time.time,far=Flat(cart.position,Feet);
@@ -889,6 +897,7 @@ namespace DebtHunt.World
                 if(!night) day_.byDay+=drop;
             }
             tankSeen=tank; surgeSeen=surged;
+            Raids_(night);
             if(night && day_.dusk<0)
             {
                 day_.dusk=Mathf.RoundToInt(tank);
@@ -899,6 +908,21 @@ namespace DebtHunt.World
             if(cleared_<0 && Bank.CurrentMoney+State.PaidIn>=Bank.TargetDebt) { cleared_=Day.CurrentDay+(Day.IsNight ? .5f : 0)+Day.PhaseProgress*.5f; Write(FormattableString.Invariant($"plan: the whole debt could be paid at {cleared_:0.00}")); }
             if(Day.IsNight) day_.took=State.Word(CampaignState.Took);
             if(Body.IsDead && foughtDay!=Day.CurrentDay*2+(Day.IsNight ? 1 : 0)) { foughtDay=Day.CurrentDay*2+(Day.IsNight ? 1 : 0); day_.deaths++; }
+        }
+        // Every step of both wolves with the second of the night, and where he is meanwhile: from the sign to the piece in its mouth.
+        readonly int[] steps_=new int[2];
+        readonly float[] signs_=new float[2];
+        void Raids_(bool night)
+        {
+            for(int k=0;k<2;k++)
+            {
+                int step=night ? Mathf.RoundToInt(State.Level(k==0 ? CampaignState.Act : CampaignState.Act2)) : 0;
+                if(step==steps_[k]) continue;
+                if(steps_[k]==0) signs_[k]=Time.time;
+                int gate=Mathf.Clamp((int)State.Level(k==0 ? CampaignState.ActGate : CampaignState.Act2Gate),0,State.Scenery.Gates.Count-1);
+                Write(FormattableString.Invariant($"raid  {(k==0 ? "loud" : "quiet")} {steps_[k]}>{step}, {Time.time-signs_[k]:0.0} s after its sign, {State.GateName(gate)}, he {Flat(Feet,State.Scenery.Gates[gate].position):0} m from it, {(Indoors(Feet) ? "inside" : "outside")}, tank {State.TestFuel:0}, {doing}"));
+                steps_[k]=step;
+            }
         }
         void Shut_()
         {
@@ -922,6 +946,7 @@ namespace DebtHunt.World
                     {
                         string name=$"{code} {who}{(no=="none" ? "" : " without "+no)}";
                         yield return Chapter(name);
+                        wins=Argument("-dhwins",0); // 1: his second campaign, with the debt of it
                         yield return Must(name+": start",900,Enter(code,welcome:true));
                         yield return Do(name+": the campaign",7200,Plays(who,no,code));
                         yield return Do(name+": leave",120,LeaveIfInside());
@@ -936,7 +961,7 @@ namespace DebtHunt.World
             allowed=99;
             given.Clear(); tries_.Clear(); hopeless.Clear(); pages_.Clear();
             day_=null; cleared_=-1; triedAt=-99; plan_=""; destination=-1; homeward=false; outOn=-1; deed=""; foughtDay=-1;
-            Winner(0);
+            Winner(wins);
             tripCode=code;
             keeps_=true;
             yield return Live(who,false,Argument("-dhdawn",99));

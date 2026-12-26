@@ -179,7 +179,7 @@ namespace DebtHunt.World
             float x=Mathf.Abs(side.x)+Mathf.Abs(deep.x),z=Mathf.Abs(side.z)+Mathf.Abs(deep.z);
             var p=Home.transform.InverseTransformPoint(at);
             bool Meets(float left,float right,float front,float back) => p.x+x>left && p.x-x<right && p.z+z>front && p.z-z<back;
-            return Meets(-.9f,.9f,-4.6f,-.95f) || Meets(1,2.2f,-2.01f,-.21f);
+            return Meets(-.9f,.9f,-4.6f,-.95f) || Meets(1,2.2f,-2.01f,-.21f) || Meets(.8f,2.4f,-2.5f,-2);
         }
 
         const float Step_=.12f;
@@ -200,15 +200,29 @@ namespace DebtHunt.World
             {
                 var p=CellAt(i);
                 // The leaf counts as it stands when the door is open.
-                float dx=Mathf.Max(0,Mathf.Abs(p.x-.85f)-.15f),dz=Mathf.Max(0,Mathf.Abs(p.z+1.79f)-.77f);
+                float dx=Mathf.Max(0,Mathf.Abs(p.x-1.59f)-.77f),dz=Mathf.Max(0,Mathf.Abs(p.z+2.3f)-.08f);
                 if(dx*dx+dz*dz<r*r) { walks[i]=false; continue; }
-                int n=Physics.OverlapCapsuleNonAlloc(home.TransformPoint(p+Vector3.up*(r+.12f)),home.TransformPoint(p+Vector3.up*(1.8f-r)),r,nudges,~0,QueryTriggerInteraction.Ignore);
+                int n=Physics.OverlapCapsuleNonAlloc(home.TransformPoint(p+Vector3.up*(r+.12f)),home.TransformPoint(p+Vector3.up*(1.8f-r)),r,nudges,~(1<<LootItem.Underfoot),QueryTriggerInteraction.Ignore);
                 bool free=true;
                 for(int k=0;k<n && free;k++)
                     free=nudges[k] is CharacterController or TerrainCollider || nudges[k].GetComponentInParent<PlayerHealth>() || nudges[k].GetComponentInParent<WerewolfAI>() ||
                         nudges[k].GetComponentInParent<WorldDevice>() is {action: WorldDevice.Action.Door};
                 walks[i]=free;
             }
+        }
+
+        // How far a spot of the floor is from the nearest set place of the room, whether something stands there or not. In meters of the house.
+        static float FromShelves(Vector3 p)
+        {
+            float least=99;
+            foreach(var s in shelves)
+            {
+                if(s.porch) continue;
+                float dx=p.x-s.back.x,dz=p.z-s.back.z,ahead=dx*s.face.x+dz*s.face.z,aside=Mathf.Abs(dx*s.face.z-dz*s.face.x);
+                float a=Mathf.Max(0,Mathf.Max(-ahead,ahead-.54f)),b=Mathf.Max(0,aside-.34f);
+                least=Mathf.Min(least,Mathf.Sqrt(a*a+b*b));
+            }
+            return least;
         }
 
         // From the door to everything that is used, with one more thing in the room. Bit k: posts_[k] is reached.
@@ -294,13 +308,17 @@ namespace DebtHunt.World
             var half=(box ? box.size : Vector3.one*.5f)*.5f;
             ahead=Vector3.ProjectOnPlane(ahead,Vector3.up).normalized;
             if(ahead==Vector3.zero) ahead=Vector3.forward;
-            Walkable();
-            int before=Reached_(default,Quaternion.identity,Vector3.zero);
             var feet=who.position;
             at=feet;
             turn=who.rotation;
-            // Where it takes the least room away from those who walk: at a wall, beside other things.
+            // Where it takes the least room away from those who walk: at a wall, beside other things. As if every set place were full already:
+            // what stands loose now must not close a way later. Only when there is no such spot, one that is good today.
             int least=int.MaxValue;
+            for(int strict=1;strict>=0 && least==int.MaxValue;strict--)
+            {
+            Walkable();
+            if(strict==1) for(int i=0;i<walks.Length;i++) walks[i]&=FromShelves(CellAt(i))>.4f;
+            int before=Reached_(default,Quaternion.identity,Vector3.zero);
             for(float reach=.45f+half.z;reach<PlaceReach;reach+=.3f)
                 foreach(float angle in around)
                 {
@@ -309,6 +327,7 @@ namespace DebtHunt.World
                     p.y=Home.transform.position.y+FloorHigh;
                     var facing=Quaternion.LookRotation(way);
                     if(!Indoors(p) || Physics.Linecast(feet+Vector3.up,p+Vector3.up,out var wall,~0,QueryTriggerInteraction.Ignore) && !wall.collider.transform.IsChildOf(who)) continue;
+                    if(strict==1 && FromShelves(Home.transform.InverseTransformPoint(p))<Mathf.Min(half.x,half.z)) continue;
                     if(InWay(p,facing,item) || !Vacant(p,facing,half,null,item.transform)) continue;
                     int takes=0;
                     var back=Quaternion.Inverse(facing);
@@ -324,6 +343,7 @@ namespace DebtHunt.World
                     at=p+Vector3.up*Rest(item);
                     turn=facing;
                 }
+            }
             return least<int.MaxValue;
         }
 

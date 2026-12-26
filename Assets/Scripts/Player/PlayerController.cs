@@ -106,6 +106,10 @@ public class PlayerController : NetworkBehaviour
         carrying = now;
         if (isServer) syncedCarrying = now;
     }
+    internal PlayerCamera Eyes => playerCameraController;
+    /// <summary>He wants to go somewhere, or is already on his way.</summary>
+    internal bool Steers => new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")).sqrMagnitude >= 0.04f || vaulting;
+    internal bool Stands => isGrounded;
     internal bool Held; // A trap has his boot. He falls, looks around and goes nowhere.
     internal float NoiseScale = 1f;
     public bool IsAdrenalineActive => adrenalineTimer > 0f;
@@ -189,6 +193,8 @@ public class PlayerController : NetworkBehaviour
             return;
 
         HandleMouseLook();
+        if (!vaulting)
+            CampaignStance.Step(this, characterController, Time.deltaTime);
         HandleMovement();
         UpdateCrouchCameraVisual();
     }
@@ -448,13 +454,14 @@ public class PlayerController : NetworkBehaviour
         if (!isGrounded || isCrouching || Pulling || Carrying || IsExhausted || currentStamina < VaultCost)
             return false;
 
+        const int Firm = ~(1 << LootItem.Underfoot);   // over small things he walks, he does not climb them
         const QueryTriggerInteraction solid = QueryTriggerInteraction.Ignore;
         Vector3 feet = transform.position;
         float body = characterController.radius;
         // Rails have gaps, so four heights are felt. What only brushes the top of a log says nothing about its side.
         RaycastHit face = default;
         for (int i = 0; i < 4 && face.collider == null; i++)
-            if (Physics.SphereCast(feet + Vector3.up * (0.95f - 0.23f * i), 0.12f, way, out RaycastHit hit, body + 0.85f, ~0, solid) && hit.normal.y <= 0.6f)
+            if (Physics.SphereCast(feet + Vector3.up * (0.95f - 0.23f * i), 0.12f, way, out RaycastHit hit, body + 0.85f, Firm, solid) && hit.normal.y <= 0.6f)
                 face = hit;
         if (face.collider == null || face.rigidbody != null || face.collider is CharacterController ||
             Vector3.Dot(face.normal, way) > -0.5f || face.collider.GetComponentInParent<WerewolfAI>() || face.collider.GetComponentInParent<IInteractable>() != null)
@@ -464,29 +471,29 @@ public class PlayerController : NetworkBehaviour
         // The highest point of a log lies well behind its side.
         RaycastHit crest = default;
         for (float deep = 0f; deep < 0.5f; deep += 0.15f)
-            if (Physics.SphereCast(above + way * deep, 0.1f, Vector3.down, out RaycastHit top, 1.4f, ~0, solid) && (crest.collider == null || top.point.y > crest.point.y))
+            if (Physics.SphereCast(above + way * deep, 0.1f, Vector3.down, out RaycastHit top, 1.4f, Firm, solid) && (crest.collider == null || top.point.y > crest.point.y))
                 crest = top;
         if (crest.collider == null)
             return false;
         float height = crest.point.y - feet.y;
-        if (height < 0.42f || height > 1.3f || Physics.Raycast(crest.point + Vector3.up * 0.1f, Vector3.up, 1.5f, ~0, solid))
+        if (height < 0.42f || height > 1.3f || Physics.Raycast(crest.point + Vector3.up * 0.1f, Vector3.up, 1.5f, Firm, solid))
             return false;
 
         for (float far = 0.5f; far < 1.7f; far += 0.2f)
         {
             Vector3 over = above + way * far;
-            if (!Physics.Raycast(over, Vector3.down, out RaycastHit floor, 3.4f, ~0, solid))
+            if (!Physics.Raycast(over, Vector3.down, out RaycastHit floor, 3.4f, Firm, solid))
                 continue;
             float drop = floor.point.y - feet.y;
             if (drop > 0.35f || floor.normal.y < 0.7f)
                 continue;
             Vector3 foot = floor.point + Vector3.up * 0.06f;
             // A little less at the feet because of slopes, but all of him has to fit: two things close together would squeeze him.
-            if (Physics.CheckCapsule(foot + Vector3.up * (body + 0.02f), foot + Vector3.up * (Stand - body), body * 0.92f, ~0, solid) ||
-                Physics.CheckCapsule(foot + Vector3.up * (body + 0.17f), foot + Vector3.up * (Stand - body), body * 1.04f, ~0, solid))
+            if (Physics.CheckCapsule(foot + Vector3.up * (body + 0.02f), foot + Vector3.up * (Stand - body), body * 0.92f, Firm, solid) ||
+                Physics.CheckCapsule(foot + Vector3.up * (body + 0.17f), foot + Vector3.up * (Stand - body), body * 1.04f, Firm, solid))
                 continue;
             Vector3 from = feet + Vector3.up * (height + 0.5f), to = new Vector3(foot.x, from.y, foot.z);
-            if (Physics.SphereCast(from, 0.32f, (to - from).normalized, out _, (to - from).magnitude, ~0, solid))
+            if (Physics.SphereCast(from, 0.32f, (to - from).normalized, out _, (to - from).magnitude, Firm, solid))
                 return false;
             StartCoroutine(Vault(feet, foot, height, way));
             return true;

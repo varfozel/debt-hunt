@@ -39,7 +39,7 @@ namespace DebtHunt.World
                 state.VisitDay>=CampaignRules.LastMorning ? $"{Money(state.DueNow)} due by the last morning." :
                 $"{Money(state.DueNow)} due by dawn of day {state.VisitDay}, {Money(game.TargetDebt-state.PaidIn)} in all.";
             marketLine=state.BuyerRate<=1 ? "The buyer pays the plain price. Pay the collector in time, and he pays more." :
-                $"You pay in time, so the buyer pays {Mathf.RoundToInt(state.BuyerRate*100)-100}% more for everything.";
+                $"You paid in time, so the buyer pays {Mathf.RoundToInt(state.BuyerRate*100)-100}% more for everything.";
             radioLine=state.Word("radio");
             if(page is Page.Board or Page.Journal) LearnWork();
             if(page==Page.Shop) LearnPurse();
@@ -260,7 +260,7 @@ namespace DebtHunt.World
             Write(new Rect(x,y,all,120),"DEBT PAID",Face.Title,88,Pale);
             y+=128;
             bool mine=state.Owner;
-            Write(new Rect(x,y,all,34),"You owe nothing more, and the gate is open. What comes next is up to you.",Face.Text,23,Muted);
+            Write(new Rect(x,y,all,34),"You owe nothing more, and the gate is open. What comes next is up to you.",Face.Text,23,Fade(Pale,.78f));
             y+=70;
             // Both cards are as tall as the longer text needs.
             bool final=state.Clock.CurrentDay>=CampaignRules.LastMorning;
@@ -292,7 +292,7 @@ namespace DebtHunt.World
             if(Reached(id)) Outline(new Rect(r.x-6,r.y-6,r.width+12,r.height+12),23,Amber,2);
             Sign(icon,new Rect(r.x+40,r.y+36,66,66),mine ? Amber : Color.Lerp(Muted,Amber,lit));
             Write(new Rect(r.x+40,r.y+122,r.width-80,44),title,Face.Strong,30,Pale);
-            Para(r.x+40,r.y+174,r.width-80,text,Face.Text,21,Muted);
+            Para(r.x+40,r.y+174,r.width-80,text,Face.Text,21,Fade(Pale,.78f));
             if(CampaignProfile.Has(perk)) return done;
             Sign(Of(perk),new Rect(r.x+40,r.yMax-62,28,28),Fade(Amber,.9f));
             Write(new Rect(r.x+80,r.yMax-64,r.width-120,32),Prize(perk),Face.Text,19,Fade(Amber,.9f),TextAnchor.MiddleLeft);
@@ -318,6 +318,9 @@ namespace DebtHunt.World
         string endTitle,endText,endStamp,endNext,worldLine="",signedLine="";
         readonly List<(string what,string value)> facts=new(),honours=new();
 
+        // What was missing in the end, when that is why it ended.
+        int Owes => state.Game.CurrentRunState==Run.Defeated && !Hunted && !Perished && !state.Game.IsDebtPaid ? Mathf.Max(0,state.StillOwed) : 0;
+
         void Tally()
         {
             var run=state.Game.CurrentRunState;
@@ -326,7 +329,7 @@ namespace DebtHunt.World
             {
                 Run.Extracted => ("DEBT PAID","PAID","The collector counts the money, nods and opens the gate. You walk to the highway and don't look back. "+
                     "Behind you the light in the cabin is on already: they are expecting the next one."),
-                Run.CompleteVictory => ("THE FOREST IS SILENT","WOLF KILLED","The wolf lies by the fence, and at dawn it looks like a man again. Stepan is buried behind the cabin. "+
+                Run.CompleteVictory => ("THE FOREST IS SILENT","WOLF KILLED","The wolf doesn't get up again, and at dawn it looks like a man. Stepan is buried behind the cabin. "+
                     "The collector won't come back. He has nothing left to scare people with."),
                 Run.Escaped => ("ESCAPED","ESCAPED","The whole forest hears the engine, but nothing in it can keep up. The debt stays on the table in the cabin. "+
                     "The collector knows the license plate. Keep moving."),
@@ -334,7 +337,7 @@ namespace DebtHunt.World
                     "In the morning the collector will find the cabin empty and hang a new lock on the door."),
                 _ when Perished => (many ? "NOBODY LEFT" : "NOBODY CAME",many ? "NEVER CAME BACK" : "LOST","The rangers had come often enough. This time nobody carried you home. "+
                     "The collector finds an empty cabin, takes what can be sold and looks for the next one to owe him."),
-                _ => ("THE DEBT REMAINS","LOST","The collector counts the money twice and closes his notebook. He takes the generator with him and leaves the gate open. "+
+                _ => ("THE DEBT REMAINS","LOST",(Owes>0 ? $"{Money(Owes)} was still missing. The collector" : "The collector counts the money twice,")+" closes his notebook, takes the generator with him and leaves the gate open. "+
                     "Tonight something will come to the cabin, and it won't knock.")
             };
             // Every player counts his own wins, and this one is counted already. At the top the debt stops growing.
@@ -350,6 +353,7 @@ namespace DebtHunt.World
             facts.Add(("Days in the forest",card.day.ToString()));
             facts.Add(("Earned",Money(card.earned)));
             facts.Add(("Left in the cash box",Money(card.balance)));
+            if(Owes>0) facts.Add(("Still owed",Money(Owes)));
             if(state.Own>0) facts.Add((many ? "Earned for yourselves" : "Earned for yourself",Money(state.Own)));
             facts.Add(("Bites",card.hits.ToString()));
             facts.Add(("Bites cured",card.cured.ToString()));
@@ -395,7 +399,7 @@ namespace DebtHunt.World
             Write(new Rect(x-3,y,W-x,140),endTitle,Face.Title,Mathf.Min(104,104*(wide+60)/Wide(endTitle,Face.Title,104)),Pale);
             y+=158;
             Alpha=Ease((age-2.3f)/.9f);
-            y+=Para(x,y,wide,endText,Face.Text,26,Pale)+44;
+            y+=Para(x,y,wide,endText,Face.Text,26,Pale,true)+44;
             if(card?.story is {Length: >0} story)
             {
                 Alpha=Ease((age-3.1f)/.9f);
@@ -414,7 +418,7 @@ namespace DebtHunt.World
                 Write(new Rect(x+74,y+29,wide-74,30),CampaignRules.Note(perk),Face.Text,20,Pale);
                 y+=84;
             }
-            if(endNext.Length>0) y+=Para(x,y,wide,endNext,Face.Text,22,Muted)+14;
+            if(endNext.Length>0) y+=Para(x,y,wide,endNext,Face.Text,22,Fade(Pale,.8f))+14;
             Enabled=age>3.9f;
             if(Button(1,new Rect(x,H-190,330,66),"Back to menu",Look.Main,size:25)) Leave();
             Enabled=true;

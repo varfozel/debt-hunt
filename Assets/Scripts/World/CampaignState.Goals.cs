@@ -39,17 +39,19 @@ namespace DebtHunt.World
             aimAt=Time.unscaledTime+.25f;
             shownCash=Mathf.Min(shownCash,game.CurrentMoney);
             var me=PlayerHealth.LocalPlayer;
+            Follow_();
             var next=me && !me.IsDead && Live && session.Playing && !Dozing ? Choose(me) : new Goal("","",HudIcon.Mark);
             // Hands that are at work are not called away, and the same way to the cart does not get two names.
-            if(aim.id=="bolt" && CampaignToil.On && ActNow<2 && next.id!="") return;
-            if(aim.id=="fetch" && next.id=="fetch/cart" && aim.at is Vector3 shown && (shown-cartAt).sqrMagnitude<4 && Time.unscaledTime-shownAt<20) return;
+            if(aim.id=="bolt" && CampaignToil.On && ActNow<2 && next.id is not ("" or "thief")) return;
+            if((aim.id=="fetch" && next.id=="fetch/cart" || aim.id=="fetch/cart" && next.id=="fetch") && aim.at is Vector3 shown && next.at is Vector3 new_ &&
+                (shown-cartAt).sqrMagnitude<9 && (new_-cartAt).sqrMagnitude<9 && Time.unscaledTime-shownAt<20) return;
             if(next.id!=aim.id)
             {
                 if(aim.id!="" && me && !me.IsDead)
                 {
                     if(Fulfilled(aim.id,me)) Reached?.Invoke(aim.text);
-                    // Long enough to be read, unless something presses.
-                    else if(!next.hurry && Time.unscaledTime-shownAt<2.4f) return;
+                    // Long enough to be read, unless something presses, or the wolf it speaks of is no longer there.
+                    else if(!next.hurry && aim.id!="thief" && !(ActNow==0 && aim.id is "sign" or "wire" or "lean") && Time.unscaledTime-shownAt<2.4f) return;
                 }
                 shownAt=Time.unscaledTime;
                 shownCash=game.CurrentMoney;
@@ -58,6 +60,13 @@ namespace DebtHunt.World
             }
             if(next.id!=aim.id || next.text!=aim.text) Track(next);
             aim=next;
+            if(me) Stuck(me.transform.position);
+            if(aim.id=="") return;
+            Names_(aim.text);
+            Names_(aim.more);
+            if(!clock.IsNight) return;
+            OtherOne_(me.transform.position);
+            Robber_();
         }
 
         // Whether the last goal was done, or only something else has become more important.
@@ -104,9 +113,11 @@ namespace DebtHunt.World
                 "room" => free>0,
                 "relic" => relic,
                 "gate" => !AnyTorn,
+                "thief" => Word(Took)==tookShown,
                 "line" => !On(Line),
                 "fix" => !Broken,
                 "wound" => id=="wound" && !Bleeding(me),
+                "arm" => OnMe(id=="arm" ? SpearName : FlareName),
                 _ => false
             };
         }
@@ -230,6 +241,59 @@ namespace DebtHunt.World
         static readonly int kitWare=Array.FindIndex(CampaignRules.Shop,w=>w.prefab=="Medkit");
         static readonly int canWare=Array.FindIndex(CampaignRules.Shop,w=>w.prefab=="Canister");
 
+        // The last hunt. First what lies by the crate, then the wolf. Everybody goes by his own pockets, so it is the same at a guest.
+        const string SpearName="HuntingWeapon",FlareName="Flare";
+        float wolfSeen=-9;
+        Goal LastGoal(Vector3 here)
+        {
+            bool spear=OnMe(SpearName),flare=OnMe(FlareName);
+            if(!spear && Loose(SpearName,here) is LootItem one) return new("arm","Take the spear and the flares",HudIcon.Spear,one.transform.position+Vector3.up*.4f,AtHome(one.transform.position) ? "They lie by the crate" : "");
+            if(!flare && Loose(FlareName,here) is LootItem light && AtHome(light.transform.position)) return new("arm/flare","Take a flare",HudIcon.Flare,light.transform.position+Vector3.up*.4f,"Without it the spear barely scratches the wolf");
+            Vector3? at=null;
+            foreach(var wolf in WerewolfAI.All)
+            {
+                if(!wolf || !wolf.IsActiveInWorld || wolf.IsDead) continue;
+                if(InView(here,wolf)) wolfSeen=Time.unscaledTime;
+                // A trunk between the two does not take the mark away at once.
+                if(Time.unscaledTime-wolfSeen<2.5f) at=wolf.transform.position+Vector3.up*1.75f;
+                break;
+            }
+            return spear ? new("last","Blind the wolf with a flare, then use the shock spear",HudIcon.Wolf,at,at==null ? "It comes by itself. Stay where you can see far" : "") :
+                new("last/flare",flare ? "Throw a flare when it comes close" : "Stay close to the one with the spear",HudIcon.Wolf,at,flare ? "Whoever holds the spear strikes while it is blind" : "");
+        }
+        static bool OnMe(string prefab)
+        {
+            var inv=PlayerInventory.LocalInventory;
+            for(int i=0;inv && i<PlayerInventory.SlotCount;i++) if(Is(inv.GetSlot(i),prefab)) return true;
+            return false;
+        }
+        static LootItem Loose(string prefab,Vector3 here)
+        {
+            LootItem best=null;
+            float near=float.MaxValue;
+            foreach(var item in LootItem.All)
+            {
+                if(!Is(item,prefab) || item.IsInInventory || !item.isActiveAndEnabled) continue;
+                float d=(item.transform.position-here).sqrMagnitude;
+                if(d<near) { near=d; best=item; }
+            }
+            return best;
+        }
+        static bool InView(Vector3 here,WerewolfAI wolf)
+        {
+            var eye=here+Vector3.up*1.6f;
+            var way=wolf.transform.position+Vector3.up*1.3f-eye;
+            float far=way.magnitude;
+            if(far>60) return false;
+            int n=Physics.RaycastNonAlloc(eye,way/far,between,Mathf.Max(.1f,far-1.2f),~0,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<n;i++)
+            {
+                var t=between[i].transform;
+                if(!t.IsChildOf(wolf.transform) && !t.GetComponentInParent<PlayerHealth>() && !t.GetComponentInParent<LootItem>()) return false;
+            }
+            return true;
+        }
+
         Goal Choose(PlayerHealth me)
         {
             var here=me.transform.position;
@@ -237,7 +301,7 @@ namespace DebtHunt.World
             Vector3 bench=Device("sale",1),table=Device("pay",.9f);
 
             if(game.CurrentRunState==GameManager.RunState.EndlessHunt)
-                return new("last","Blind the wolf with a flare, then use the shock spear",HudIcon.Wolf);
+                return LastGoal(here);
             // While he listens nothing else is asked of him. If he walks away he is called back.
             if(Meeting) return (here-scenery.MeetingStand).sqrMagnitude<Earshot*Earshot || MeetingTime>=CampaignTalk.Length(Speech()) ? new("","",HudIcon.Mark) :
                 new("talk","Hear the collector out",HudIcon.Coin,scenery.MeetingStand+Vector3.up*2.05f);
@@ -277,7 +341,7 @@ namespace DebtHunt.World
                 if(!item || item.IsInInventory || !item.isActiveAndEnabled || !Is(item,Relics)) continue;
                 var at=item.transform.position;
                 float way=Vector3.Distance(here,at);
-                if(way<near && (item==glowing || Vector3.Distance(at,door)<(On(GoneTonight) && clock.CurrentDay==1 && data.tier<=1 ? 130 : Brave)) && way+Vector3.Distance(at,door)<(item==glowing && !AtHome(here) ? 5.2f*(left-2) : 3.2f*(left-12))) { near=way; best=item; }
+                if(way<near && (item==glowing || Vector3.Distance(at,door)<(On(GoneTonight) && clock.CurrentDay==1 && FirstGame ? 130 : Brave)) && way+Vector3.Distance(at,door)<(item==glowing && !AtHome(here) ? 5.2f*(left-2) : 3.2f*(left-12))) { near=way; best=item; }
             }
             return glowing=best;
         }
@@ -291,7 +355,7 @@ namespace DebtHunt.World
             bool rolling=barrow && CargoBoards<CartBoards && (CartTaken || CargoBoards>0) && (barrow.position-here).sqrMagnitude<20*20;
             float Way(int i) => Vector3.Distance(here,Spots[i].at)+.3f*Vector3.Distance(home,Spots[i].at)+(rolling && !drums && !Wayside(i) ? 70 : 0)+
                 // Drums hold a can for certain, and nothing else.
-                (Spots[i].kind==SpotKind.Fuel ? drums ? -300 : parts ? 400 : fuelLack>0 ? -90 : 90 : 0);
+                (Spots[i].kind==SpotKind.Fuel ? drums ? -130 : parts || LastHour ? 400 : fuelLack>0 ? -90 : 90 : 0);
             int best=-1;
             float near=float.MaxValue;
             for(int i=0;i<Spots.Count;i++)

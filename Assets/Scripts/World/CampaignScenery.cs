@@ -500,12 +500,15 @@ namespace DebtHunt.World
             var sites=state.Grid.locations.OrderBy(l=>(int)l.kind).ToList();
             var village=state.SiteOf(Kind.Settlement);
             if(village) sites.Add(village);
+            // The crate by the bunk has a book of its own, which nobody can read.
+            var old=CampaignState.Find(state.Home,"Logbook");
+            if(old) old.gameObject.SetActive(false);
             for(int i=0;i<sites.Count;i++)
             {
                 var site=sites[i];
                 var spot=Desk(site,i==sites.Count-1 && village==site && i>10);
-                // Bunk and benches have a plain box for a collider: the blanket lies 23 cm under its top, the boards of a bench 8.
-                float sunk=site.kind switch { Kind.Base => .23f, Kind.Radio or Kind.Sawmill => .078f, _ => 0 };
+                // Benches have a plain box for a collider: the boards lie 8 cm under its top.
+                float sunk=site.kind is Kind.Radio or Kind.Sawmill ? .078f : 0;
                 var book=new GameObject("Note "+i).transform;
                 book.SetParent(root,false);
                 book.SetPositionAndRotation(spot.position+Vector3.down*sunk,spot.rotation);
@@ -531,7 +534,7 @@ namespace DebtHunt.World
             var t=site.transform;
             Vector3 anchor=site.kind switch
             {
-                Kind.Base => new Vector3(2.35f,1.4f,.75f),
+                Kind.Base => new Vector3(1.7f,1.1f,1.95f), // the crate at the head of the bunk
                 Kind.Lookout => new Vector3(.75f,7.4f,1.6f),
                 Kind.Shelter => new Vector3(1.05f,1.6f,1),
                 Kind.Danger => new Vector3(-2,1.6f,1),

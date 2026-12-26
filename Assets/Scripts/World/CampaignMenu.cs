@@ -218,7 +218,8 @@ namespace DebtHunt.World
                     granted=true;
                     Reward(run);
                 }
-                if(granted && age>4) standing=Page.Ending;
+                // Who has just chosen to go home knows what comes. Whoever has lost still sees what has happened to him.
+                if(granted && age>(run==Run.Extracted ? 1.2f : 4)) standing=Page.Ending;
             }
             if(was!=standing && page==was && was!=Page.None) Go(standing);
         }

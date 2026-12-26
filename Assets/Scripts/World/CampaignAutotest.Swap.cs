@@ -81,7 +81,7 @@ namespace DebtHunt.World
             int laid=story.Count(p=>p.id=="lay");
             Check("no two goals take turns",State.Loops==before,State.LoopNames);
             Check("he does not lay it down again and again",laid<=5,$"{laid} times: "+string.Join(" > ",story.Select(p=>p.id).Take(24)));
-            Check("no goal holds him for ever",story.All(p=>p.lasted<60 || p.id is "mend" or "wait"),string.Join(", ",story.Where(p=>p.lasted>=60).Select(p=>$"{p.text} {p.lasted:0} s")));
+            Check("no goal holds him for ever",story.All(p=>p.lasted<60 || p.id is "mend" or "wait" or "sleep"),string.Join(", ",story.Where(p=>p.lasted>=60).Select(p=>$"{p.text} {p.lasted:0} s")));
             // By day the van pays for the mended one. By night it stands in the cabin or has its place on the bench.
             if(!night) Check("what is mended is sold",Bank.CurrentMoney>cash,$"${cash} to ${Bank.CurrentMoney}: "+string.Join(" > ",story.Select(p=>p.id).Take(24)));
             else Check("his arms are free",!Bag.Carried || story.Last().id!="lay",string.Join(" > ",story.Select(p=>p.id).Take(24)));

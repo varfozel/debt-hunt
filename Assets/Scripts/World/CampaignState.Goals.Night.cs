@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace DebtHunt.World
@@ -7,7 +8,8 @@ namespace DebtHunt.World
     {
         static readonly string[] sides={"north","northeast","east","southeast","south","southwest","west","northwest"};
         // Two gates never have the same name: the finer word is only used when the plain one would fit both.
-        const string CallsIt="Loud work or a walk in the forest can still bring it back";
+        // Exactly what does, see CampaignState.Gone.cs.
+        string CallsIt => QuietWalk ? "Only something loud can still bring it back" : "Loud work or a walk in the forest can still bring it back";
         string[] gateNames;
         internal string GateName(int gate)
         {
@@ -54,16 +56,112 @@ namespace DebtHunt.World
             return all+(On(Hostage) ? ", generator taken" : On(Line) ? ", fuel line cut" : On(Power) ? ", power on" : ", power off");
         }
 
-        // With two of them out there the one that is further along counts, but the quiet one stays unnamed until it is through the wire.
-        bool OtherLeads => Mathf.RoundToInt(Level(Act2)) is >=3 and <9 and var two && Mathf.RoundToInt(Level(Act)) is var one && (one<two || one>=9);
+        // With two of them out there the goal stays with one until that one is answered. It goes over to the other when that is through the
+        // wire or two steps further.
+        bool OtherLeads;
         internal int ActNow => Mathf.RoundToInt(Level(OtherLeads ? Act2 : Act));
-        int GateNow => Mathf.RoundToInt(Level(OtherLeads ? Act2Gate : ActGate));
+        void Follow_()
+        {
+            int one=Mathf.RoundToInt(Level(Act)),two=Mathf.RoundToInt(Level(Act2));
+            if(one==0 && two==0)
+            {
+                OtherLeads=false;
+                tornAt=-1;
+                Array.Clear(named_,0,named_.Length);
+                return;
+            }
+            int now=OtherLeads ? two : one,other=OtherLeads ? one : two;
+            // The quiet one alone is no goal before it is at the wire. It has its single crow.
+            if(other>=3 && now<3 || other>=now+2 || OtherLeads && now==0) OtherLeads=!OtherLeads;
+        }
+
+        // Gates that a goal or a sentence has named since this act began. None is torn before he has heard of it.
+        readonly bool[] named_=new bool[12];
+        int tornAt=-1;
+        bool tornKnown;
+        void Names_(string text)
+        {
+            if(string.IsNullOrEmpty(text) || !text.Contains(" gate")) return;
+            for(int i=0;i<scenery.Gates.Count && i<named_.Length;i++) if(!named_[i] && Speaks_(text,GateName(i))) named_[i]=true;
+        }
+        // "east gate" stands in "northeast gate", too.
+        internal static bool Speaks_(string text,string gate)
+        {
+            int at=text.IndexOf(gate,StringComparison.Ordinal);
+            return at>0 && text[at-1]==' ';
+        }
+        string Through_(int gate)
+        {
+            int key=gate*2+(OtherLeads ? 1 : 0);
+            if(tornAt!=key) { tornAt=key; tornKnown=gate<named_.Length && named_[gate]; }
+            return tornKnown ? $"The {GateName(gate)} is torn" : $"{(Level(Act)>0 && Level(Act2)>0 ? "The other one" : "It")} came through the {GateName(gate)}";
+        }
+
+        // Somebody follows the one, and the other has got to a gate nobody has named yet. The quiet one has the time of its crow for itself.
+        void OtherOne_(Vector3 here)
+        {
+            string act=OtherLeads ? Act : Act2;
+            int step=Mathf.RoundToInt(Level(act)),gate=Mathf.RoundToInt(Level(OtherLeads ? ActGate : Act2Gate));
+            if(ActNow==0 || step>=9 || step<(OtherLeads ? 1 : 2) || gate<0 || gate>=named_.Length || named_[gate] || Silent && step<2 || !Fenced(here)) return;
+            string text=step<3 ? $"The other one is at the {GateName(gate)}." : $"The other one came through the {GateName(gate)}.";
+            named_[gate]=true;
+            CampaignHud.Say(text,5,()=>Mathf.RoundToInt(Level(act)) is >0 and <9);
+        }
+
+        // Which of them has something of ours between its teeth.
+        internal WerewolfAI Thief
+        {
+            get
+            {
+                foreach(var wolf in WerewolfAI.All) if(wolf && wolf.IsActiveInWorld && wolf.InJaws.Length>0) return wolf;
+                return null;
+            }
+        }
+        internal Goal TestDark(PlayerHealth me) => Dark(me,me.transform.position);
+        WerewolfAI robber;      // of whom he has been told
+        string tookShown;
+        bool pressed_;
+        // The other one is after him, or he cannot take another bite. Then the thief may go.
+        internal bool Pressed(PlayerHealth me,Vector3 here,WerewolfAI thief)
+        {
+            if(!Bold(me)) return pressed_=true;
+            float near=pressed_ ? 24 : 20;
+            foreach(var wolf in WerewolfAI.All)
+                if(wolf && wolf!=thief && wolf.IsActiveInWorld && !wolf.Beaten && wolf.InJaws.Length==0 && Fenced(wolf.transform.position) &&
+                    (wolf.transform.position-here).sqrMagnitude<near*near) return pressed_=true;
+            return pressed_=false;
+        }
+        Goal? Robbed_(PlayerHealth me,Vector3 here,Vector3 door)
+        {
+            var thief=Thief;
+            if(!thief) { pressed_=false; return null; }
+            if(!Pressed(me,here,thief))
+                return new("thief",$"It has {Named(Loaded(thief.InJaws,out _))}",HudIcon.Wolf,thief.transform.position+Vector3.up*1.6f,
+                    arms ? "Put down what you carry, G. Hurt it, and it lets go" : "Hurt it, and it lets go",0,0,true);
+            string why=Bold(me) ? "The other one is close" : "One more bite kills you";
+            if(!Fenced(here)) return null;
+            if(!Indoors(here)) return new("inside","Get inside",HudIcon.House,Inner,why,0,0,true);
+            if(Ajar) return new("door","Shut the door",HudIcon.House,door,why,0,0,true);
+            return new("hide","Crouch in the dark, away from the door",HudIcon.Moon,Nook(),why,0,0,true);
+        }
+        // The goal says it. Whoever has another goal hears what is gone, and nothing that he should do.
+        void Robber_()
+        {
+            var thief=Thief;
+            if(thief==robber) return;
+            robber=thief;
+            if(!thief) return;
+            tookShown=Word(Took);
+            if(aim.id!="thief") CampaignHud.Say($"It has {Named(Loaded(thief.InJaws,out _))}.",6,()=>Thief==thief);
+        }
+        internal int GateNow => Mathf.RoundToInt(Level(OtherLeads ? Act2Gate : ActGate));
 
         Goal Dark(PlayerHealth me,Vector3 here)
         {
             bool home=Fenced(here),mine=CartPuller==me.transform;
             Vector3 bench=Device("sale",1),door=Device("door",1.1f);
             int act=ActNow;
+            if(!mine && (home || !relicHeld) && Robbed_(me,here,door) is {id: not null} robbed) return robbed;
             if(!home || mine) return Outside(me,here,door,mine);
             if(relicHeld && act<4) return new("sell/relic","Sell the relic before dawn",HudIcon.Artifact,bench,Word(OnBench).Length>0 ? "Take it in your hand and press E. By dawn it is dust" : "By dawn it is dust",0,0,act<2);
             if(arms && (act==2 || act==3)) return new("lay","Put it down, G. You need your hands",HudIcon.Pack,null,act==2 ? $"It is at the {GateName(GateNow)}. Your lamp in its eyes holds it off" : "It is coming in",0,0,true);
@@ -76,7 +174,8 @@ namespace DebtHunt.World
             if(act==1 && !Silent && !meek)
             {
                 int gate=GateNow;
-                return new("sign",$"Something is at the {GateName(gate)}",HudIcon.Wolf,GateSpot(gate),(int)Level(Act2)>0 && Powered ? "The other one is quiet. One crow calls at its gate. It wants your goods, not you" : Powered ? "Your lamp in its eyes holds it off. Or stay at the bench" : "The fence is dead. Nothing stops it out there",0,0,true);
+                return new("sign",$"Something is at the {GateName(gate)}",HudIcon.Wolf,GateSpot(gate),(int)Level(Act2)>0 && Powered ? 
+                    Level(Act2)>=2 ? $"The other one is at the {GateName((int)Level(Act2Gate))}. It wants your goods, not you" : "The other one is quiet. One crow calls at its gate. It wants your goods, not you" : Powered ? "Your lamp in its eyes holds it off. Or stay at the bench" : "The fence is dead. Nothing stops it out there",0,0,true);
             }
             if(meek)
             {
@@ -88,14 +187,16 @@ namespace DebtHunt.World
             // What it broke comes first: it comes back before dawn.
             if(On(Line) && !On(Hostage) && Parts>=LineParts) return new("line","Mend the fuel line",HudIcon.Hammer,scenery.GeneratorPosition,(LineParts==1 ? "Hold E, one part." : $"Hold E, {LineParts} parts.")+" Then start the generator again",0,0,true);
             if(!On(Hostage) && !On(Power) && !On(Line) && CanStart) return Engine(here,true);
-            for(int i=0;i<scenery.Gates.Count && i<gateIds.Length;i++)
+            // A gate is worth the way through the yard only as part of a fence with current in it, and not to somebody whom one more bite kills.
+            bool fence=On(GoneTonight) || Powered && Bold(me) && clock.PhaseTimeRemaining>25;
+            for(int i=0;fence && i<scenery.Gates.Count && i<gateIds.Length;i++)
             {
                 if(!On(gateIds[i]) || Parts<1) continue;
                 return new("gate",$"Mend the {GateName(i)}",HudIcon.Hammer,GateSpot(i),"Hold E, one part. Until then it walks in as it likes",0,0,true);
             }
             if(Broken && Parts>0) return new("fix","Mend the cabin door",HudIcon.Hammer,door,"Hold E, one part",0,0,true);
             if(On(Wrecked) && Parts>=CampaignRules.MendBench.parts) return new("fix/bench","Set the bench right",HudIcon.Hammer,bench,$"Hold E, {CampaignRules.MendBench.parts} parts. The machines are still in place");
-            if(Whole_ && Level(Fuel)<TonightNeeds && (canHeld || Can() || Buys)) return Engine(here,false);
+            if(Whole_ && (Low_ && (canHeld || Can()) || Level(Fuel)<TonightNeeds && Buys)) return Engine(here,false);
             // First what lies on the bench, then a machine, then what still stands outside.
             if(benchWord.Length>0 && Work(here,false) is {id: "mend"} begun) return begun;
             if(Parts>=CampaignRules.MachineParts && Bolts(bench) is {id: "bolt" or "fetch"} bolt) return bolt;
@@ -112,13 +213,15 @@ namespace DebtHunt.World
                 string name=NameOf(mate_.gameObject);
                 return new("watch",$"Watch the gates while {(name.Length<=12 ? name : "your friend")} mends",HudIcon.Moon,null,"Your lamp in its eyes holds it off");
             }
-            bool quiet=On(GoneTonight) && clock.CurrentDay==1 && data.tier<=1; // the only night on which the wolf leaves him alone outside
-            if(Bold(me) && Glow(here,door) is LootItem glow && glow && free>0) return new("relic",$"A relic glows {Vector3.Distance(glow.transform.position,door):0} m from the cabin: ${CampaignRules.Raw(Relics)}",HudIcon.Artifact,glow.transform.position+Vector3.up*.6f,
+            bool quiet=On(GoneTonight) && clock.CurrentDay==1 && FirstGame; // the only night on which the wolf leaves him alone outside
+            if((quiet || !On(GoneTonight)) && Bold(me) && Glow(here,door) is LootItem glow && glow && free>0) return new("relic",$"A relic glows {Vector3.Distance(glow.transform.position,door):0} m from the cabin: ${CampaignRules.Raw(Relics)}",HudIcon.Artifact,glow.transform.position+Vector3.up*.6f,
                 quiet ? "It is gone for tonight. The forest is quiet now" : "Only for the brave. Or stay in and guard what you have");
             if((Broken || On(Line)) && !On(GoneTonight)) return new("broken","No parts left to mend it. Stay out of its sight",HudIcon.Wolf,null,"Scrap and old tools are parts");
             if(!Powered && !On(GoneTonight)) return new("quiet","No power tonight. Crouch in the dark, away from the door",HudIcon.Moon,Nook(),"There is no fence. It comes to the door at once");
             if(Ajar) return new("door",Indoors(here) ? "Shut the door" : "Go in and shut the door",HudIcon.House,door,Until());
             if(!Indoors(here)) return new("inside","Go inside",HudIcon.House,Inner,Until());
+            // Nothing is left to do: the rest of the night may be slept away. Not beside somebody who still works.
+            if(On(GoneTonight) && Restless()==null && !(BenchTaken(here) && Working)) return new("sleep","Lie down until dawn",HudIcon.Moon,Device("bunk",.6f),"Then the hours run. Whatever happens wakes you");
             if(On(GoneTonight)) return new("wait","It is gone for tonight",HudIcon.Moon,null,CallsIt);
             if(clock.PhaseTimeRemaining<30) return new("wait","Stay inside until dawn",HudIcon.Moon,null,"It is nearly over");
             if(Powered && waits>0 && Thirsty(false)) return new("wait","The fuel is for the fence. Watch the gates",HudIcon.Moon,null,"Every touch you turn away saves fuel");
@@ -126,7 +229,7 @@ namespace DebtHunt.World
         }
 
         // The first night of a first campaign has one act and no more.
-        bool OneAct => clock.CurrentDay==1 && data.tier<=1;
+        bool OneAct => clock.CurrentDay==1 && FirstGame;
         string Until() => On(GoneTonight) ? CallsIt : OneAct ? "The wolf is out there until dawn" : "It comes back before dawn";
 
         // A relic brings less than a medkit costs. Nobody wounded is sent out for one, and nobody far.
@@ -224,10 +327,10 @@ namespace DebtHunt.World
             {
                 case 2: return new("wire",$"It is at the {GateName(gate)}. Your lamp in its eyes holds it off",HudIcon.Wolf,EyesAt(gate),
                     On(Surged) || Level(Fuel)<=CampaignRules.SurgeFuel ? "Every touch of the wire costs fuel" : "Or hold E at the generator: the surge throws it off, once a night",0,0,true);
-                case 3: return inside ? Ajar ? new("door",$"The {GateName(gate)} is torn. Shut the door",HudIcon.House,door,"It comes for the best thing you have",0,0,true) :
+                case 3: return inside ? Ajar ? new("door",Through_(gate)+". Shut the door",HudIcon.House,door,"It comes for the best thing you have",0,0,true) :
                         frail ? new("hide","It is coming in. Crouch in the dark, away from the door",HudIcon.Wolf,Nook(),Spares_,0,0,true) :
-                        new("hide",$"The {GateName(gate)} is torn. {yard}",HudIcon.Wolf,door,"Lean on the door when it comes",0,0,true) :
-                    new("inside",$"The {GateName(gate)} is torn. Get inside",HudIcon.House,Inner,"Shut the door behind you",0,0,true);
+                        new("hide",$"{Through_(gate)}. {yard}",HudIcon.Wolf,door,"Lean on the door when it comes",0,0,true) :
+                    new("inside",Through_(gate)+". Get inside",HudIcon.House,Inner,"Shut the door behind you",0,0,true);
                 case 4: return !inside ? new("inside",yard+". Get out of its way",HudIcon.Wolf,Inner,"It wants the best thing you have, not you",0,0,true) :
                     Ajar ? new("door","Shut the door",HudIcon.House,door,"It is in the yard",0,0,true) :
                     Broken ? Hide(frail) : !frail && Spent(me) ? new("hide","The door gives way. Crouch in the dark, away from it",HudIcon.Wolf,Nook(),"Lamp off (F). It wants the best thing you have, not you",0,0,true) : frail ? new("hide","It is at the door. Crouch in the dark, away from the door",HudIcon.Wolf,Nook(),Spares_,0,0,true) : new("lean","Lean on the door. Hold E",HudIcon.House,door,"It holds longer with your back against it",0,0,true);

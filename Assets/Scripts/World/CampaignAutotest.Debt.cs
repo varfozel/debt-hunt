@@ -410,7 +410,8 @@ namespace DebtHunt.World
             yield return HeLeaves();
             Same("scrap in the pocket saves the visit",Bank.CurrentRunState,End.Playing);
             Same("the scrap is gone",Count("Loot_ScrapMetal"),0);
-            Same("day 5 is paid",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,5,State.Signed));
+            Same("day 5 is paid, and what is over counts",State.PaidIn,CampaignRules.Due(Bank.TargetDebt,5,State.Signed)-Mathf.Min(worth/3,20)+CampaignRules.Pledged(worth));
+            Same("nothing of it comes back as money",Bank.CurrentMoney,0);
             Spoke("everyone is told",since);
             yield return ToDay(7);
             yield return Clean();
@@ -441,13 +442,13 @@ namespace DebtHunt.World
             Need("this build has a heavy piece",piece!=null);
             for(int i=0;i<4;i++) State.Put(piece+"|"+CampaignRules.Pack(CampaignRules.Whole,0,0),State.Home.transform.position+new Vector3(5,0,-3+i*2));
             yield return Frames(3);
-            int due=State.DueNow,one=CampaignRules.Full(piece),takes=(due+one-1)/one;
+            int due=State.DueNow,one=CampaignRules.Pledged(CampaignRules.Full(piece)),takes=(due+one-1)/one;
             yield return Collector();
             yield return HeLeaves();
             Same("no strike",State.Strikes,0);
-            Same("the payment is made",State.PaidIn,due);
+            Same("the payment is made, and what is over counts for the next",State.PaidIn,takes*one);
             Same("he took no more than needed",State.TestItems.Values.Count(i=>i && Named(i,piece) && i.mended>0 && !i.IsInInventory),4-takes);
-            Same("the change is in the box",Bank.CurrentMoney,takes*one-due);
+            Same("no change in the box",Bank.CurrentMoney,0);
             yield return TwiceEmpty_();
         }
 

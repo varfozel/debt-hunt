@@ -45,7 +45,7 @@ namespace DebtHunt.World
                 string prefab=Loaded(word,out int mended);
                 CampaignRules.Unpack(mended,out int done,out _,out int cracks);
                 if(CampaignRules.CraftOf(prefab)==CampaignRules.Craft.None || done<CampaignRules.Whole || cracks>1) return;
-                all.Add(new Pledge {word=word,at=at,price=Price(prefab,mended)});
+                all.Add(new Pledge {word=word,at=at,price=CampaignRules.Pledged(Price(prefab,mended))});
             }
             foreach(var item in LootItem.All)
                 if(item && !item.IsInInventory && Fenced(item.transform.position)) Add(Written(item.Prefab,item.mended),item.transform.position);
@@ -54,10 +54,12 @@ namespace DebtHunt.World
             return all;
         }
 
-        // The cheapest of them that cover this sum. Empty: they do not.
+        // The cheapest of them that cover this sum, the strongbox only when it does not go without. Empty: they do not.
         List<Pledge> Covering(int missing)
         {
             var all=Pledges();
+            var less=all.FindAll(p=>Loaded(p.word,out _)!=CampaignRules.Strongbox);
+            if(less.Count<all.Count && CampaignRules.Cover(less.ConvertAll(p=>p.price),missing).Count>0) all=less;
             var set=new List<Pledge>();
             foreach(int i in CampaignRules.Cover(all.ConvertAll(p=>p.price),missing)) set.Add(all[i]);
             return set;
@@ -65,7 +67,11 @@ namespace DebtHunt.World
 
         static string Words(List<Pledge> set) => string.Join(";",set.ConvertAll(p=>p.word));
 
-        // He takes them at the price of the day. What is over stays in the cash box.
+        // An opened strongbox at home that still fits into the van, and no longer when this piece has gone in.
+        internal bool ShutsOut(string prefab) => prefab!=CampaignRules.Strongbox && VanFits(CampaignRules.Strongbox) &&
+            VanRoom-CampaignRules.VanPlaces(prefab)<CampaignRules.VanPlaces(CampaignRules.Strongbox) && Pledges().Exists(p=>Loaded(p.word,out _)==CampaignRules.Strongbox);
+
+        // He is no buyer: four fifths of the price of the day. What is over is not paid out, see InGoods.
         int TakeMended(int missing)
         {
             int sum=0;
@@ -78,7 +84,6 @@ namespace DebtHunt.World
             }
             if(sum==0) return 0;
             SetWord(GaveKey,Words(given));
-            Say($"You were ${missing} short. The collector took {Things(Word(GaveKey))} for ${sum}.",10);
             return sum;
         }
 

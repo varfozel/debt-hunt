@@ -329,7 +329,9 @@ namespace DebtHunt.World
                     if(site.kind==Kind.Base && t.name=="CabinDoor")
                     {
                         var d=Add(t,"door",UseType.Door);
-                        d.Door(new Vector3(0,.11f,2.8f),Quaternion.identity);
+                        // Open it lies flat along the inner front wall, between the frame and the end of the bench. Standing in the room it was in
+                        // everybody's way to the bench. Not a full half turn: that has two ways round, and one goes through the porch.
+                        d.Door(new Vector3(0,.11f,2.8f),Quaternion.identity,null,new Pose(new Vector3(-1.73f,.11f,2.5f),Quaternion.Euler(0,179,0)));
                         d.Apply(false);
                     }
                     if(site.kind is not (Kind.Base or Kind.Shelter) && t.name=="WoodenCrate") Add(t,"crate/"+chest++,UseType.Chest);

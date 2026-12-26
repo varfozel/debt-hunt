@@ -85,7 +85,7 @@ namespace DebtHunt.World
 
         bool Check(string what,bool ok,object detail=null,bool picture=true)
         {
-            var line=new Line {step=step?.name ?? "",what=what,ok=ok,detail=detail==null ? "" : Text(detail),at=(float)Real};
+            var line=new Line {step=step?.name ?? "",what=what,ok=ok,detail=(detail==null ? "" : Text(detail))+(ok ? "" : SawLast()),at=(float)Real};
             report.checks++;
             report.all.Add(line);
             if(!ok)
@@ -278,6 +278,7 @@ namespace DebtHunt.World
             "shots" => Shots(),
             "move" => Move(),
             "walk" => Walk(),
+            "walkdays" => WalkDays(),
             "edge" => Edge(),
             "safe" => Safe(),
             "tower" => Treed(),
@@ -300,16 +301,18 @@ namespace DebtHunt.World
             "hunted" => Hunted(),
             "riches" => Riches(),
             "chart" => Chart(),
+            "forests" => Forests(),
             "retrace" => Retrace(),
             "goods" => Backbone(),
             "store" => Stores(),
             "acts" => Acts(),
-            "hands" => Answers(),
+            "hands" => Argument("-dhwho","")=="door" ? Doorway_() : Answers(),
             "guard" => Guard(),
             "sitting" => Sitting(),
             "orders" => Orders(),
             "deck" => Cards_(),
             "legacy" => Legacy(),
+            "rest" => RestOfNight(),
             "cheat" => Cheats(),
             "campaign" => Campaigns(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)
@@ -330,7 +333,7 @@ namespace DebtHunt.World
             report.started=DateTime.Now.ToString("s");
             report.batch=Application.isBatchMode;
             report.seed=Argument("-dhseed",Home);
-            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" or "saves" ? 3600 : scenario is "walk" or "income" or "balance" or "road" or "hunted" or "campaign" ? 9000 : 2400);
+            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" or "saves" ? 3600 : scenario is "walk" or "walkdays" or "forests" or "income" or "balance" or "road" or "hunted" or "campaign" ? 9000 : 2400);
             Application.runInBackground=true;
             Application.logMessageReceivedThreaded+=Heard;
             Write($"{scenario}: game {report.game}, Unity {report.unity}, {report.graphics}, {report.device}");

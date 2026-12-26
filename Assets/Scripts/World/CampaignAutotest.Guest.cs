@@ -574,7 +574,9 @@ namespace DebtHunt.World
             yield return Soon("he is as strong as there",10,()=>Mathf.Abs(wolf.MaxHealth-float.Parse(text.Split(' ')[1]))<1,()=>wolf.MaxHealth);
             yield return Soon("two spears lie at the crate",10,()=>Loot(State.Scenery.CratePosition,5).Split('\n').Count(l=>l.StartsWith("HuntingWeapon"))==2,
                 ()=>Loot(State.Scenery.CratePosition,5).Replace('\n',';'));
+            yield return Soon("the goal of the guest leads him to the spears",10,()=>State.Aim.id=="arm" && State.Aim.at is Vector3 spears && Flat(spears,State.Scenery.CratePosition)<5,()=>State.Aim.id+" "+State.Aim.text);
             yield return PickUp(Lying("HuntingWeapon",State.Scenery.CratePosition),"HuntingWeapon");
+            yield return Soon("with a spear he is sent for a flare",10,()=>State.Aim.id=="arm/flare",()=>State.Aim.id+" "+State.Aim.text);
             // Seven metres of free view, whichever way that is.
             Vector3 stand=default,goal=default;
             bool room=false;

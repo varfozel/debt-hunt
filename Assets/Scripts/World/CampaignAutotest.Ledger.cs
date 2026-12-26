@@ -64,7 +64,7 @@ namespace DebtHunt.World
             today.seconds+=dt;
             string id=Body.IsDead ? "dead" : page==null || page.id=="" ? "talk" : page.id.StartsWith("search/",StringComparison.Ordinal) ? "search" : page.id.StartsWith("site/",StringComparison.Ordinal) ? "site" : page.id;
             today.time[id]=(today.time.TryGetValue(id,out float n) ? n : 0)+dt;
-            if(!Body.IsDead && id is "wait" or "evening" or "hide" or "quiet" or "broken" or "dry/poor" or "short") today.idle+=dt;
+            if(!Body.IsDead && id is "wait" or "sleep" or "evening" or "hide" or "quiet" or "broken" or "dry/poor" or "short") today.idle+=dt;
             int earned=State.TestData.earned-ledgerEarned,paid=State.PaidIn-ledgerPaid,cash=Bank.CurrentMoney;
             int spent=ledgerCash+earned-Mathf.Max(0,paid)-cash;
             string bench=State.Word(CampaignState.OnBench);

@@ -44,7 +44,7 @@ namespace DebtHunt.World
             atDoor=0;
             SetLevel(Knocking,0);
             int missing=DueNow-game.CurrentMoney;
-            if(CampaignRules.IsVisit(day+1) && missing>0) Soon(26,$"The collector comes at dawn. The cash box is ${missing} short.");
+            if(CampaignRules.IsVisit(day+1) && missing>0) Soon(26,$"The collector comes at dawn. The cash box is ${missing} short. What is missing he takes in goods, for less than the buyer pays.",11);
         }
 
         // Midnight has a voice, and whoever listens knows from where. Too close to somebody it keeps quiet.
@@ -87,7 +87,7 @@ namespace DebtHunt.World
                 hunt.Lure(knocked.transform.position+step.normalized*1.6f,400,.8f);
                 return;
             }
-            if((knock-=dt)>0) return;
+            if(Ebbs || (knock-=dt)>0) return;      // Who is gone does not knock.
             knock=Voiced ? 2 : 10;
             if(!devices.TryGetValue(Home.Socket("door"),out var door) || door.opened || Voiced && AnyRaid) return;
             string friend=null;
@@ -106,6 +106,7 @@ namespace DebtHunt.World
             caller=friend ?? "Stepan";
             atDoor=12;
             Sound("door_hit",door.transform.position+Vector3.up,.35f,18);
+            Startle("There is a knock at the door. Nobody sleeps now.",atDoor);
             if(Voiced) { AskedIn(inside,friend,door.transform.position); return; }
             foreach(var actor in inside) Tell(actor,$"A knock at the door. “Open up, it's {friend ?? "Stepan"}.”",8);
         }

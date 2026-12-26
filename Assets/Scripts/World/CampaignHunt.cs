@@ -63,8 +63,9 @@ namespace DebtHunt.World
             sources.RemoveAll(s=>s.component && s.component.GetComponent<WorldDevice>() is WorldDevice d &&
                 d.action==WorldDevice.Action.Door);
             home=grid.locations[0].transform.position;
-            // With his shoulder he would run through the corner of the woodshed.
-            var shed=sources.FirstOrDefault(s=>s.component && s.component.name=="Woodshed");
+            // With his shoulder he would run through the corner of the woodshed. Of the one at home: other places have one, too, and the
+            // colliders come in no fixed order.
+            var shed=sources.FirstOrDefault(s=>s.component && s.component.name=="Woodshed" && s.component.transform.IsChildOf(grid.locations[0].transform));
             if(shed.component && shed.component.TryGetComponent<Collider>(out var timber))
             {
                 var house=grid.locations[0].transform;
@@ -223,6 +224,7 @@ namespace DebtHunt.World
         internal bool AtHome(Vector3 p) => Flat(p)<ring+8;
         internal bool KeepsOut(WerewolfAI wolf,Vector3 p) => Flat(p)<ring && !state.LetsIn(wolf);
         internal bool Spares(PlayerHealth who) => state.Spares(who);
+        internal bool Unheard(string tag,float radius) => state.Unheard(tag,radius);
 
         // A room with its door shut. The way in leads through the door.
         internal bool Shut(Vector3 p) => state.ShutDoorNear(p,14);
@@ -300,6 +302,8 @@ namespace DebtHunt.World
 
         internal Vector3 NextTarget(Vector3 from,NightRule rule,float roam,bool final,Transform[] marks,ref int last)
         {
+            // Gone for tonight: out there, and never across the clearing.
+            if(!final && state.Ebbs) return Afar(from,out var out_) ? out_ : from;
             // It has eaten: between two visits it goes back to what lies in its bed.
             if(roam>0)
             {
@@ -310,13 +314,6 @@ namespace DebtHunt.World
                 }
                 return lair;
             }
-            // Gone for tonight: then nobody sees him behind the wire any more, as long as nobody comes out to him.
-            if(!final && state.On(CampaignState.GoneTonight) && Farthest()<ring+4)
-                for(int i=0;i<12;i++)
-                {
-                    var p=home+Quaternion.Euler(0,Random.value*360,0)*Vector3.forward*Random.Range(95f,140f);
-                    if(Settle(p,out var hit)) return hit;
-                }
             // Everybody is at home: round the cabin, out of the light, until the next act.
             if(!final && Farthest()<ring+4)
                 for(int i=0;i<8;i++)
@@ -340,6 +337,45 @@ namespace DebtHunt.World
             if(next==last) next=(next+1)%marks.Length;
             last=next;
             return marks[next].position;
+        }
+
+        // On the same side of the cabin, so that the way there does not lead past the fence either.
+        const float Keeps=60;
+        bool Afar(Vector3 from,out Vector3 at)
+        {
+            var way=Vector3.ProjectOnPlane(from-home,Vector3.up);
+            if(way.sqrMagnitude<1) way=Vector3.forward;
+            for(int i=0;i<24;i++)
+            {
+                float turn=i<12 ? 35 : 75;
+                var p=home+Quaternion.Euler(0,Random.Range(-turn,turn),0)*way.normalized*Random.Range(ring+100,ring+150);
+                if(Settle(p,out at)) return true;
+            }
+            at=from;
+            return false;
+        }
+
+        // Every second: whoever is still near goes, or is simply farther away where nobody sees it. True: all of them keep their distance.
+        float leaves,lingering;
+        bool away;
+        internal bool Leave()
+        {
+            if(Time.time<leaves) return away;
+            leaves=Time.time+1;
+            away=true;
+            foreach(var wolf in Out)
+            {
+                var p=wolf.transform.position;
+                if(wolf.Beaten || Flat(p)>=ring+Keeps+8) continue;
+                away&=Flat(p)>=ring+Keeps+2;
+                lingering++;
+                if(!wolf.Idles) { if(wolf.Directed) wolf.Release(); continue; }
+                if(!(wolf.Seeks(out var goal) && Flat(goal)>ring+90) && !Afar(p,out goal)) continue;
+                if(Nearest(p)>=55 || lingering>45 && Nearest(p)>=30) { wolf.Appear(goal); continue; }
+                if(!(wolf.Seeks(out var now) && Flat(now)>ring+90)) wolf.Told(goal);
+            }
+            if(away) lingering=0;
+            return away;
         }
 
         internal bool Settles(Vector3 p,out Vector3 at) => Settle(p,out at);
@@ -377,7 +413,7 @@ namespace DebtHunt.World
         float looked;
         internal void Sitters()
         {
-            if(Time.time<looked) return;
+            if(Time.time<looked || state.Ebbs) return;
             looked=Time.time+1;
             foreach(var p in PlayerHealth.AllPlayers)
             {
@@ -414,6 +450,7 @@ namespace DebtHunt.World
         internal bool Cornered(NightRule rule,float roam,out Vector3 prey)
         {
             prey=default;
+            if(state.Ebbs) return false;
             foreach(var p in PlayerHealth.AllPlayers)
             {
                 if(!p || p.IsDead || !stays.TryGetValue(p,out var stay) || Time.time-stay.since<CampaignRules.SitsFor) continue;
@@ -554,12 +591,14 @@ namespace DebtHunt.World
         internal const float Feast=30; // How long a relic keeps him busy.
         internal void Lure(Vector3 at,float radius,float stay=14)
         {
+            if(state.Ebbs) return;
             foreach(var wolf in wolves)
                 if(wolf && Vector3.Distance(wolf.transform.position,at)<radius) wolf.Lure(at,stay);
         }
         // A relic in a pocket gives off a scent. The wolf decides whether it gets wind of it and has nothing better to do.
         internal void Call(Vector3 at,float radius)
         {
+            if(state.Ebbs) return;
             foreach(var wolf in wolves) if(wolf) wolf.Scent(at,radius*CampaignState.ScentReach);
         }
         internal void Stirs(WerewolfAI wolf) => state.Stirs(wolf.transform.position);

@@ -55,6 +55,14 @@ public class LootItem : NetworkBehaviour, IInteractable
     internal string Prefab => prefab ??= name.Replace("(Clone)", "");
     // Fits no pocket, both arms carry it.
     internal bool Heavy => DebtHunt.World.CampaignRules.Heavy(Prefab);
+    // What fits a pocket lies on this layer. Hands and eyes find it there, but nobody stumbles over it.
+    internal const int Underfoot = 29;
+    internal static void LayUnderfoot(GameObject thing, Collider[] parts)
+    {
+        thing.layer = Underfoot;
+        foreach (Collider part in parts) part.gameObject.layer = Underfoot;
+        for (int other = 0; other < 32; other++) Physics.IgnoreLayerCollision(Underfoot, other);
+    }
     // One of them. The prices stand in CampaignRules.Goods, the number in the prefab counts no more.
     public int Value => DebtHunt.World.CampaignRules.Worth(Prefab, mended);
     public LootRarity Rarity => rarity;
@@ -72,6 +80,7 @@ public class LootItem : NetworkBehaviour, IInteractable
         cachedColliders = GetComponentsInChildren<Collider>(true);
         cachedRenderers = GetComponentsInChildren<Renderer>(true);
         cachedRigidbody = GetComponent<Rigidbody>();
+        if (!Heavy) LayUnderfoot(gameObject, cachedColliders);
         maxStackSize = Mathf.Max(1, maxStackSize);
         stackCount = Mathf.Clamp(stackCount, 1, maxStackSize);
         originalLocalScale = transform.localScale;

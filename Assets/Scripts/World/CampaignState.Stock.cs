@@ -29,14 +29,14 @@ namespace DebtHunt.World
             return 0;
         }
 
+        const int RoadKnots=7;
         // Shortest ways over the net of roads. Seven knots, so the plain way of doing it is good enough.
-        void Survey()
+        internal static float[] ByRoad(WorldGrid.Route[] routes,out int[] back)
         {
-            const int knots=7;
+            const int knots=RoadKnots;
             var far=new float[knots];
-            var back=new int[knots]; // the road that led there, 1 more than its number, below zero: walked from its end
+            back=new int[knots]; // the road that led there, 1 more than its number, below zero: walked from its end
             for(int i=1;i<knots;i++) far[i]=float.PositiveInfinity;
-            var routes=Grid.routes;
             var length=new float[routes.Length];
             for(int r=0;r<routes.Length;r++)
                 for(int i=1;i<routes[r].points.Length;i++) length[r]+=Vector3.Distance(routes[r].points[i-1],routes[r].points[i]);
@@ -47,6 +47,14 @@ namespace DebtHunt.World
                     if(far[a]+length[r]<far[b]) { far[b]=far[a]+length[r]; back[b]=r+1; }
                     if(far[b]+length[r]<far[a]) { far[a]=far[b]+length[r]; back[a]=-r-1; }
                 }
+            return far;
+        }
+
+        void Survey()
+        {
+            const int knots=RoadKnots;
+            var routes=Grid.routes;
+            var far=ByRoad(routes,out var back);
             roads=new float[Grid.locations.Length];
             ways=new List<Vector3>[Grid.locations.Length];
             var home=Home.transform.position;

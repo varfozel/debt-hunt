@@ -115,6 +115,60 @@ namespace DebtHunt.World
             Flare(glow,new Color(1,.72f,.34f,.55f),.17f);
         }
 
+        // --- for the self-test: the load of the cart ----------------------------------------------------------
+
+        // How much of the middle of his picture (40 % wide, 40 % high) the load covers, in rays against the boxes of the things.
+        internal float TestHidden(Camera eye,out string what)
+        {
+            what="";
+            const int n=24;
+            int hidden=0;
+            var by=new Dictionary<string,int>();
+            var boxes=new List<(Transform t,Bounds b)>();
+            foreach(var thing in cargo) if(thing) boxes.Add((thing.transform,LocalBounds(thing.transform)));
+            for(int y=0;y<n;y++)
+                for(int x=0;x<n;x++)
+                {
+                    var ray=eye.ViewportPointToRay(new Vector3(.3f+.4f*(x+.5f)/n,.3f+.4f*(y+.5f)/n));
+                    foreach(var (t,b) in boxes)
+                    {
+                        var own=new Ray(t.InverseTransformPoint(ray.origin),t.InverseTransformDirection(ray.direction));
+                        if(!b.IntersectRay(own,out float far) || far<0) continue;
+                        hidden++;
+                        by["thing "+boxes.FindIndex(p=>p.t==t)]=1;
+                        break;
+                    }
+                }
+            what=string.Join(",",by.Keys);
+            return hidden/(float)(n*n);
+        }
+
+        // No thing in another one, none more than a third over the edge. In meters of the cart.
+        internal string TestStowed(out string where)
+        {
+            var boxes=new List<Bounds>();
+            string bad="";
+            where="";
+            for(int i=0;i<cargo.Count;i++)
+            {
+                if(!cargo[i]) continue;
+                var t=cargo[i].transform;
+                var b=LocalBounds(t);
+                var size=t.localRotation*Vector3.Scale(b.size,t.localScale);
+                var box=new Bounds(t.localPosition+t.localRotation*Vector3.Scale(b.center,t.localScale),new Vector3(Mathf.Abs(size.x),Mathf.Abs(size.y),Mathf.Abs(size.z)));
+                where+=System.FormattableString.Invariant($" [{i} x {box.min.x:0.00}..{box.max.x:0.00} y {box.min.y:0.00}..{box.max.y:0.00} z {box.min.z:0.00}..{box.max.z:0.00}]");
+                float over=Mathf.Max((-.54f-box.min.x)/box.size.x,(box.max.x-.54f)/box.size.x,(-.27f-box.min.z)/box.size.z,(box.max.z-1.29f)/box.size.z);
+                if(over>.334f) bad+=$" {i} hangs over by {over:0.00}";
+                for(int k=0;k<boxes.Count;k++)
+                {
+                    var a=boxes[k];
+                    if(Mathf.Min(a.max.x,box.max.x)-Mathf.Max(a.min.x,box.min.x)>.03f && Mathf.Min(a.max.y,box.max.y)-Mathf.Max(a.min.y,box.min.y)>.03f && Mathf.Min(a.max.z,box.max.z)-Mathf.Max(a.min.z,box.min.z)>.03f) bad+=$" {i} stands in {k}";
+                }
+                boxes.Add(box);
+            }
+            return bad;
+        }
+
         // --- what is mended ---------------------------------------------------------------------------------
 
         sealed class Tag { internal LootItem of; internal int worth; internal Transform card; internal TMPro.TextMeshPro text; internal bool used; internal Vector3 at; }
@@ -149,7 +203,7 @@ namespace DebtHunt.World
                 bool side=state.Sideways(item);
                 var front=side ? turn*Vector3.right : turn*Vector3.back;
                 float deep=(side ? size.x : size.z)*.5f;
-                tag.card.SetPositionAndRotation(at-Vector3.up*(CampaignState.Rest(item)-.071f)+front*(deep+.045f),Quaternion.LookRotation(-front)*Quaternion.Euler(24,0,0));
+                tag.card.SetPositionAndRotation(at-Vector3.up*(CampaignState.Rest(item)-.076f)+front*(deep+.045f),Quaternion.LookRotation(-front)*Quaternion.Euler(24,0,0));
                 tag.card.gameObject.SetActive(true);
             }
             foreach(var t in tags)
@@ -161,13 +215,16 @@ namespace DebtHunt.World
             var card_=new GameObject("Price card").transform;
             card_.SetParent(root,false);
             var paper=Slab(card_,"Paper");
-            paper.localScale=new Vector3(.23f,.15f,.003f);
+            paper.localScale=new Vector3(.24f,.16f,.003f);
             var text=Letter(card_,new Vector3(0,0,-.004f),0,"");
-            text.rectTransform.sizeDelta=new Vector2(.155f,.1f);
+            text.rectTransform.sizeDelta=new Vector2(.225f,.17f);
+            text.enableAutoSizing=false;
+            text.fontSize=.44f;
+            text.textWrappingMode=TMPro.TextWrappingModes.NoWrap;
+            text.lineSpacing=-22;
             // Ink takes no light, and it is not painted anew with the signs.
             letters.Remove(text);
             text.color=new Color(.05f,.04f,.03f);
-            text.fontSizeMin=.1f;
             return new Tag {card=card_,text=text};
         }
     }

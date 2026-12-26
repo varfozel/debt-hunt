@@ -75,6 +75,7 @@ public partial class WerewolfAI
     internal float TestWarned => Time.time - warnedAt;
 
     internal string InJaws => jaws ?? "";
+    internal void TestJaws(string word) => jaws = word;
     internal bool TestSquints => squints;
     internal Transform TestHeld => held3D;
 

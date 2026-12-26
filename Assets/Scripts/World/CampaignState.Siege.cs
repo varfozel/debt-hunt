@@ -81,6 +81,7 @@ namespace DebtHunt.World
             if(!ownsCampaign || !clock.IsNight || seconds<=0) return;
             stirred=Time.time;
             if(raids[0].phase!=Idle || raids[1].phase!=Idle) { owed+=seconds; return; }
+            if(HotCallsBack(seconds)) return;
             if(begun<planned) { rest=Mathf.Max(rest-seconds,breath); return; }
             if((loud+=seconds)<Rules.LoudCalls) return;
             loud=0;
@@ -105,7 +106,8 @@ namespace DebtHunt.World
             rest=Hour(0,fed);
             breath=0;
             SetLevel(GoneTonight,0);
-            owed=loud=0;
+            ebbs=false;
+            owed=loud=heat=0;
             foreach(var raid in raids) Clear(raid);
             SetLevel(Surged,0);
             SetWord(Took,"");
@@ -298,13 +300,14 @@ namespace DebtHunt.World
             foreach(var raid in raids)
                 if(raid.phase!=Idle) Step(raid,dt);
             // Those outside kept it busy. The cabin still gets its visit.
-            bool due=visits==0 && left<Rules.LastCall && left>25 && !Hungers;
+            bool due=visits==0 && !On(GoneTonight) && left<Rules.LastCall && left>25 && !Hungers;
             if(due) foreach(var raid in raids) if(raid.phase==Hunting && !raid.wolf.IsChasingPlayer) Clear(raid);
-            if(raids[0].phase!=Idle || raids[1].phase!=Idle) return;
+            if(raids[0].phase!=Idle || raids[1].phase!=Idle) { ebbs=false; return; }
             rest-=dt;
             breath-=dt;
             bool over=begun>=planned || left<(presses ? 30 : Rules.LastSign);
-            if(!due && over && breath<=Rules.QuietAfter(clock.CurrentDay)-6) GoneForTonight();
+            Ebb(!due && over && visits>0 && breath<=Rules.QuietAfter(clock.CurrentDay)-6,dt);
+            over=begun>=planned || left<(presses ? 30 : Rules.LastSign); // it may just have been called back
             if(rest>0 && (!due || busy>0) || !due && (over && !Hungers || left<30)) return;
             if(atDoor>0 && Voiced || KnocksFirst()) return; // It is at the door already.
             Begin(due);
@@ -850,7 +853,7 @@ namespace DebtHunt.World
         }
 
         // Not in the first night of somebody's first campaign: he is still learning what helps.
-        internal bool ComesAgain => clock.CurrentDay>1 || data.tier>1;
+        internal bool ComesAgain => clock.CurrentDay>1 || !FirstGame;
 
         void Finish(Raid raid,bool thrownOff)
         {
@@ -935,7 +938,7 @@ namespace DebtHunt.World
             raid.word=word;
             if(Powered && !AnyTorn) Tear(raid.gate);
             Sound(Cue("drag","container"),raid.thing+Vector3.up*.4f,1,40);
-            Say($"It has {Named(Loaded(word,out _))}. Hurt it, and it lets go.",6);
+            // What it has and what to do about it says the goal of every machine, see Robbed_.
             wolf.CarryOff(hunt.Front(raid.gate,85));
             dirty=true;
             return true;

@@ -13,7 +13,9 @@ namespace DebtHunt.World
         bool starved;                               // what waits at home for the next night has no parts
         int waits;                                  // pieces at home that could be mended
         int hope;                                   // and what they would bring
-        int mendedHome;                             // dollars in what is mended and stands at home
+        // The last morning before the debt is paid: only what still turns into money counts, no fuel and no parts.
+        bool LastHour => clock.CurrentDay>=CampaignRules.LastMorning && !game.IsDebtPaid;
+        int mendedHome;                             // what the collector gives for what is mended and stands at home
         int pocketParts;
         float fuelLack;                             // for tonight, with every can he has. Below zero: he has enough
         LootItem piece_;                            // the piece he was sent to last
@@ -63,7 +65,7 @@ namespace DebtHunt.World
                 if(craft==Craft.None) return;
                 CampaignRules.Unpack(mended,out int done,out _,out int cracks);
                 if(cracks>1) return;
-                if(done>=CampaignRules.Whole) { if(home) mendedHome+=Price(prefab,mended); return; }
+                if(done>=CampaignRules.Whole) { if(home) mendedHome+=CampaignRules.Pledged(Price(prefab,mended)); return; }
                 if(home) { int now=Price(prefab,mended); raw+=now; rawest=Mathf.Max(rawest,now); }
                 if(!Has(craft)) return;
                 if(done==0) needs+=CampaignRules.PartsFor(prefab);
@@ -88,9 +90,9 @@ namespace DebtHunt.World
                 else if(Wanted(item.Prefab) && !Has(CampaignRules.MachineFor(item.Prefab))) brings[site]=true;
             }
             for(int c=1;c<4;c++) if(owned[c] && !Machine((Craft)c)) soon=Mathf.Min(soon,3)+CampaignRules.MachineParts;
-            lack=needs-Parts-pocketParts;
-            starved=soon>0 && Parts+pocketParts<Mathf.Min(soon,4);
-            fuelLack=On(Hostage) ? 0 : TonightNeeds-Level(Fuel)-cans*CampaignRules.CanisterFuel;
+            lack=LastHour ? 0 : needs-Parts-pocketParts;
+            starved=!LastHour && soon>0 && Parts+pocketParts<Mathf.Min(soon,4);
+            fuelLack=On(Hostage) || LastHour ? 0 : TonightNeeds-Level(Fuel)-cans*CampaignRules.CanisterFuel;
             // The payment is near and the box too empty for it: then even what is broken goes, but only if that is enough. Otherwise he
             // would give away for twenty dollars what is worth a hundred and thirty tomorrow.
             int cash=game.CurrentMoney,due=game.IsDebtPaid ? 0 : DueNow;
@@ -204,7 +206,8 @@ namespace DebtHunt.World
         {
             if(free==0) return null;
             var lost=found && !found.IsInInventory && found.isActiveAndEnabled && !CampaignRules.Heavy(found.Prefab) && (found.transform.position-here).sqrMagnitude<14*14 ? found : Fallen(here);
-            if(!lost) return null;
+            // Inside the ring of the cabin nothing asks for it: called back from outside he would go to and fro across the line.
+            if(!lost || AtHome(lost.transform.position)) return null;
             found=lost;
             return new("gather","Take what you found",HudIcon.Pack,lost.transform.position+Vector3.up*.3f,lack>0 && Scraps(lost) ? "Taken apart at the bench it gives parts" : Debt());
         }

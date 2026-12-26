@@ -64,6 +64,15 @@ public class PlayerInteraction : NetworkBehaviour
 
         if (playerCamera == null) return;
 
+        // He has just worked at the bench and still stands before it.
+        var state = DebtHunt.World.CampaignState.Active;
+        if (state && state.Bench && DebtHunt.World.CampaignStance.Still() && state.Bench.GetComponentInParent<IInteractable>() is { } bench)
+        {
+            currentInteractable = bench;
+            if (interactionUI != null) interactionUI.ShowPrompt(bench.GetInteractionPrompt());
+            return;
+        }
+
         Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
 
         if (FirstHit(ray, out RaycastHit hit))
@@ -80,9 +89,22 @@ public class PlayerInteraction : NetworkBehaviour
             }
         }
 
+        // Nothing under the crosshair: what he carries may belong on the bench right before him.
+        if (state && arms == null)
+            TryGetComponent(out arms);
+        if (state && state.BenchFor(arms, ray) is { } table)
+        {
+            currentInteractable = table;
+            if (interactionUI != null)
+                interactionUI.ShowPrompt(table.GetInteractionPrompt());
+            return;
+        }
+
         if (interactionUI != null)
             interactionUI.HidePrompt();
     }
+
+    private PlayerInventory arms;
 
     private static readonly RaycastHit[] hits = new RaycastHit[32];
 

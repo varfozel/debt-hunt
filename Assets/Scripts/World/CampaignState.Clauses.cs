@@ -52,6 +52,9 @@ namespace DebtHunt.World
             if(lastRun!=null) SetWord(OwnSlipKey,SlipOf(lastRun));
         }
 
+        // Nobody here has won yet. A guest has no file of the campaign, he goes by what the host tells everybody.
+        bool FirstGame => data!=null ? data.tier<=1 : Level(WonKey)<.5f;
+
         // On every machine, as soon as the clock is known.
         void ApplyClauses()
         {

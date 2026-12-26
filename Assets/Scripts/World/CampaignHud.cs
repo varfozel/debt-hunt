@@ -21,6 +21,15 @@ namespace DebtHunt.World
 
         // For the journal of the menu, newest last.
         internal static IReadOnlyList<string> Log => log;
+        // What stands there now and has not begun to go.
+        internal static IEnumerable<string> TestLines
+        {
+            get
+            {
+                if(!active) yield break;
+                foreach(var l in active.lines) if(l.left>0) yield return l.said;
+            }
+        }
 
         CampaignState state;
         PlayerController player;
@@ -346,6 +355,8 @@ namespace DebtHunt.World
                 if(age>=HudLook.SayAge.Length || (age>0 && y+l.tall>room)) l.left=Mathf.Min(l.left,0);
                 // Three rows at the crosshair reach down to it. It waits until he has looked away and is read then.
                 bool under=age>0 && promptOn && y+l.tall>size.y*.5f-HudLook.SayRise+askTop-askSize.y-HudLook.SayPadY;
+                // Above a heavy piece there is room for one of them as long as the title of the day stands there.
+                under|=age>0 && arms>0 && title.Shown>0;
                 if(under) { l.left+=dt; l.read+=dt; }
                 float goal=l.left>0 && !under ? HudLook.SayAge[Mathf.Min(age,HudLook.SayAge.Length-1)] : 0;
                 l.alpha=Mathf.MoveTowards(l.alpha,goal,dt/(goal>l.alpha ? .3f : age>0 ? HudLook.SayPush : .8f));

@@ -44,13 +44,14 @@ namespace DebtHunt.World
             yield return Do("summary",10,Summary());
         }
 
-        // The whole world on foot: every place, every road, every fence, and somebody who hammers on the keys.
+        // Every place, door, window and fence on foot, on one long day. The days, the roads and the hammering on the keys are in WalkDays.
         IEnumerable<Step> Walk()
         {
             Quick();
             frames=30;
             yield return Must("start",900,Enter(report.seed));
             yield return Must("the game listens to the keys of the test",60,Keyboard());
+            looks=true;
             // Nobody pays here, and a campaign that is lost holds everybody's feet: the clock stands. On the first morning the game winds it itself.
             yield return Must("day 2",300,Tomorrow());
             Day.SetPaused(true);
@@ -64,14 +65,103 @@ namespace DebtHunt.World
                 yield return Do($"{name}: how high he gets",900,Goat(site,name));
             }
             if(only!=null) yield break;
+            yield return Do("through every door",900,Thresholds());
             yield return Do("through the windows",600,Windows());
             yield return Do("fences, logs and rocks in the forest",1200,ForestClimbs());
-            yield return Do("along every road, running",1800,Roads(true));
-            yield return Do("along every road, walking",1800,Roads(false));
             yield return Do("the edge of the forest",600,Rim());
-            yield return Do("wild keys",2400,Wild(1500));
             yield return Do("summary",10,Summary());
             Check("the clock stood still all the time",Day.IsPaused && Day.CurrentDay==day,$"day {Day.CurrentDay}, it was {day}",false);
+        }
+
+        // Six days and nights on foot, each payment made at the cash box with the key, up to the card at the end. Every day has its share of the
+        // places and of the roads, every night somebody who hammers on the keys: as the days change the world, so does what stands in his way.
+        IEnumerable<Step> WalkDays()
+        {
+            Quick();
+            frames=30;
+            yield return Must("start",900,Enter(report.seed));
+            yield return Must("the game listens to the keys of the test",60,Keyboard());
+            looks=true;
+            State.TestStill=true;
+            var sites=session.Grid.locations.Where(l=>l).ToArray();
+            for(int day=1;day<=CampaignRules.Nights;day++)
+            {
+                int d=day;
+                if(day>1) yield return Must($"day {day}",300,WalkDawn(day));
+                if(CampaignRules.IsVisit(day)) yield return Must($"day {day}: he pays the collector",300,WalkPays(day));
+                Day.SetPaused(true);
+                for(int i=day-1;i<sites.Length;i+=CampaignRules.Nights)
+                {
+                    string name=CampaignState.PlaceName(sites[i].kind);
+                    yield return Do($"day {day}: {name}, once around",900,Round(sites[i],name));
+                }
+                yield return Do($"day {day}: its roads, running",900,Roads(true,n=>n%CampaignRules.Nights==d-1));
+                yield return Do($"day {day}: its roads, walking",900,Roads(false,n=>n%CampaignRules.Nights==d-1));
+                yield return Must($"night {day}",60,WalkDusk(day));
+                yield return Do($"night {day}: wild keys",900,Wild(240,(day-1)*8));
+            }
+            yield return Must("the last morning",300,WalkDawn(CampaignRules.LastMorning));
+            yield return Must("the last morning: he pays the collector",300,WalkPays(CampaignRules.LastMorning));
+            yield return Must("home",60,WalkHome());
+            looks=false;                                                 // the end leaves the forest and comes back
+            yield return Do("the card at the end",900,Ending(GameManager.RunState.Extracted));
+        }
+
+        IEnumerator WalkDusk(int day)
+        {
+            guarded=true;
+            Inside();
+            Day.ForceStartNight();
+            yield return Frames(6);
+            Need("it is night",Day.IsNight && Day.CurrentDay==day,$"day {Day.CurrentDay}");
+            Day.SetPaused(true);
+            State.TestQuiet();
+            Hunt.Calm();
+        }
+
+        IEnumerator WalkDawn(int day)
+        {
+            guarded=true;
+            Inside();
+            Day.SetPaused(false);
+            Day.ForceStartNextDay();
+            yield return Frames(6);
+            Need("it is morning",!Day.IsNight && Day.CurrentDay==day,$"day {Day.CurrentDay}");
+            Need("the campaign goes on",State.Live,Bank.CurrentRunState);
+            EmptyPockets();
+            Unbitten();
+        }
+
+        // What is due lies in the cash box, and he hands it over himself: to the box, with the key E. Then the visit is waited for.
+        IEnumerator WalkPays(int day)
+        {
+            int due=State.DueNow,paid=State.PaidIn;
+            Need("something is due",due>0,due);
+            Money(due);
+            yield return Collector();
+            Need("he has not left without his money",State.Collector==CampaignState.Call.Waiting,State.Collector);
+            yield return PressE(Device(State.Home.Socket("pay")));
+            yield return Until("the payment is made",5,()=>State.PaidIn==paid+due,()=>$"{State.PaidIn} of {paid+due} paid in, ${Bank.CurrentMoney} in the box, the prompt says {Ask(State.Home.Socket("pay"))}");
+            if(day>=CampaignRules.LastMorning) yield break;
+            yield return HeLeaves();
+            Need("no strike, and it goes on",State.Strikes==0 && State.Live,$"{State.Strikes} strikes, {Bank.CurrentRunState}");
+        }
+
+        IEnumerator WalkHome()
+        {
+            yield return Until("the debt is paid, and he is asked",20,()=>Bank.CurrentRunState==GameManager.RunState.DebtPaidDecision,()=>Bank.CurrentRunState);
+            State.Decide(false);
+            yield return Frames(3);
+        }
+
+        // What he was looking at when something failed: the place, the way, what touches him.
+        bool looks;
+        string regard="";
+        string SawLast()
+        {
+            if(!looks || !session || !session.Playing || !Me) return "";
+            string beside=string.Join(", ",Touching());
+            return $" [day {Day.CurrentDay}{(Day.IsNight ? " at night" : "")}, he stands at {Spot3(Feet)}{(beside.Length>0 ? " beside "+beside : "")}, last looked at: {(regard.Length>0 ? regard : "nothing yet")}]";
         }
 
         // Only the edge of the map. With --seed, because the world of the first screen is baked into the scene and shows changes of the generator late.

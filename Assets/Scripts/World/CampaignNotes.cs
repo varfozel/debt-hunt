@@ -15,7 +15,7 @@ namespace DebtHunt.World
         // The order follows WorldPoi.Kind. The twelfth lies in a second house of the settlement, the thirteenth in Stepan's safe.
         public static readonly Note[] All=
         {
-            new("Notebook on the cabin table",
+            new("Notebook by the bunk",
                 "The cabin is yours now, until you settle up.\n\nWhat fits a pocket won't save you. The good things are heavy, broken and far away. Take the cart, bring them home and mend them at the bench. "+
                 "It needs the generator, a few spare parts and a steady hand. Let it creak too long and it cracks.\n\nThe beast hears the work. While there is power it won't get through the fence, but every time it tries, the fence drinks fuel. "+
                 "In the end it goes for the best thing you have.\n\nStepan Huk, ranger"),

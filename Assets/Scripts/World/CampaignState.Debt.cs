@@ -179,20 +179,9 @@ namespace DebtHunt.World
             if(game.CurrentRunState!=GameManager.RunState.Playing) return; // what was struck off was the rest of it
             var v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,Signed);
             // Nobody comes up short because something was finished in the night.
-            if(v.missing>0 && TakeMended(v.missing) is >0 and var given)
-            {
-                Earn(given);
-                v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,Signed);
-            }
+            if(v.missing>0 && TakeMended(v.missing) is >0 and var given) v=InGoods(v,given,day,Things(Word(GaveKey)));
             // Nobody loses for a few dollars while the goods lie in the yard.
-            int goods=v.lost ? GoodsAtHome() : 0;
-            if(goods>0)
-            {
-                int short_=v.missing;
-                Earn(goods);
-                v=CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney,day,strikes,Signed);
-                if(!v.lost) Then($"You were ${short_} short. The collector took the rest in goods.");
-            }
+            if(v.lost && CampaignRules.Pledged(GoodsAtHome()) is >0 and var goods) v=InGoods(v,goods,day,"");
             if(v.taken>0)
             {
                 game.SpendMoney(v.taken);
@@ -225,6 +214,28 @@ namespace DebtHunt.World
                 Then(better);
             }
             if(day<CampaignRules.LastMorning) LaySlips(CampaignRules.NextVisit(day));
+        }
+
+        // Cash first, then what he has taken. Nothing of it comes back as money: what is over counts for the next payment, and when the whole debt
+        // is paid it is their own.
+        CampaignRules.Visit InGoods(CampaignRules.Visit v,int worth,int day,string things)
+        {
+            game.SpendMoney(v.taken);
+            paidIn+=v.taken;
+            data.earned+=worth;
+            int counts=Mathf.Min(worth,game.TargetDebt-paidIn),own=worth-counts,ahead=counts-v.missing;
+            paidIn+=counts;
+            if(own>0)
+            {
+                game.AddMoney(own);
+                SetLevel(OwnMoney,Own+own);
+            }
+            dirty=true;
+            if(ahead>=0)
+                Then($"You were ${v.missing} short. The collector took {(things.Length>0 ? $"{things} for ${worth}" : $"the rest in goods, ${worth} for all of it")}."+
+                    (ahead>0 && own==0 && paidIn<game.TargetDebt ? $" ${ahead} of it counts for {(CampaignRules.NextVisit(day)>=CampaignRules.LastMorning ? "the last morning" : $"day {CampaignRules.NextVisit(day)}")}." : "")+
+                    (own>0 ? $" ${own} of it is your own." : ""));
+            return CampaignRules.Collect(game.TargetDebt-Fines,paidIn-Fines,game.CurrentMoney-own,day,strikes,Signed);
         }
 
         // When the next money is due, as a part of a sentence.

@@ -40,6 +40,7 @@ namespace DebtHunt.World
             new() {name="strong",nights=true,jobs=true,bench=true,plans=true,greedy=true,wit=.1f,hand=.95f},
             new() {name="newcomer",wit=1.2f,hand=.55f,runs=.75f,looks=2,picks=1.5f,counts=3,heals=true},
             new() {name="average",plans=true,greedy=true,wit=.8f,hand=.7f,runs=.7f},
+            new() {name="attentive",plans=true,greedy=true,wit=.8f,hand=.7f,runs=.7f}, // average, only he keeps the fuel that the night needs
             new() {name="careless",plans=true,greedy=true,wit=1.5f,hand=.5f,runs=.45f,pace=.9f},
             new() {name="stays",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=0,heals=true},
             new() {name="carries",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=0,cart=false,heals=true},
@@ -1351,8 +1352,8 @@ namespace DebtHunt.World
                 if(floors[i].normal.y>.65f && floors[i].point.y>y && !floors[i].collider.transform.IsChildOf(Me.transform) && !floors[i].collider.GetComponentInParent<LootItem>()) y=floors[i].point.y;
             if(Mathf.Abs(y-from)>.4f) return false;
             float r=hull.radius;
-            int m=Physics.OverlapCapsuleNonAlloc(new Vector3(p.x,y+r+.1f,p.z),new Vector3(p.x,y+hull.height-r,p.z),r*.98f,around,~0,QueryTriggerInteraction.Ignore);
-            // A thing that lies about is as solid as a crate. Over a flat one he steps.
+            int m=Physics.OverlapCapsuleNonAlloc(new Vector3(p.x,y+r+.1f,p.z),new Vector3(p.x,y+hull.height-r,p.z),r*.98f,around,~(1<<LootItem.Underfoot),QueryTriggerInteraction.Ignore);
+            // A heavy thing that lies about is as solid as a crate. What fits a pocket stops nobody.
             for(int i=0;i<m;i++)
                 if(!around[i].transform.IsChildOf(Me.transform) && (!around[i].GetComponentInParent<LootItem>() || around[i].bounds.max.y-y>hull.stepOffset)) return false;
             return true;
