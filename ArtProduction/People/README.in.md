@@ -65,8 +65,11 @@ The full list is in `SOURCES.txt`. Shape of body, head and hands, skin weights: 
 ## Known weak points
 
 - Seen only in an own renderer that uses the game's light numbers, not yet in the game. Fog, texture compression and Unity's shadows can change the impression.
-- In Unity the importer and the state machine ran once, for Debtor_1 and Arms_1 (25 December, 23:11). Everything after that (the other four people, Vault, the collector's extra movements, the lowest layer that writes back every bone) is compiled but was not run by me.
+- All nine were imported by Unity and passed the importer's own check (26 December: bones, sizes, sides, materials with all four maps). That check says nothing about looks.
+- The state machine was played in Unity only for Debtor_1 (25 December), before `Vault` was added and before the lowest layer was changed. In that run a body that died right after a gesture lay 17 cm beside its clip. The lowest layer now writes back every bone, which should cure it; not confirmed yet. `people/lab/run.sh test` plays all five and prints it.
 - Faces hold still: nobody blinks or talks and the eyes look straight ahead. The bones for it (`LeftEye`, `RightEye`, `Jaw`) are there and skinned.
+- Debtor_1 with the right arm far up (Throw): a small dark tear is visible in the armpit of the jacket.
+- Debtor_4's scarf has angular folds and her neckline is very dark; both show only nearer than about a metre.
 - Cloth is skinned, not simulated. The long coats hang on four bones, their folds do not change; with high knees a leg can come through the hem.
 - Hair, beard and braid ends are cards with a hard alpha edge, from about 10 m they look thinner.
 - The textures were painted without supersampling to save the processor. Stitches and threads can look a little jagged closer than half a metre. `make.py ID` without `SS=1` paints the same finer, about four times as slowly.

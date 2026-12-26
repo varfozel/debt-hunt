@@ -501,7 +501,84 @@ def click(i):
     return done(y, r, .19, room(r, .12, .08), .05, .0005, .05)
 
 
+# --- the collector's truck -------------------------------------------------------------------------
+def pane(r, kick, T=.42, sr=20000):
+    """The window has worn its channel out: the door stops, the glass does not. Three corners of it knock to and fro until the door is still.
+    Gives the times and speeds of the knocks and the time at which the door comes back against the lock"""
+    n = int(T*sr)
+    q = np.arange(n)/sr
+    w = 2*np.pi*r.uniform(22, 25)
+    tau = r.uniform(.040, .050)
+    door = kick/w*np.exp(-q/tau)*np.sin(w*q)
+    vd = np.gradient(door, 1/sr)
+    hits = []
+    for gap, e, drag in zip(r.uniform(.8, 1.2, 3)*(.0008, .0013, .0019), r.uniform(.36, .52, 3), r.uniform(3, 7, 3)):
+        x, v = r.uniform(-gap, gap), kick
+        for k in range(n):
+            u = v-vd[k]
+            v -= np.sign(u)*min(abs(u), drag/sr)
+            x += v/sr
+            side = np.sign(x-door[k])
+            if abs(x-door[k]) > gap:
+                u = (v-vd[k])*side
+                x = door[k]+side*gap
+                if u > 0:
+                    v = vd[k]-side*e*u
+                    hits.append((q[k], u))
+    hits = np.array(sorted(h for h in hits if h[1] > .03))
+    return hits[:, 0], hits[:, 1], np.pi/w
+
+
+def cab_door(i):
+    """The door of an old farm truck: the lever, a short dry hinge, then forty kilos of sheet metal fall into the lock and the loose pane jumps.
+    One truck, so both clips have the same door"""
+    c = rng(1190)
+    f, t, a = board(c, 84, 6400, 40, .017, -.05, .34)
+    a = a*np.interp(np.log(f), np.log([70, 150, 250, 450, 1200, 2600, 6500]), [.24, .34, .5, 1., 1.15, .8, .4])
+    skin = dense((f, t, a), c, 260, .36)
+    bolt = dense(board(c, 620, 7800, 14, .017, -.05, .075), c, 60)
+    jamb = dense(board(c, 240, 5200, 16, .04, .0, .09), c, 60)
+    glass = dense(board(c, 460, 8200, 20, .035, .10, .050), c, 60)
+    lever = rod(c, 730, 7, .06)
+    r = rng(1190+i)
+    shut, d, kick, T = ((.50, .25, 1.15, 1.08), (.63, .33, 1.0, 1.26))[i-1]
+    y = zeros(T+.6)
+    # the lever goes down, the bolt lets go, the sheet gives a little
+    put(y, blow(r, lever, .0010, .2, crowd=0), .012, .10)
+    put(y, blow(r, bolt, .0008, .2, crowd=0), .050+.012*i, .19)
+    put(y, blow(r, lever, .0009, .2, crowd=0), .053+.012*i, .09)
+    put(y, blow(r, skin, .004, .3, crowd=0), .060+.012*i, .10)
+    m = N(d)
+    f = curve([(0, 150), (d*.35, (345, 300)[i-1]), (d*.7, 262), (d, 130)], m, log=True)*np.exp(.07*wander(m, 7, r))
+    e = np.hanning(m)**.7*np.clip(1+.5*wander(m, 9, r), .1, 2)
+    put(y, squeal(d, r, f, e, .25, .8), .100+.014*i, .095)
+    # the edge meets the rubber, the bolt climbs over its tooth, and on the way back the door is caught
+    at, u, back = pane(r, kick)
+    put(y, blow(r, bolt, .0006, .25, crowd=0), shut-.007, .26)
+    put(y, blow(r, skin, .0015, .6, .4, 0), shut, 1.)
+    put(y, blow(r, skin, .0007, .5, .5, 0), shut+.002, .55)
+    put(y, blow(r, jamb, .0020, .3, .4, 0), shut+.001, .35)
+    put(y, thud(r, 92, .075), shut, .50)
+    p = np.hanning(N(.015))
+    air = np.zeros(N(.5))
+    air[:len(p)] = p
+    put(y, k1(modes(air, [64, 104, 158], [.15, .11, .08], [1, .8, .5])), shut, .17)
+    put(y, blow(r, bolt, .0007, .25, crowd=0), shut+back, .40)
+    put(y, blow(r, jamb, .0016, .3, .4, 0), shut+back+.001, .34)
+    put(y, blow(r, skin, .0015, .5, .4, 0), shut+back, .28)
+    put(y, blow(r, bolt, .0009, .2, crowd=0), shut+3*back, .10)
+    x = np.zeros(N(.55))
+    [put(x, np.hanning(N(r.uniform(.00028, .00050)))*(1+.3*r.standard_normal()), q, v**1.15*r.uniform(.6, 1.2))
+        for q, v in zip(at, u)]
+    n = len(x)
+    rattle = k1(modes(x, *glass))+.35*k1(modes(x, *skin))+.5*k1(bp(white(n, r), 1400, 8500, 1)*conv(np.abs(x),
+        np.exp(-np.arange(N(.006))/(SR*.0009)))[:n])
+    put(y, k1(rattle), shut+.001, .70)
+    return done(drive(y*.62, 1.7, .03), r, T, forest(r, .05, .5), .055, .001, .16)
+
+
 TABLE = {
+    **many('cab_door', cab_door, (1, 2), -16),
     **many('door', door, (1, 2, 3, 4), -18.5),
     **many('door_hit', door_hit, (1, 2, 3, 4), -11),
     **many('door_break', door_break, (1, 2), -9.5),

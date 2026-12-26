@@ -10,7 +10,7 @@ You need 64-bit Windows, Python 3.12 (made with 3.12.10) and two packages: `pip 
 python make.py --list            every cue, its clips, and the program that makes them
 python make.py bell              one cue
 python make.py bell_2 "step_*"   single clips, or a pattern
-python make.py --all             everything, @ALL@
+python make.py --all             everything, about 10 minutes
 python make.py bell --install    makes the cue and puts it into the project
 ```
 
@@ -25,7 +25,7 @@ New clips go to `out/`, so you can listen first. Only `--install` touches the pr
 | `wolf.py` | the werewolf: howl, roar, growl, snarl, breath, sniffing, sleep, paws, death |
 | `human.py` | pain, breath, the growl after a bite, radio, whispers, ravens |
 | `machines.py` | generator, engine, saw, cart, horns, electricity, spear, defibrillator, flare, fuel, lamp |
-| `foley.py` | doors, ladder, crates, coins, axe, paper, picking things up, repairs |
+| `foley.py` | doors, the door of the collector's truck, ladder, crates, coins, axe, paper, picking things up, repairs |
 | `mechanics.py` | traps, safe, bell, tins on a wire, whistle, jammed saw, choking generator, radio voice, jobs, the circling wolf |
 | `nature.py` | fire, rain, thunder, wind, forest beds, branches, birds, distant calls, heartbeat, the player's steps |
 | `music.py` | menu, dread, chase, siege, last hunt, stingers, endings, quiet pieces |
@@ -51,10 +51,10 @@ They have to lie in `Assets/Audio/Field` of the project: `Grass0-5`, `Stone0-5`,
 The code asks for a cue by name, `CampaignKit.Clip("bell")`, and gets one of its clips by chance. It looks only into `Assets/Campaign/Resources/CampaignKit.asset`. `cues.json` is the same list with file names instead of references, and `kit.py` compares the two.
 
 - **Changed clip:** `make.py bell --install` is all. The name and the `.meta` stay, so every reference stays.
-- **New clip of a cue:** add its number in the `TABLE`, `(1, 2, 3, 4)`. Some functions keep settings for each number, they need one more there too. Run `make.py bell_4 --install`, add the file to `cues.json`, save and close Unity, run `kit.py --write`. You can also drag the clip into the list of `CampaignKit` in the Inspector, then add it to `cues.json` so that both stay the same.
+- **New clip of a cue:** add its number in the `TABLE`, `(1, 2, 3, 4)`. If `make.py` then stops with an `IndexError`, the function keeps settings for each number and needs one more there too. Run `make.py bell_4 --install`, add the file to `cues.json`, save and close Unity, run `kit.py --write`. You can also drag the clip into the list of `CampaignKit` in the Inspector, then add it to `cues.json` so that both stay the same.
 - **New cue:** the same with a new name. Then call it in the code.
 
 ## Good to know
 
-- @SAME@
+- About half of the clips come out byte for byte as they are in the game. The others differ by 1 step of 32768, a few by up to 64 (`door_2`). They were saved before a last change in how `dsp.py` centres a short clip: a slow offset, not another sound.
 - The sounds were judged by measurements and pictures, not by ear. Trust your ears more than the numbers.

@@ -86,7 +86,7 @@ AudioImporter:
     loadType: {load}
     sampleRateSetting: 0
     sampleRateOverride: 44100
-    compressionFormat: 1
+    compressionFormat: {form}
     quality: {quality}
     conversionMode: 0
     preloadAudioData: 1
@@ -110,8 +110,9 @@ def meta(target, loop):
         if cue_of(os.path.basename(other)[:-9]) == cue_of(name[:-4]):
             return re.sub(r'(?m)^guid: \w+', 'guid: '+guid, open(other, encoding='utf8').read())
     x, sr = dsp.read_wav(target)
-    long = loop or len(x)/sr > 6
-    return META.format(guid=guid, load=1 if long else 0, quality=.8 if long else .9)
+    # long ones and loops stay compressed in memory, the others are unpacked when the game loads
+    load, form, quality = (1, 1, .8) if loop or len(x)/sr > 6 else (0, 2, 1)
+    return META.format(guid=guid, load=load, form=form, quality=quality)
 
 
 def install(path, loop):

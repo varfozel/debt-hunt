@@ -48,7 +48,7 @@ source /e/bratgame/people/pre.sh
 "$PY" deliver.py d4                              # copies the new movements as well
 ```
 
-Other colour, other fabric: change it in `looks.py`, then `make.py d2 only=jacket` and `deliver.py d2`. A changed person keeps the bone names, so the movements still fit; after a change in `chars.py` steps 1 to 6 have to run again, because the clips carry the bone lengths. What every movement is for, when it plays and how fast: `clips/STATES.md`.
+Other colour, other fabric: change it in `looks.py`, then `make.py d2 only=jacket` and `deliver.py d2`. The jacket of Debtor_1 in the game was painted before a correction in `lib/paint.py`; painted again it comes out a little smoother, so keep his three `Debtor_1_Body_*` files if you like it as it is. A changed person keeps the bone names, so the movements still fit; after a change in `chars.py` steps 1 to 6 have to run again, because the clips carry the bone lengths. What every movement is for, when it plays and how fast: `clips/STATES.md`.
 
 ## Into the game
 

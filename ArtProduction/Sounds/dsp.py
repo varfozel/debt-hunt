@@ -632,6 +632,9 @@ def many(cue, fn, ids, level, **k):
 
 def read_wav(path):
     """samples (one column per channel, -1 to 1) and sampling rate of a 16-bit file"""
+    if not os.path.exists(path):
+        sys.exit(path
+            +' is missing. This folder has to lie in ArtProduction of the project, or DEBT_HUNT has to name the project.')
     with wave.open(path) as w:
         assert w.getsampwidth() == 2, path+' is not 16 bit'
         return np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(float).reshape(-1,

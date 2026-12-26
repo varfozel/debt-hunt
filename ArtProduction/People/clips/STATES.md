@@ -87,23 +87,42 @@ position=from+away*new Vector3(-.29f*q,0,-(.408f*(2*s*s*s-s*s*s*s)+1.3f*Mathf.Ma
 The last term is the walk that follows. The turn may be anything from 150 to 200 degrees; for less use CollectorTurn or CollectorTurnRight and then CollectorWalk.
 The ledger hangs on his left hip. His left arm stays outside it in all clips he uses.
 
-**Proposal for the game code, not tried in Unity.** Today he stands by his truck and vanishes when the visit ends, so Take, Leave and Walk are never seen. Knock has no place yet: nobody lets him walk to a door.
+**Proposal for the game code (written against the files of 00:31, neither compiled nor tried in Unity).** Today he stands by his truck and vanishes when the visit ends, so Take, Leave and Walk are never seen. Knock has no place yet: nobody lets him walk to a door.
+CampaignScenery.cs, MoveTruck, two lines (3.1 s for his way to the truck before it drives off):
 ```
-// CampaignScenery.cs, MoveTruck: 3.1 s for his way to the truck before it drives off
-float stay=call==CampaignState.Call.Leaving ? Walks : 0,t=Mathf.Clamp01((state.CallTime-stay)/(DriveTime-stay));   // was: float t=Mathf.Clamp01(state.CallTime/DriveTime);
-ShowCollector(call==CampaignState.Call.Waiting || call==CampaignState.Call.Leaving && state.CallTime<Walks);              // was: ShowCollector(call==CampaignState.Call.Waiting);
-// CampaignScenery.Effects.cs, new fields
-const float Walks=3.1f; Vector3 from; Quaternion away; bool goes; int owed;
-// ShowCollector, instead of: if(!here) return;
-if(!here) { goes=false; return; }
+old: float t=Mathf.Clamp01(state.CallTime/DriveTime);
+new: float stay=call==CampaignState.Call.Leaving ? Walks : 0,t=Mathf.Clamp01((state.CallTime-stay)/(DriveTime-stay));
+old: ShowCollector(call==CampaignState.Call.Waiting);
+new: ShowCollector(call==CampaignState.Call.Waiting || call==CampaignState.Call.Leaving && state.CallTime<Walks);
+```
+CampaignScenery.Effects.cs, new fields below `Transform collector;`:
+```
+const float Walks=3.1f; // seconds for his way to the truck
+Vector3 leaveFrom;
+Quaternion leaveTurn;
+bool leaves;
+int owed;
+```
+CampaignScenery.Effects.cs, ShowCollector, instead of the line `if(!here) return;`:
+```
+if(!here) { leaves=false; owed=0; return; }
 var man=collector.GetComponentInChildren<Animator>();
 if(state.Collector==CampaignState.Call.Leaving)
 {
-    if(!goes) { goes=true; from=collector.position; away=collector.rotation; if(man) { man.SetFloat("Speed",1.3f); man.CrossFadeInFixedTime("Leave",.2f,0,0); } }
-    float t=state.CallTime;      // then the three lines above: q and s, rotation, position (through Floor)
+    float time=state.CallTime;
+    if(!leaves)
+    {
+        leaves=true;
+        leaveFrom=collector.position;
+        leaveTurn=collector.rotation;
+        if(man) { man.SetFloat("Speed",1.3f); man.CrossFadeInFixedTime("Leave",.2f,0,time); }
+    }
+    float q=Mathf.SmoothStep(0,1,(time-.42f)/1.62f),s=Mathf.Clamp01((time-1.573f)/(2.2f-1.573f));
+    var to=leaveFrom+leaveTurn*new Vector3(-.29f*q,0,-(.408f*(2*s*s*s-s*s*s*s)+1.3f*Mathf.Max(0,time-2.2f)));
+    collector.SetPositionAndRotation(Floor(to+Vector3.up*3),leaveTurn*Quaternion.Euler(0,-180*q,0));
     return;
 }
-if(man && state.DueNow<owed) man.SetTrigger("Take");      // better: only when somebody stands within 2.5 m of him
+if(man && state.DueNow<owed) man.SetTrigger("Take"); // better: only when somebody stands within 2.5 m of him
 owed=state.DueNow;
 ```
 Speed has to be 1.3 while Leave plays, otherwise the rule "Speed < 0.1" sends him back to Idle. He turns away from the player he looks at; the truck should be behind him then, so in his last two seconds let him look at the gate instead of the player. The horn at the start of Call.Leaving would come 3 s before the truck moves.

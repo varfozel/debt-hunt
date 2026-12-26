@@ -484,5 +484,9 @@
  ],
  "chase_near": [
   "Assets/Audio/Campaign/chase_near.wav"
+ ],
+ "cab_door": [
+  "Assets/Audio/Campaign/cab_door_1.wav",
+  "Assets/Audio/Campaign/cab_door_2.wav"
  ]
 }
