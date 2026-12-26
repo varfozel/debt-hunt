@@ -25,6 +25,8 @@ namespace DebtHunt.World
             rotation=transform.localRotation;
             closed=position;
             shut=facing;
+            settled=Time.time+6;
+            Hang();
             if(!Mirror.NetworkClient.active || Mirror.NetworkServer.active)
             {
                 var box=GetComponent<BoxCollider>();
@@ -45,18 +47,86 @@ namespace DebtHunt.World
             {
                 // Doors are authored open. The replicated bit means closed.
                 opened=!used;
-                goal=opened ? rest : closed;
-                target=opened ? rotation : shut;
-                if(!down) transform.SetLocalPositionAndRotation(goal,target);
-                if(obstacle) obstacle.enabled=used;
+                if(Time.time<settled) { swing=opened ? 1 : 0; speed=0; }
+                if(!down) Swing(swing);
+                enabled=true;
+                if(obstacle) obstacle.enabled=used && swing==0; // otherwise the paths are cut when the leaf has come to rest
                 if(pair) pair.Apply(used);
             }
             else opened=used;
         }
 
-        Quaternion target;
-        Vector3 goal;
         bool down;
+        Vector3 hinge;                          // in the space of the leaf
+        float swing=1,speed,topple,settled,shake; // 0 shut, 1 open
+        const float Widest=95;                  // a door that opens further shuts somebody up in the corner behind it
+
+        // The place that stays where it is while the leaf goes from shut to open.
+        void Hang()
+        {
+            var turn=Quaternion.Inverse(shut)*rotation;
+            float angle=Mathf.DeltaAngle(0,turn.eulerAngles.y)*Mathf.Deg2Rad;
+            var way=Quaternion.Inverse(shut)*(rest-closed);
+            if(Mathf.Abs(angle)<.05f) { hinge=Vector3.zero; return; }
+            // p = R p + way, on the ground plane
+            float c=1-Mathf.Cos(angle),n=Mathf.Sin(angle),d=c*c+n*n;
+            hinge=new Vector3((c*way.x+n*way.z)/d,0,(c*way.z-n*way.x)/d);
+            float wide=Mathf.Abs(angle)*Mathf.Rad2Deg;
+            if(wide<=Widest) return;
+            var open=At(Widest/wide);
+            rest=open.position;
+            rotation=open.rotation;
+        }
+
+        Pose At(float open)
+        {
+            var way=Quaternion.SlerpUnclamped(shut,rotation,open);
+            return new Pose(Vector3.LerpUnclamped(closed,rest,open)+Vector3.LerpUnclamped(shut*hinge,rotation*hinge,open)-way*hinge,way);
+        }
+
+        void Swing(float open)
+        {
+            var pose=At(open);
+            transform.SetLocalPositionAndRotation(pose.position,pose.rotation);
+        }
+
+        // Only a door that moves has something to do in every frame. It gains speed, hits its stop or its frame and springs back a little.
+        void Update()
+        {
+            float dt=Mathf.Min(Time.deltaTime,.05f);
+            if(action!=Action.Door) { enabled=false; return; }
+            if(down)
+            {
+                topple=Time.time<settled ? 1 : Mathf.Min(1,topple+Mathf.Max(.25f,topple*5.2f)*dt);
+                var from=At(0);
+                transform.SetLocalPositionAndRotation(Vector3.Lerp(from.position,Lying.position,topple),Quaternion.Slerp(from.rotation,Lying.rotation,topple));
+                if(topple>=1) enabled=false;
+                return;
+            }
+            float goal=opened ? 1 : 0,way=opened ? 1 : -1;
+            speed+=way*16*dt;
+            swing+=speed*dt;
+            shake=Mathf.Max(0,shake-2.2f*dt);
+            if((swing-goal)*way>=0)
+            {
+                swing=goal;
+                speed=Mathf.Abs(speed)>1.2f ? -speed*.2f : 0;
+                if(obstacle) obstacle.enabled=!opened;
+                if(speed==0 && shake==0) enabled=false;
+            }
+            Swing(swing+Mathf.Abs(Mathf.Sin(Time.time*47))*.035f*shake*shake);
+        }
+
+        // Claws hit the wood: the leaf jumps in its lock.
+        internal void Shudder(float hard)
+        {
+            if(opened || down) return;
+            shake=Mathf.Max(shake,hard);
+            enabled=true;
+            if(pair) pair.Shudder(hard);
+        }
+
+        Pose Lying => new(closed+shut*new Vector3(0,.07f,.25f*Inner),shut*Quaternion.Euler(86*Inner,0,4));
         Matrix4x4 Frame => transform.parent ? transform.parent.localToWorldMatrix : Matrix4x4.identity;
         // The foot of the shut door and the way into the house, also while the leaf stands open.
         internal Vector3 ClosedAt => Frame.MultiplyPoint3x4(closed);
@@ -68,9 +138,9 @@ namespace DebtHunt.World
         internal void Fallen(bool broken)
         {
             down=broken;
-            if(broken)
-                transform.SetLocalPositionAndRotation(closed+shut*new Vector3(0,.07f,.25f*Inner),shut*Quaternion.Euler(86*Inner,0,4));
-            else transform.SetLocalPositionAndRotation(goal,target);
+            topple=0;
+            if(!broken) { swing=opened ? 1 : 0; speed=0; Swing(swing); }
+            enabled=true;
             if(TryGetComponent<Collider>(out var box)) box.enabled=!broken;
             if(pair) pair.Fallen(broken);
         }

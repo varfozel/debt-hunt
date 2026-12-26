@@ -85,11 +85,11 @@ namespace DebtHunt.World
         };
         public Hour stormDay=new Hour
         {
-            light=new Color(.8f,.87f,.93f),power=.38f,sky=new Color(.405f,.455f,.505f),equator=new Color(.357f,.39f,.42f),
-            ground=new Color(.2f,.2f,.19f),mirror=.75f,fog=new Color(.42f,.475f,.51f),density=.0125f,
+            light=new Color(.8f,.87f,.93f),power=.24f,sky=new Color(.5f,.55f,.6f),equator=new Color(.445f,.48f,.505f),
+            ground=new Color(.27f,.262f,.24f),mirror=.75f,fog=new Color(.42f,.475f,.51f),density=.0125f,
             zenith=new Color(.29f,.34f,.39f),horizon=new Color(.46f,.51f,.545f),haze=.3f,cloud=new Color(.5f,.545f,.58f),
             shade=new Color(.225f,.265f,.31f),cover=.97f,glow=new Color(0,0,0),tight=9,band=new Color(0,0,0),bandHeight=.1f,
-            moon=new Color(0,0,0),moonSize=0,phase=0,stars=0,exposure=.28f,contrast=5,saturation=-10
+            moon=new Color(0,0,0),moonSize=0,phase=0,stars=0,exposure=.12f,contrast=5,saturation=-10
         };
         public Hour stormNight=new Hour
         {

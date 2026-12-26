@@ -563,6 +563,7 @@ namespace DebtHunt.World
                 bool first=id==State.Home.Socket("door") || id.EndsWith("/door/0");
                 if(d.opened) { Use(id); yield return Frames(2); }
                 Check(id+" shuts",!d.opened);
+                yield return Wait(.8f);                                 // the leaf swings
                 var middle=d.ClosedAt+Vector3.up;
                 Check(id+" really blocks the way",Physics.Raycast(middle-d.Inward*1.1f,d.Inward,out var hit,2.2f,~0,QueryTriggerInteraction.Ignore),
                     hit.collider ? hit.collider.name : "nothing in the doorway");

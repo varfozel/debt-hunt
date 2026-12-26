@@ -59,6 +59,8 @@ MonoBehaviour:
     prefab: {fileID: 7040728857436990704, guid: 601ebcb13634b1b409474c8556c385f3, type: 3}
   - name: DH_TINS_V01
     prefab: {fileID: 81158844842490944, guid: 03f8d5cebea81ae2781875e3cb1f8342, type: 3}
+  - name: DH_TORCH_ANGLE
+    prefab: {fileID: 794090141353775628, guid: 4aecc0bff9b571563646ce19cd3747c0, type: 3}
   - name: DH_WAYPOST_V01
     prefab: {fileID: 4457715161688519398, guid: d45f6eda12e64e745ae28f8f3fb61063, type: 3}
   - name: DH_YARD_LIGHT_V01

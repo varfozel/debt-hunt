@@ -253,6 +253,7 @@ namespace DebtHunt.World
                     Spend();
                     SetLevel(SawPaid,0);
                     SetLevel(Jam,0);
+                    SetLevel(SawStuck,0);
                     jamAt=UnityEngine.Random.Range(13f,47f);
                     Run(device.id,SawTime);
                     SetLevel(Key(Kind.Sawmill,"done"),1);
@@ -533,6 +534,7 @@ namespace DebtHunt.World
         float sawNoise,jamAt=-1,jammed;
         internal string Jam => Key(Kind.Sawmill,"saw/jam");
         string SawPaid => Key(Kind.Sawmill,"saw/paid");
+        string SawStuck => Key(Kind.Sawmill,"saw/stuck");
 
         // It pays by the piece. Once in every shift a log gets stuck, and the one who ran off earns no more.
         void Sawing(string saw,float dt)
@@ -556,9 +558,12 @@ namespace DebtHunt.World
                 hunt.Lure(at,420);
             }
             if(Level(SawPaid)<Mathf.FloorToInt((SawTime-left)*CampaignRules.SawParts/SawTime)) PaySaw();
+            // Saved in the middle of a shift: the log is still to come.
+            if(jamAt<0 && Level(SawStuck)==0) jamAt=left*UnityEngine.Random.Range(.2f,.7f);
             if(left>jamAt) return;
             jamAt=-1;
             jammed=0;
+            SetLevel(SawStuck,1);
             SetLevel(Jam,1);
             Sound("saw_jam",at+Vector3.up,1,200);
             Say("The saw has jammed. Somebody has to free the log.",8);

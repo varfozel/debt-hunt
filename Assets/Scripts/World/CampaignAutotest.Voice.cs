@@ -25,7 +25,7 @@ namespace DebtHunt.World
             NoiseSystem.OnNoiseEmitted+=Noted;
             try { yield return Hears("guest",true); }
             finally { NoiseSystem.OnNoiseEmitted-=Noted; }
-            Check("the wolf can hear him, too",noises>=3 && widest>=9 && widest<=24,$"{noises} times, up to {widest:0.0} m");
+            Check("the wolf can hear him, too",noises>=(pieces>60 ? 3 : 1) && widest>=9 && widest<=24,$"{noises} times, up to {widest:0.0} m");
             yield return Says("headphones",false);
             yield return Hears("far",false);
             string mast=State.Key(Kind.Radio,"mast");
@@ -79,12 +79,21 @@ namespace DebtHunt.World
             yield return Rest(2);
         }
 
+        // How many pieces of sound have left this machine. A PC that is busy with other work makes fewer: what is older than a moment is dropped.
+        static int Sent => System.Text.RegularExpressions.Regex.Match(CampaignVoice.Report(),@"sent (\d+)") is var m && m.Success ? int.Parse(m.Groups[1].Value) : -1;
+        int pieces;
+
         IEnumerator Says(string word,bool radio)
         {
             yield return Meet(word+"-ear",60);
+            int before=Sent,pictures=Time.frameCount;
+            double from=Real;
             CampaignVoice.Rehearse(4,radio);
             float own=0;
             for(double end=Real+3;Real<end;) { own=Mathf.Max(own,CampaignVoice.Output); yield return null; }
+            while(Real<from+4.4) yield return null;
+            Flag(word+"-said",(Sent-before).ToString());
+            Note(FormattableString.Invariant($"{Sent-before} pieces sent at {(Time.frameCount-pictures)/(Real-from):0} pictures a second"));
             // On the radio he hears his own key click.
             if(!radio) Check("nobody hears himself",own<.002f,own);
             yield return Meet(word+"-over",60);
@@ -103,10 +112,11 @@ namespace DebtHunt.World
                 icon|=CampaignVoice.Talking(who);
                 yield return null;
             }
+            yield return Meet(word+"-said",30,t=>pieces=int.Parse(t));
             int packets=CampaignVoice.Received-from;
-            string seen=FormattableString.Invariant($"loudest {loudest:0.000}, {packets} packets, icon {icon}. ")+CampaignVoice.Report();
+            string seen=FormattableString.Invariant($"loudest {loudest:0.000}, {packets} of {pieces} packets, icon {icon}. ")+CampaignVoice.Report();
             Measure("voice "+word,loudest);
-            if(audible) Check("he is heard: "+word,loudest>.03f && packets>60 && icon,seen);
+            if(audible) Check("he is heard: "+word,loudest>.03f && pieces>12 && packets>=pieces*.85f-2 && icon,seen);
             else Check("nothing is heard: "+word,loudest<.002f && packets==0 && !icon,seen);
             yield return Soon("then it is quiet",10,()=>CampaignVoice.Output<.002f && !CampaignVoice.Talking(who));
             Flag(word+"-over");

@@ -1245,6 +1245,8 @@ public class WerewolfAI : NetworkBehaviour
             EnterPatrol(); // Propped. He gives up until something draws him back.
     }
 
+    private Vector3 lure; // Where the find lies. He may only be able to stand beside it.
+
     internal void Lure(Vector3 at, float stay = 14f)
     {
         if (!IsAuthoritative || isDead || beaten || currentState == WerewolfState.Inactive ||
@@ -1252,6 +1254,7 @@ public class WerewolfAI : NetworkBehaviour
             currentState == WerewolfState.Chase || currentState == WerewolfState.Alert)
             return;
 
+        lure = at;
         investigateTarget = SampleNavMeshPoint(at, 8f, at);
         currentState = WerewolfState.Lured;
         arrivedAtDestination = false;
@@ -1294,7 +1297,7 @@ public class WerewolfAI : NetworkBehaviour
             return;
 
         agent.isStopped = false;
-        den.Fed(investigateTarget);
+        den.Fed(lure);
         EnterPatrol();
     }
 

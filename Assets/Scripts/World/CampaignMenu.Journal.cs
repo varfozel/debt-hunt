@@ -112,7 +112,7 @@ namespace DebtHunt.World
                     // Nobody would try this by himself.
                     float end=area.y+Settings.Keys(area)+26;
                     Rule(area.x,end,area.width,.1f);
-                    Para(area.x,end+22,area.width,"Lie down on the bunk to let the hours run. Everybody has to lie down, and at night the fence must be live.",Face.Text,21,Muted);
+                    Para(area.x,end+22,area.width,"Lie down on the bunk to let the hours run. Everybody has to lie down. At night it works after midnight and behind a live fence.",Face.Text,21,Muted);
                     break;
             }
         }

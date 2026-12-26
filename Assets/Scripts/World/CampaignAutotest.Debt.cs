@@ -603,7 +603,17 @@ namespace DebtHunt.World
                 if(State.Collector==Call.Waiting && last!=Call.Waiting) visits.Add(Day.CurrentDay);
                 last=State.Collector;
                 if(State.TestFuel<20) State.TestTank(CampaignRules.TankSize);
-                if(!State.On(CampaignState.Power) && !State.On(CampaignState.Hostage)) State.Use(State.Home.Socket("generator"),Me.gameObject);
+                if(!State.On(CampaignState.Power) && !State.On(CampaignState.Hostage) && !Body.IsDead)
+                {
+                    // Somebody has to go out for that. When the line is clogged, the first grip clears it and the second one starts the engine.
+                    string power=State.Home.Socket("generator");
+                    for(int i=0;i<2 && !State.On(CampaignState.Power);i++)
+                    {
+                        State.Use(power,Near(power));
+                        yield return Frames(3);
+                    }
+                    Warp(home.TransformPoint(0,.12f,-.6f));
+                }
                 yield return null;
             }
             Quick();

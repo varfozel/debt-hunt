@@ -145,7 +145,8 @@ namespace DebtHunt.World
             foreach(Kind kind in Enum.GetValues(typeof(Kind))) English("place",CampaignState.PlaceName(kind));
             Same("notes, the last one lies in the safe",CampaignNotes.All.Length,CampaignState.SafeNote+1);
             EmptyPockets();
-            var things=State.devices.Values.Where(d=>d.action!=WorldDevice.Action.Collector).ToArray();
+            // The find of another day and the traps nobody has laid yet are put away and have nothing to say.
+            var things=State.devices.Values.Where(d=>d.action!=WorldDevice.Action.Collector && d.gameObject.activeInHierarchy).ToArray();
             int prompts=0;
             foreach(var ware in wares.Prepend(null))
             {
@@ -174,7 +175,7 @@ namespace DebtHunt.World
         IEnumerator HomeInReach()
         {
             int seen=0;
-            foreach(var d in State.devices.Values.Where(d=>d.site.kind==Kind.Base && d.action!=WorldDevice.Action.Collector && d.action!=WorldDevice.Action.Note).ToArray())
+            foreach(var d in State.devices.Values.Where(d=>d.site.kind==Kind.Base && d.action!=WorldDevice.Action.Collector && d.action!=WorldDevice.Action.Note && d.gameObject.activeInHierarchy).ToArray())
             {
                 InReach(d);
                 seen++;
@@ -352,6 +353,8 @@ namespace DebtHunt.World
             var rounds=new List<Census>();
             for(int i=1;i<=count;i++)
             {
+                // Another forest, one that has to grow first. What is left over from it would show in the last count.
+                if(i==count) yield return TurnsBack(103);
                 yield return Enter(report.seed,false);
                 yield return Wait(2);
                 Same($"round {i}: two wolves",WerewolfAI.All.Count,2);

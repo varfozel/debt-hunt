@@ -164,7 +164,7 @@ namespace DebtHunt.World
         // Flies like a stone and hops until it lies. The points of the way are two beats apart, everybody sees the same flight.
         const float Beat=.03f;
         static readonly List<Vector3> points=new();
-        static Vector3 Way(PlayerInventory inv,LootItem thing,Vector3 eye,Vector3 aim,float power,out float knock,out WerewolfAI struck)
+        Vector3 Way(PlayerInventory inv,LootItem thing,Vector3 eye,Vector3 aim,float power,out float knock,out WerewolfAI struck)
         {
             struck=null;
             knock=0;
@@ -187,6 +187,14 @@ namespace DebtHunt.World
                     v=Vector3.Reflect(v,hit.normal)*.32f;
                 }
                 else p+=step;
+                // A ray along an edge of the ground sometimes slips through it. Nobody could pick it up down there.
+                if(Ground(p,out var soil) && p.y<soil.y-.05f)
+                {
+                    p=soil+Vector3.up*.13f;
+                    if(knock==0) knock=i*Beat;
+                    lies=lies || ++hops>2;
+                    v=new Vector3(v.x,Mathf.Abs(v.y),v.z)*.32f;
+                }
                 v+=Vector3.down*(16.5f*Beat);
                 if(lies || (i&1)==0) points.Add(p);
                 if(lies) break;
@@ -362,6 +370,7 @@ namespace DebtHunt.World
                 for(int attempt=0;attempt<60;attempt++)
                 {
                     var road=Grid.routes[rng.Next(Grid.routes.Length)];
+                    if(road.points.Length<3) continue;
                     int j=rng.Next(1,road.points.Length-1);
                     var side=Vector3.Cross(Vector3.up,road.points[j+1]-road.points[j-1]).normalized;
                     var p=road.points[j]+side*((rng.Next(2)*2-1)*(6+(float)rng.NextDouble()*9));

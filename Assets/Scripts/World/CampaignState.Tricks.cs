@@ -24,11 +24,28 @@ namespace DebtHunt.World
         {
             int day=clock.CurrentDay;
             warned.Clear();
+            tolled=clock.PhaseProgress>=CampaignRules.Midnight;
             // The siege needs no tricks.
             knock=day>=2 && CampaignRules.Rule(day)!=NightRule.Siege ? Random.Range(30f,clock.CurrentPhaseDuration*.7f) : float.PositiveInfinity;
             atDoor=0;
             int missing=DueNow-game.CurrentMoney;
             if(CampaignRules.IsVisit(day+1) && missing>0) Soon(11,$"The collector comes at dawn. The cash box is ${missing} short.");
+        }
+
+        // Midnight has a voice, and whoever listens knows from where. Too close to somebody it keeps quiet.
+        bool tolled;
+        void Midnight()
+        {
+            if(tolled || game.CurrentRunState!=GameManager.RunState.Playing || clock.PhaseProgress<CampaignRules.Midnight) return;
+            tolled=true;
+            foreach(var wolf in hunt.Out)
+            {
+                bool near=false;
+                foreach(var p in players.Values) near|=p && (p.transform.position-wolf.transform.position).sqrMagnitude<50*50;
+                if(near) continue;
+                hunt.Howl(wolf.transform.position);
+                return;
+            }
         }
 
         // --- a knock at the door ---------------------------------------------------------------------

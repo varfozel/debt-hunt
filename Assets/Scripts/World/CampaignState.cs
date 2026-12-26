@@ -22,7 +22,7 @@ namespace DebtHunt.World
         public readonly SyncDictionary<string,float> shared=new();
         readonly Dictionary<string,float> levels=new();
         readonly Dictionary<string,float> timers=new();
-        readonly List<string> expired=new();
+        readonly List<string> expired=new(),ticking=new();
         internal event Action<string,float> LevelChanged;
         public readonly Dictionary<string,WorldDevice> devices=new();
         readonly Dictionary<string,LootItem> spawned=new();
@@ -226,7 +226,9 @@ namespace DebtHunt.World
             if(timers.Count>0)
             {
                 expired.Clear();
-                foreach(var id in timers.Keys.ToArray()) if((timers[id]-=dt)<=0) expired.Add(id);
+                ticking.Clear();
+                ticking.AddRange(timers.Keys);
+                foreach(var id in ticking) if((timers[id]-=dt)<=0) expired.Add(id);
                 foreach(var id in expired) Expire(id);
             }
             TickDebt();
@@ -284,6 +286,9 @@ namespace DebtHunt.World
         {
             CampaignSound.At(clip,position,volume,range);
             if(clip=="tins" && scenery) scenery.Rattle(position);
+            if(clip is not ("door_hit" or "door_break")) return;
+            ShutDoorNear(position,2.5f)?.Shudder(volume);
+            if(scenery) scenery.Jolt(position,volume);
         }
 
         void Bind()

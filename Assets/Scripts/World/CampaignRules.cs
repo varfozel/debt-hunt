@@ -14,6 +14,8 @@ namespace DebtHunt.World
         public const int ReviveCost=150, GoldCredit=600, SawPay=180;
         public const int MushroomsPerBrew=3;
         public const float CollectorWait=75, DoorHold=20;
+        // Nobody falls asleep in the first half of a night: that one belongs to the wolf.
+        public const float Midnight=.5f;
         // The last morning leaves time to sell and to pay.
         public static float Wait(int day) => day>=LastMorning ? 120 : CollectorWait;
         // Hearts of the wolf in the last hunt, for every player.
@@ -23,7 +25,7 @@ namespace DebtHunt.World
         public const float FuelPerWolf=.4f, FuelPerTouch=1.5f;
 
         // The first debt is a small one. Whoever has won once is good for more: every win makes the next debt a quarter bigger, up to twice as big.
-        static readonly int[] first={1500,2100,2700,3200},debts={2200,3400,4700,5800};
+        static readonly int[] first={1200,1700,2200,2600},debts={2200,3400,4700,5800};
         public const int TopTier=5;
         // How often the owner of the campaign had won before. Belongs to the campaign and is set when it starts.
         public static int Tier=1;
@@ -172,15 +174,15 @@ namespace DebtHunt.World
         }
 
         // One stream for the whole campaign, so that nothing is offered twice.
-        public static Work ByDay(int stream,int day)
+        public static Work ByDay(int stream,int day,WorldPoiKind first=WorldPoiKind.Camp)
         {
             if(day<1 || day>Nights) return default;
             var rng=new Random(stream);
             var quiet=(WorldPoiKind[])Quiet.Clone();
             Shuffle(quiet,rng);
-            // The first errand goes to the camp and not to the tower, which may stand beside the den.
-            int camp=Array.IndexOf(quiet,WorldPoiKind.Camp);
-            (quiet[0],quiet[camp])=(quiet[camp],quiet[0]);
+            // The first errand is a short way, and not to the tower, which may stand beside the den.
+            int near=Array.IndexOf(quiet,first);
+            (quiet[0],quiet[near])=(quiet[near],quiet[0]);
             if(day==1) return new Work {job=Job.Read,place=quiet[0],need=1,pay=110};
             var goods=new[]
             {

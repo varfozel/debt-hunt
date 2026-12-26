@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 // After the camera and the hands have moved.
 [DefaultExecutionOrder(210)]
@@ -35,6 +36,7 @@ public class PlayerFlashlight : NetworkBehaviour
     private const float Beam = 52f, Spread = 74f;
     private static readonly Color Clear = new Color(.9f, .955f, 1f), Red = new Color(1f, .16f, .09f);
     private static Texture2D lens;
+    internal Color Colour => filtered ? Red : Clear;
     private float power;
     private Quaternion wrist = Quaternion.identity;
     private bool steady;
@@ -66,6 +68,11 @@ public class PlayerFlashlight : NetworkBehaviour
     {
         ResolveSpotLight();
         power = spotLight.intensity * 5f;
+        // The pipeline's shadow bias grows with the reach and the angle of a lamp. For this one it is several centimetres:
+        // enough to paint black masks on faces and black bands on the hems of coats.
+        spotLight.GetUniversalAdditionalLightData().usePipelineSettings = false;
+        spotLight.shadowNormalBias = .1f;
+        spotLight.shadowBias = .4f;
         Dress(spotLight);
         DebtHunt.World.CampaignBeam.Attach(spotLight, true);
         motor = GetComponent<PlayerController>();

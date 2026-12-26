@@ -10,7 +10,7 @@ namespace DebtHunt.Art
     [DefaultExecutionOrder(200), DisallowMultipleComponent]
     public sealed class PrototypeHands : MonoBehaviour
     {
-        const float Size = .4f, Glass = .7f, Support = .26f;
+        const float Size = .4f, Glass = .7f;
         const float ThrowTime = .42f, UseTime = .4f, ChopTime = .58f, ReachTime = .42f, Hit = .5f;
 
         // Fist and haft in a blow of the axe: up and back, down across the view, slowly home.
@@ -47,7 +47,9 @@ namespace DebtHunt.Art
         readonly List<MeshRenderer> originals = new List<MeshRenderer>();
         Quaternion previous;
         Vector3 feet, course, rail;
-        Vector2 sway;
+        Vector3 speed, drag, dragSpeed; // the arms are a weight on springs: they stay behind when he starts, stops, jumps
+        Vector2 sway, swaySpeed;        // or turns, and come a little too far when he is done
+        float[] spearhead; // fingers of the left hand on the shaft
         int stack;
         float cycle, pace, sprint, crouch, lift, fell, landing, air, stow, lit, support, leaning;
         float kick, toss, use, chop, reach, grasp, clicked = -9, dropped = -9, touched = -9;
@@ -62,6 +64,7 @@ namespace DebtHunt.Art
             public Arm arm;
             public Vector3 at, axis;
             public float elbow, curl, empty = 1, rest, light, touch, brace, shaft;
+            public float[] round; // how far every finger is closed around the thing it holds
 
             public Hand(int side)
             {
@@ -69,7 +72,9 @@ namespace DebtHunt.Art
                 Rest(out at, out axis, out curl);
             }
 
-            public Vector3 LightAt => new Vector3(side * .21f, -.2f, .4f);
+            public Vector3 LightAt => new Vector3(side * Torchlight.Fist.x, Torchlight.Fist.y, Torchlight.Fist.z);
+            // Along the tube of the torch. It stands upright, a little towards the middle.
+            public Vector3 LightAxis => new Vector3(-side * Mathf.Sin(Torchlight.Lean * Mathf.Deg2Rad), Mathf.Cos(Torchlight.Lean * Mathf.Deg2Rad), 0);
             public Vector3 TouchAt => new Vector3(side * .1f, -.16f, .56f);
             public Vector3 TouchAxis => new Vector3(side * -.85f, .3f, .4f).normalized;
             public Vector3 LeanAxis => new Vector3(side * -.92f, .12f, .36f).normalized;
@@ -77,9 +82,10 @@ namespace DebtHunt.Art
             // A real arm knows where its elbow is comfortable. The poses that never change are thought through once.
             public void Learn()
             {
+                if (side < 0) round = arm.Around(Torch.Radius, Torchlight.Thumb);
                 Rest(out var place, out var thumb, out _);
                 elbow = rest = arm.Ease(place, thumb, 1);
-                light = arm.Ease(LightAt, Vector3.forward, 0);
+                light = arm.Ease(LightAt, LightAxis, 0);
                 touch = arm.Ease(TouchAt, TouchAxis, 1);
                 brace = arm.Ease(new Vector3(side * .19f, -.36f, .55f), LeanAxis, 1);
             }
@@ -188,8 +194,24 @@ namespace DebtHunt.Art
         {
             if (!right.arm.Real()) return;
             grasp = right.arm.Ease(pose.fist, pose.axis, 0);
-            if (held is HuntingWeaponItem) left.shaft = left.arm.Ease(pose.fist + pose.axis * Support, pose.axis, 0);
+            right.round = null;
+            if (pose.grip == Grip.Palm)
+            {
+                // It lies on the hand, however the hand lies.
+                var palm = right.arm.Palm(pose.fist, pose.axis, grasp);
+                pose.seen = palm * pose.seen;
+                right.round = right.arm.Under(pose, grasp);
+            }
+            else if (pose.round > 0) right.round = right.arm.Around(pose.round, pose.curl);
+            if (Second == 0) return;
+            bool blow = pose.reach <= 0;
+            var haft = blow ? BlowHaft[4].normalized : pose.axis;
+            left.shaft = left.arm.Ease((blow ? BlowFist[4] : pose.fist) + haft * Second, haft, 0);
+            spearhead = left.arm.Around(pose.round, .8f);
         }
+
+        // Where the other hand takes hold: further along the shaft of the spear, or below the first one when the axe comes down.
+        float Second => pose.reach > 0 ? pose.reach : held is AxeItem && pose.round > 0 ? -.098f : 0;
 
         // Copy only visible geometry. The inventory still owns pickup, use, physics and drop.
         void Equip(LootItem item)
@@ -337,16 +359,17 @@ namespace DebtHunt.Art
             float blend = 1 - Mathf.Exp(-12 * dt);
             var turn = (Quaternion.Inverse(previous) * transform.rotation).eulerAngles;
             previous = transform.rotation;
-            sway = Vector2.Lerp(sway, Vector2.ClampMagnitude(new Vector2(
-                -Mathf.DeltaAngle(0, turn.y), Mathf.DeltaAngle(0, turn.x)) / dt, 240), blend);
             var step = motor.transform.position - feet;
             feet = motor.transform.position;
             float sink = -step.y / dt;
             step.y = 0;
-            float speed = step.magnitude / dt;
-            if (speed > 14) speed = sink = 0;
-            if (!motor.IsVaulting) course = speed > 1 ? step / (speed * dt) : motor.transform.forward;
-            pace = Mathf.Lerp(pace, motor.IsGrounded && !motor.IsVaulting ? Mathf.Clamp01(speed / 3) : 0, blend);
+            float fast = step.magnitude / dt;
+            bool jumped = fast > 14;
+            if (jumped) fast = sink = 0;
+            Lag(dt, new Vector2(-Mathf.DeltaAngle(0, turn.y), Mathf.DeltaAngle(0, turn.x)) / dt,
+                jumped ? speed : step / dt + (motor.IsGrounded || motor.IsVaulting ? Vector3.zero : Vector3.down * sink));
+            if (!motor.IsVaulting) course = fast > 1 ? step / (fast * dt) : motor.transform.forward;
+            pace = Mathf.Lerp(pace, motor.IsGrounded && !motor.IsVaulting ? Mathf.Clamp01(fast / 3) : 0, blend);
             sprint = Mathf.Lerp(sprint, motor.IsSprinting ? pace : 0, blend);
             crouch = Mathf.Lerp(crouch, motor.IsCrouching ? 1 : 0, blend);
             air = Mathf.MoveTowards(air, motor.IsGrounded ? 0 : 1, dt * (motor.IsGrounded ? 6 : 2.5f));
@@ -374,7 +397,32 @@ namespace DebtHunt.Art
             reach = Mathf.MoveTowards(reach, 0, dt / ReachTime);
             if (use <= 0) return;
             use = Mathf.MoveTowards(use, 0, dt / UseTime);
-            if (use <= 0) Equip(null);
+            if (use > 0) return;
+            Equip(null);
+            // It went down out of the picture with the thing, and that is where it stays.
+            right.Rest(out right.at, out right.axis, out right.curl);
+            right.elbow = right.rest;
+            right.empty = 1;
+        }
+
+        // What he carries is as slow as it is heavy.
+        void Lag(float dt, Vector2 turning, Vector3 now)
+        {
+            float heavy = thing ? pose.weight : 0;
+            float quick = Mathf.Lerp(15, 9.5f, heavy), damp = 2 * Mathf.Lerp(.62f, .5f, heavy) * quick;
+            var pushed = Quaternion.Inverse(motor.transform.rotation) * (now - speed);
+            speed = now;
+            dragSpeed -= Vector3.ClampMagnitude(pushed, 9) * Mathf.Lerp(.075f, .12f, heavy);
+            turning = Vector2.ClampMagnitude(turning, 240) * Mathf.Lerp(1, 1.35f, heavy);
+            for (float left = Mathf.Min(dt, .12f); left > 0; left -= .012f)
+            {
+                float t = Mathf.Min(left, .012f);
+                swaySpeed += ((turning - sway) * (quick * quick) - swaySpeed * damp) * t;
+                sway += swaySpeed * t;
+                dragSpeed += (drag * -(quick * quick) - dragSpeed * damp) * t;
+                drag += dragSpeed * t;
+            }
+            drag = Vector3.ClampMagnitude(drag, .07f);
         }
 
         // Over a rail or a log. It is felt once, then both hands stay on it until he is past.
@@ -397,13 +445,16 @@ namespace DebtHunt.Art
             float calm = eyes && !eyes.EnableHeadBob ? .35f : 1;
             float swing = side * -Mathf.Cos(cycle) * pace * (1 + sprint) * calm;
             float bob = Mathf.Cos(cycle * 2 - .5f) * pace * calm;
+            // The two arms are not one piece.
+            float own = eyes && !eyes.EnableHeadBob ? .4f : 1 + side * .12f;
+            var behind = drag * own;
             move = new Vector3(
-                side * .015f * swing + sway.x * .0001f,
+                side * .015f * swing + sway.x * .0001f * own,
                 .0057f * Mathf.Sin(Time.time * 2 + side * .6f) + .0095f * bob + .0115f * swing + .015f * crouch
-                    + sway.y * .00008f - .075f * landing - .5f * stow * stow,
-                .028f * swing - .019f * sprint);
-            turn = Quaternion.Euler(6 * swing + 13 * landing + sway.y * .018f + 25 * stow,
-                side * -9 * sprint - sway.x * .014f, 4 * swing + sway.x * .02f);
+                    + sway.y * .00008f * own - .05f * landing - .5f * stow * stow,
+                .028f * swing - .019f * sprint) + behind;
+            turn = Quaternion.Euler(6 * swing + 9 * landing + sway.y * .018f * own + 25 * stow - 210 * behind.y - 110 * behind.z,
+                side * -9 * sprint - sway.x * .014f * own + 90 * behind.x, 4 * swing + sway.x * .02f * own - 160 * behind.x);
         }
 
         static float Ease(float t) => Mathf.SmoothStep(0, 1, t);
@@ -414,7 +465,8 @@ namespace DebtHunt.Art
             bool burns = torch && torch.IsOn;
             bool full = thing;
             lit = Mathf.MoveTowards(lit, burns && stow < .5f ? 1 : 0, dt * 4.5f);
-            support = Mathf.MoveTowards(support, full && lift < .4f && !burns && held is HuntingWeaponItem ? 1 : 0, dt * 4);
+            bool both = full && lift < .4f && !burns && (pose.reach > 0 || chop > .2f && Second != 0);
+            support = Mathf.MoveTowards(support, both ? 1 : 0, dt * (both && pose.reach <= 0 ? 8 : 4));
 
             // Right hand: the thing decides where it is.
             Vector3 at, axis;
@@ -466,7 +518,10 @@ namespace DebtHunt.Art
             float brace = Ease(leaning);
             if (brace > 0) Brace(right, full, brace, ref at, ref axis, ref elbow, ref curl, ref empty, ref move);
             var fist = at + move;
-            Place(right, fist, turn * axis, elbow, curl, empty, full || toss > 0 ? 1 : brace, move, turn);
+            if (full && pose.behind != Vector3.zero && right.arm.Real())
+                right.arm.Pose(fist, turn * axis, empty, elbow, curl,
+                    right.arm.Behind(fist, turn * axis, turn * new Vector3(-.94f, .34f, 0), 20, turn * pose.behind), 1 - empty, right.round, 1 - empty);
+            else Place(right, fist, turn * axis, elbow, curl, empty, full || toss > 0 ? 1 : brace, move, turn, full ? 1 - empty : 0);
             if (full) Hold(fist, turn);
 
             // Left hand: the torch, the shaft of the spear or nothing.
@@ -474,12 +529,13 @@ namespace DebtHunt.Art
             elbow = left.rest;
             at.y += .205f * sprint + .185f * air;
             float up = Ease(lit);
+            var beam = Beam();
             if (lit > 0)
             {
                 at = Vector3.Lerp(at, left.LightAt, up);
-                axis = Vector3.Slerp(axis, Beam(), up);
+                axis = Vector3.Slerp(axis, Vector3.ProjectOnPlane(left.LightAxis, beam).normalized, up);
                 elbow = Mathf.Lerp(elbow, left.light, up);
-                curl = Mathf.Lerp(curl, .74f, up);
+                curl = Mathf.Lerp(curl, .8f, up);
             }
             left.at = Vector3.Lerp(left.at, at, follow * 1.4f);
             left.axis = Vector3.Slerp(left.axis, axis, follow * 1.4f);
@@ -502,14 +558,17 @@ namespace DebtHunt.Art
             {
                 float on = Ease(support);
                 var shaft = turn * right.axis;
-                grip = Vector3.Lerp(grip, fist + shaft * Support, on);
+                grip = Vector3.Lerp(grip, fist + shaft * Second, on);
                 thumb = Vector3.Slerp(thumb, shaft, on);
                 elbow = Mathf.Lerp(elbow, left.shaft, on);
                 curl = Mathf.Lerp(curl, .88f, on);
                 empty *= 1 - on;
             }
-            Place(left, grip, thumb, elbow, curl, empty, Mathf.Max(Mathf.Max(lit, support), brace), other2, turn2);
-            Light(grip, thumb, burns);
+            var fingers = left.round;
+            if (support > 0 && spearhead != null) left.round = spearhead;
+            Place(left, grip, thumb, elbow, curl, empty, Mathf.Max(Mathf.Max(lit, support), brace), other2, turn2, Mathf.Max(up, Ease(support)));
+            left.round = fingers;
+            Light(grip, thumb, turn2 * beam, burns);
         }
 
         // A smooth line through a few places, at rest at both ends.
@@ -531,13 +590,18 @@ namespace DebtHunt.Art
             return Vector3.Slerp(view.normalized, transform.InverseTransformDirection(torch.LightDirection), .33f);
         }
 
-        void Light(Vector3 fist, Vector3 along, bool burns)
+        void Light(Vector3 fist, Vector3 up, Vector3 beam, bool burns)
         {
             if (!lamp) return;
             bool shows = lit > .02f;
-            if (lamp.gameObject.activeSelf != shows) lamp.gameObject.SetActive(shows);
-            lamp.localRotation = Quaternion.LookRotation(along);
-            lamp.localPosition = fist + along * Torch.Reach;
+            if (lamp.gameObject.activeSelf != shows)
+            {
+                lamp.gameObject.SetActive(shows);
+                if (shows) Torch.Glow(lamp, torch.Colour);
+            }
+            var way = Quaternion.LookRotation(beam, up);
+            lamp.localRotation = way;
+            lamp.localPosition = fist - way * Torch.Hold;
             glass.localPosition = lamp.localPosition * (Glass / Size);
             glass.localRotation = lamp.localRotation;
             // With both hands on the cart it hangs on the chest, where the light started before there were hands.
@@ -549,8 +613,8 @@ namespace DebtHunt.Art
         void Carry(ref Vector3 move, ref Quaternion turn)
         {
             float hidden = lift * lift;
-            move += new Vector3(0, -.44f * hidden + .026f * kick, -.1f * kick);
-            float pitch = 26 * hidden - 9 * kick - 14 * sprint, yaw = -10 * sprint;
+            move += new Vector3(0, -.44f * hidden + .034f * kick, -.13f * kick);
+            float pitch = 26 * hidden - 12 * kick - 14 * sprint, yaw = -10 * sprint;
             if (use > 0)
             {
                 float t = 1 - use, s = Ease(t);
@@ -601,15 +665,16 @@ namespace DebtHunt.Art
             thing.localRotation = way;
             // The old glove cannot open its fingers, so what lies on the palm lies a little further back.
             if (pose.grip == Grip.Palm && !right.arm.Real()) fist += turn * new Vector3(0, .012f, -.05f);
-            thing.localPosition = fist - way * (pose.at * pose.near);
+            thing.localPosition = fist - way * (pose.point * pose.near);
         }
 
         // Middle of the closed fingers of the glove, its thumb side and the way back to its sleeve.
         static readonly Vector3 GloveFist = new Vector3(0, -.042f, .106f);
 
-        void Place(Hand hand, Vector3 fist, Vector3 thumb, float elbow, float curl, float empty, float holds, Vector3 move, Quaternion turn)
+        void Place(Hand hand, Vector3 fist, Vector3 thumb, float elbow, float curl, float empty, float holds, Vector3 move, Quaternion turn,
+            float closed)
         {
-            if (hand.arm.Real()) { hand.arm.Pose(fist, thumb, empty, elbow, curl); return; }
+            if (hand.arm.Real()) { hand.arm.Pose(fist, thumb, empty, elbow, curl, hand.round, closed); return; }
             float side = hand.side;
             // A glove has no elbow, but it comes from where one would be.
             var grip = Quaternion.LookRotation(thumb, new Vector3(side * .3f, -.46f, .06f) - fist);
@@ -650,6 +715,14 @@ namespace DebtHunt.Art
         }
     }
 
+    // How the torch is held in front of the eye: metres and degrees.
+    internal static class Torchlight
+    {
+        internal static Vector3 Fist = new Vector3(.2f, -.218f, .42f); // of the right side, the left is its mirror
+        internal static float Lean = 7;                               // the top of the tube towards the middle
+        internal static float Thumb = .85f;
+    }
+
     // One arm of flesh: shoulder, elbow, wrist and fingers, all in the space of the eye. It keeps the pose of the model as its
     // measure and never reads world positions again, so far from the centre of the map nothing trembles in front of the eye.
     internal sealed class Arm
@@ -657,14 +730,24 @@ namespace DebtHunt.Art
         static readonly string[] Fingers = {"Thumb", "Index", "Middle", "Ring", "Little"}, Parts = {"Proximal", "Intermediate", "Distal"};
         static readonly float[] Fold = {78, 88, 52}, ThumbFold = {19, 27, 37};
 
-        readonly Transform upper, lower, palm;
+        // Everything that is needed to put an arm somewhere.
+        internal struct Stance
+        {
+            internal Vector3 lean, bone, line;         // the shoulder gives way, directions of upper arm and forearm
+            internal Quaternion first, second, hand;
+        }
+
+        readonly Transform space, upper, lower, palm;
         readonly Quaternion chest, upperRest, lowerRest, palmRest, socketTurn;
-        readonly Vector3 shoulder, socketAt, home, palmSide;
+        readonly Vector3 shoulder, socketAt, home, palmSide, straight, toThumb, slants;
         readonly float thick, thin, grow, along, across;
         readonly int side;
-        readonly List<(Transform bone, Quaternion open, float fold)> joints = new List<(Transform, Quaternion, float)>();
+        readonly Transform[] joints = new Transform[15];     // thumb to little finger, three each
+        readonly Quaternion[] open = new Quaternion[15];
         readonly Vector3 hinge = Vector3.left;
-        float curled = -1, turned;
+        float curled = -1, around = -1, turned;
+        float[] around15;
+        Stance now;
 
         internal static bool Fits(Dictionary<string, Transform> bones, string side, string letter) =>
             bones.ContainsKey(side + "UpperArm") && bones.ContainsKey(side + "LowerArm") && bones.ContainsKey(side + "Hand") &&
@@ -673,6 +756,7 @@ namespace DebtHunt.Art
         internal Arm(Transform space, Dictionary<string, Transform> bones, string side, string letter, int sign)
         {
             this.side = sign;
+            this.space = space;
             upper = bones[side + "UpperArm"];
             lower = bones[side + "LowerArm"];
             palm = bones[side + "Hand"];
@@ -697,6 +781,10 @@ namespace DebtHunt.Art
             socketTurn = back * (inside * socket.rotation);
             socketAt = back * (space.InverseTransformPoint(socket.position) - wrist);
             palmSide = socketTurn * Vector3.right;
+            // The line of the hand itself, its thumb side, and the axis about which a thing slants in the fist.
+            straight = (back * (wrist - elbow)).normalized;
+            toThumb = Vector3.ProjectOnPlane(socketTurn * Vector3.forward, straight).normalized;
+            slants = Vector3.Cross(toThumb, straight);
             // A handle lies obliquely in a fist: this far from the line of the forearm.
             float oblique = Vector3.Angle(inside * socket.forward, wrist - elbow) * Mathf.Deg2Rad;
             along = Mathf.Cos(oblique);
@@ -718,7 +806,10 @@ namespace DebtHunt.Art
             for (int f = 0; f < Fingers.Length; f++)
                 for (int p = 0; p < Parts.Length; p++)
                     if (bones.TryGetValue(side + Fingers[f] + Parts[p], out var bone))
-                        joints.Add((bone, bone.localRotation, f == 0 ? ThumbFold[p] : Fold[p]));
+                    {
+                        joints[f * 3 + p] = bone;
+                        open[f * 3 + p] = bone.localRotation;
+                    }
         }
 
         // Where shoulder, elbow and forearm go when the fist is there. What is left for the wrist: a turn about the forearm
@@ -789,24 +880,178 @@ namespace DebtHunt.Art
             return best;
         }
 
-        internal void Pose(Vector3 fist, Vector3 thumb, float empty, float swing, float curl)
+        // The elbow below, the hand where it should be: how he reaches, carries and swings.
+        Stance Bent(Vector3 fist, Vector3 thumb, float empty, float swing)
         {
-            var hand = Settle(fist, thumb, empty, swing);
-            Solve(fist, hand, swing, out var lean, out var first, out var second, out var bone, out var line, out float twist, out _, out _);
+            var s = new Stance {hand = Settle(fist, thumb, empty, swing)};
+            Solve(fist, s.hand, swing, out s.lean, out s.first, out s.second, out s.bone, out s.line, out float twist, out _, out _);
             // The whole forearm turns with the hand, so nothing is wrung at the cuff. What is left meets at the elbow, outside
             // the picture, and the upper arm takes half of that.
             turned += Mathf.DeltaAngle(turned, twist);
             if (Mathf.Abs(turned) > 270) turned = twist;
-            second = Quaternion.AngleAxis(turned, line) * second;
-            first = Quaternion.AngleAxis(turned * .5f, bone) * first;
+            Wring(ref s, turned);
+            return s;
+        }
 
-            upper.localPosition = home + Quaternion.Inverse(chest) * lean / grow;
-            upper.localRotation = Quaternion.Inverse(chest) * first;
-            lower.localRotation = Quaternion.Inverse(first) * second;
-            palm.localRotation = Quaternion.Inverse(second) * hand;
-            if (Mathf.Abs(curl - curled) < .002f) return;
+        static void Wring(ref Stance s, float twist)
+        {
+            s.second = Quaternion.AngleAxis(twist, s.line) * s.second;
+            s.first = Quaternion.AngleAxis(twist * .5f, s.bone) * s.first;
+        }
+
+        // Something long that points away from him: a torch, a spear. With the elbow below it the thumb could only be in front if
+        // the hand stood on its head. So hand and forearm come first, and the shoulder gives way, which nobody sees.
+        // Slant: how much further than a handle the thing lies along the hand.
+        internal Stance Behind(Vector3 fist, Vector3 along, Vector3 top, float slant, Vector3 line)
+        {
+            var s = new Stance {hand = Quaternion.LookRotation(along, top) * Quaternion.Inverse(Lies(slant)), line = line};
+            var elbow = fist - s.hand * socketAt - s.line * thin;
+            s.bone = (elbow - shoulder).normalized;
+            s.lean = elbow - s.bone * thick - shoulder;
+            var joint = Vector3.Cross(s.bone, s.line);
+            s.first = Quaternion.LookRotation(s.bone, joint) * upperRest;
+            s.second = Quaternion.LookRotation(s.line, joint) * lowerRest;
+            var rest = s.hand * Quaternion.Inverse(s.second * palmRest);
+            Wring(ref s, Mathf.DeltaAngle(0, 2 * Mathf.Atan2(Vector3.Dot(new Vector3(rest.x, rest.y, rest.z), s.line), rest.w) * Mathf.Rad2Deg));
+            return s;
+        }
+
+        Quaternion Lies(float slant) => Quaternion.AngleAxis(slant, slants) * socketTurn;
+
+        // Where the thing is that this hand holds, after everything has moved.
+        internal void Held(float slant, out Vector3 fist, out Vector3 along)
+        {
+            fist = shoulder + now.lean + now.bone * thick + now.line * thin + now.hand * socketAt;
+            along = now.hand * Lies(slant) * Vector3.forward;
+        }
+
+        internal void Pose(Vector3 fist, Vector3 thumb, float empty, float swing, float curl, float[] round = null, float closed = 0)
+        {
+            Show(Bent(fist, thumb, empty, swing));
+            Close(curl, round, closed);
+        }
+
+        // From the one into the other.
+        internal void Pose(Vector3 fist, Vector3 thumb, float empty, float swing, float curl, Stance into, float way, float[] round, float closed)
+        {
+            if (way < 1)
+            {
+                var from = Bent(fist, thumb, empty, swing);
+                into.lean = Vector3.Lerp(from.lean, into.lean, way);
+                into.bone = Vector3.Slerp(from.bone, into.bone, way);
+                into.line = Vector3.Slerp(from.line, into.line, way);
+                into.first = Along(Quaternion.Slerp(from.first, into.first, way), upperRest, into.bone);
+                into.second = Along(Quaternion.Slerp(from.second, into.second, way), lowerRest, into.line);
+                into.hand = Quaternion.Slerp(from.hand, into.hand, way);
+            }
+            Show(into);
+            Close(curl, round, closed);
+        }
+
+        // A bone between two poses still has to point along its own line.
+        static Quaternion Along(Quaternion bone, Quaternion rest, Vector3 line) =>
+            Quaternion.FromToRotation(bone * Quaternion.Inverse(rest) * Vector3.forward, line) * bone;
+
+        void Show(Stance s)
+        {
+            now = s;
+            upper.localPosition = home + Quaternion.Inverse(chest) * s.lean / grow;
+            upper.localRotation = Quaternion.Inverse(chest) * s.first;
+            lower.localRotation = Quaternion.Inverse(s.first) * s.second;
+            palm.localRotation = Quaternion.Inverse(s.second) * s.hand;
+        }
+
+        // Loosely by one number, or around a thing as Around() has found it.
+        void Close(float curl, float[] round, float closed)
+        {
+            if (round == null) closed = 0;
+            if (Mathf.Abs(curl - curled) < .002f && Mathf.Abs(closed - around) < .002f && round == around15) return;
             curled = curl;
-            foreach (var joint in joints) joint.bone.localRotation = joint.open * Quaternion.AngleAxis(joint.fold * curl, hinge);
+            around = closed;
+            around15 = round;
+            for (int i = 0; i < joints.Length; i++)
+            {
+                if (!joints[i]) continue;
+                float loose = (i < 3 ? ThumbFold[i] : Fold[i % 3]) * curl;
+                Bow(i, closed > 0 ? Mathf.Lerp(loose, round[i], closed) : loose);
+            }
+        }
+
+        void Bow(int i, float angle) => joints[i].localRotation = open[i] * Quaternion.AngleAxis(angle, hinge);
+
+        // The palm as a floor: +Y up out of it, +Z where the fingers point.
+        internal Quaternion Palm(Vector3 fist, Vector3 thumb, float swing)
+        {
+            var hand = Settle(fist, thumb, 0, swing);
+            return Quaternion.LookRotation(hand * straight, hand * palmSide * -side);
+        }
+
+        internal float[] Around(float radius, float thumb, float slant = 0)
+        {
+            var axis = Lies(slant) * Vector3.forward;
+            return Shut(p => Vector3.ProjectOnPlane(p - socketAt, axis).magnitude - radius, thumb);
+        }
+
+        // Something that lies on the palm, as a box.
+        internal float[] Under(HeldPose pose, float swing)
+        {
+            var hand = Settle(pose.fist, pose.axis, 0, swing);
+            var into = Quaternion.Inverse(pose.seen);
+            return Shut(p =>
+            {
+                var q = into * (hand * (p - socketAt)) / pose.near + pose.point - pose.box.center;
+                q = new Vector3(Mathf.Abs(q.x), Mathf.Abs(q.y), Mathf.Abs(q.z)) - pose.box.extents;
+                return Vector3.Max(q, Vector3.zero).magnitude * pose.near;
+            }, pose.curl);
+        }
+
+        // Shuts every finger until it touches the thing: first all three joints together, then only those in front of the part that
+        // already lies on it. Off: how far a point of the hand is from the thing. Asked once per thing.
+        float[] Shut(System.Func<Vector3, float> off, float thumb)
+        {
+            const float Skin = .0105f;
+            var round = new float[15];
+            for (int p = 0; p < 3; p++) round[p] = ThumbFold[p] * thumb;
+            Vector3 At(Vector3 world) => Quaternion.Inverse(palm.rotation) * (world - palm.position) / space.lossyScale.x;
+            bool Touches(Vector3 a, Vector3 b)
+            {
+                for (int k = 0; k <= 4; k++) if (off(Vector3.Lerp(a, b, k / 4f)) < Skin) return true;
+                return false;
+            }
+            for (int f = 1; f < 5; f++)
+            {
+                Transform first = joints[f * 3], second = joints[f * 3 + 1], third = joints[f * 3 + 2];
+                if (!first || !second || !third) continue;
+                for (int p = 0; p < 3; p++) Bow(f * 3 + p, 0);
+                var tip = Quaternion.Inverse(third.rotation) * (third.position - second.position) * .85f;
+                int free = 0;
+                for (float c = 0; c <= 1.2f && free < 3; c += .02f)
+                {
+                    for (int p = free; p < 3; p++) round[f * 3 + p] = Mathf.Min(Fold[p] * c, Most[p]);
+                    for (int p = 0; p < 3; p++) Bow(f * 3 + p, round[f * 3 + p]);
+                    Vector3 a = At(first.position), b = At(second.position), d = At(third.position), e = At(third.position + third.rotation * tip);
+                    if (Touches(d, e)) free = 3;
+                    else if (Touches(b, d)) free = Mathf.Max(free, 2);
+                    else if (Touches(Vector3.Lerp(a, b, .35f), b)) free = Mathf.Max(free, 1);
+                }
+            }
+            curled = -1;
+            return round;
+        }
+        static readonly float[] Most = {92, 104, 72};
+
+        internal string Wrist()
+        {
+            var f = Quaternion.Inverse(now.hand) * now.line;
+            float aside = Mathf.Atan2(Vector3.Dot(f, toThumb), Vector3.Dot(f, straight)) * Mathf.Rad2Deg;
+            float bent = -side * Mathf.Asin(Vector3.Dot(f, palmSide)) * Mathf.Rad2Deg;
+            return $"to the little finger {aside:0}, into the palm {bent:0}, shoulder {now.lean.magnitude * 100:0} cm";
+        }
+
+        internal string Strain(Vector3 fist, Vector3 thumb, float empty, float swing)
+        {
+            Solve(fist, Settle(fist, thumb, empty, swing), swing, out var lean, out _, out _, out _, out _, out float twist, out float tilt, out float nod);
+            return $"twist {twist:0}, tilt {tilt:0}, nod {nod:0}, shoulder {lean.magnitude * 100:0} cm";
         }
     }
 

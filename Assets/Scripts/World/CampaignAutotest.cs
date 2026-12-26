@@ -263,6 +263,8 @@ namespace DebtHunt.World
             "join" => Join(),
             "perf" => Perf(),
             "brawl" => Fight(),
+            "chase" => Hounds(),
+            "stalk" => Prowl(),
             "shots" => Shots(),
             "move" => Move(),
             "walk" => Walk(),
@@ -270,6 +272,7 @@ namespace DebtHunt.World
             "work" => Extras(),
             "things" => Things(),
             "look" => Look(),
+            "still" => Postcard(),
             "saves" => Saves(),
             "life" => Life(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)

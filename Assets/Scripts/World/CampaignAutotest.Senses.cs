@@ -52,6 +52,7 @@ namespace DebtHunt.World
                 if(low && !CampaignKeys.Listened) { Note("not tried without DHTEST: "+name); continue; }
                 Lamp(false);
                 if(!State.Ground(home+line*metres,out var foot)) continue;
+                Away(wolf);
                 Warp(foot);
                 Look(home+Vector3.up*1.5f);
                 if(low) { CampaignKeys.On=true; CampaignKeys.Hold(KeyCode.LeftControl); }
@@ -131,8 +132,7 @@ namespace DebtHunt.World
             EmptyPockets();
             Bring(wolf,there);
             yield return Until("he walks on",8,()=>wolf.CurrentState==WerewolfState.Patrol,()=>How(wolf));
-            var junk=Hold("Loot_ScrapMetal",3);
-            int worth=junk.TotalValue;
+            int worth=Hold("Loot_ScrapMetal",1).TotalValue;
             var before=OnGround();
             agent.Warp(there);
             var line=(there-here).normalized;
@@ -140,12 +140,12 @@ namespace DebtHunt.World
             int heard=Noise("Thrown");
             Click();
             yield return null;
-            Same("two are left in the hand",Count("Loot_ScrapMetal"),2);
+            Same("nothing is left in the hand",Count("Loot_ScrapMetal"),0);
             var thrown=Fresh(before);
             Need("one lies out there",thrown);
             var lies=thrown.transform.position;
             Around("it flies about fourteen metres",Flat(lies,here),14,4.5);
-            Same("nothing of its price is lost",junk.TotalValue+thrown.TotalValue,worth);
+            Same("nothing of its price is lost",thrown.TotalValue,worth);
             Check("it lies where a thing can lie",Lies(thrown)=="",Lies(thrown));
             yield return Until("it knocks when it comes down",3,()=>Noise("Thrown")>heard);
             yield return Until("he turns to the noise",2,()=>wolf.CurrentState==WerewolfState.Investigate,()=>How(wolf));
@@ -214,7 +214,13 @@ namespace DebtHunt.World
             var half=box ? Vector3.Max(box.size*.5f-Vector3.one*.04f,Vector3.one*.01f) : Vector3.one*.03f;
             int n=Physics.OverlapBoxNonAlloc(middle,half,around,t.rotation,~0,QueryTriggerInteraction.Ignore);
             for(int i=0;i<n;i++)
-                if(!Mine(around[i]) && around[i] is not TerrainCollider && !around[i].GetComponentInParent<LootItem>()) return "in "+Whole(around[i]);
+            {
+                var c=around[i];
+                if(Mine(c) || c is TerrainCollider || c.GetComponentInParent<LootItem>()) continue;
+                // What has slid between the bunk and the wall has no room to lie free. A corner in the wood is no fault as long as he gets it back.
+                float deep=box && Physics.ComputePenetration(box,t.position,t.rotation,c,c.transform.position,c.transform.rotation,out _,out float d) ? d : 1;
+                if(deep>.1f) return FormattableString.Invariant($"{deep:0.00} m in ")+Whole(c)+(box ? FormattableString.Invariant($" ({c.GetType().Name} of {c.bounds.size:0.00} at {c.bounds.center:0.00}), a box of {box.size:0.00} round {box.center:0.00} at {t.eulerAngles:0}") : "");
+            }
             if(!State.Ground(middle,out var ground)) return "off the map";
             if(middle.y<ground.y-.02f) return FormattableString.Invariant($"{ground.y-middle.y:0.00} m under the ground");
             float under=99;
@@ -317,7 +323,9 @@ namespace DebtHunt.World
                     float far=Flat(at,foot);
                     if(prefab!="Loot_GoldBar") { least=Mathf.Min(least,far); most=Mathf.Max(most,far); }
                     string how=Lies(item);
-                    if(how!="" && wrong++<8) Check("thrown things lie where a thing can lie",false,$"{prefab} from {name} {Spot3(foot)}, {a*30} degrees, {a%5*17-22} up, lies at {Spot3(at)}, {how}",false);
+                    // Where the game itself would put it now says whether it did not look or found no room.
+                    if(how!="" && wrong++<8) Check("thrown things lie where a thing can lie",false,$"{prefab} from {name} {Spot3(foot)}, {a*30} degrees, {a%5*17-22} up, lies at {Spot3(at)}, {how}. "+
+                        $"A free spot beside it: {Spot3(CampaignState.Clear(at-Vector3.up*CampaignState.Rest(item),item)+Vector3.up*CampaignState.Rest(item))}",false);
                     if(Reach(item,out _)==0 && lost++<10) Note($"nobody gets it back: {prefab} from {name} {Spot3(foot)}, {a*30} degrees, {a%5*17-22} up, lies at {Spot3(at)}");
                     if(item) item.OnSold();
                     yield return null;

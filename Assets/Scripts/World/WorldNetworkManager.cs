@@ -12,7 +12,7 @@ namespace DebtHunt.World
     public sealed class WorldNetworkManager : PrototypeNetworkManager
     {
         // Independent of the terrain and save versions. Advance for incompatible session rules.
-        public const int Protocol=4;
+        public const int Protocol=5;
         [Serializable]
         sealed class Offer
         {

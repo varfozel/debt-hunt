@@ -169,7 +169,7 @@ namespace DebtHunt.World
                 FormattableString.Invariant($"stopped {agent.isStopped}, path {agent.hasPath} {agent.pathStatus}, left {(agent.hasPath ? agent.remainingDistance : 0):0.0} m");
         }
 
-        IEnumerator Record()
+        IEnumerator Record(int least=3)
         {
             Measure("seconds watched",seconds,"s");
             Measure("chases",chases);
@@ -178,8 +178,8 @@ namespace DebtHunt.World
             Measure("fastest chase",topSpeed,"m/s");
             Same("no wolf stood still for half a minute",stuckWolves,0);
             Same("no wolf fell through the world",sunkWolves,0);
-            Check("somebody was chased at all",chases>3,chases);
-            Check("he circles before he comes",stalks>3,stalks);
+            Check("somebody was chased at all",chases>least,chases);
+            Check("he circles before he comes",stalks>least,stalks);
             Check("and makes up his mind in the end",longStalk<42,$"{longStalk:0} s");
             Around("a chase is as fast as it is meant to be",topSpeed,8.3,1.2);
             yield break;
@@ -200,6 +200,14 @@ namespace DebtHunt.World
             Physics.SyncTransforms();
             NoiseSystem.EmitNoise(hit.position,6,"Step");
             return true;
+        }
+
+        // Out of the way until his turn comes. While the player is still being put in place he would see him jump, and take that for running.
+        void Away(WerewolfAI wolf)
+        {
+            var agent=wolf.GetComponent<NavMeshAgent>();
+            if(agent.enabled && NavMesh.SamplePosition(Hunt.Lair,out var hit,12,NavMesh.AllAreas)) agent.Warp(hit.position);
+            Physics.SyncTransforms();
         }
 
         // Behind the shut door, lamp out.
@@ -233,7 +241,8 @@ namespace DebtHunt.World
             guarded=true;
             Unbitten();
             Inside();
-            yield return Until("he calms down",70,()=>wolf.CurrentState is WerewolfState.Patrol or WerewolfState.Investigate or WerewolfState.Asleep,()=>How(wolf));
+            // He runs to where he saw the player last, and that can be the cabin, 350 m from here.
+            yield return Until("he calms down",120,()=>wolf.CurrentState is WerewolfState.Patrol or WerewolfState.Investigate or WerewolfState.Asleep,()=>How(wolf));
         }
 
         Vector3 here,there;

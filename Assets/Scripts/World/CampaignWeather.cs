@@ -244,8 +244,9 @@ namespace DebtHunt.World
             soaked=MoveTowards(soaked,Storm>.25f ? 1 : 0,dt*(Storm>.25f ? Storm/32 : 1/240f));
             pools=MoveTowards(pools,Storm>.25f ? 1 : 0,dt*(Storm>.25f ? Storm/75 : 1/420f));
             float haze=Mist*.25f;
-            // Behind closed clouds there is no disc in the sky that could glitter on wet things. Lightning is one.
-            Shader.SetGlobalVector(Wet,new Vector4(Lerp(.3f+haze,.72f,soaked),Lerp(.3f,1,pools),Storm,flash>.01f ? 0 : InverseLerp(.6f,.95f,cover)));
+            // Behind closed clouds and in mist there is no disc in the sky that could glitter on wet things. Lightning is one. Three
+            // percent of the sun are still a white hole in a puddle, so the value has to arrive at 1, although a storm is mixed in by .94 only.
+            Shader.SetGlobalVector(Wet,new Vector4(Lerp(.3f+haze,.72f,soaked),Lerp(.3f,1,pools),Storm,flash>.01f ? 0 : Max(InverseLerp(.6f,.9f,cover),Mist)));
         }
 
         // Walls of the cabin give back the light of its lamps and of the fire. The sky comes in only through door and windows.

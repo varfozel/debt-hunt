@@ -16,6 +16,19 @@ namespace DebtHunt.World
         static bool Stalks(WerewolfAI w) => w.CurrentState==WerewolfState.Stalking;
         static bool Comes(WerewolfAI w) => w.CurrentState is WerewolfState.Alert or WerewolfState.Chase;
 
+        // By itself, for whoever changes how he moves: tools/autotest.sh stalk.
+        IEnumerable<Step> Prowl()
+        {
+            Quick();
+            OpenTrack();
+            yield return Must("start",900,Enter(report.seed));
+            yield return Must("the hunt is ready",10,HuntIsReady());
+            yield return Must("day 2",60,ToDay(2));
+            yield return Must("night 2",60,Evening());
+            foreach(var step in Stalking()) yield return step;
+            yield return Do("the record of the wolves",10,Record(1));
+        }
+
         IEnumerable<Step> Stalking()
         {
             yield return Do("he circles: a lamp in his face holds him",300,HeldByLight());
@@ -32,6 +45,7 @@ namespace DebtHunt.World
         {
             Need("his patience can be set back",notYet!=null);
             yield return Peace(wolf);
+            Away(wolf);
             yield return Clearing(apart+room);
             var line=Vector3.ProjectOnPlane(here-there,Vector3.up).normalized;
             if(room>0)

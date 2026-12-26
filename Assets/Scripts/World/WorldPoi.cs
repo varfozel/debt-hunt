@@ -112,6 +112,7 @@ namespace DebtHunt.World
                 for(int attempt=0;attempt<300;attempt++)
                 {
                     var road=grid.routes[rng.Next(grid.routes.Length)];
+                    if(road.points.Length<3) continue;
                     int j=rng.Next(1,road.points.Length-1);
                     var link=road.points[j];
                     var right=Vector3.Cross(Vector3.up,road.points[j+1]-road.points[j-1]).normalized;

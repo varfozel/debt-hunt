@@ -103,6 +103,7 @@ namespace DebtHunt.World
             properties=new MaterialPropertyBlock();
             properties.SetFloat("_CoverDistance",28);
             int size=grid.chunkSize;
+            var glade=new Glade(grid);
             foreach(var tile in grid.chunks)
             {
                 if(tile.generated==null && !tile.forest) throw new InvalidDataException(tile.Id);
@@ -120,18 +121,21 @@ namespace DebtHunt.World
                     centre.y=tile.surface.SampleHeight(centre)+5;
                     cell.bounds=new Bounds(centre,new Vector3(20,32,20));
                     cell.objects=new Instance[reader.ReadUInt16()];
+                    int kept=0;
                     for(int j=0;j<cell.objects.Length;j++)
                     {
                         var item=new Instance { model=reader.ReadByte(),
                             position=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle()),
                             scale=reader.ReadSingle(),yaw=reader.ReadSingle() };
-                        cell.objects[j]=item;
+                        if(item.model<Trees && glade.Holds(item.position.x,item.position.z)) continue;
+                        cell.objects[kept++]=item;
                         var box=models[item.model].tiers[0].bounds;
                         var ext=box.extents;
                         float radius=new Vector2(ext.x,ext.z).magnitude*item.scale+1;
                         cell.bounds.Encapsulate(new Bounds(item.Matrix.MultiplyPoint3x4(box.center),
                             new Vector3(radius,ext.y*item.scale+1,radius)*2));
                     }
+                    if(kept<cell.objects.Length) System.Array.Resize(ref cell.objects,kept);
                 }
                 if(reader.BaseStream.Position!=reader.BaseStream.Length) throw new InvalidDataException(tile.Id);
                 regions.Add(r);

@@ -91,9 +91,11 @@ namespace DebtHunt.World
         {
             data.deaths++;
             Track(victim.gameObject,deaths:1);
-            // After the last morning there is no dawn that brings anybody back.
-            bool dawn=game.CurrentRunState==GameManager.RunState.Playing && clock.CurrentDay<CampaignRules.LastMorning;
+            // After the last morning there is no dawn that brings anybody back. In the last hunt the rangers come by themselves.
+            bool dawn=game.CurrentRunState==GameManager.RunState.Playing && clock.CurrentDay<CampaignRules.LastMorning,
+                hunt=game.CurrentRunState==GameManager.RunState.EndlessHunt;
             Say(players.Count>1 ? NameOf(victim.gameObject)+(dawn ? " is dead. The rangers will carry them to the cabin at dawn." :
+                hunt ? " is dead. The rangers will carry them to the cabin in about a minute. Stay alive until then." :
                 " is dead. Only a defibrillator can bring them back.") : dawn ? "You are dead. The rangers will find you at dawn." : "You are dead.",7);
         }
 

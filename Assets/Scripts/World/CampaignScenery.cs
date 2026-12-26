@@ -93,6 +93,12 @@ namespace DebtHunt.World
             CabinDaylight.Attach(Interior);
             // Weathered boards, windows and a foot of stones in front of the bare walls.
             Shell=CampaignKit.Place("DH_CABIN_EXTERIOR_V01",at,at.position,at.rotation);
+            // Eight laths of the old front below the windows would stick out between the new boards.
+            foreach(var lath in CampaignState.FindAll(home,"Timber"))
+            {
+                var p=at.InverseTransformPoint(lath.position);
+                if(Mathf.Abs(p.z+2.76f)<.02f && Mathf.Abs(p.y-.8f)<.02f) lath.gameObject.SetActive(false);
+            }
             Road(home);
             Tower();
             // Where something of value lies on a table, the cup is out of the way.
@@ -575,7 +581,7 @@ namespace DebtHunt.World
 
         string Title(int site) => CampaignState.PlaceName(state.Grid.locations[site].kind).ToUpper();
 
-        static void Letter(Transform post,Vector3 at,string text)
+        void Letter(Transform post,Vector3 at,string text)
         {
             var t=new GameObject("Text").AddComponent<TextMeshPro>();
             t.transform.SetParent(post,false);
@@ -588,8 +594,40 @@ namespace DebtHunt.World
             t.fontSizeMax=1.05f;
             t.fontStyle=FontStyles.Bold;
             t.alignment=TextAlignmentOptions.Center;
-            t.color=new Color(.86f,.83f,.72f,.92f);
+            t.color=Paint;
             t.text=text;
+            letters.Add(t);
+        }
+
+        static readonly Color Paint=new(.86f,.83f,.72f,.92f);
+        readonly List<TextMeshPro> letters=new();
+        float read;
+
+        // Letters know neither light nor mist. So they get as much of both as the board they stand on, and far away there are none.
+        void Letters(Vector3 view)
+        {
+            if((read-=Time.deltaTime)>0) return;
+            read=.12f;
+            float day=Mathf.Lerp(.1f,.86f,Mathf.InverseLerp(.2f,.56f,RenderSettings.ambientEquatorColor.grayscale));
+            foreach(var t in letters)
+            {
+                if(!t) continue;
+                var at=t.transform.position;
+                float near=1-Mathf.InverseLerp(13,25,Vector3.Distance(at,view));
+                if(t.enabled!=near>0) t.enabled=near>0;
+                if(near<=0) continue;
+                float light=day;
+                foreach(var torch in PlayerFlashlight.AllFlashlights)
+                {
+                    if(!torch || !torch.IsOn) continue;
+                    var way=at-torch.LightOrigin;
+                    float far=way.magnitude;
+                    light+=.95f*Mathf.InverseLerp(26,3,far)*Mathf.InverseLerp(.84f,.94f,Vector3.Dot(way/Mathf.Max(.01f,far),torch.LightDirection));
+                }
+                light=Mathf.Min(1,light);
+                var paint=new Color(Paint.r*light,Paint.g*light,Paint.b*light,Paint.a*near);
+                if(Mathf.Abs(paint.r-t.color.r)+Mathf.Abs(paint.a-t.color.a)>.015f) t.color=paint;
+            }
         }
 
         // --- shelter ----------------------------------------------------------------------------------

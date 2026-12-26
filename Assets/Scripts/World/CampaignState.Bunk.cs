@@ -32,8 +32,15 @@ namespace DebtHunt.World
             if(!clock.IsNight) return null;
             if(CampaignRules.Rule(clock.CurrentDay)==NightRule.Siege) return "Nobody sleeps tonight.";
             if(atDoor>0) return "There is somebody at the door.";
-            return On(Power) ? null : "Nobody sleeps while the fence is dead.";
+            if(!On(Power)) return "Nobody sleeps while the fence is dead.";
+            // A guest knows only which part of the night is over and how much is left.
+            float part=clock.PhaseProgress,left=clock.PhaseTimeRemaining;
+            if(part>=CampaignRules.Midnight) return null;
+            float wait=left-left*(1-CampaignRules.Midnight)/(1-part);
+            return $"Nobody sleeps before midnight. That's in about {Mathf.Max(1,Mathf.CeilToInt(wait/5))*5} seconds.";
         }
+
+        internal bool Sleepy => clock.IsNight && Restless()==null;
 
         void LieDown(GameObject actor)
         {

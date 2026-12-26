@@ -82,6 +82,8 @@ namespace DebtHunt.World
                 catch(Exception e) { Fail(e.Message); Debug.LogException(e); yield break; }
                 yield return Generate(campaign);
                 if(leaving || Digest==null) yield break;
+                message="The wolf is learning every path. This takes a few seconds.";
+                yield return null;
             }
             try
             {

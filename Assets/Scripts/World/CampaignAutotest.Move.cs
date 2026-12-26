@@ -74,7 +74,146 @@ namespace DebtHunt.World
             frames=30;
             yield return Must("start",900,Enter(report.seed));
             yield return Must("the game listens to the keys of the test",60,Keyboard());
+            if(Argument("-dhroom")!=null) yield return Do("where a person fits into the cabin",120,RoomMap());
+            yield return Do("the ground is missing for a moment",120,GroundGone());
+            yield return Do("where thrown things come down",300,ThrownAround());
             yield return Do("the edge of the forest",900,Rim());
+        }
+
+        // Thousands of throws around all places, only reckoned: nothing may end where nobody can pick it up again.
+        IEnumerator ThrownAround()
+        {
+            var way=typeof(CampaignState).GetMethod("Way",BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance);
+            Need("the flight of a thing can be reckoned",way!=null);
+            var thing=State.TestPrefabs["Loot_GoldBar"];
+            var dice=new System.Random(report.seed+5);
+            int thrown=0,lost=0,high=0,told=0;
+            Lamp(false);
+            foreach(var site in State.Grid.locations.OrderBy(s=>s.name,StringComparer.Ordinal))
+            {
+                int stands=0;
+                for(int k=0;k<240 && stands<40;k++)
+                {
+                    float a=(float)dice.NextDouble()*6.283f,r=Mathf.Sqrt((float)dice.NextDouble())*(site.radius+18);
+                    var p=site.transform.position+new Vector3(Mathf.Sin(a),0,Mathf.Cos(a))*r;
+                    if(!State.Ground(p,out var floor) || !Footing(floor,out var foot)) continue;
+                    stands++;
+                    Warp(foot,dice.Next(360));
+                    for(int i=0;i<24;i++)
+                    {
+                        var aim=Quaternion.Euler(dice.Next(-30,50),dice.Next(360),0)*Vector3.forward;
+                        float power=i%2==0 ? 8 : 13;
+                        var call=new object[]{Bag,thing,Eye.transform.position,aim,power,null,null};
+                        var end=(Vector3)way.Invoke(way.IsStatic ? null : State,call);
+                        thrown++;
+                        bool under=State.Ground(end,out var soil) && end.y<soil.y-.4f;
+                        if(under) lost++;
+                        else if(end.y>soil.y+6) high++;
+                        if(under && told++<6) Note($"{site.name}: from {Spot3(foot)} it ends {soil.y-end.y:0.0} m under the ground at {Spot3(end)}: {Flight(Eye.transform.position,aim,power)}");
+                    }
+                    if(stands%10==0) yield return null;
+                }
+            }
+            Measure("throws",thrown,"");
+            Measure("throws that end high up",high,"");
+            Check("nothing that is thrown ends under the ground",lost==0,$"{lost} of {thrown}",false);
+        }
+
+        // The same way once more, with the names of what it touches.
+        string Flight(Vector3 p,Vector3 aim,float power)
+        {
+            var told=new List<string>();
+            var v=aim*power+Vector3.up*power*.25f;
+            for(int i=1;i<=90 && told.Count<6;i++)
+            {
+                var step=v*.03f;
+                if(Physics.Raycast(p,step.normalized,out var hit,step.magnitude+.12f,~0,QueryTriggerInteraction.Ignore) && !Mine(hit.collider))
+                {
+                    p=hit.point+hit.normal*.13f;
+                    told.Add(FormattableString.Invariant($"{Whole(hit.collider)} at {hit.point:0.0} normal {hit.normal:0.0}"));
+                    v=Vector3.Reflect(v,hit.normal)*.32f;
+                }
+                else p+=step;
+                v+=Vector3.down*(16.5f*.03f);
+            }
+            return string.Join(", then ",told);
+        }
+
+        // For the report, only with "-dhroom": the floor of the cabin from above, the door side is down. A dot is a place where a body has room, a letter
+        // is what keeps it out there.
+        IEnumerator RoomMap()
+        {
+            var home=State.Home.transform;
+            var door=Device(State.Home.Socket("door"));
+            var bunk=Device(State.Home.Socket("bunk"));
+            var hull=Hull;
+            Note(FormattableString.Invariant($"cabin at {home.position:0.00}, {home.eulerAngles.y:0} degrees; door {home.InverseTransformPoint(door.ClosedAt):0.00}, inward {home.InverseTransformDirection(door.Inward):0.00}; ")+
+                FormattableString.Invariant($"bunk {home.InverseTransformPoint(bunk.transform.position):0.00}; body {hull.radius:0.00} x {hull.height:0.00}, step {hull.stepOffset:0.00}, skin {hull.skinWidth:0.00}"));
+            foreach(bool open in new[]{false,true})
+            {
+                if(door.opened!=open) Use(door.id);
+                yield return Wait(1.5f);
+                Physics.SyncTransforms();
+                var names=new List<string>();
+                Note(open ? "the door is open" : "the door is shut");
+                for(float z=-3.4f;z<4.2f;z+=.1f)
+                {
+                    var row=new System.Text.StringBuilder();
+                    for(float x=3.6f;x>-3.6f;x-=.1f)
+                    {
+                        var p=home.TransformPoint(x,0,z);
+                        float y=float.NegativeInfinity;
+                        int n=Physics.RaycastNonAlloc(new Vector3(p.x,home.position.y+1.1f,p.z),Vector3.down,floors,2.4f,~0,QueryTriggerInteraction.Ignore);
+                        for(int i=0;i<n;i++) if(floors[i].normal.y>.65f && floors[i].point.y>y && floors[i].point.y<home.position.y+.55f && !Mine(floors[i].collider)) y=floors[i].point.y;
+                        if(float.IsInfinity(y)) { row.Append('?'); continue; }
+                        float r=hull.radius;
+                        int m=Physics.OverlapCapsuleNonAlloc(new Vector3(p.x,y+r+hull.stepOffset,p.z),new Vector3(p.x,y+hull.height-r,p.z),r,around,~0,QueryTriggerInteraction.Ignore);
+                        string what="";
+                        for(int i=0;i<m && what=="";i++) if(!Mine(around[i])) what=around[i].name;
+                        if(what=="") { row.Append('.'); continue; }
+                        if(!names.Contains(what)) names.Add(what);
+                        row.Append((char)('A'+names.IndexOf(what)%58));
+                    }
+                    Note(row.ToString());
+                }
+                Note(string.Join(", ",names.Select((n,i)=>(char)('A'+i%58)+" "+n)));
+            }
+        }
+
+        // It has happened at a start on a busy PC: the forest stands, but for a while the physics knows nothing of its ground.
+        IEnumerator GroundGone()
+        {
+            guarded=true;
+            Hunt.Calm();
+            Vector3 foot=default;
+            bool bare=false;
+            for(int k=0;k<24 && !bare;k++)
+                bare=Footing(State.Home.transform.position+Quaternion.Euler(0,k*15,0)*Vector3.forward*36,out foot) && State.Ground(foot,out var g) && Mathf.Abs(foot.y-g.y)<.05f;
+            Need("there is bare ground",bare);
+            Warp(foot);
+            yield return Wait(.6f);
+            Need("he stands on it",Standing(out var why),why);
+            var ground=FindObjectsByType<TerrainCollider>(FindObjectsSortMode.None).Where(c=>c.enabled).ToArray();
+            float start=Feet.y,deepest=0;
+            bool waits=false;
+            foreach(var c in ground) c.enabled=false;
+            for(int i=0;i<60;i++)
+            {
+                yield return null;
+                deepest=Mathf.Max(deepest,start-Feet.y);
+                waits|=!Me.IsMovementEnabled;
+            }
+            foreach(var c in ground) c.enabled=true;
+            Check("he waits for the ground",waits,$"{ground.Length} pieces of ground were gone for 60 frames");
+            Check("he does not fall",deepest<.6f,$"{deepest:0.00} m");
+            yield return Soon("he is free again",10,()=>Me.IsMovementEnabled);
+            yield return Wait(.6f);
+            Check("he stands as before",Standing(out why) && Flat(Feet,foot)<1,why);
+            var from=Feet;
+            CampaignKeys.Stick=Vector2.up;
+            yield return Wait(1);
+            CampaignKeys.Rest();
+            Check("and he walks on",Flat(from,Feet)>1.5f,$"{Flat(from,Feet):0.0} m");
         }
 
         // --- what the test needs from the player ----------------------------------------------------------------

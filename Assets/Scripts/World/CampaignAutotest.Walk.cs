@@ -233,7 +233,7 @@ namespace DebtHunt.World
         {
             var door=Device(State.Home.Socket("door"));
             Need("there is a door",door);
-            if(!door.opened) { State.Use(door.id,Near(door.id)); yield return Frames(4); }
+            if(!door.opened) { State.Use(door.id,Near(door.id)); yield return Wait(.8f); }
             var gate=State.Scenery.Gates[0];
             Need("somewhere to stand at the gate",Footing(gate.position-gate.rotation*Vector3.forward*2,out var outside));
             Need("and in the cabin",Footing(door.ClosedAt+door.Inward*1.4f,out var inside));
@@ -263,7 +263,7 @@ namespace DebtHunt.World
             foreach(var id in State.devices.Values.Where(d=>d.action==UseType.Door).Select(d=>d.id).Distinct().OrderBy(d=>d,StringComparer.Ordinal).ToArray())
             {
                 var d=Device(id);
-                if(!d.opened) { State.Use(id,Near(id)); yield return Frames(4); }
+                if(!d.opened) { State.Use(id,Near(id)); yield return Wait(.8f); }
                 if(!d.opened) { Note(id+" does not open"); continue; }
                 if(!Footing(d.ClosedAt-d.Inward*2,out var outside) || !Footing(d.ClosedAt+d.Inward*1.5f,out var inside)) { Note(id+": no room on one side of it"); continue; }
                 foreach(bool run in new[]{false,true})

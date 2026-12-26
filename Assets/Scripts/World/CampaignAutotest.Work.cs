@@ -819,17 +819,18 @@ namespace DebtHunt.World
             State.TestLevel(State.Key(Kind.Sawmill,"done"),0);
             State.TestLevel(saw,0);
             Hold("Canister");
-            int money=Bank.CurrentMoney;
+            // The collector can take his share meanwhile.
+            int money=Bank.CurrentMoney+State.PaidIn;
             Use(saw);
             yield return Frames(2);
             Need("the saw runs",State.On(saw));
             float jam=(float)jamming.GetValue(State);
             Check("it will jam in the middle",jam is >12 and <48,jam);
             yield return Until("it jams",60,()=>State.On(State.Jam));
-            int parts=(Bank.CurrentMoney-money)/CampaignRules.SawPart;
+            int parts=(Bank.CurrentMoney+State.PaidIn-money)/CampaignRules.SawPart;
             Note($"it has paid {parts} of {CampaignRules.SawParts} parts so far, prompt: {Ask(saw)}");
             yield return Until("without help it dies",45,()=>!State.On(saw));
-            Same("no more money",Bank.CurrentMoney-money,parts*CampaignRules.SawPart);
+            Same("no more money",Bank.CurrentMoney+State.PaidIn-money,parts*CampaignRules.SawPart);
             Check("nothing is jammed any more",!State.On(State.Jam));
         }
 
@@ -984,9 +985,13 @@ namespace DebtHunt.World
             told(ran/time,ran>0 ? (fuel-State.TestFuel)/ran : 0);
         }
 
+        // The eyes take two thirds of a second from the pillow back into the head. Who is put somewhere else meanwhile sees the way between the two places.
+        IEnumerator EyesBack() { if(!State.Lies(Me)) yield return Wait(.8f); }
+
         IEnumerator LiesDown(string what="he lies down")
         {
             EmptyPockets();
+            yield return EyesBack();
             Use(Bunk);
             yield return Frames(3);
             Need(what,State.Lies(Me) && State.Dozing,$"lies {State.Lies(Me)}, dozing {State.Dozing}, last words: {(said.Count>0 ? said[^1] : "none")}");
@@ -1042,6 +1047,7 @@ namespace DebtHunt.World
             if(State.Lies(Me)) State.Use(Bunk,Me.gameObject);
             yield return Frames(3);
             Check("he can walk away from it",Up && Me.IsMovementEnabled);
+            yield return EyesBack();
             Day.SetPaused(true);
             State.Use(State.Home.Socket("generator"),Near(State.Home.Socket("generator")));
         }
@@ -1068,6 +1074,7 @@ namespace DebtHunt.World
             FenceOn();
             State.Use(power,Near(power));
             Inside();
+            object hour=elapsed.GetValue(Day);
             Day.SetPaused(false);
             try
             {
@@ -1085,10 +1092,23 @@ namespace DebtHunt.World
                 yield return Wait(.5f);
                 float quiet=Hunt.Out.Any() ? Hunt.Out.Min(w=>Flat(w.transform.position,State.Home.transform.position)) : 999;
                 Need("nothing is near",quiet>State.Scenery.Ring+8,$"{quiet:0} m");
+                // The first half of the night is for the wolf.
+                elapsed.SetValue(Day,.2f*Day.CurrentPhaseDuration);
+                yield return Wait(.3f);
+                since=said.Count;
+                Note("prompt: "+Ask(Bunk));
+                Use(Bunk);
+                yield return Frames(3);
+                Check("nobody sleeps before midnight",Up && !State.Sleepy);
+                Spoke("he is told why",since);
+                elapsed.SetValue(Day,(CampaignRules.Midnight+.02f)*Day.CurrentPhaseDuration);
+                yield return Wait(.3f);
+                Check("after midnight he may",State.Sleepy);
                 yield return LiesDown();
                 State.Zapped(State.Scenery.Gates[0].position);
                 yield return Frames(3);
                 Check("a touch on the wire gets him up",Up);
+                yield return EyesBack();
                 Use(Bunk);
                 yield return Frames(3);
                 Check("not again right after it",Up);
@@ -1102,8 +1122,13 @@ namespace DebtHunt.World
                 State.TestTank(.01f);
                 yield return Frames(12);
                 Check("a generator that dies gets him up",Up && !State.On(CampaignState.Power));
+                yield return EyesBack();
             }
-            finally { Day.SetPaused(true); }
+            finally
+            {
+                Day.SetPaused(true);
+                elapsed.SetValue(Day,hour);
+            }
         }
 
         // Somebody who wants nothing but the next change of light. He gets up only for the generator.
@@ -1121,7 +1146,8 @@ namespace DebtHunt.World
                 }
                 else
                 {
-                    if(!State.CollectorHere) { Use(Bunk); downs++; }
+                    yield return EyesBack();
+                    if(!State.CollectorHere) { Use(Bunk); if(State.Lies(Me)) downs++; }
                 }
                 for(float t=0;t<1 && Day.IsNight==night && !State.Lies(Me);t+=Time.deltaTime) { time+=Time.deltaTime; yield return null; }
             }
@@ -1139,6 +1165,7 @@ namespace DebtHunt.World
             yield return Frames(3);
             Need("it is dusk",Day.IsNight && Day.CurrentDay==day,$"day {Day.CurrentDay}, night {Day.IsNight}");
             Check("dusk wakes him",Up);
+            yield return EyesBack();
             Check("the hours ran",slept<left*.5f+90,$"{left:0} s of daylight took {slept:0} s");
             Check("the night has only begun",Gone<9,$"{Gone:0.0} s are gone");
             Same("wolves tonight",Hunt.Out.Count(),CampaignRules.Wolves(day,State.World));
@@ -1159,6 +1186,7 @@ namespace DebtHunt.World
             yield return Frames(3);
             Need("it is morning",!Day.IsNight && Day.CurrentDay==day+1,$"day {Day.CurrentDay}, night {Day.IsNight}");
             Check("dawn wakes him",Up);
+            yield return EyesBack();
             Check("nobody died of it",State.TestData.deaths==deaths && !Body.IsDead);
             Measure("a night on the bunk",slept,"s");
             Note($"{left:0} s of night took {slept:0} s, he lay down {downs} times");

@@ -43,6 +43,8 @@ namespace DebtHunt.EditorTools
             ("DH_TINS_V01","",new(0,0,0),new(-1.5002f,-.3537f,-.073f),new(1.5002f,.0034f,.0537f),3408),
             ("DH_YARD_LIGHT_V01","",new(0,0,0),new(-.2068f,-.176f,-.1977f),new(.2068f,.1815f,.164f),1970),
             ("DH_YARD_LIGHT_V01","Glass",new(0,0,.1f),new(-.1605f,-.1605f,.098f),new(.1605f,.1605f,.1145f),120),
+            ("DH_TORCH_ANGLE","",new(0,0,0),new(-.0266f,-.1883f,-.0614f),new(.0266f,.0267f,.0018f),3184),
+            ("DH_TORCH_ANGLE","Glass",new(0,0,0),new(-.0219f,-.0219f,-.016f),new(.0219f,.0219f,-.0022f),243),
         };
 
         static readonly (string slot,string word,bool color)[] slots=

@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using Job=DebtHunt.World.CampaignRules.Job;
 using Kind=DebtHunt.World.WorldPoi.Kind;
@@ -20,10 +21,19 @@ namespace DebtHunt.World
             if(offered!=clock.CurrentDay)
             {
                 offered=clock.CurrentDay;
-                light=CampaignRules.ByDay(Grid.recipe.Stream(WorldRecipe.Domain.Work),offered);
+                light=CampaignRules.ByDay(Grid.recipe.Stream(WorldRecipe.Domain.Work),offered,FirstErrand());
                 dark=NightWorkOf(offered);
             }
             return night ? dark : light;
+        }
+
+        // The camp, or the nearest of the quiet places where the camp lies far from the cabin or beside the den.
+        WorldPoiKind FirstErrand()
+        {
+            float Far(WorldPoiKind kind,Vector3 from) => SiteOf((Kind)(int)kind) is WorldPoi site ? Vector3.Distance(site.transform.position,from) : 9999;
+            Vector3 home=Home.transform.position,den=SiteOf(Kind.Danger).transform.position;
+            if(Far(WorldPoiKind.Camp,home)<400 && Far(WorldPoiKind.Camp,den)>150) return WorldPoiKind.Camp;
+            return CampaignRules.Quiet.OrderBy(k=>Far(k,den)<150).ThenBy(k=>Far(k,home)).First();
         }
 
         CampaignRules.Work NightWorkOf(int day) =>

@@ -679,7 +679,7 @@ namespace DebtHunt.World
             "A light in the night that never sways is not your friend's flashlight.",
             "Scrap metal wedges a shut door against one attack. Keep another piece at hand.",
             "By day the wolf sleeps in its den, right beside the relics and the gold. Crouch there, and don't run.",
-            "Lie down on the bunk to let the hours run. Everybody has to lie down, and at night the fence must be live."
+            "Lie down on the bunk to let the hours run. Everybody has to lie down. At night it works after midnight and behind a live fence."
         };
         int hint;
         float bar,hintAge;
@@ -720,8 +720,8 @@ namespace DebtHunt.World
                 Round(new Rect(x+(wide-160)*Ease(at),y,160,4),2,Amber);
             }
             Glow(part>=0 ? x+wide*bar : -100,y+2,46,30,Fade(Amber,.45f));
-            Write(new Rect(x,y+20,wide,34),Doing,Face.Text,21,Muted);
             float key=Wide("Back to menu",Face.Text,19)+86;
+            Write(new Rect(x,y+20,wide-key-20,64),Doing,Face.Text,21,Muted,TextAnchor.UpperLeft,true);
             Hint(x+wide-key,y+36,"F10","Back to menu");
         }
 
@@ -756,7 +756,7 @@ namespace DebtHunt.World
         }
 
         string Doing => part<0 ? "Knocking at your friend's door" : part<.06f ? "Unfolding the map" : part<.83f ? "Growing the forest" :
-            part<.84f ? "Putting up the cabins" : part<.98f ? "Checking every tree" : "One last look around";
+            part<.84f ? "Putting up the cabins" : part<.98f ? "Checking every tree" : heard.Length>40 ? heard : "One last look around";
 
         // --- wind outside ----------------------------------------------------------------------------------------
 

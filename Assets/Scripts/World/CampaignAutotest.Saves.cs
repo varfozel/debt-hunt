@@ -46,6 +46,7 @@ namespace DebtHunt.World
             yield return Do("day 3: the backpack",400,FindKept(CampaignState.Pack));
             yield return Do("day 3: two relics in his bed",300,DenKept());
             yield return Must("night 3",60,Evening());
+            yield return Do("night 3: what goes wrong tonight",300,TroubleKept());
             yield return Do("night 3: he has eaten",300,FedKept());
             yield return Do("night 3: the generator has choked",300,ChokeKept());
             yield return Do("night 3: the engine of the truck",300,EngineLeft());
@@ -332,7 +333,7 @@ namespace DebtHunt.World
             Use(home.id);
             yield return Frames(2);
             Hunt.Break(other);
-            yield return Frames(2);
+            yield return Wait(2);                                       // it falls
             Need("one is wedged, one is broken",State.Propped(home) && State.On(other.id+"/broken"));
             string one=Hinge(home),two=Hinge(other),first=home.id,second=other.id;
             int bars=Bars();
@@ -432,6 +433,7 @@ namespace DebtHunt.World
             State.Use(Bunk,Me.gameObject);
             yield return Frames(3);
             Check("and get up",Up);
+            yield return EyesBack();
             Day.SetPaused(true);
         }
 
@@ -446,8 +448,11 @@ namespace DebtHunt.World
             {
                 Near(id);
                 yield return Wait(1.5f);
-                var at=Device(id).transform.position;
-                if(FindObjectsByType<Light>(FindObjectsSortMode.None).Any(l=>l.enabled && l.intensity>.01f && Vector3.Distance(l.transform.position,at)<4)) shine++;
+                // Beside the big lamp on the tower stands a small one that burns every night, and the player may have his own.
+                bool tower=id.EndsWith("/lamp") && State.Scenery.TowerLamp;
+                var at=tower ? State.Scenery.TowerLamp.position+Vector3.up*.42f : Device(id).transform.position;
+                if(FindObjectsByType<Light>(FindObjectsSortMode.None).Any(l=>l.enabled && l.intensity>.01f && !l.GetComponentInParent<PlayerController>() &&
+                    Vector3.Distance(l.transform.position,at)<(tower ? .6f : 2.4f))) shine++;
             }
         }
         static bool Ringed() => FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None).Any(o=>o.name=="Fire keeps him away" && o.enabled);
@@ -575,6 +580,15 @@ namespace DebtHunt.World
             Check("he has still eaten",State.FedTonight && Relics==0,$"fed {State.FedTonight}, {Relics} relics left");
             Same("and still stays there",Roam,roam);
             Same("as many wolves as before",Hunt.Out.Count(),CampaignRules.Wolves(Day.CurrentDay,State.World));
+        }
+
+        // The dusk draws them, and nobody writes them down. Whoever loads must not get a quieter night for it.
+        IEnumerator TroubleKept()
+        {
+            string Ahead() => string.Join(", ",new[]{("knock",Secret("knock")),("choke",choking),("voice",talking)}.Where(x=>(float)x.Item2.GetValue(State)<999).Select(x=>x.Item1));
+            Same("a knock, a choke and a voice lie ahead",Ahead(),"knock, choke, voice");
+            yield return Again("trouble lies ahead");
+            Same("it still does",Ahead(),"knock, choke, voice");
         }
 
         IEnumerator ChokeKept()

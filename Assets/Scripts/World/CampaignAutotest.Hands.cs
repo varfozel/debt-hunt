@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Mirror;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -125,6 +126,23 @@ namespace DebtHunt.World
             yield return Frames(3);
         }
 
+        // Somebody loses patience while the forest is still growing, and once more when it is nearly done. Both times the menu has to come back.
+        IEnumerator TurnsBack(int seed,string mode="solo",string ip="127.0.0.1")
+        {
+            foreach(bool late in new[]{false,true})
+            {
+                Slot(seed);
+                Need("the menu is ready",session && !session.Playing && !session.Failed);
+                session.Launch(mode,seed,ip,(ushort)Port);
+                if(late) yield return Soon("he is nearly in",420,()=>session.Failed || session.State,()=>session.Message);
+                else yield return Rest(mode=="solo" ? 2.5f : 1);
+                Check(late ? "he turns back at the door" : "he turns back while the forest grows",!session.Failed && (late || !session.Playing),session.Message);
+                yield return Leave();
+                Check("nothing of it is left in the menu",!session.State && WerewolfAI.All.Count==0 && !NetworkServer.active && !NetworkClient.active,
+                    $"{WerewolfAI.All.Count} wolves, server {NetworkServer.active}, client {NetworkClient.active}");
+            }
+        }
+
         // Everything the campaign writes, read back from the file it wrote.
         WorldCampaign Snapshot()
         {
@@ -153,7 +171,8 @@ namespace DebtHunt.World
             Is("extra",a.extra,b.extra); Is("earned",a.earned,b.earned); Is("deaths",a.deaths,b.deaths); Is("hits",a.hits,b.hits);
             Is("cured",a.cured,b.cured); Is("news",a.news,b.news); Is("made",a.made,b.made);
             if(Mathf.Abs(a.fuel-b.fuel)>1.5f) list.Add($"fuel: {a.fuel} became {b.fuel}");
-            if(Vector3.Distance(a.cart,b.cart)>.2f) list.Add($"cart: {a.cart} became {b.cart}");
+            // Whoever leaves with the shafts in his hands finds it set down.
+            if(Flat(a.cart,b.cart)>.2f || Mathf.Abs(a.cart.y-b.cart.y)>.7f) list.Add($"cart: {a.cart} became {b.cart}");
             // Fuel burns on, it is compared above.
             static IEnumerable<string> Marks(WorldCampaign c) => c.marks.Where(m=>m.id!=CampaignState.Fuel).Select(m=>m.id+"="+m.value);
             Set("levels",Marks(a),Marks(b));
@@ -273,7 +292,8 @@ namespace DebtHunt.World
         int Reach(Component target,out Spot spot,int enough=1)
         {
             spot=default;
-            var thing=target.GetComponentInParent<IInteractable>();
+            var thing=target.GetComponentInParent<IInteractable>(true);
+            if(thing==null || !target.gameObject.activeInHierarchy) return 0;
             var box=Shape(thing);
             var hull=Hull;
             float arm=Arm,height=EyeHeight;
@@ -283,16 +303,19 @@ namespace DebtHunt.World
             Physics.SyncTransforms();
             try
             {
+                // Nobody climbs on anything as long as there is a place beside it.
+                for(int climb=0;climb<2;climb++)
                 foreach(float ring in rings)
                     for(int a=0;a<24;a++)
                     {
                         var way=Quaternion.Euler(0,a*15,0)*Vector3.forward;
                         float edge=1/Mathf.Max(Mathf.Abs(way.x)/Mathf.Max(box.extents.x,.01f),Mathf.Abs(way.z)/Mathf.Max(box.extents.z,.01f));
-                        if(!Stand(box.center+way*(edge+ring),box,out var foot)) continue;
+                        if(!Stand(box.center+way*(edge+ring),box,out var foot) || foot.y>box.min.y+.35f!=(climb==1)) continue;
                         var eye=foot+Vector3.up*height;
                         for(int i=0;i<4;i++)
                         {
-                            var aim=i==0 ? box.ClosestPoint(eye) : box.center+Vector3.up*(box.extents.y*(i==1 ? 0 : i==2 ? .6f : -.6f));
+                            // The middle first, as anybody would. The nearest point can be an edge that the shelf under it hides from a head a hand higher.
+                            var aim=i==3 ? box.ClosestPoint(eye) : box.center+Vector3.up*(box.extents.y*(i==0 ? 0 : i==1 ? .6f : -.6f));
                             var ray=aim-eye;
                             if(ray.sqrMagnitude<.0001f || Seen(eye,ray.normalized,arm)!=thing) continue;
                             if(found++==0) spot=new Spot {foot=foot,aim=aim};
@@ -309,6 +332,7 @@ namespace DebtHunt.World
         string Why(Component target)
         {
             if(!target) return missed+", it is gone";
+            if(!target.gameObject.activeInHierarchy) return missed+", it is put away";
             var thing=target.GetComponentInParent<IInteractable>();
             var box=Shape(thing);
             var hull=Hull;
@@ -389,6 +413,7 @@ namespace DebtHunt.World
                     Look(spot.aim);
                     missed=Physics.Raycast(new Ray(eye.position,eye.forward),out var other,Arm) ?
                         FormattableString.Invariant($"standing there he looks at {Whole(other.collider)}, {other.distance:0.00} m away") : "standing there he looks at nothing";
+                    missed+=FormattableString.Invariant($" (feet {Feet:0.00} for {spot.foot:0.00}, eye {eye.position:0.00}, looks along {eye.forward:0.00} to {spot.aim:0.00}, {Vector3.Distance(eye.position,spot.aim):0.00} m)");
                     return false;
                 }
             }

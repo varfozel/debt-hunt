@@ -67,6 +67,9 @@ namespace DebtHunt.World
                 Hint("short","The days are getting shorter. From now on you won't be back before dark.");
             else if(day>1 && !night && state.On(CampaignState.Power) && clock.PhaseProgress>.08f)
                 Hint("fuel","It's light. Stop the generator and save the fuel for tonight.",7);
+            else if(night && !state.Dozing && (here-state.Home.transform.position).sqrMagnitude<64 && state.Sleepy)
+                Hint("bunk",CampaignState.Networked ? "It's past midnight. When all of you lie down on the bunk, the hours run." :
+                    "It's past midnight. Lie down on the bunk, and the hours run.",8);
             else if(!state.SafeOpen && state.NearSafe(here))
                 Hint("safe","Stepan kept a safe here. Its numbers are written down in the four quiet places: Lookout, Camp, Shelter, Woodshed.",10);
             else if(CampaignState.Networked && Alone(here))

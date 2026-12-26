@@ -142,9 +142,17 @@ namespace DebtHunt.World
                     fire.light.innerSpotAngle=60;
                     fire.at.rotation=Quaternion.LookRotation(home.transform.TransformDirection(new Vector3(.75f,-.25f,-.6f)));
                 }
-                else if(t.name=="StormLamp" && t.position.y>home.transform.position.y+1.2f) Lamp(t,Glow.Night,warm,8,2.4f);
-            var hanging=Interior ? Interior.Find("Hanging lamp") : null;
-            if(hanging) Lamp(hanging,Glow.Night,wick,6.5f,1.9f,.16f,.34f);
+                else if(t.name=="StormLamp" && t.position.y>home.transform.position.y+1.2f)
+                {
+                    Hang(t);
+                    Lamp(t,Glow.Night,warm,8,2.4f);
+                }
+            var room=Interior ? Interior.Find("Hanging lamp") : null;
+            if(room)
+            {
+                Hang(room,true);
+                Lamp(room,Glow.Night,wick,6.5f,1.9f,.16f,.34f);
+            }
             var ring=CampaignState.Find(home,"FireRing");
             if(ring) fires["home"]=new Blaze(this,ring,.85f);
             // A street lamp from the old road, fed by the generator, over the front gate.
@@ -161,7 +169,11 @@ namespace DebtHunt.World
             foreach(var site in state.Grid.locations)
             {
                 if(site.kind==Kind.Base) continue;
-                foreach(var t in CampaignState.FindAll(site,"StormLamp")) Lamp(t,Glow.Night,warm,8.5f,2.6f);
+                foreach(var t in CampaignState.FindAll(site,"StormLamp"))
+                {
+                    Hang(t);
+                    Lamp(t,Glow.Night,warm,8.5f,2.6f);
+                }
                 // Somebody still sits behind a few of the windows. Nobody opens.
                 var rng=new System.Random(state.Grid.recipe.Stream(WorldRecipe.Domain.Props,900+(int)site.kind));
                 if(site.kind is Kind.Settlement or Kind.Sawmill or Kind.Storage)
@@ -209,9 +221,11 @@ namespace DebtHunt.World
             if(saw)
             {
                 sawRest=saw.localPosition;
+                blade=Part(saw,"Blade");
                 dust=Smoke(saw,saw.position+Vector3.up*1.1f,new Color(.72f,.6f,.42f,.32f),.4f,26,1.6f);
             }
-            exhaust=Smoke(Generator,Generator.TransformPoint(.62f,1.66f,.36f),new Color(.34f,.35f,.37f,.26f),.22f,9,1.9f);
+            (generatorRest,generatorTurn)=(Generator.localPosition,Generator.localRotation);
+            exhaust=Smoke(Generator,Generator.TransformPoint(.62f,1.66f,.36f),new Color(.30f,.31f,.33f,.13f),.34f,17,2.1f);
             wreck=CampaignState.Find(state.SiteOf(Kind.Truck),"KitTruck");
             if(wreck)
             {
@@ -323,7 +337,7 @@ namespace DebtHunt.World
                 light.transform.SetParent(go,false);
                 light.transform.localPosition=Vector3.up*.75f;
                 light.type=LightType.Point;
-                light.color=new Color(1,.5f,.2f);
+                light.color=new Color(1,.62f,.33f);
                 light.range=15*size;
                 light.shadows=LightShadows.Soft;
                 light.shadowStrength=.85f;
@@ -385,7 +399,7 @@ namespace DebtHunt.World
                 float t=Time.time;
                 float flick=.78f+.34f*Mathf.PerlinNoise(t*7.3f,scale*9)+.12f*Mathf.Sin(t*23);
                 light.enabled=level>.01f && distance<90;
-                light.intensity=9.5f*scale*level*flick;
+                light.intensity=8*scale*level*flick;
                 // The flame leans, so the shadows around it are never still.
                 light.transform.localPosition=new Vector3(Mathf.PerlinNoise(t*2.3f,3)-.5f,1.5f+.5f*Mathf.PerlinNoise(t*3.1f,8),Mathf.PerlinNoise(5,t*2.6f)-.5f)*.5f*scale;
                 // Embers stay red for a minute after the flames.
@@ -519,6 +533,7 @@ namespace DebtHunt.World
                 Ears.Loop("wreck","engine",wreck.position+Vector3.up,1,190,running);
                 Run(wreckSmoke,running);
             }
+            Sway(view,power,sawing);
             MoveTruck();
             MoveCart();
             MoveWisp();
@@ -796,6 +811,13 @@ namespace DebtHunt.World
             Cart.position=Floor(Cart.position+Vector3.up*2);
         }
 
+        Transform wheelL,wheelR;
+        Vector3 left0,right0;
+        static void Roll(Transform wheel,float way)
+        {
+            if(wheel && Mathf.Abs(way)<.5f) wheel.localRotation*=Quaternion.Euler(way/.5f*Mathf.Rad2Deg,0,0);
+        }
+
         // The puller holds the shafts, the axle follows. Everyone computes it from where he walks.
         void MoveCart()
         {
@@ -836,21 +858,35 @@ namespace DebtHunt.World
             {
                 rolling=true;
                 axle=cart.position+cart.forward*AxleZ;
+                left0=right0=axle;
+                if(!wheelL) wheelL=Part(cart,"WheelL");
+                if(!wheelR) wheelR=Part(cart,"WheelR");
             }
             var hand=who.position-who.forward*.42f;
             var way=Vector3.ProjectOnPlane(hand-axle,Vector3.up);
             if(way.sqrMagnitude<.01f) way=-cart.forward;
             var before=axle;
+            Vector3 l=left0,r=right0;
             axle=hand-way.normalized*Shaft;
             axle.y=hand.y;
             axle=Floor(axle+Vector3.up*2);
             var forward=-way.normalized;
-            var left=Floor(axle+Vector3.Cross(Vector3.up,forward)*.65f+Vector3.up*2);
-            var right=Floor(axle-Vector3.Cross(Vector3.up,forward)*.65f+Vector3.up*2);
-            float roll=Mathf.Atan2(left.y-right.y,1.3f)*Mathf.Rad2Deg;
+            var side=Vector3.Cross(Vector3.up,forward)*.65f;
+            var left=Floor(axle-side+Vector3.up*2);
+            var right=Floor(axle+side+Vector3.up*2);
+            float roll=Mathf.Atan2(right.y-left.y,1.3f)*Mathf.Rad2Deg;
             float lift=Mathf.Asin(Mathf.Clamp((who.position.y+.86f-(axle.y+.5f)+.12f)/Shaft,-.5f,.6f))*Mathf.Rad2Deg;
             var rotation=Quaternion.LookRotation(forward)*Quaternion.Euler(lift,0,roll);
-            cart.SetPositionAndRotation((left+right)*.5f+Vector3.up*.5f-rotation*new Vector3(0,.5f,AxleZ),rotation);
+            // A wheel drops into a hole and is pulled out of it, the load does not jump with every pebble.
+            float soft=1-Mathf.Exp(-14*Time.deltaTime);
+            var place=(left+right)*.5f+Vector3.up*.5f-rotation*new Vector3(0,.5f,AxleZ);
+            place.y=Mathf.Lerp(cart.position.y,place.y,soft);
+            cart.SetPositionAndRotation(place,Quaternion.Slerp(cart.rotation,rotation,Mathf.Max(soft,.35f)));
+            // Each wheel rolls its own way: in a curve the outer one turns faster.
+            left0=left;
+            right0=right;
+            Roll(wheelL,Vector3.Dot(left-l,forward));
+            Roll(wheelR,Vector3.Dot(right-r,forward));
             float speed=Vector3.Distance(before,axle)/Mathf.Max(.001f,Time.deltaTime);
             Ears.Loop("cart","cart",cart.position,Mathf.Clamp01(speed/2.4f)*.7f,28,speed>.25f);
         }

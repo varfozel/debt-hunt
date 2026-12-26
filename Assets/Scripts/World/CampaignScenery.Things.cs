@@ -19,6 +19,7 @@ namespace DebtHunt.World
         internal int PackFlock { get; private set; }=-1;
 
         Transform safeDoor,clapper,planks;
+        float settled;
         readonly List<Transform> cans=new(),floods=new();
         readonly List<Transform> panels=new();
         static readonly Vector3 nowhere=new(0,-900,0);
@@ -30,6 +31,7 @@ namespace DebtHunt.World
                 ("Body",new Vector3(0,.35f,.02f),new Vector3(.55f,.7f,.46f)),("Door",new Vector3(0,.35f,-.23f),new Vector3(.47f,.6f,.04f)));
             Solid(Safe);
             safeDoor=Part(Safe,"Door");
+            settled=Time.time+6;
 
             var village=state.SiteOf(Kind.Settlement);
             if(village && Vacant(village,2,24,1.7f) is Vector3 square)
@@ -297,10 +299,13 @@ namespace DebtHunt.World
 
         void MoveThings(Vector3 view)
         {
+            Letters(view);
             if(safeDoor)
             {
                 var goal=Quaternion.Euler(0,state.SafeOpen ? 105 : 0,0);
-                if(safeDoor.localRotation!=goal) safeDoor.localRotation=Quaternion.RotateTowards(safeDoor.localRotation,goal,Time.deltaTime*70);
+                // One that was open when the campaign was saved is open and does not open again.
+                if(safeDoor.localRotation!=goal)
+                    safeDoor.localRotation=Time.time<settled ? goal : Quaternion.RotateTowards(safeDoor.localRotation,goal,Time.deltaTime*70);
             }
             if(clapper)
             {

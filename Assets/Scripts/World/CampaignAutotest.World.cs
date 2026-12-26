@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -41,6 +42,12 @@ namespace DebtHunt.World
         {
             Need("the session is there",session);
             var recipe=session.Grid.recipe;
+            // "-dhcodes 111,103" plays only these, to look at one forest again.
+            if(Argument("-dhcodes") is string only)
+            {
+                codes.AddRange(only.Split(',').Select(s=>int.Parse(s,CultureInfo.InvariantCulture)));
+                yield break;
+            }
             codes.Add(report.seed);
             foreach(WorldCondition condition in Enum.GetValues(typeof(WorldCondition)))
             {
@@ -57,8 +64,10 @@ namespace DebtHunt.World
 
         IEnumerator Arrived(int seed)
         {
+            var start=Feet;
             yield return Wait(1.5f);
-            Check("stands on the ground",Standing(out var why),why);
+            if(!Check("stands on the ground",Standing(out var why),why)) yield return Falling(start);
+            else Same("nothing stands where he started",Crowd(start,false),"nothing");
             Check("inside the fence",Flat(Feet,State.Home.transform.position)<State.Scenery.Ring,$"{Flat(Feet,State.Home.transform.position):0.0} m from the cabin");
             var recipe=State.Grid.recipe;
             Same("the world has its own code",recipe.seed,seed);
@@ -71,6 +80,50 @@ namespace DebtHunt.World
             Navigable();
             Measure("from the lair to the cabin",Flat(Hunt.Lair,State.Home.transform.position),"m");
             Check("the lair is far enough",Flat(Hunt.Lair,State.Home.transform.position)>=80);
+        }
+
+        // The ground gave way. Is it there for a ray, is something else in the way, and what makes it firm again?
+        IEnumerator Falling(Vector3 start)
+        {
+            var tile=State.Grid.At(start);
+            var floor=tile.GetComponent<TerrainCollider>();
+            float height=tile.surface.SampleHeight(start)+tile.transform.position.y;
+            var ray=new Ray(new Vector3(start.x,height+6,start.z),Vector3.down);
+            Note(FormattableString.Invariant($"he started at {start.x:0.00} {start.y:0.00} {start.z:0.00}, ground {height:0.00}, tile {tile.Id}, collider on {floor.enabled}, its own data {floor.terrainData==tile.surface.terrainData}, {floor.bounds.min.y:0.0} to {floor.bounds.max.y:0.0}, layer {tile.gameObject.layer}"));
+            Note("a ray at the ground: "+(floor.Raycast(ray,out var own,40) ? FormattableString.Invariant($"{own.point.y:0.00}") : "nothing")+
+                ", a ray at everything: "+(Physics.Raycast(ray,out var any,40,~0,QueryTriggerInteraction.Ignore) ? FormattableString.Invariant($"{Whole(any.collider)} at {any.point.y:0.00}") : "nothing"));
+            Note("he would stand in: "+Crowd(start,false));
+            foreach(var (what,cure) in new (string,Action)[]
+            {
+                ("nothing done",null),
+                ("after SyncTransforms",()=>Physics.SyncTransforms()),
+                ("after the collider was off and on",()=>{ floor.enabled=false; floor.enabled=true; }),
+                ("after its data was set again",()=>{ var data=floor.terrainData; floor.terrainData=null; floor.terrainData=data; }),
+                ("five metres beside",()=>start+=Vector3.right*5)
+            })
+            {
+                cure?.Invoke();
+                Hull.enabled=false;
+                Me.transform.position=start+Vector3.up*.1f;
+                Hull.enabled=true;
+                yield return Wait(.25f);
+                Note(FormattableString.Invariant($"{what}: {Feet.y-start.y:0.00} m from where he stood, grounded {Me.IsGrounded}"));
+            }
+            Note("everything near: "+Crowd(start));
+        }
+
+        // What a body standing there would be inside of, with its layer: whoever starts in something is pushed out of it, and be it downwards.
+        string Crowd(Vector3 foot,bool sync=true)
+        {
+            float r=Hull.radius;
+            if(sync) Physics.SyncTransforms();
+            var all=Physics.OverlapCapsule(foot+Vector3.up*(r+.02f),foot+Vector3.up*(Hull.height-r),r+.02f,~0,QueryTriggerInteraction.Collide);
+            var names=all.Where(c=>!Mine(c)).Select(c=>
+            {
+                var b=c.bounds;
+                return FormattableString.Invariant($"{Whole(c)} [{c.GetType().Name}, layer {c.gameObject.layer}, {b.min.x:0.0} {b.min.y:0.0} {b.min.z:0.0} to {b.max.x:0.0} {b.max.y:0.0} {b.max.z:0.0}]");
+            }).ToArray();
+            return names.Length>0 ? string.Join("; ",names) : "nothing";
         }
 
         // --- fence ------------------------------------------------------------------------------------

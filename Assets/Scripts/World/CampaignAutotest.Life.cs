@@ -257,7 +257,7 @@ namespace DebtHunt.World
         // Whoever has nothing to do lies down. Then the hours run, unless somebody or something is at the fence.
         IEnumerator Sleep(string why)
         {
-            if(!State.CollectorHere && (!Day.IsNight || State.On(CampaignState.Power) && !State.On(CampaignState.Choke) && CampaignRules.Rule(Day.CurrentDay)!=NightRule.Siege))
+            if(!State.CollectorHere && (!Day.IsNight || State.Sleepy && !State.On(CampaignState.Choke)))
             {
                 yield return Attend("lies down",State.Home.Socket("bunk"),"");
                 yield return Frames(4);
@@ -468,7 +468,9 @@ namespace DebtHunt.World
 
         static float Far(Vector3 a,Vector3 b) => Flat(a,b)*1.25f;         // nobody walks as the crow flies
         float WayHome => Far(Feet,State.Home.transform.position)/Pace;
-        bool Late() => !AtHome && !bold && (Day.IsNight || Day.PhaseTimeRemaining<WayHome+14);
+        // Careful is who can afford it. When the box is short, he stays out until the light goes and walks home in the dark.
+        bool Short => Bank.CurrentMoney<State.DueNow;
+        bool Late() => !AtHome && !bold && (Day.IsNight || !Short && Day.PhaseTimeRemaining<WayHome+14);
 
         IEnumerable<Vector3> Marks(WorldPoi site)
         {
@@ -486,7 +488,7 @@ namespace DebtHunt.World
             void Offer(string what,float worth,Vector3 at,float seconds,Func<IEnumerator> how)
             {
                 float there=Far(Feet,at)/Pace,back=Far(at,State.Home.transform.position)/Pace;
-                if(there+seconds+back>left) return;
+                if(there+seconds+(Short ? 0 : back)>left) return;
                 float rate=worth/(there+seconds+back*.45f);
                 if(rate<=best) return;
                 best=rate;
@@ -503,12 +505,16 @@ namespace DebtHunt.World
                 // The first time a place is full, later a few things have come back.
                 bool old=searched.Contains(site.Id);
                 float marks=Marks(site).Count()*(old ? .16f : .85f)*(kind==Kind.Danger ? 190 : kind==Kind.Radio ? 150 : 75),crates=Unopened(site).Count()*(old ? 55 : 110);
-                if(marks+crates>0) Offer("searches "+CampaignState.PlaceName(kind),marks+crates,site.transform.position,8+Marks(site).Count()*3+Unopened(site).Count()*4,()=>Search(site));
+                // What the radio pays for something at this place comes on top, the way is the same.
+                float wages=0;
+                foreach(bool night in new[]{false,true})
+                    if(State.Work(night) is var w && (Kind)(int)w.place==kind && Asked(w,night) && Errand(w,night)!=null) wages+=w.pay;
+                if(marks+crates>0) Offer("searches "+CampaignState.PlaceName(kind)+(wages>0 ? " and does the work there" : ""),marks+crates+wages,site.transform.position,8+Marks(site).Count()*3+Unopened(site).Count()*4,()=>Search(site));
             }
             foreach(bool night in new[]{false,true})
             {
                 var w=State.Work(night);
-                if(w.job==Job.None || night && !Day.IsNight || State.WorkDone(night) || State.WorkFailed(night) || tried.Contains((Day.CurrentDay,night))) continue;
+                if(!Asked(w,night)) continue;
                 if(Errand(w,night) is Func<IEnumerator> go && State.WorkPlace(night) is Vector3 at) Offer("does the work: "+State.WorkText(night),w.pay,at,w.job==Job.Listen ? 24 : 5,go);
             }
             // He has been told about it.
@@ -526,6 +532,7 @@ namespace DebtHunt.World
         }
 
         readonly HashSet<(int day,bool night)> tried=new();
+        bool Asked(CampaignRules.Work w,bool night) => w.job!=Job.None && (!night || Day.IsNight) && !State.WorkDone(night) && !State.WorkFailed(night) && !tried.Contains((Day.CurrentDay,night));
         // What the radio asks for and he can do now, with what he carries.
         Func<IEnumerator> Errand(CampaignRules.Work w,bool night)
         {
@@ -824,7 +831,14 @@ namespace DebtHunt.World
                         float edge=1/Mathf.Max(Mathf.Abs(way.x)/Mathf.Max(box.extents.x,.01f),Mathf.Abs(way.z)/Mathf.Max(box.extents.z,.01f));
                         var p=box.center+way*(edge+ring);
                         float d=Flat(p,me)+(ring<.5f ? .4f : 0);
+                        // In front of a door, not where the open leaf would shut him in. And nobody climbs on anything as long as there is a place beside it.
+                        if(target is WorldDevice {action: UseType.Door} door && Mathf.Abs(Vector3.Dot(p-door.ClosedAt,Vector3.Cross(Vector3.up,door.Inward)))>.9f) d+=5;
                         if(d>=best || !Stand(p,box,out var foot)) continue;
+                        if(foot.y>box.min.y+.35f && (d+=5)>=best) continue;
+                        // What stands between him and the place makes the way longer: the open leaf of the cabin door shuts a corner off.
+                        var there=Vector3.ProjectOnPlane(foot-me,Vector3.up);
+                        if(there.magnitude is >.3f and <5 && Physics.CapsuleCast(me+Vector3.up*(hull.radius+.35f),me+Vector3.up*(hull.height-hull.radius),hull.radius*.7f,there.normalized,
+                            out var wall,there.magnitude,~0,QueryTriggerInteraction.Ignore) && !wall.collider.GetComponentInParent<LootItem>() && (d+=1.6f)>=best) continue;
                         var eye=foot+Vector3.up*height;
                         for(int i=0;i<4;i++)
                         {
@@ -905,7 +919,7 @@ namespace DebtHunt.World
         {
             halted="";
             if(State.SiteOf(Kind.Lookout) is WorldPoi tower && State.Scenery.OnTower(Feet) && goal.y<tower.transform.position.y+4) yield return DownTheLadder();
-            var line=new List<Vector3>();
+            List<Vector3> line=new(),round=new();
             int i=0,hangs=0,plans=0;
             float clock=0,beat=0,still=0;
             var mark=Feet;
@@ -943,7 +957,9 @@ namespace DebtHunt.World
                     if(line.Count==0 || Flat(line[^1],goal)>.3f && Flat(line[^1],goal)<6) line.Add(goal);
                     i=0;
                 }
-                while(i<line.Count-1 && Flat(Feet,line[i])<1.05f) i++;
+                // Where he has just hung he goes round the corner itself and does not cut it: between two posts there is no room for that.
+                bool closely=hangs>0 && Flat(hung,Feet)<4;
+                while(i<line.Count-1 && Flat(Feet,line[i])<(closely ? .35f : 1.05f)) i++;
                 var him=Circler();
                 if(him)
                 {
@@ -959,10 +975,10 @@ namespace DebtHunt.World
                     still=beat=0;
                     continue;
                 }
-                Head(Ahead(line,i,Feet,2.1f));
+                Head(Ahead(line,i,Feet,closely ? .45f : 2.1f));
                 float breath=Me.CurrentStamina/Mathf.Max(1,Me.MaxStamina);
                 run=run ? breath>.04f : breath>.55f;
-                CampaignKeys.Hold(KeyCode.LeftShift,run && Flat(Feet,goal)>within+1.2f && !State.Scenery.Climbing);
+                CampaignKeys.Hold(KeyCode.LeftShift,run && !closely && Flat(Feet,goal)>within+1.2f && !State.Scenery.Climbing);
                 CampaignKeys.Stick=Vector2.up;
                 Lamp(Day.IsNight);
                 yield return null;
@@ -979,7 +995,8 @@ namespace DebtHunt.World
                 if(Me.Held || !Me.IsMovementEnabled) continue;                 // a trap, or a stumble
                 hangs=Flat(hung,Feet)<2.5f ? hangs+1 : 1;
                 hung=Feet;
-                yield return GetOff(Me.transform.eulerAngles.y);
+                if(Detour(line,i,round)) yield return Round(round);
+                else yield return GetOff(Me.transform.eulerAngles.y);
                 fresh=true;
                 if(hangs<4) continue;
                 if(leaf!=null) leaf.stuck++;
@@ -988,6 +1005,105 @@ namespace DebtHunt.World
                 for(float far=2;far<16;far+=1) if(Footing(Ahead(line,i,Feet,far),out var foot)) { Warp(foot); break; }
                 hangs=0;
                 mark=Feet;
+            }
+            CampaignKeys.Rest();
+        }
+
+        // The paths are the wolf's. They know nothing of an open door, and they pass a corner closer than shoulders allow. Where he hangs he
+        // looks for room, as everybody does with his eyes: over the floor around him, step by step, as far along the path as he can get.
+        const int Across=45;
+        const float Tread=.2f;
+        readonly float[] floor=new float[Across*Across];
+        readonly int[] before=new int[Across*Across];
+        readonly Queue<int> next=new();
+
+        bool Detour(IReadOnlyList<Vector3> line,int from,List<Vector3> way)
+        {
+            way.Clear();
+            if(line.Count==0) return false;
+            var start=Feet;
+            Vector3 Of(int c) => new Vector3(start.x+(c%Across-Across/2)*Tread,floor[c],start.z+(c/Across-Across/2)*Tread);
+            for(int c=0;c<floor.Length;c++) { floor[c]=float.NaN; before[c]=-2; }
+            int middle=Across*Across/2;
+            floor[middle]=start.y;
+            before[middle]=-1;
+            next.Clear();
+            next.Enqueue(middle);
+            while(next.Count>0)
+            {
+                int c=next.Dequeue();
+                for(int k=0;k<8;k++)
+                {
+                    int x=c%Across+(k is 0 or 4 or 5 ? 1 : k is 1 or 6 or 7 ? -1 : 0),z=c/Across+(k is 2 or 4 or 6 ? 1 : k is 3 or 5 or 7 ? -1 : 0);
+                    if(x<0 || z<0 || x>=Across || z>=Across) continue;
+                    int to=z*Across+x;
+                    if(before[to]!=-2) continue;
+                    before[to]=-3;
+                    var p=new Vector3(start.x+(x-Across/2)*Tread,0,start.z+(z-Across/2)*Tread);
+                    if(!Treads(p,floor[c],out float y)) continue;
+                    floor[to]=y;
+                    before[to]=c;
+                    next.Enqueue(to);
+                }
+            }
+            // First a point of the path itself, then whatever is close to it: the wolf walks over a log pile, he goes round it.
+            for(int round=0;round<2;round++)
+            for(float far=4.2f;far>(round==0 ? 1 : 2.6f);far-=.3f)
+            {
+                var goal=Ahead(line,from,start,far);
+                int best=-1;
+                float least=round==0 ? .45f : 1.8f;
+                for(int c=0;c<floor.Length;c++)
+                    if(before[c]>=0 && Mathf.Abs(floor[c]-goal.y)<1.2f && Flat(Of(c),goal)<least) { least=Flat(Of(c),goal); best=c; }
+                if(best<0) continue;
+                for(int c=best;c!=middle;c=before[c]) way.Add(Of(c));
+                way.Reverse();
+                return true;
+            }
+            if(plots.All(p=>Flat(p,start)>1) && plots.Count<6)
+            {
+                plots.Add(start);
+                // Seen from above, north is up. A dot is floor he can get to, a hash has no room for him.
+                Note(FormattableString.Invariant($"no way out of {start:0.00}, {Across*Tread:0.0} m across, he wants to {Ahead(line,from,start,2):0.0}"));
+                for(int z=Across-1;z>=0;z--)
+                {
+                    var row=new System.Text.StringBuilder(Across);
+                    for(int x=0;x<Across;x++) { int c=z*Across+x; row.Append(c==middle ? '@' : before[c]>=0 ? '.' : before[c]==-3 ? '#' : ' '); }
+                    if(row.ToString().Trim().Length>0) Note(row.ToString());
+                }
+            }
+            return false;
+        }
+        readonly List<Vector3> plots=new();
+
+        // Room for a person who comes from a floor of this height.
+        bool Treads(Vector3 p,float from,out float y)
+        {
+            y=float.NegativeInfinity;
+            var hull=Hull;
+            int n=Physics.RaycastNonAlloc(new Vector3(p.x,from+.6f,p.z),Vector3.down,floors,1.3f,~0,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<n;i++)
+                if(floors[i].normal.y>.65f && floors[i].point.y>y && !floors[i].collider.transform.IsChildOf(Me.transform) && !floors[i].collider.GetComponentInParent<LootItem>()) y=floors[i].point.y;
+            if(Mathf.Abs(y-from)>.4f) return false;
+            float r=hull.radius;
+            int m=Physics.OverlapCapsuleNonAlloc(new Vector3(p.x,y+r+.1f,p.z),new Vector3(p.x,y+hull.height-r,p.z),r*.98f,around,~0,QueryTriggerInteraction.Ignore);
+            // A thing that lies about is as solid as a crate. Over a flat one he steps.
+            for(int i=0;i<m;i++)
+                if(!around[i].transform.IsChildOf(Me.transform) && (!around[i].GetComponentInParent<LootItem>() || around[i].bounds.max.y-y>hull.stepOffset)) return false;
+            return true;
+        }
+
+        IEnumerator Round(List<Vector3> way)
+        {
+            int k=0;
+            CampaignKeys.Rest();
+            for(float t=0;t<way.Count*Tread/1.5f+2 && k<way.Count && !Body.IsDead;t+=Time.deltaTime)
+            {
+                while(k<way.Count && Flat(Feet,way[k])<.28f) k++;
+                if(k==way.Count) break;
+                Head(way[Mathf.Min(k+1,way.Count-1)]);
+                CampaignKeys.Stick=Vector2.up;
+                yield return null;
             }
             CampaignKeys.Rest();
         }
@@ -1035,13 +1151,18 @@ namespace DebtHunt.World
             int i=0;
             float still=0,beat=0;
             var mark=Feet;
-            for(float t=0;t<90 && Flat(Feet,b)>1;t+=Time.deltaTime)
+            float length=0,breath=1;
+            for(int k=0;k<line.Count;k++) length+=Flat(k==0 ? Feet : line[k-1],line[k]);
+            bool run=true;
+            for(float t=0;t<30+length/3 && Flat(Feet,b)>1;t+=Time.deltaTime)
             {
                 if(Body.IsDead) { halted="dead"; yield break; }
                 while(i<line.Count-1 && Flat(Feet,line[i])<.9f) i++;
                 Head(i==line.Count-1 ? b : Ahead(line,i,Feet,1.6f));
                 CampaignKeys.Stick=Vector2.up;
-                CampaignKeys.Hold(KeyCode.LeftShift,Threat() && Me.CurrentStamina>5);
+                breath=Me.CurrentStamina/Mathf.Max(1,Me.MaxStamina);
+                run=run ? breath>.04f : breath>.55f;
+                CampaignKeys.Hold(KeyCode.LeftShift,run && (Threat() || Flat(Feet,a)>6));
                 yield return null;
                 if((beat+=Time.deltaTime)<.5f) continue;
                 beat=0;

@@ -37,7 +37,7 @@ namespace DebtHunt.World
         // From one thing toward another, at the height of the eyes, with the door shut.
         IEnumerator CabinAlbum(bool night)
         {
-            yield return Hour(night,night ? .3f : .38f);
+            yield return Hour(night,night ? .55f : .38f);
             if(night) FenceOn();
             Inside();
             yield return Rest(2);

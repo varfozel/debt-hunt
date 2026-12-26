@@ -5,6 +5,34 @@ using UnityEngine;
 
 namespace DebtHunt.World
 {
+    // Who builds a watch tower fells what stands in its view: a ring around the posts and a wedge the way the binoculars look, which is
+    // against the forward axis of the place. The hut hung among the crowns before, and the glass showed needles. The trees stay in the
+    // bytes of the world, so worlds and their fingerprints are the same as ever. They are only left out where the list is read.
+    internal readonly struct Glade
+    {
+        readonly bool there;
+        readonly float x,z,aheadX,aheadZ;
+
+        internal Glade(WorldGrid grid)
+        {
+            var tower=grid.locations==null ? null : Array.Find(grid.locations,l=>l && l.kind==WorldPoi.Kind.Lookout);
+            there=tower;
+            var at=there ? tower.transform.position : Vector3.zero;
+            var ahead=there ? -tower.transform.forward : Vector3.forward;
+            x=at.x;
+            z=at.z;
+            aheadX=ahead.x;
+            aheadZ=ahead.z;
+        }
+
+        internal bool Holds(float px,float pz)
+        {
+            if(!there) return false;
+            float dx=px-x,dz=pz-z,ahead=dx*aheadX+dz*aheadZ,side=dx*aheadZ-dz*aheadX;
+            return dx*dx+dz*dz<15*15 || ahead>0 && ahead<130 && Math.Abs(side)<9+ahead*.42f;
+        }
+    }
+
     // One texel per metre of the generated world for the shaders of ground and plants, see Weather.hlsl.
     // r tree crowns, g open meadow, b moist ground, a distance from the middle of a road.
     // Worked out on another thread from the bytes the forest is planted from. Nothing waits for it: until it is there the ground is plain.
@@ -36,7 +64,8 @@ namespace DebtHunt.World
             var yards=new List<Vector3>();
             for(int i=0;grid.locations!=null && i<grid.locations.Length;i++)
                 if(grid.locations[i]) yards.Add(new Vector3(grid.locations[i].transform.position.x,grid.locations[i].transform.position.z,YardPlan.Pad(i)));
-            work=Task.Run(()=>Draw(tiles,roads,yards));
+            var glade=new Glade(grid);
+            work=Task.Run(()=>Draw(tiles,roads,yards,glade));
         }
 
         // Ask every frame until it says yes.
@@ -79,7 +108,7 @@ namespace DebtHunt.World
 
         // --- on the other thread: plain numbers only ----------------------------------------------------------
 
-        byte[] Draw(List<Tile> tiles,List<Vector3[]> roads,List<Vector3> yards)
+        byte[] Draw(List<Tile> tiles,List<Vector3[]> roads,List<Vector3> yards,Glade glade)
         {
             int n=size;
             var crown=new float[n*n];
@@ -95,7 +124,7 @@ namespace DebtHunt.World
                         open[i]=biome==Biome.Meadow ? 1 : 0;
                         damp[i]=biome switch { Biome.Wetlands => 1, Biome.DenseForest => .75f, Biome.PineForest => .45f, Biome.RockyHills => .35f, _ => .15f };
                     }
-                Trees(t.bytes,crown);
+                Trees(t.bytes,crown,glade);
             }
             // Where trees were felled for a house, grass grows.
             foreach(var y in yards)
@@ -126,7 +155,7 @@ namespace DebtHunt.World
         static byte Byte(float v) => (byte)(Math.Min(Math.Max(v,0),1)*255+.5f);
 
         // The list of plants behind the mask of a tile, written by WorldLandscape and read by WorldStreamingController in the same way.
-        void Trees(byte[] bytes,float[] crown)
+        void Trees(byte[] bytes,float[] crown,Glade glade)
         {
             int side=(chunk+WorldStreamingController.CellSize-1)/WorldStreamingController.CellSize,at=chunk*chunk;
             for(int c=0;c<side*side;c++)
@@ -137,7 +166,10 @@ namespace DebtHunt.World
                 {
                     int model=bytes[at];
                     if(model>=WorldStreamingController.Trees) continue;
-                    float x=BitConverter.ToSingle(bytes,at+1)-corner.x,z=BitConverter.ToSingle(bytes,at+9)-corner.y;
+                    float x=BitConverter.ToSingle(bytes,at+1),z=BitConverter.ToSingle(bytes,at+9);
+                    if(glade.Holds(x,z)) continue;
+                    x-=corner.x;
+                    z-=corner.y;
                     float reach=(model<5 ? 3 : 3.6f)*BitConverter.ToSingle(bytes,at+13);
                     int x0=(int)x,z0=(int)z;
                     for(int j=Math.Max(0,z0-5);j<=Math.Min(size-1,z0+5);j++)

@@ -79,18 +79,26 @@ namespace DebtHunt.World
                     }
                 foreach(var c in cards) c.gameObject.SetActive(false);
 
-                // The wolf himself, with his bones and his coat.
+                // The wolf himself, with his bones and his coat. From near and from afar he is another mesh, and between two of them he is both.
+                var steps=new[]{40f,28,20,14,10,7,4.5f,2.2f};
                 foreach(var wolf in Object.FindObjectsByType<WerewolfAI>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))
                 {
                     var body=wolf.Body;
                     if(!body || body.activeInHierarchy || watch.Elapsed.TotalSeconds>Patience) continue;
-                    lens.transform.position=body.transform.position+new Vector3(0,1.7f,-4.5f);
-                    if(lamp) lamp.transform.SetPositionAndRotation(lens.transform.position,Quaternion.identity);
-                    lens.transform.rotation=Quaternion.identity;
                     body.SetActive(true);
-                    try { lens.Render(); }
-                    finally { body.SetActive(false); }
-                    yield return null;
+                    try
+                    {
+                        foreach(float far in steps)
+                        {
+                            lens.transform.SetPositionAndRotation(body.transform.position+new Vector3(0,1.7f,-far),Quaternion.identity);
+                            if(lamp) lamp.transform.SetPositionAndRotation(lens.transform.position,Quaternion.identity);
+                            lens.Render();
+                            yield return null;
+                            if(!body || watch.Elapsed.TotalSeconds>Patience) break;
+                        }
+                    }
+                    finally { if(body) body.SetActive(false); }
+                    steps=new[]{4.5f}; // The next one is made of the same.
                 }
                 lens.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
                 if(lamp) lamp.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);

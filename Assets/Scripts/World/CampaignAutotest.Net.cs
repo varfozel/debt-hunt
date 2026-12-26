@@ -60,6 +60,7 @@ namespace DebtHunt.World
         {
             Slow();
             ClearFlags();
+            yield return Do("he turns back twice",900,LosesPatience());
             yield return Must("come in",1500,ComesIn(true));
             yield return Pair("see",120,SeeEachOther(-1.6f));
             yield return Pair("voice",300,GuestTalks());
@@ -136,10 +137,12 @@ namespace DebtHunt.World
             read?.Invoke(File.ReadAllText(path));
         }
 
-        // Both start every chapter together, whatever became of the one before.
+        // Both start every chapter together, whatever became of the one before. "-dhonly trade,look" plays only these, to look at one of them again:
+        // a chapter that builds on another needs that one, too.
         Step Pair(string name,float limit,IEnumerator body) => Do(name,limit,Together(name,body));
         IEnumerator Together(string name,IEnumerator body)
         {
+            if(Argument("-dhonly") is string only && !only.Split(',').Contains(name)) yield break;
             Flag("at-"+name);
             yield return Meet("at-"+name,420);
             yield return body;
@@ -171,13 +174,30 @@ namespace DebtHunt.World
             var thing=target.GetComponentInParent<IInteractable>();
             Warp(spot.foot);
             yield return Rest(1);
-            Look(spot.aim);
-            var eye=Eye.transform;
             // Two things may answer to one name, as the collector and his truck do.
-            var seen=Focus();
-            Need("the prompt shows",seen==thing || seen is WorldDevice a && thing is WorldDevice b && a.id==b.id,target.name);
+            IInteractable seen=null;
+            bool Shows() { Look(spot.aim); seen=Focus(); return seen==thing || seen is WorldDevice a && thing is WorldDevice b && a.id==b.id; }
+            if(!Shows())
+            {
+                Note("not at once: "+Instead(thing,spot,seen));
+                // Somebody may just walk through the picture, or the place is taken and he was pushed aside. Then from where he stands now.
+                yield return Rest(1.5f);
+                if(!Shows() && Reach(target,out spot)>0) { Warp(spot.foot); yield return Rest(1); }
+            }
+            Need("the prompt shows",Shows(),target.name+", "+Instead(thing,spot,seen));
             thing.Interact(Me.gameObject);
             yield return Rest(.1f);
+        }
+
+        // What the look really met, in which order, and how far he stands from where he wanted to be.
+        string Instead(IInteractable thing,Spot spot,IInteractable seen)
+        {
+            var ray=new Ray(Eye.transform.position,Eye.transform.forward);
+            var met=Physics.RaycastAll(ray,6,~0,QueryTriggerInteraction.Collide).Where(h=>!Mine(h.collider)).OrderBy(h=>h.distance).Take(5)
+                .Select(h=>FormattableString.Invariant($"{Whole(h.collider)} at {h.distance:0.00} m"));
+            return FormattableString.Invariant($"seen {(seen is Component c && c ? c.name : "nothing")} with an arm of {Arm:0.0} m, on the line: {string.Join(", ",met)}. ")+
+                FormattableString.Invariant($"He stands {Flat(Feet,spot.foot):0.00} m beside and {Feet.y-spot.foot.y:0.00} m above his place {spot.foot.x:0.0} {spot.foot.y:0.0} {spot.foot.z:0.0}, aims {Vector3.Angle(ray.direction,spot.aim-ray.origin):0.0} degrees past, ")+
+                FormattableString.Invariant($"the friend is {(Friend ? Vector3.Distance(Friend.transform.position,Me.transform.position) : -1):0.0} m away, the menu is {(CampaignMenu.Open ? "open" : "shut")}");
         }
 
         LootItem Lying(string prefab,Vector3 near,float within=6) => FindObjectsByType<LootItem>(FindObjectsSortMode.None)
@@ -226,6 +246,12 @@ namespace DebtHunt.World
             Same("two of them owe more",Bank.TargetDebt,CampaignRules.Debt(2)+State.TestData.extra);
             Check("he has a name",State.NameOf(Friend.gameObject).Length>1,State.NameOf(Friend.gameObject));
             Flag("welcome"+visit);
+        }
+
+        IEnumerator LosesPatience()
+        {
+            yield return Meet("open1",900);
+            yield return TurnsBack(report.seed,"join",Address);
         }
 
         IEnumerator ComesIn(bool first)

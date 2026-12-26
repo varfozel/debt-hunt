@@ -17,7 +17,17 @@ namespace DebtHunt.World
             hunt.Players(Mathf.Max(1,players.Count));
             if(data.Finished || game.CurrentRunState==GameManager.RunState.DebtPaidDecision) { hunt.Calm(); return; }
             if(game.CurrentRunState==GameManager.RunState.EndlessHunt) hunt.Night(CampaignRules.Nights,true);
-            else if(clock.IsNight) hunt.Night(clock.CurrentDay,false,FedTonight);
+            else if(clock.IsNight)
+            {
+                hunt.Night(clock.CurrentDay,false,FedTonight);
+                // The dusk draws what goes wrong tonight, and the file does not know it. It is drawn again: what would be over by now is over.
+                Evening();
+                TroubleAtDusk(clock.CurrentDay);
+                float gone=clock.PhaseProgress*clock.CurrentPhaseDuration;
+                knock=knock>gone ? knock-gone : float.PositiveInfinity;
+                choke=choke>gone && !On(Choke) ? choke-gone : float.PositiveInfinity;
+                talk=talk>gone ? talk-gone : float.PositiveInfinity;
+            }
             else hunt.Day(clock.CurrentDay);
         }
 
@@ -60,6 +70,7 @@ namespace DebtHunt.World
             Return(dt);
             Crows(dt);
             if(!clock.IsNight) return;
+            Midnight();
             Wisp(dt);
             Relic(dt);
             Knock(dt*clock.Haste);

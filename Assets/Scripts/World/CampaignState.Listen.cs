@@ -111,7 +111,7 @@ namespace DebtHunt.World
                 MarkAll(wolf.transform.position+Vector3.up*1.6f,HudWords.Beast);
                 text+=" Two eyes, over there.";
             }
-            else if(!clock.IsNight) text+=" The wolf is asleep in its den.";
+            else if(!clock.IsNight && clock.CurrentDay>1) text+=" The wolf is asleep in its den.";
             foreach(string id in new[]{Crate,Pack})
                 if((int)Level(id)==Closed) MarkAll(PoseOf(id).position+Vector3.up*.6f,id==Crate ? HudWords.Crate : HudWords.Crows);
             Tell(actor,text,10);

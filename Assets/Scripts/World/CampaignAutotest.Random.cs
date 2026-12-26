@@ -16,7 +16,7 @@ namespace DebtHunt.World
         IEnumerable<Step> Muddle()
         {
             Quick();
-            for(int week=1;week<=4;week++)
+            for(int week=1;week<=Argument("-dhweeks",4);week++)
             {
                 int seed=week==1 ? report.seed : report.seed+week*7919;
                 yield return Chapter($"week {week} in the forest {seed}");
@@ -174,7 +174,7 @@ namespace DebtHunt.World
                 if(!item || item.IsInInventory) continue;
                 var p=item.transform.position;
                 if(!(Mathf.Abs(p.x)<edge && Mathf.Abs(p.z)<edge && p.y>-40 && p.y<160)) return $"{pair.Key} {item.name} is outside the world";
-                if(State.Ground(p,out var floor) && p.y<floor.y-1.5f) return $"{pair.Key} {item.name} lies under the ground";
+                if(State.Ground(p,out var floor) && p.y<floor.y-1.5f) return $"{pair.Key} {item.name} lies under the ground, {floor.y-p.y:0.0} m deep at {Spot3(p)}, he stands at {Spot3(Feet)}";
             }
             foreach(var id in State.LevelIds) if(float.IsNaN(State.Level(id)) || float.IsInfinity(State.Level(id))) return id+" is not a number";
             foreach(var d in State.devices) if(!d.Value) return d.Key+" is destroyed";

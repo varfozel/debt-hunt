@@ -976,6 +976,8 @@ namespace DebtHunt.World
 
             // --- torch -------------------------------------------------------------------------------
 
+            Color glow;
+
             // The light itself belongs to PlayerFlashlight. It only needs to know where the glass is.
             void Lamp(float dt)
             {
@@ -986,12 +988,13 @@ namespace DebtHunt.World
                 if(lamp)
                 {
                     if(lamp.gameObject.activeSelf!=on) lamp.gameObject.SetActive(on);
+                    if(on && glow!=torch.Colour) Torch.Glow(lamp,glow=torch.Colour);
                     // Out of sight the arm stands still, so the light starts at the shoulder as before.
                     var grip=seen && !down ? lamp : null;
                     if(torch.Grip!=grip) torch.Grip=grip;
                     if(grip)
                     {
-                        if(!pulls && climb<0 && !rests) lamp.SetPositionAndRotation(fistL.position+fistL.forward*Torch.Reach,fistL.rotation);
+                        if(!pulls && climb<0 && !rests) Torch.Put(lamp,fistL.position,fistL.forward,-fistL.up);
                         else
                         {
                             // Both hands are busy: the torch hangs on the strap of the backpack.
@@ -1066,6 +1069,12 @@ namespace DebtHunt.World
         internal Quaternion seen;  // thing to eye
         internal float near;       // size there
         internal float curl;       // fingers, 0 open, 1 closed
+        internal Vector3 point;    // held here in front of the eye, metres of the mesh
+        internal Vector3 behind;   // where the forearm goes on, for what points away from him. Nothing: the elbow hangs
+        internal float reach;      // the second hand holds this much further along
+        internal float round;      // radius of what the fingers close around
+        internal Bounds box;       // of the mesh, for what lies on the palm
+        internal float weight;     // 0 like nothing, 1 it pulls the arm down
 
         // Only what can be seen is copied. The loot keeps its network life where it is.
         internal static Transform Copy(LootItem item,Transform parent,List<MeshRenderer> sources,out HeldPose pose)
@@ -1114,12 +1123,15 @@ namespace DebtHunt.World
                 }
             }
             pose=Of(item,box);
+            pose.box=box;
+            if(pose.point==Vector3.zero) pose.point=pose.at;
             if(axe && item is AxeItem)
             {
                 // The table knows the axe as it was modelled. The prefab may have laid it down.
                 pose.at=axe.localPosition+axe.localRotation*Vector3.Scale(axe.localScale,pose.at);
                 pose.turn*=Quaternion.Inverse(axe.localRotation);
                 pose.seen*=Quaternion.Inverse(axe.localRotation);
+                pose.point=pose.at;
             }
             thing.localScale=Vector3.one*pose.scale;
             thing.localRotation=pose.turn;
@@ -1132,62 +1144,86 @@ namespace DebtHunt.World
         // Axis of the shaft and the direction of its front, seen from the eye.
         static Quaternion Along(Vector3 axis,Vector3 front) => Quaternion.LookRotation(Vector3.ProjectOnPlane(front,axis),axis);
 
-        static readonly Vector3 Across=new Vector3(-.86f,-.04f,.5f),Open=new Vector3(.84f,.05f,.54f);
+        const float Skin=.019f; // from the middle of the fist down to the skin of the palm
+        static readonly Vector3 Across=new Vector3(-.84f,-.03f,-.54f),Open=new Vector3(.84f,.05f,.54f);
 
         internal static HeldPose Of(LootItem item,Bounds box)
         {
-            // Carried by a handle in front of the body: the knuckles are on top, the handle runs across the view.
-            HeldPose Hung(Vector3 at,float turn,float scale,float near,float yaw) => new HeldPose {
+            // Carried by a handle in front of the body, the elbow out: knuckles and thumb are on top, the handle runs across the view.
+            HeldPose Hung(Vector3 at,float turn,float scale,float near,float yaw,float weight) => new HeldPose {
                 grip=Grip.Handle,at=at,turn=Quaternion.Euler(0,turn,0),scale=scale,near=near,curl=.86f,
-                fist=new Vector3(.205f,-.165f,.44f),axis=Across,seen=Quaternion.Euler(0,yaw,0) };
-            // Lying on the open palm.
+                fist=new Vector3(.205f,-.165f,.44f),axis=Across,seen=Quaternion.Euler(0,yaw,0),round=.011f,weight=weight };
+            // Lying on the open palm. In front of the eye: mesh to palm, whose +Y is up out of it and whose +Z are the fingers.
             HeldPose Laid(Vector3 at,Quaternion turn,float scale,float near,float yaw) => new HeldPose {
                 grip=Grip.Palm,at=at,turn=turn,scale=scale,near=near,curl=.34f,
-                fist=new Vector3(.18f,-.215f,.44f),axis=Open,seen=Quaternion.Euler(0,yaw,0) };
+                fist=new Vector3(.18f,-.215f,.44f),axis=Open,seen=Quaternion.Euler(0,yaw,0),
+                point=new Vector3(box.center.x,box.min.y+Skin/near,box.center.z-.02f/near) };
             HeldPose Shaft(Vector3 at,Quaternion turn,float scale,Vector3 fist,Vector3 axis,Quaternion seen,float raise) => new HeldPose {
                 grip=Grip.Shaft,at=at,turn=turn,scale=scale,near=scale,curl=.88f,fist=fist,axis=axis.normalized,seen=seen,raise=raise };
 
             if(item is HuntingWeaponItem)
             {
-                var way=new Vector3(-.06f,.05f,1);
-                return Shaft(new Vector3(0,0,-.115f),Quaternion.identity,1.2f,new Vector3(.2f,-.2f,.38f),way,Quaternion.LookRotation(way),0);
+                // One hand at the hip, below the picture, the other one far in front: so a spear has weight and reach.
+                var way=new Vector3(-.14f,.189f,.972f);
+                var spear=Shaft(new Vector3(0,0,-.115f),Quaternion.identity,1.2f,new Vector3(.24f,-.34f,.2f),way,Quaternion.LookRotation(way),0);
+                spear.point=new Vector3(0,0,-.34f);
+                spear.behind=new Vector3(-.05f,.25f,1).normalized;
+                spear.reach=.42f;
+                spear.round=.0165f;
+                spear.weight=.6f;
+                return spear;
             }
             if(item is FlareItem)
             {
                 var way=new Vector3(-.16f,.86f,.48f).normalized;
-                return Shaft(new Vector3(0,-.165f,0),Quaternion.Euler(90,0,0),.56f,
+                var flare=Shaft(new Vector3(0,-.165f,0),Quaternion.Euler(90,0,0),.56f,
                     new Vector3(.2f,-.225f,.42f),way,Along(way,Vector3.forward),42);
+                flare.round=.0155f;
+                return flare;
             }
             if(item is AxeItem)
             {
                 // Mesh: the haft stands on +Y, the blade looks along +X.
                 var way=new Vector3(.1f,.84f,.54f).normalized;
                 var blade=Vector3.ProjectOnPlane(Edge,way).normalized;
-                return Shaft(new Vector3(-.045f,.2f,0),Quaternion.LookRotation(Vector3.left,Vector3.forward),1,
+                var axe=Shaft(new Vector3(-.045f,.2f,0),Quaternion.LookRotation(Vector3.left,Vector3.forward),1,
                     new Vector3(.235f,-.25f,.42f),way,Quaternion.LookRotation(Vector3.Cross(blade,way),way),36);
+                axe.round=.0165f;
+                axe.weight=.5f;
+                return axe;
             }
-            if(item is MedkitItem) return Hung(new Vector3(0,.1f,0),90,1.1f,.8f,206);
+            if(item is MedkitItem) return Hung(new Vector3(0,.1f,0),90,1.1f,.8f,146,.45f);
             // Its handle sits on the edge of the lid, so the box swings away from the leg.
-            if(item is DefibrillatorItem) return Hung(new Vector3(0,.095f,.075f),-90,.85f,.62f,204);
+            if(item is DefibrillatorItem) return Hung(new Vector3(0,.095f,.075f),-90,.85f,.62f,144,.7f);
             // The bars over the lid sit beside the middle, away from the cap.
-            if(item is CanisterItem) return Hung(new Vector3(box.center.x+.05f,box.max.y-.012f,box.center.z),90,.85f,.72f,198);
-            if(CampaignState.Is(item,"Loot_MilitaryCase")) return Hung(new Vector3(0,.108f,-.008f),90,.72f,.56f,202);
-            if(CampaignState.Is(item,"Loot_OldTools")) return Hung(new Vector3(0,.085f,0),90,.8f,.6f,204);
-            if(CampaignState.Is(item,"Loot_ScrapMetal")) return Hung(new Vector3(0,.11f,0),90,.85f,.66f,200);
+            if(item is CanisterItem) return Hung(new Vector3(box.center.x+.05f,box.max.y-.012f,box.center.z),90,.85f,.72f,138,1);
+            if(CampaignState.Is(item,"Loot_MilitaryCase")) return Hung(new Vector3(0,.108f,-.008f),90,.72f,.56f,142,1);
+            if(CampaignState.Is(item,"Loot_OldTools")) return Hung(new Vector3(0,.085f,0),90,.8f,.6f,144,.8f);
+            if(CampaignState.Is(item,"Loot_ScrapMetal")) return Hung(new Vector3(0,.11f,0),90,.85f,.66f,140,.9f);
             // Folded together: the shut jaws are an arch, and he carries it by the top of that.
-            if(CampaignState.Is(item,"Trap")) return Hung(new Vector3(box.center.x,box.max.y-.01f,box.center.z),90,.9f,.62f,204);
+            if(CampaignState.Is(item,"Trap")) return Hung(new Vector3(box.center.x,box.max.y-.01f,box.center.z),90,.9f,.62f,144,.8f);
             if(CampaignState.Is(item,"Loot_CopperCoil"))
             {
                 // A ring of cable hangs over the fingers by its rim.
-                var coil=Hung(new Vector3(.125f,0,0),0,.85f,.66f,0);
+                var coil=Hung(new Vector3(.125f,0,0),0,.85f,.66f,0,.8f);
                 coil.turn=Quaternion.Euler(0,0,90);
-                coil.seen=Quaternion.LookRotation(new Vector3(-.88f,0,.47f),new Vector3(-.47f,0,-.88f));
+                coil.seen=Quaternion.Euler(0,-60,0)*Quaternion.LookRotation(new Vector3(-.88f,0,.47f),new Vector3(-.47f,0,-.88f));
                 return coil;
             }
             if(CampaignState.Is(item,"Loot_GoldBar"))
-                return Laid(new Vector3(0,box.min.y+.022f,0),Quaternion.Euler(0,90,0),.65f,.62f,30);
+            {
+                var gold=Laid(new Vector3(0,box.min.y+.022f,0),Quaternion.Euler(0,90,0),.65f,.62f,8);
+                gold.weight=.8f;
+                return gold;
+            }
             if(CampaignState.Is(item,"Loot_SwampArtifact"))
-                return Laid(new Vector3(0,box.min.y+.02f,0),Quaternion.Euler(0,90,0),.8f,.72f,210);
+            {
+                // A disc. In front of the eye it lies flat on the hand, its face up.
+                var disc=Laid(new Vector3(0,box.min.y+.02f,0),Quaternion.Euler(0,90,0),.8f,.62f,0);
+                disc.seen=Quaternion.Euler(0,12,0)*Quaternion.Euler(-90,0,0);
+                disc.point=new Vector3(0,.045f,box.min.z+Skin/.62f);
+                return disc;
+            }
             if(CampaignState.Is(item,"BerryCluster"))
             {
                 // Held by the bare end of the twig.
@@ -1203,12 +1239,32 @@ namespace DebtHunt.World
         }
     }
 
-    // The torch itself, without its light. The glass is the origin and looks along +Z.
+    // The torch itself, without its light: an old army lamp whose head looks out of the top of an upright tube. That is how a fist
+    // can hold it with the elbow below, and how it hangs on a strap. The middle of the glass is the origin and looks along +Z.
     internal static class Torch
     {
-        internal const float Reach=.1f; // from the middle of the fist to the glass
-        const string Name="DH_FLASHLIGHT_BODY_V01";
+        internal static readonly Vector3 Hold=new(0,-.095f,-.034f);     // here the fist is closed around the tube
+        internal const float Radius=.0175f;
+        const string Name="DH_TORCH_ANGLE";
         static Mesh turned;
+
+        // The mirror shines as the light does: warm white, or red behind the filter. Whoever is lit into the face sees it.
+        internal static void Glow(Transform lamp,Color light)
+        {
+            var glass=lamp ? lamp.Find("Glass") : null;
+            if(!glass) return;
+            bright??=new MaterialPropertyBlock();
+            bright.SetColor("_EmissionColor",(light.g>light.r*.6f ? Color.white : light)*3.4f);
+            foreach(var r in glass.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(bright);
+        }
+        static MaterialPropertyBlock bright;
+
+        // The tube goes through the fist, as upright as the light lets it.
+        internal static void Put(Transform lamp,Vector3 fist,Vector3 up,Vector3 beam)
+        {
+            var way=Quaternion.LookRotation(beam,up);
+            lamp.SetPositionAndRotation(fist-way*Hold,way);
+        }
 
         internal static Transform Build(Transform parent)
         {
@@ -1232,42 +1288,44 @@ namespace DebtHunt.World
             return torch;
         }
 
-        // Turned on a lathe: a ribbed tube, a wide head, a rim around the sunken glass.
+        // Turned on a lathe, for a project without the model: a ribbed tube and a round head with a rim around the sunken glass.
         static Mesh Lathe()
         {
-            var profile=new List<Vector2> {new(0,-.165f),new(.012f,-.165f),new(.016f,-.161f)};
+            var tube=new List<Vector2> {new(0,-.168f),new(.013f,-.168f),new(.0165f,-.165f),new(.0175f,-.16f)};
             for(int i=0;i<7;i++)
             {
-                float z=-.152f+i*.0135f;
-                profile.Add(new Vector2(.0168f,z));
-                profile.Add(new Vector2(.0168f,z+.007f));
-                profile.Add(new Vector2(.0152f,z+.009f));
-                profile.Add(new Vector2(.0152f,z+.0115f));
+                float z=-.148f+i*.0135f;
+                tube.Add(new Vector2(.0175f,z));
+                tube.Add(new Vector2(.0175f,z+.007f));
+                tube.Add(new Vector2(.016f,z+.009f));
+                tube.Add(new Vector2(.016f,z+.0115f));
             }
-            profile.AddRange(new Vector2[] {new(.0175f,-.054f),new(.0265f,-.03f),new(.0275f,-.004f),new(.0268f,0),
-                new(.0238f,-.001f),new(.022f,-.012f),new(0,-.014f)});
-            const int sides=16;
+            tube.AddRange(new Vector2[] {new(.0185f,-.05f),new(.0205f,-.044f),new(.0205f,-.034f),new(.0175f,-.03f),new(.0175f,-.01f)});
+            var head=new List<Vector2> {new(0,-.056f),new(.012f,-.055f),new(.02f,-.05f),new(.0235f,-.042f),new(.0235f,-.014f),new(.025f,-.012f),
+                new(.025f,0),new(.0225f,.001f),new(.021f,-.002f),new(.018f,-.01f),new(0,-.012f)};
+            const int sides=20;
             var v=new List<Vector3>();
             var uv=new List<Vector2>();
             var tri=new List<int>();
             // Every ring twice, so that edges stay sharp.
-            for(int k=1;k<profile.Count;k++)
-            {
-                int start=v.Count;
-                for(int end=0;end<2;end++)
-                    for(int i=0;i<=sides;i++)
-                    {
-                        float a=i*2*Mathf.PI/sides;
-                        var p=profile[k-1+end];
-                        v.Add(new Vector3(Mathf.Cos(a)*p.x,Mathf.Sin(a)*p.x,p.y));
-                        uv.Add(new Vector2(i/(float)sides*.5f,p.y*4));
-                    }
-                for(int i=0;i<sides;i++)
+            foreach(var (profile,way,at) in new[]{(tube,Quaternion.Euler(-90,0,0),new Vector3(0,0,Hold.z)),(head,Quaternion.identity,Vector3.zero)})
+                for(int k=1;k<profile.Count;k++)
                 {
-                    int p=start+i,q=p+sides+1;
-                    tri.AddRange(new[]{p,p+1,q,p+1,q+1,q});
+                    int start=v.Count;
+                    for(int end=0;end<2;end++)
+                        for(int i=0;i<=sides;i++)
+                        {
+                            float a=i*2*Mathf.PI/sides;
+                            var p=profile[k-1+end];
+                            v.Add(at+way*new Vector3(Mathf.Cos(a)*p.x,Mathf.Sin(a)*p.x,p.y));
+                            uv.Add(new Vector2(i/(float)sides*.5f,p.y*4));
+                        }
+                    for(int i=0;i<sides;i++)
+                    {
+                        int p=start+i,q=p+sides+1;
+                        tri.AddRange(new[]{p,p+1,q,p+1,q+1,q});
+                    }
                 }
-            }
             var mesh=new Mesh {name="Torch"};
             mesh.SetVertices(v);
             mesh.SetUVs(0,uv);
