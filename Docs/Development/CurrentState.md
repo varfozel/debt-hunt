@@ -6,16 +6,16 @@ Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. All text in the gam
 
 ### How a campaign runs
 
-- **Debt.** The first campaign of a player asks $1,500, $2,100, $2,700 or $3,200 for one to four players. After the first win it is $2,200, $3,400, $4,700 or $5,800, and every further win adds a quarter, up to twice as much. The wins of whoever owns the campaign count, and a saved world keeps its debt. Whoever joins later adds only the share of the days that are left. The collector comes at dawn of days 3, 5 and 7, waits 75 seconds, on the last morning 120, and wants 15%, 50% and 100% of the debt paid in by then. He climbs out of his truck, stands beside it, takes the money by hand and walks back before he leaves. The first time money is missing he takes the generator for one night. The second time, or on day 7, the run is lost. He credits $600 for a gold bar.
+- **Debt.** The first campaign of a player asks $1,200, $1,700, $2,200 or $2,600 for one to four players. After the first win it is $2,200, $3,400, $4,700 or $5,800, and every further win adds a quarter, up to twice as much. The wins of whoever owns the campaign count, and a saved world keeps its debt. Whoever joins later adds only the share of the days that are left. The collector comes at dawn of days 3, 5 and 7, waits 75 seconds, on the last morning 120, and wants 15%, 50% and 100% of the debt paid in by then. He climbs out of his truck, stands beside it, takes the money by hand and walks back before he leaves. The first time money is missing he takes the generator for one night. The second time, or on day 7, the run is lost. He credits $600 for a gold bar.
 - **Nights.** Six, each with its own rule, announced at dusk. Introductions: the wolf keeps close to its den. Light: it sees a flashlight from twice as far. Two of them: two wolves. Hearing: blind to light, hears twice as far. The straggler: it follows whoever is farthest from the cabin. Siege: they come to the cabin.
 - **Forest.** The world code also sets one condition: ordinary forest, full moon, fog, downpour, fuel shortage, the pack or greedy collector. The land ends in a high bank all round, nobody meets an invisible wall.
-- **Cabin.** The generator starts with 35 of 100 units of fuel and burns .25 a second, a fuel can adds 50, a copper coil halves the consumption. While it runs, the fence keeps the wolf out, and every wolf at the wire costs extra fuel. The workbench sells, the table pays, the radio orders supplies, the map shows the places. The stove turns three forest mushrooms into a brew that heals a wound and a bite. Scrap metal wedges a door. When everybody lies down on the bunk, the hours run nine times as fast, and fuel with them. Nobody sleeps while the fence is dead, something touches the wire or knocks, the collector waits, or in the night of the siege.
+- **Cabin.** The generator starts with 35 of 100 units of fuel and burns .25 a second, a fuel can adds 50, a copper coil halves the consumption. While it runs, the fence keeps the wolf out, and every wolf at the wire costs extra fuel. The workbench sells, the table pays, the radio orders supplies, the map shows the places. The stove turns three forest mushrooms into a brew that heals a wound and a bite. Scrap metal wedges a door. When everybody lies down on the bunk, the hours run nine times as fast, and fuel with them. At night that works only after midnight, which is half of it. Nobody sleeps while the fence is dead, something touches the wire or knocks, the collector waits, or in the night of the siege.
 - **Places.** Each gives something and asks a price.
   - Sawmill: turns a fuel can into $180 once a day, in three parts of $60. The saw jams once and dies if nobody frees it. The whole forest hears it.
   - Radio mast: a copper coil repairs it for a day. It tells what pays double tomorrow and where the wolf is, and it carries radio voice.
   - Village: one ration a day for a wounded player, a handcart for six things, and a bell.
   - Depot: sealed containers. Opening one costs old tools or an axe. In one of them something scratches.
-  - Den: artifacts and gold. From day 3 on the wolf sleeps there by day.
+  - Den: artifacts and gold. The wolf sleeps there by day.
   - Lookout: a ladder, a lamp that can be seen from everywhere, and binoculars that show where things lie and where the wolf is.
   - Camp: a fire for 100 seconds that keeps the wolf away, once a day. Two mushrooms roasted on it heal a heart.
   - Shelter: the trader buys everything at half price and swaps one kind of thing a day.
@@ -26,13 +26,13 @@ Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. All text in the gam
 - **Finds.** On day 2 a crate from the collector's truck lies beside a road until dusk, on day 3 a dead man's backpack lies where the crows circle. Days 4 and 5 bring one of each.
 - **Bear traps.** Five rusty ones lie near the Den and the Village, more can be bought for $60. A trap holds the wolf for 4.5 seconds and a player for 3. Whoever sees it can jump over it.
 - **For the cabin.** The radio also sells braces for the door ($100), tin cans on the fence ($50), yard lights that keep the wolf farther away and cost fuel ($140), and an atlas that counts what still lies at every place ($120).
-- **At night.** The generator chokes once a night from the third night on, somebody has to clear it. The radio sometimes says where the wolf is, and one time in four it lies. The mast can be used to listen for 20 seconds, then everybody sees the wolf for a minute and a half. The bell of the village draws it there, once in four minutes. A whistle (`Q`) is heard by friends, and by the wolf.
+- **At night.** At midnight the wolf howls once from where it is, unless somebody is within 50 metres. The generator chokes once a night from the third night on, somebody has to clear it. The radio sometimes says where the wolf is, and one time in four it lies. The mast can be used to listen for 20 seconds, then everybody sees the wolf for a minute and a half. The bell of the village draws it there, once in four minutes. A whistle (`Q`) is heard by friends, and by the wolf.
 - **The Den** can be fed: two relics that somebody carried and left near the lair before dusk keep the wolf close to home that night. In the night of the siege only one wolf comes then.
 - **The wolf** no longer attacks on sight. It circles at the edge of the light, backs away from a lamp, and comes when somebody runs, turns his back or its patience ends. Lamps and torches stutter when it is within 18 metres.
 - **Voices.** `V` carries as far as a voice does, `B` over the radio while the mast works. From the second night on the forest may say a few words of a friend to somebody who is alone outside, from where a wolf stands. The pieces live in memory only, each is used once, and *The forest may repeat voices* in the settings switches it off for both sides.
 - **Bites and death.** A bite lets the player feel where the wolf is, and makes him growl until the brew heals it. The dead come back at dawn for $150 each, taken from the cash box or added to the debt. A defibrillator brings a friend back at once. When all are dead the night ends early.
 - **Endings.** Pay and go home (`Extracted`). Pay, stay for the last hunt and kill the wolf (`CompleteVictory`). Escape in the truck (`Escaped`). Miss the payments or die in the last hunt (`Defeated`).
-- **Friends.** Up to four players over UDP 7777. Games in the same network are found through UDP 47771. Friends elsewhere type a code. The host has to allow that, and his router has to support UPnP. The network protocol is 4: name and perk travel with the join request, older builds cannot join.
+- **Friends.** Up to four players over UDP 7777. Games in the same network are found through UDP 47771. Friends elsewhere type a code. The host has to allow that, and his router has to support UPnP. The network protocol is 5: name and perk travel with the join request, older builds cannot join.
 - **Saves.** Still one `world-v2-<seed>.json` per world, format 1.
 
 ### Where the code is
@@ -43,6 +43,13 @@ Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. All text in the gam
 - `Assets/Campaign/Shaders` has `DebtHunt/Glow` for fire, lamps and sparks, `DebtHunt/Smoke` and `DebtHunt/Rain`. They work without material keywords, in Forward+ and with fog.
 - `BorealCoop.asset` lists all 17 things that Mirror may spawn, the bear trap is the newest. New ones: `Canister.prefab`, `Axe.prefab`, plus the shock spear and the defibrillator that were missing.
 - `DebtHuntWorld.unity` is the only scene in the build. The four older scenes are in `Assets/Scenes/Archive`. Keep `SceneForCodex.unity`: **Build POIs** copies the cabin and the camp from it.
+
+### How things move
+
+- **Arms of the player.** `PrototypeHands.cs` takes every thing by its handle. `HeldPose` in `CampaignBodies.cs` says where the fist is, which way the thing points and how heavy it is. The arms follow the view like weights on a spring. Steps, breath, a landing and a run come from the movement of the player, blows and throws follow a short path of keys. The spear and the blow of the axe take both hands.
+- **Things.** `CampaignScenery.Sway.cs` swings the lamps on their hooks, in the wind and when a door is rammed. It also shakes the generator and turns the saw blade. Doors swing and shudder in `WorldDevice.cs`.
+- All of it is worked out on every machine from positions and states that are sent anyway, so nothing here needs the network.
+- Every one of these must stand a frame that takes no time. The pause menu of a solo game stops the clock, and one division by zero never leaves a spring again.
 
 ### Changed settings
 
