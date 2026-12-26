@@ -307,9 +307,9 @@ namespace DebtHunt.EditorTools
             {
                 var s=at.AddState(name,place+=new Vector3(0,70));
                 s.motion=motion;
-                // The lowest layer puts back every bone its clip does not mention (Unity leaves out what stands in the rest pose),
-                // or a piece of the last gesture stays in the body. Above it an empty state must let the layer below through.
-                s.writeDefaultValues=c.layers.Length==1;
+                // On for every state, the empty ones too: tried in Unity, an empty state of an upper layer lets the layer below through
+                // only this way. Without it the layer holds its last pose, and an arm stays up after the torch is put away.
+                s.writeDefaultValues=true;
                 return s;
             }
 

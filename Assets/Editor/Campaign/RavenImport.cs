@@ -276,7 +276,7 @@ namespace DebtHunt.EditorTools
             var quiet=voice.AddState("Quiet",new Vector3(300,0));
             var call=voice.AddState("CawFly",new Vector3(560,0));
             call.motion=clip["CawFly"];
-            quiet.writeDefaultValues=call.writeDefaultValues=false;     // silent means that the layer below shows through
+            quiet.writeDefaultValues=call.writeDefaultValues=true;      // only so an empty state lets the layer below through, tried in Unity
             voice.defaultState=quiet;
             Go(quiet,call,.1f,"Caw").AddCondition(AnimatorConditionMode.If,0,"Fly");
             Go(call,quiet,.15f,null,true,.85f);
