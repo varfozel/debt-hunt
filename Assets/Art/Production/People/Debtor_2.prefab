@@ -432,7 +432,8 @@ SkinnedMeshRenderer:
   - {fileID: 4403033367954797810}
   - {fileID: 914137832185724371}
   - {fileID: 713572516066076902}
-  m_BlendShapeWeights: []
+  m_BlendShapeWeights:
+  - 0
   m_RootBone: {fileID: 5333110684129874411}
   m_AABB:
     m_Center: {x: 0, y: 0, z: 0}
@@ -2497,7 +2498,8 @@ SkinnedMeshRenderer:
   - {fileID: 4403033367954797810}
   - {fileID: 914137832185724371}
   - {fileID: 713572516066076902}
-  m_BlendShapeWeights: []
+  m_BlendShapeWeights:
+  - 0
   m_RootBone: {fileID: 5333110684129874411}
   m_AABB:
     m_Center: {x: 0, y: 0, z: 0}
