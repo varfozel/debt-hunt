@@ -65,6 +65,8 @@ namespace DebtHunt.World
             main.startSpeed=new ParticleSystem.MinMaxCurve(speed.x,speed.y);
             main.startSize=new ParticleSystem.MinMaxCurve(size.x,size.y);
             main.maxParticles=max;
+            // Its first bounds lie at the middle of the map, and Unity would let it sleep until somebody looks there.
+            main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
             var r=go.GetComponent<ParticleSystemRenderer>();
             Plain(r,CampaignKit.Tint(smoke ? CampaignKit.Active.smoke : CampaignKit.Active.glow,material));
             if(!smoke)

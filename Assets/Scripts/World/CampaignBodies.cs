@@ -226,7 +226,7 @@ namespace DebtHunt.World
                 SwingId=Animator.StringToHash("Swing"),ThrustId=Animator.StringToHash("Thrust"),HitId=Animator.StringToHash("Hit"),
                 VaultId=Animator.StringToHash("Vault"),VaultLightId=Animator.StringToHash("VaultLight"),
                 MoveId=Animator.StringToHash("Move"),RiseId=Animator.StringToHash("GetUp");
-            const float Rungs=2.1f; // metres of ladder per second
+            const float Rungs=1.4f; // He does 2.1 metres of ladder in a second. Played that fast it would be a scramble.
 
             internal readonly PlayerHealth health;
             readonly CampaignBodies all;

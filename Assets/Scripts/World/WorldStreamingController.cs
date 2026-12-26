@@ -223,10 +223,31 @@ namespace DebtHunt.World
                     }
                     var p=terrain.transform.position+new Vector3(u*size,data.GetInterpolatedHeight(u,v),v*size);
                     var rotation=Quaternion.FromToRotation(Vector3.up,data.GetInterpolatedNormal(u,v))*Quaternion.Euler(0,Rand()*360,0);
-                    (result[id]??=new()).Add(Matrix4x4.TRS(p,rotation,Vector3.one*(.58f+Rand()*.76f)));
+                    var plant=Matrix4x4.TRS(p,rotation,Vector3.one*(.58f+Rand()*.76f));
+                    if(bare.Count==0 || !Trampled(p.x,p.z)) (result[id]??=new()).Add(plant);
                 }
             }
             return result;
+        }
+
+        // A trap is fair only if a careful eye can find it. Where it lies the grass is trampled down, and stays so.
+        readonly List<Vector3> bare=new();      // x, z and how far
+        internal event Action<Vector3> Mown;
+
+        internal bool Trampled(float x,float z)
+        {
+            foreach(var b in bare) if((b.x-x)*(b.x-x)+(b.y-z)*(b.y-z)<b.z*b.z) return true;
+            return false;
+        }
+
+        internal void Mow(Vector3 at,float radius)
+        {
+            foreach(var b in bare) if((b.x-at.x)*(b.x-at.x)+(b.y-at.z)*(b.y-at.z)<.01f && b.z>=radius) return;
+            bare.Add(new Vector3(at.x,at.z,radius));
+            foreach(var r in regions)
+                if(r.active)
+                    foreach(var c in r.cells) if(c.grass!=null && c.bounds.SqrDistance(at)<1) c.grass=null;
+            Mown?.Invoke(at);
         }
 
         List<Matrix4x4> Group(int key)

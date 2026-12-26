@@ -49,11 +49,13 @@ namespace DebtHunt.World
             weed.SetFloat(Range,WeedView);
             for(int i=0;i<Meshes;i++) meshes[i]=Clump(i%Looks*7+3,i/Looks);
             RenderPipelineManager.beginCameraRendering+=Draw;
+            if(stream) stream.Mown+=Trample;
         }
 
         internal void Forget()
         {
             RenderPipelineManager.beginCameraRendering-=Draw;
+            if(stream) stream.Mown-=Trample;
             foreach(var mesh in meshes) if(mesh) UnityEngine.Object.Destroy(mesh);
             if(texture) UnityEngine.Object.Destroy(texture);
             Shader.SetGlobalTexture(Map,Texture2D.blackTexture);
@@ -223,6 +225,27 @@ namespace DebtHunt.World
             Physics.Raycast(p+Vector3.up*.05f,Vector3.up,6,~0,QueryTriggerInteraction.Ignore) ||
             Physics.Raycast(p+Vector3.up*.45f,Vector3.down,out var hit,.44f,~0,QueryTriggerInteraction.Ignore) && hit.collider is not TerrainCollider;
 
+        // What already stands there is made so small that nobody sees it: the order of the blades must not change.
+        void Trample(Vector3 at)
+        {
+            if(!grown) return;
+            foreach(var p in places)
+                foreach(var s in p.squares)
+                {
+                    if(!s.planted || Away(s,at)>1.5f) continue;
+                    Flatten(s.blades);
+                    Flatten(s.weeds);
+                }
+            void Flatten(Matrix4x4[] plants)
+            {
+                for(int i=0;i<plants.Length;i++)
+                {
+                    float x=plants[i].m03,z=plants[i].m23;
+                    if(stream.Trampled(x,z)) plants[i]=Matrix4x4.TRS(new Vector3(x,plants[i].m13,z),Quaternion.identity,Vector3.one*.0001f);
+                }
+            }
+        }
+
         void Plant(Square s)
         {
             s.planted=true;
@@ -242,7 +265,7 @@ namespace DebtHunt.World
                 var from=tile.surface.transform.position;
                 float u=(p.x-from.x)/data.size.x,v=(p.z-from.z)/data.size.z;
                 p.y=from.y+data.GetInterpolatedHeight(u,v);
-                if(seed.close && Covered(p)) continue;
+                if(seed.close && Covered(p) || stream.Trampled(p.x,p.z)) continue;
                 low=Min(low,p.y);
                 high=Max(high,p.y);
                 var turn=Quaternion.FromToRotation(Vector3.up,data.GetInterpolatedNormal(u,v))*Quaternion.Euler(0,seed.turn,0);

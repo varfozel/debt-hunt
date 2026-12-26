@@ -65,6 +65,8 @@ namespace DebtHunt.World
             main.simulationSpace=ParticleSystemSimulationSpace.World;
             main.playOnAwake=false;
             main.maxParticles=max;
+            // Its first bounds lie at the middle of the map, and Unity would let it sleep until somebody looks there.
+            main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
             var emission=p.emission;
             emission.enabled=false;
             var shape=p.shape;

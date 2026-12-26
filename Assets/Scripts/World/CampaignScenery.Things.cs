@@ -231,6 +231,13 @@ namespace DebtHunt.World
             foreach(var t in floods) t.gameObject.SetActive(false);
         }
 
+        WorldStreamingController meadow;
+        void Trample(Vector3 at,float radius)
+        {
+            if(!meadow) meadow=state.Grid.GetComponent<WorldStreamingController>();
+            if(meadow) meadow.Mow(at,radius);
+        }
+
         bool ShowThing(string id,float value)
         {
             int trap=Array.IndexOf(CampaignState.TrapIds,id);
@@ -241,6 +248,7 @@ namespace DebtHunt.World
                 if(value<1) return true;
                 var pose=state.PoseOf(id);
                 body.SetPositionAndRotation(pose.position,CampaignState.Slope(pose.position)*pose.rotation);
+                Trample(pose.position,.5f);
                 Show(body,"Open",(int)value==CampaignState.Armed);
                 Show(body,"Shut",(int)value!=CampaignState.Armed);
                 return true;
@@ -256,6 +264,7 @@ namespace DebtHunt.World
                     {
                         var pose=state.PoseOf(id);
                         body.SetPositionAndRotation(pose.position,CampaignState.Slope(pose.position)*pose.rotation);
+                        Trample(pose.position,.8f);
                         Show(body,id==CampaignState.Crate ? "Lid" : "Full",value<1.5f);
                     }
                     if(id==CampaignState.Pack && value<1.5f) Settle(value>=1 ? body.position : nowhere);

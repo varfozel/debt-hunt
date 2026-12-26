@@ -252,6 +252,8 @@ namespace DebtHunt.World
             main.startRotation=new ParticleSystem.MinMaxCurve(0,6.28f);
             main.startColor=color;
             main.maxParticles=140;
+            // Its first bounds lie at the middle of the map, and Unity would let it sleep until somebody looks there.
+            main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
             var emission=p.emission;
             emission.rateOverTime=rate;
             var shape=p.shape;
@@ -359,6 +361,7 @@ namespace DebtHunt.World
                 main.startSize=new ParticleSystem.MinMaxCurve(size.x,size.y);
                 main.startRotation=new ParticleSystem.MinMaxCurve(0,6.28f);
                 main.maxParticles=max;
+                main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate; // as in Smoke
                 var emission=p.emission;
                 emission.rateOverTime=rate;
                 var shape=p.shape;
@@ -568,6 +571,7 @@ namespace DebtHunt.World
                 main.simulationSpace=ParticleSystemSimulationSpace.World;
                 main.gravityModifier=.9f;
                 main.maxParticles=260;
+                main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
                 var emission=sparks.emission;
                 emission.enabled=false;
                 var r=go.GetComponent<ParticleSystemRenderer>();
