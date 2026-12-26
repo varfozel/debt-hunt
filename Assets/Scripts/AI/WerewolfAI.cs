@@ -798,7 +798,8 @@ public class WerewolfAI : NetworkBehaviour
             return;
 
         // His own spark at the fence tells him nothing. Otherwise he returns to the same spot of the wire for minutes.
-        if (sourceTag == "ElectricFenceRepel")
+        // Nor does the other one at a door or a ladder: he would only stand in his way.
+        if (sourceTag == "ElectricFenceRepel" || (sourceTag == "DoorBreak" && currentState != WerewolfState.Asleep))
             return;
 
         radius *= senses.hearing;

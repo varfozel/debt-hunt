@@ -272,6 +272,8 @@ namespace DebtHunt.World
             "move" => Move(),
             "walk" => Walk(),
             "edge" => Edge(),
+            "safe" => Safe(),
+            "tower" => Treed(),
             "work" => Extras(),
             "things" => Things(),
             "look" => Look(),

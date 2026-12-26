@@ -491,6 +491,18 @@ namespace DebtHunt.World
         {
             corners.Clear();
             if(!NavMesh.SamplePosition(from,out var a,3,NavMesh.AllAreas) || !NavMesh.SamplePosition(to,out var b,3,NavMesh.AllAreas)) return false;
+            // The nearest point of the mesh may lie behind the wall of the house.
+            if(Flat(b.position,to)>.35f && !Free(b.position+Vector3.up*1.2f,to+Vector3.up*1.2f))
+            {
+                float near=float.PositiveInfinity;
+                for(int i=0;i<48;i++)
+                {
+                    var p=to+Quaternion.Euler(0,i*22.5f,0)*Vector3.forward*(i<16 ? .7f : i<32 ? 1.2f : 1.9f);
+                    if(!NavMesh.SamplePosition(p,out var c,.5f,NavMesh.AllAreas) || Flat(c.position,to)>=near || !Free(c.position+Vector3.up*1.2f,to+Vector3.up*1.2f)) continue;
+                    near=Flat(c.position,to);
+                    b=c;
+                }
+            }
             routes??=new HuntRoutes(State.Grid);
             var legs=new List<Vector3>();
             if(!routes.Plan(a.position,b.position,legs)) return false;

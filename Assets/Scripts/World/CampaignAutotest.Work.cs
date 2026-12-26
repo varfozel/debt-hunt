@@ -893,6 +893,15 @@ namespace DebtHunt.World
         IEnumerator FedAndHome()
         {
             Check("he has eaten",State.FedTonight && Relics==0,$"fed {State.FedTonight}, {Relics} relics left");
+            // Whoever laid them there may have woken him. A man who runs is not at home a moment later, so that chase does not count.
+            if(Hunt.Out.Any(w=>w.CurrentState is WerewolfState.Alert or WerewolfState.Chase or WerewolfState.Search))
+            {
+                Note("he had been woken in the den: "+How(Wolf));
+                Inside();
+                Hunt.Calm();
+                Hunt.Night(Day.CurrentDay,false,true);
+                yield return Frames(3);
+            }
             int since=said.Count;
             Inside();
             yield return Wait(12);

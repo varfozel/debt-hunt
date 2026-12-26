@@ -359,6 +359,7 @@ namespace DebtHunt.World
                 if(roam>0 && (here-lair).sqrMagnitude>roam*roam*4) continue;
                 if(!stays.TryGetValue(p,out var stay) || Vector3.Distance(stay.at,here)>18) stays[p]=stay=(here,Time.time);
                 bool up=state.Scenery.OnTower(here);
+                if(up && wolves.Exists(w=>w && w.Shakes)) continue; // One at the ladder is enough.
                 if((rule!=NightRule.Siege && Time.time-stay.since<70) || (powered && Flat(here)<ring) || (!up && !state.ShutDoorNear(here,14))) continue;
                 prey=up ? state.Scenery.TowerFoot : here;
                 return true;
