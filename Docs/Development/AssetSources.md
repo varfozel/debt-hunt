@@ -34,6 +34,7 @@
 | Вовкулака: тіло, шерсть, рухи | `Assets/Art/Werewolf` | Власна модель з нуля, сценарії Blender і Python. Чужі моделі були лише прикладом рівня якості |
 | Крук | `Assets/Art/Wildlife/Raven`, `Assets/Art/Production/People/Raven.prefab` | Власна модель, текстури й рухи |
 | Обстановка хатини, її стіни зовні, сейф, капкан, дзвін та інші нові речі | `Assets/Art/Production/Interior`, `Assets/Campaign/Props` | Власна геометрія, сценарії Blender. Готові дрібниці й поверхні названі в таблиці вище |
+| Торці колоди на візку лісопилки | `Assets/Campaign/Props/DH_LOG_CARRIAGE_V01` | ambientCG: [TreeEnd002](https://ambientcg.com/view?id=TreeEnd002), [TreeEnd003](https://ambientcg.com/view?id=TreeEnd003) | CC0 | Так |
 | Небо, туман, трава, полум'я, промені ліхтарів | `Assets/Campaign/Look`, `Assets/Campaign/Shaders`, `Assets/Art/VisualPrototype/Canopy` | Власні шейдери, картинки для них обчислені |
 | Дрібний реквізит | `Assets/Art/ProceduralProps` | Sculta, сценарії в `Tools/ArtPipeline/Sculta` |
 | Старі прості моделі | `Assets/Art/Models` | Зроблені для проєкту |

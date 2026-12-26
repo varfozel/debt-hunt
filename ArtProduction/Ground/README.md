@@ -38,7 +38,8 @@ Six pictures start from CC0 photographs, which are not in the project. Download 
 | Road | `surfaces.py`, `TRAIL` for the colour; `trail.py` for stones, leaves and puddles, then delete `out/trail` |
 | Size of a tile | `Canopy/ForestFloor.terrainlayer` and its three neighbours, then the menu `Debt Hunt > Campaign > Picture: apply` |
 | Moss, meadow, wheel tracks, standing water | `Canopy/ForestTerrain.mat` |
-| Needles | `needles.py`, table `KINDS`: seed, colour, length and distance of the needles |
+| Needles | `needles.py`, table `KINDS`: seed, colour, length and distance of the needles. Then `python copies.py`, which draws every small copy of the two cards on its own, and the menu `Debt Hunt > Campaign > Import the needles` |
+| Limbs and hanging sprays of the near trees | `trees.py`, needs Blender 5: `blender -b --python trees.py -- OUT Fir0.fbx ...` reads the models of `Canopy` as they were before December 26, 2026 (commit `b490a93`) and writes them with round, bent limbs. The far versions stay as they are |
 | Bark | the pictures `Assets/Art/Textures/PH_TreeBark_*`; colour and relief in `Canopy/Cambium.mat` |
 | Grass | colour, density and height in `CampaignLook.asset`; shape of the blades around houses in `ForestYard.cs`, `Clump` |
 
