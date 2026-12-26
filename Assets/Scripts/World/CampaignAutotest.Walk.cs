@@ -831,7 +831,7 @@ namespace DebtHunt.World
             // And to everything somebody wants there, straight from outside and back.
             var goals=new List<Vector3>();
             foreach(var p in site.entrances.Concat(site.loot)) goals.Add(site.transform.TransformPoint(p));
-            foreach(var d in State.devices.Values) if(d && d.site==site) goals.Add(d.transform.position);
+            foreach(var d in State.devices.Values) if(d && d.site==site && d.action!=WorldDevice.Action.Spot) goals.Add(d.transform.position);
             var seen=new List<Vector3>();
             foreach(var g in goals)
             {

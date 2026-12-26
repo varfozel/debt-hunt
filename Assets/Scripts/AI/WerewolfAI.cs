@@ -345,6 +345,7 @@ public class WerewolfAI : NetworkBehaviour
             if (!limbs.Ready) limbs = null; // Another model.
         }
         agent.baseOffset = -MeshLift;
+        agent.updatePosition = false; // Stand() puts him where he has come to.
         pace = agent.speed;
 
         if (shadowTrailParticles == null)
@@ -440,6 +441,8 @@ public class WerewolfAI : NetworkBehaviour
 
     private void Update()
     {
+        if (IsAuthoritative)
+            Stand();
         UpdateAnimatorAndShadowTrail();
         UpdateProceduralVisualMotion();
 
@@ -579,6 +582,7 @@ public class WerewolfAI : NetworkBehaviour
         {
             agent.ResetPath();
             agent.Warp(safeOutside);
+            transform.position = safeOutside;
             agent.isStopped = true;
             agent.velocity = Vector3.zero;
         }
@@ -1332,11 +1336,12 @@ public class WerewolfAI : NetworkBehaviour
         EnterPatrol();
     }
 
-    // --- stalking: he keeps to the edge of the light and waits for a back or for a runner ---
+    // --- stalking: close to the ground, from trunk to trunk, where nobody looks. Who looks at him sees a statue. He waits for a back or for a runner ---
 
-    private const float Running = 5.3f;
-    private float patience, patient, unseen, nextStalk, nextStep, stare, aside;
-    private bool heldByLight, yielding;
+    private const float Running = 5.3f, Leap = 7f;
+    private float patience, patient, unseen, nextStalk, nextStep, stare, aside, waits, warned;
+    private bool heldByLight, yielding, hides;
+    private Vector3 cover, coverFrom;        // the place behind something, and where the man stood when he chose it
 
     private void EnterStalking(PlayerHealth who, string reason)
     {
@@ -1346,9 +1351,9 @@ public class WerewolfAI : NetworkBehaviour
         currentState = WerewolfState.Stalking;
         arrivedAtDestination = false;
         patience = patient = Random.Range(16f, 26f);
-        unseen = nextStep = stare = loseTargetTimer = 0f;
-        yielding = false;
-        turnStart = -9f;
+        unseen = nextStep = stare = waits = loseTargetTimer = 0f;
+        yielding = hides = false;
+        warned = -9f;
         lastKnownPlayerPos = who.transform.position;
         SyncNetworkVariables();
         growlTimer = Random.Range(3f, 5f);
@@ -1388,6 +1393,9 @@ public class WerewolfAI : NetworkBehaviour
         stateTimer = 0.4f;
     }
 
+    // Whoever carries one of the old things out of the swamp draws him more than anybody else.
+    private static bool Bears(PlayerHealth who) => DebtHunt.World.CampaignState.Active != null && DebtHunt.World.CampaignState.Active.Carries(who, "Loot_SwampArtifact");
+
     private void UpdateStalking()
     {
         PlayerHealth prey = targetPlayerHealth;
@@ -1397,27 +1405,39 @@ public class WerewolfAI : NetworkBehaviour
             return;
         }
 
-        // Somebody else has come closer than the one he follows. From now on he watches him.
-        PlayerHealth closer = FindNearestAlivePlayer(transform.position);
-        float reach = closer != null ? Vector3.Distance(closer.transform.position, transform.position) : float.MaxValue;
-        if (closer != null && closer != prey && (reach < 4.5f || reach + 3f < Vector3.Distance(prey.transform.position, transform.position)) &&
-            !den.Barred(closer.transform.position) && HasLineOfSightToPlayer(closer.transform))
+        // Somebody else has come closer than the one he follows, or carries what he wants. From now on he watches that one.
+        float dt = Time.deltaTime, far = Vector3.Distance(prey.transform.position, transform.position);
+        bool drawn = Bears(prey);
+        for (int i = 0; i < PlayerHealth.AllPlayers.Count; i++)
         {
-            targetPlayerHealth = prey = closer;
-            targetFlashlight = closer.GetComponent<PlayerFlashlight>();
-            targetPlayerController = closer.GetComponent<PlayerController>();
+            PlayerHealth p = PlayerHealth.AllPlayers[i];
+            if (p == null || p == prey || p.IsDead)
+                continue;
+            float reach = Vector3.Distance(p.transform.position, transform.position);
+            if (reach > 4.5f && (drawn || (reach + 3f > far && (reach > 30f || !Bears(p)))) || den.Barred(p.transform.position) || !HasLineOfSightToPlayer(p.transform))
+                continue;
+            targetPlayerHealth = prey = p;
+            targetFlashlight = p.GetComponent<PlayerFlashlight>();
+            targetPlayerController = p.GetComponent<PlayerController>();
             unseen = loseTargetTimer = 0f;
+            hides = false;
+            break;
         }
 
         Vector3 at = prey.transform.position;
         Vector3 to = transform.position - at;
         to.y = 0f;
-        float distance = to.magnitude;
-        bool hidden = !HasLineOfSightToPlayer(prey.transform) ||
-            (targetPlayerController != null && targetPlayerController.IsCrouching && distance > 11f && !(targetFlashlight != null && targetFlashlight.IsOn));
-        if (hidden || den.Barred(at))
+        float distance = to.magnitude, goes = PaceOf(prey), looks = Vector3.Dot(prey.transform.forward, to / Mathf.Max(0.1f, distance)); // 1: straight at him
+        bool lamp = targetFlashlight != null && targetFlashlight.IsOn, crouches = targetPlayerController != null && targetPlayerController.IsCrouching;
+        bool ducks = crouches && distance > 11f && !lamp, barred = den.Barred(at);
+        bool hidden = ducks || !HasLineOfSightToPlayer(prey.transform);
+        if (hidden || barred)
         {
-            loseTargetTimer += Time.deltaTime;
+            // Behind the trunk that he has chosen himself he still knows where the man is, as long as that one stands upright. His steps he hears.
+            bool hears = hides && !crouches && !barred && distance < 16f && goes > 0.8f && goes < 9f;
+            if (hears)
+                lastKnownPlayerPos = at;
+            loseTargetTimer += dt * (hears || (hides && !crouches && !barred && (at - lastKnownPlayerPos).sqrMagnitude < 9f) ? 0.2f : 1f);
             if (loseTargetTimer > 4f)
             {
                 nextStalk = Time.time + 8f;
@@ -1433,7 +1453,7 @@ public class WerewolfAI : NetworkBehaviour
 
         bool faced = Watched(out bool lit);
         heldByLight = lit;
-        if (PaceOf(prey) > Running && !hidden)
+        if (goes > Running && !hidden)
         {
             Pounce("побіг");
             return;
@@ -1444,16 +1464,31 @@ public class WerewolfAI : NetworkBehaviour
             return;
         }
 
-        // A back that stays turned is an invitation.
-        bool back = !faced && !hidden && distance < 19f && Vector3.Dot(prey.transform.forward, to / Mathf.Max(0.1f, distance)) < 0f;
-        unseen = back ? unseen + Time.deltaTime : 0f;
-        if (unseen > 1.6f)
+        // A back that stays turned is an invitation. But something always gives him away before he comes: a twig under his paw.
+        // One who stands he takes after a second and a half. One who walks on he follows, until he is so near that one leap is enough.
+        bool back = !faced && looks < 0f && distance < 19f && !ducks && (!hidden || hides);
+        unseen = back ? unseen + dt : 0f;
+        if (unseen > 0.25f && Time.time - warned > 4f)
+        {
+            warned = Time.time;
+            DebtHunt.World.CampaignState.Active.Sound("branch", transform.position + Vector3.up * 0.1f, 0.85f, 45f);
+        }
+        if (unseen > 0.35f && !hidden && distance < Leap && Time.time - warned > 0.9f)
+        {
+            // No growl any more. He is there.
+            nextStalk = Time.time + 25f;
+            attackWindup = 0f;
+            currentState = WerewolfState.Chase;
+            EnterChase(prey, "стрибнув у спину");
+            return;
+        }
+        if (unseen > (goes > 1.2f ? 8f : distance < Leap + 2f ? 2.1f : 1.6f) && !hidden)
         {
             Pounce("відвернувся");
             return;
         }
 
-        patience -= Time.deltaTime * (lit ? 0.7f : 1f);
+        patience -= dt * (lit ? 0.7f : 1f);
         if (patience <= 0f)
         {
             // In the end he either comes or thinks better of it. A lamp in his eyes helps to decide.
@@ -1472,39 +1507,76 @@ public class WerewolfAI : NetworkBehaviour
         if (agent == null || !agent.enabled || agent.pathPending)
             return;
 
-        float near = Mathf.Lerp(8f, 15f, patience / patient);
-        if ((faced && distance < 20f) || Time.time - turnStart < TurnSeconds)
+        if (faced)
         {
-            // He stands and stares. Under a lamp from close by he gives a little ground, but first he turns to it.
-            bool canStep = animator != null && animator.runtimeAnimatorController != null && animator.HasState(0, TurnLeftHash);
-            bool steps = canStep && StepsAround(at);
-            stare += Time.deltaTime;
-            bool yields = yielding = lit && distance < 10f && !steps;
-            if (yields || !canStep)
-                RotateTowardsPosition(at, 7f);
-            agent.isStopped = !yields;
-            if (yields && Time.time > nextStep)
+            // Looked at he does not stir. Under a lamp from close by he gives ground, and after five seconds he draws back until nobody sees him.
+            // But for somebody who walks up to him in the dark he waits.
+            stare += dt;
+            yielding = lit && distance < 10f ? stare > 0.35f : stare > 5f && (distance > 12f || goes < 0.8f);
+            agent.isStopped = !yielding;
+            if (!yielding)
+                return;
+            RotateTowardsPosition(at, 5f);
+            if (Time.time > nextStep)
             {
                 nextStep = Time.time + 0.6f;
-                pace = 3f;
-                SetDestinationSafe(SampleNavMeshPoint(at + to.normalized * (distance + 4f), 4f, transform.position), true);
+                pace = lit && distance < 10f ? 3f : 2f;
+                hides = !(lit && distance < 10f) && Cover(at, to, 0f, distance + 4f, out cover);
+                coverFrom = at;
+                waits = Random.Range(1f, 2.6f);
+                SetDestinationSafe(hides ? cover : SampleNavMeshPoint(at + to.normalized * (distance + 4f), 4f, transform.position), true);
             }
             return;
         }
-
         yielding = false;
+        stare = Mathf.Max(0f, stare - dt * 2f);
+
+        // Where he could be seen from the corner of an eye he creeps. Elsewhere he makes haste, and behind a walking man he gains on him.
+        bool open = !hidden && looks > 0.45f && distance < 30f;
+        pace = (open ? 1.3f : Mathf.Clamp(goes + 1.7f, 4.5f, 5.8f)) * senses.speed;
+
+        Vector3 off = transform.position - cover;
+        off.y = 0f;
+        if (hides && !back && off.sqrMagnitude < 0.6f)
+        {
+            // Behind the trunk he waits, longer if the man looks this way.
+            waits -= dt * (looks > 0.74f ? 0.35f : 1f);
+            agent.isStopped = true;
+            RotateTowardsPosition(at, 3f);
+            if (waits > 0f)
+                return;
+        }
         agent.isStopped = false;
         if (Time.time < nextStep)
             return;
         nextStep = Time.time + 0.45f;
-        // Around him, always toward the side he does not look at.
-        float side = Vector3.SignedAngle(prey.transform.forward, to, Vector3.up) >= 0f ? 1f : -1f;
+        if (back)
+        {
+            hides = false;
+            SetDestinationSafe(at, true);
+            return;
+        }
+        if (hides && waits > 0f && (at - coverFrom).sqrMagnitude < 9f)
+        {
+            SetDestinationSafe(cover, true);
+            return;
+        }
+        // From cover to cover around him, always toward the side he does not look at, and closer with every one.
+        float side = Vector3.SignedAngle(prey.transform.forward, to, Vector3.up) >= 0f ? 1f : -1f, near = Mathf.Lerp(8f, 15f, patience / patient);
+        hides = Cover(at, to, side, near, out Vector3 place);
+        if (hides)
+        {
+            cover = place;
+            coverFrom = at;
+            waits = Random.Range(0.8f, 2.2f);
+            SetDestinationSafe(cover, true);
+            return;
+        }
         for (int i = 0; i < 3; i++)
         {
             Vector3 goal = at + Quaternion.Euler(0f, side * (30f - i * 22f), 0f) * to.normalized * near;
             if (den.Barred(goal) || !NavMesh.SamplePosition(goal, out NavMeshHit hit, 4f, NavMesh.AllAreas) || den.Barred(hit.position))
                 continue;
-            pace = distance > near + 7f ? InvestigateSpeed : 3.3f * senses.speed;
             SetDestinationSafe(hit.position, true);
             return;
         }
@@ -1512,52 +1584,34 @@ public class WerewolfAI : NetworkBehaviour
         RotateTowardsPosition(at, 5f);
     }
 
-    private static readonly int TurnLeftHash = Animator.StringToHash("TurnLeft90"), TurnRightHash = Animator.StringToHash("TurnRight90");
-    private const float TurnSeconds = 0.7f;
-    private float turnStart = -9f, turnFrom, turnBy;
-
-    // Standing he follows the player with the head alone. Past 60 degrees he steps around, a quarter turn at a time.
-    // The paws of the turn clips keep their place on the ground only if the body turns exactly like this: 90 degrees between 0.03 and 0.64 s.
-    private bool StepsAround(Vector3 at)
+    // A place behind something that stands between the man and him: a trunk, a rock, a wall. Six looks, on the side to which he goes round him.
+    private bool Cover(Vector3 at, Vector3 to, float side, float near, out Vector3 place)
     {
-        float t = Time.time - turnStart;
-        if (t > TurnSeconds + 0.25f)
+        place = default;
+        float best = float.MaxValue, far = to.magnitude;
+        Vector3 eye = at + Vector3.up * 1.2f, way = to / Mathf.Max(0.1f, far), slope = Vector3.up * Mathf.Clamp((transform.position.y - at.y) / Mathf.Max(4f, far), -0.5f, 0.5f);
+        for (int i = 0; i < 6; i++)
         {
-            Vector3 to = at - transform.position;
-            to.y = 0f;
-            float off = Vector3.SignedAngle(transform.forward, to, Vector3.up);
-            if (Mathf.Abs(off) < 60f)
-                return false;
-            if (smoothedSpeed > 0.5f)
-                return true; // First he comes to a stop.
-            t = 0f;
-            turnStart = Time.time;
-            turnFrom = transform.eulerAngles.y;
-            turnBy = off > 0f ? 90f : -90f;
-            PlayTurn(off > 0f);
-            if (IsNetworkActive && isServer)
-                RpcPlayTurn(off > 0f);
+            float angle = side == 0f ? (i - 2.5f) * 9f + Random.Range(-4f, 4f) : side * (i * 11f - 10f + Random.Range(-5f, 5f));
+            Vector3 look = Quaternion.Euler(0f, angle, 0f) * way;
+            if (!Physics.Raycast(eye, (look + slope).normalized, out RaycastHit hit, near + 5f, visionObstructionMask, QueryTriggerInteraction.Ignore) ||
+                hit.distance < Mathf.Max(5.5f, near - 4f) || Mathf.Abs(hit.normal.y) > 0.45f || hit.collider is CharacterController || hit.collider.GetComponentInParent<WerewolfAI>() != null)
+                continue;
+            if (!NavMesh.SamplePosition(hit.point + look * 1.2f + Vector3.down, out NavMeshHit spot, 2f, NavMesh.AllAreas) || den.Barred(spot.position))
+                continue;
+            // In its shadow, not beside it.
+            Vector3 behind = spot.position - hit.point, from = spot.position - transform.position;
+            behind.y = from.y = 0f;
+            float deep = Vector3.Dot(behind, look), beside = Mathf.Abs(look.x * behind.z - look.z * behind.x);
+            if (deep < 0.5f || beside > 0.45f || from.sqrMagnitude < 2.2f)
+                continue;
+            float cost = from.magnitude + Mathf.Abs(hit.distance + deep - near) * 0.7f;
+            if (cost >= best)
+                continue;
+            best = cost;
+            place = spot.position;
         }
-        if (t >= TurnSeconds)
-            return false;
-
-        float k = Mathf.Clamp01((t - 0.03f) / 0.61f);
-        transform.rotation = Quaternion.Euler(0f, turnFrom + turnBy * k * k * k * (k * (6f * k - 15f) + 10f), 0f);
-        return true;
-    }
-
-    private void PlayTurn(bool right)
-    {
-        int clip = right ? TurnRightHash : TurnLeftHash;
-        if (animator != null && animator.runtimeAnimatorController != null && animator.HasState(0, clip))
-            animator.CrossFadeInFixedTime(clip, 0.1f, 0);
-    }
-
-    [ClientRpc]
-    private void RpcPlayTurn(bool right)
-    {
-        if (!isServer)
-            PlayTurn(right);
+        return best < float.MaxValue;
     }
 
     // A fire flares up right before him.
@@ -1606,7 +1660,7 @@ public class WerewolfAI : NetworkBehaviour
         if (agent != null && agent.enabled)
         {
             agent.isStopped = false;
-            pace = InvestigateSpeed;
+            pace = Time.time < scent ? ScentSpeed : InvestigateSpeed;
             SetDestinationSafe(investigateTarget);
         }
 
@@ -1632,7 +1686,7 @@ public class WerewolfAI : NetworkBehaviour
         currentState = WerewolfState.Chase;
         arrivedAtDestination = false;
         lastKnownPlayerPos = target.transform.position;
-        loseTargetTimer = 0f;
+        loseTargetTimer = blind = 0f;
         SyncNetworkVariables();
 
         if (agent != null && agent.enabled)
@@ -1674,6 +1728,7 @@ public class WerewolfAI : NetworkBehaviour
 
     private void EnterSearch(Vector3 searchPos)
     {
+        scentless = Time.time + 20f; // Whom he has just lost he does not smell again at once.
         currentState = WerewolfState.Search;
         lastKnownPlayerPos = SampleNavMeshPoint(searchPos, 8f, searchPos);
         arrivedAtDestination = false;
@@ -1810,8 +1865,72 @@ public class WerewolfAI : NetworkBehaviour
         }
     }
 
+    private float scent, scentless; // until then he follows the smell of an old thing, and until then he has lost it
+
+    private float ScentSpeed => 7.3f * senses.speed; // The slowest gallop. Between a trot and that no gait is his own.
+
+    // An old thing out of the swamp goes through the forest in somebody's pocket, and he has got wind of it. He comes fast, with eyes and ears open,
+    // and drops it for whomever he notices on the way. The call comes again and again. Then it only moves the place to which he runs.
+    internal void Scent(Vector3 at, float radius)
+    {
+        if (!IsAuthoritative || isDead || beaten || resting || Time.time < aside || Time.time < Mathf.Max(scentless, nextStalk) ||
+            (currentState != WerewolfState.Patrol && currentState != WerewolfState.Investigate) ||
+            Vector3.Distance(transform.position, at) > radius * Mathf.Max(1f, senses.hearing))
+            return;
+
+        // Whoever ducks without a light holds it close to the ground. Then it reaches nobody, and he comes only to where it was last.
+        PlayerHealth bearer = FindNearestAlivePlayer(at);
+        if (bearer != null && Ducks(bearer))
+            return;
+
+        bool follows = currentState == WerewolfState.Investigate && Time.time < scent;
+        scent = Time.time + 6f;
+        if (!follows)
+        {
+            EnterInvestigate(at, "relic");
+            return;
+        }
+        if (arrivedAtDestination && (at - transform.position).sqrMagnitude < 25f)
+            return;
+        arrivedAtDestination = false;
+        investigateTarget = lastKnownPlayerPos = SampleNavMeshPoint(at, 8f, at);
+        if (agent != null && agent.enabled)
+        {
+            agent.isStopped = false;
+            pace = ScentSpeed;
+            SetDestinationSafe(investigateTarget);
+        }
+    }
+
+    private static bool Ducks(PlayerHealth who) =>
+        who.TryGetComponent(out PlayerController legs) && legs.IsCrouching && !(who.TryGetComponent(out PlayerFlashlight lamp) && lamp.IsOn);
+
+    // On that scent he makes out the one who carries it from farther away than anybody else, as soon as nothing stands between them.
+    private bool Winds(out PlayerHealth who)
+    {
+        who = null;
+        if (Time.time > scent || den == null)
+            return false;
+        for (int i = 0; i < PlayerHealth.AllPlayers.Count; i++)
+        {
+            PlayerHealth p = PlayerHealth.AllPlayers[i];
+            if (p == null || p.IsDead || Vector3.Distance(p.transform.position, transform.position) > 24f || !Bears(p) || Ducks(p) ||
+                ((Time.time < nextStalk || senses.sight <= 0f) && PaceOf(p) < Running) || den.Barred(p.transform.position) || !HasLineOfSightToPlayer(p.transform))
+                continue;
+            who = p;
+            return true;
+        }
+        return false;
+    }
+
     private void UpdateInvestigate()
     {
+        if (Time.time > aside && Winds(out PlayerHealth bearer))
+        {
+            Notice(bearer, "relic");
+            return;
+        }
+
         // What crashed down there has all of its attention for some seconds, even with a lamp on it. Nobody should stand in its way.
         if (TryDetectAnyPlayer(out PlayerHealth detected, out string detectReason) &&
             (Time.time > aside || Vector3.Distance(detected.transform.position, transform.position) < closeDetectionRadius))
@@ -1897,6 +2016,7 @@ public class WerewolfAI : NetworkBehaviour
         }
     }
 
+    private float blind; // how long something has stood between them since he had him clearly last
     private void UpdateChase()
     {
         if (targetPlayerHealth == null || targetPlayerHealth.IsDead)
@@ -1918,6 +2038,13 @@ public class WerewolfAI : NetworkBehaviour
         bool hasDirectLOS = HasLineOfSightToPlayer(playerTr);
         if (hasDirectLOS)
             seesFrame = Time.frameCount;
+        else
+            blind += Time.deltaTime;
+
+        // Whoever ducks without a light once something has come between them is a stone among stones. He runs past, unless he almost steps on him.
+        bool flashlightOn = targetFlashlight != null && targetFlashlight.IsOn;
+        bool isCrouching = targetPlayerController != null && targetPlayerController.IsCrouching;
+        float touch = blind > 0.25f && isCrouching && !flashlightOn ? 1.6f : closeDetectionRadius;
         if (attackWindup > 0f)
         {
             // The swing is already on its way. Only a tree or a sharp turn saves the runner.
@@ -1929,7 +2056,7 @@ public class WerewolfAI : NetworkBehaviour
             return;
         }
 
-        if (distToPlayer <= attackRange && hasDirectLOS && !targetPlayerHealth.IsInvulnerable)
+        if (distToPlayer <= Mathf.Min(attackRange, touch) && hasDirectLOS && !targetPlayerHealth.IsInvulnerable)
         {
             if (den == null)
             {
@@ -1945,18 +2072,17 @@ public class WerewolfAI : NetworkBehaviour
         if (den != null && routes.Blocked && agent.velocity.sqrMagnitude < 0.4f && TryBreakIn())
             return;
 
-        bool flashlightOn = targetFlashlight != null && targetFlashlight.IsOn;
-        bool isCrouching = targetPlayerController != null && targetPlayerController.IsCrouching;
-
+        // Who runs upright he keeps in sight, or in his ears, from much farther away than one who walks. Running alone saves nobody, hiding does.
+        float runnerSeen = Mathf.Lerp(chaseMaintainSightRange, 36f, Mathf.Max(senses.sight, senses.hearing - 1f));
         bool clearlyTracked =
-            (distToPlayer <= closeDetectionRadius && hasDirectLOS) ||
+            (distToPlayer <= touch && hasDirectLOS) ||
             (flashlightOn && senses.sight > 0f && IsFlashlightDetectable(targetFlashlight, playerTr, senses.sight)) ||
-            (hasDirectLOS && !isCrouching && distToPlayer <= chaseMaintainSightRange);
+            (hasDirectLOS && !isCrouching && distToPlayer <= (PaceOf(targetPlayerHealth) > Running ? runnerSeen : chaseMaintainSightRange));
 
         if (clearlyTracked)
         {
             lastKnownPlayerPos = playerPos;
-            loseTargetTimer = 0f;
+            loseTargetTimer = blind = 0f;
             SetDestinationSafe(playerPos, true);
         }
         else
@@ -2150,7 +2276,7 @@ public class WerewolfAI : NetworkBehaviour
     private static readonly string[] NeckBones = { "Neck_01", "Neck_02", "Head", "Eye_L", "Eye_R" };
     private static readonly float[] NeckShare = { 0.3f, 0.3f, 0.4f };
     private Transform[] neck;
-    private float gaze, held;
+    private float gaze, gazeYaw, held; // the angle of the head, counted from the body
 
     private void LateUpdate()
     {
@@ -2183,14 +2309,17 @@ public class WerewolfAI : NetworkBehaviour
         {
             Vector3 to = prey.transform.position - transform.position;
             to.y = 0f;
-            want = Mathf.Clamp(Vector3.SignedAngle(transform.forward, to, Vector3.up), -75f, 75f);
+            float aside = Vector3.SignedAngle(transform.forward, to, Vector3.up);
+            // Whom he has behind him he looks for over the shoulder that he has turned already.
+            want = Mathf.Abs(aside) > 135f && Mathf.Abs(gaze) > 20f ? Mathf.Sign(gaze) * 75f : Mathf.Clamp(aside, -75f, 75f);
         }
-        if (fresh)
-            gaze = body + own;
-        gaze = Mathf.LerpAngle(gaze, body + want, 1f - Mathf.Exp(-6f * Time.deltaTime));
+        // When the body turns, the head stays behind as far as the neck lets it. From one shoulder to the other it goes past his front, never through his back.
+        gaze = fresh ? own : Mathf.Clamp(gaze - Mathf.DeltaAngle(gazeYaw, body), -90f, 90f);
+        gazeYaw = body;
+        gaze = Mathf.MoveTowards(gaze, Mathf.Lerp(gaze, want, 1f - Mathf.Exp(-6f * Time.deltaTime)), 540f * Time.deltaTime);
 
         // Only the difference is added. So it does not matter if the Animator wrote no bones because nobody sees him.
-        float turn = Mathf.Clamp(Mathf.DeltaAngle(body + own, gaze), -80f, 80f) * held;
+        float turn = Mathf.Clamp(gaze - own, -80f, 80f) * held;
         for (int i = 0; i < NeckShare.Length; i++)
             neck[i].rotation = Quaternion.AngleAxis(turn * NeckShare[i], Vector3.up) * neck[i].rotation;
     }
@@ -2310,6 +2439,17 @@ public class WerewolfAI : NetworkBehaviour
         _ => 0f
     };
 
+    // The agent finds the way. But its mesh hovers over hollows and cuts through steps and slopes, and he stands on what is really there.
+    private void Stand()
+    {
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh)
+            return;
+        Vector3 at = agent.nextPosition;
+        if (currentState != WerewolfState.Inactive && WolfMotion.Under(at + Vector3.down * agent.baseOffset, out float ground))
+            at.y = ground;
+        transform.position = at;
+    }
+
     private void Steer()
     {
         float dt = Time.deltaTime;
@@ -2321,7 +2461,8 @@ public class WerewolfAI : NetworkBehaviour
         if (dt < 1e-5f)
             return;
         agent.updateRotation = false;
-        Vector3 at = transform.position;
+        Vector3 at = agent.nextPosition;
+        at.y -= agent.baseOffset;
         float drive = Drive, v = motion.magnitude;
 
         Vector3 made = at - steeredFrom;
@@ -2369,11 +2510,8 @@ public class WerewolfAI : NetworkBehaviour
         if (frees)
             aim = free;
 
-        // He turns. A clip that steps around turns him by itself.
+        // He turns.
         float off = 0f;
-        if (currentState == WerewolfState.Stalking && Time.time - turnStart < TurnSeconds)
-            spin = 0f;
-        else
         {
             float yaw = transform.eulerAngles.y, to = yaw, rate = Mathf.Lerp(165f, 330f, drive);
             if (faceFrame == Time.frameCount)
@@ -2764,7 +2902,11 @@ public class WerewolfAI : NetworkBehaviour
         if (NavMesh.Raycast(at, next, out _, NavMesh.AllAreas) || !NavMesh.SamplePosition(next, out NavMeshHit hit, 0.8f, NavMesh.AllAreas))
             motion = Vector3.zero;
         else
-            transform.position = steeredFrom = hit.position + Vector3.down * MeshLift;
+        {
+            next = hit.position;
+            next.y = WolfMotion.Under(next, out float ground) ? Mathf.Lerp(at.y, ground, 0.3f) : next.y - MeshLift;
+            transform.position = steeredFrom = next;
+        }
     }
 
     private void CheckAntiStuckRecovery()
@@ -3175,7 +3317,7 @@ public class WerewolfAI : NetworkBehaviour
             if (footstepTimer <= 0f)
             {
                 footstepTimer = speed >= 7f ? 0.267f * 8.3f / speed : 0.367f * 4.6f / Mathf.Max(speed, 3f);
-                BroadcastSound(SoundStep, speed >= 7f ? 0.45f : 0.26f);
+                BroadcastSound(SoundStep, speed >= 7f ? 0.45f : currentState != WerewolfState.Stalking ? 0.26f : speed > 3f ? 0.18f : 0.07f);
             }
         }
     }

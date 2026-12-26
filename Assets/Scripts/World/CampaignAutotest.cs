@@ -229,7 +229,7 @@ namespace DebtHunt.World
         double readAt;
         void ReadScreen()
         {
-            if(scenario is "perf" or "brawl" || Real<readAt) return;
+            if(scenario is "perf" or "brawl" or "woods" || Real<readAt) return;
             readAt=Real+2;
             foreach(var t in FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Include,FindObjectsSortMode.None)) English("text of "+t.name,t.text);
             foreach(var t in FindObjectsByType<UnityEngine.UI.Text>(FindObjectsInactive.Include,FindObjectsSortMode.None)) English("text of "+t.name,t.text);
@@ -266,6 +266,7 @@ namespace DebtHunt.World
             "join" => Join(),
             "perf" => Perf(),
             "brawl" => Fight(),
+            "woods" => Woods(),
             "chase" => Hounds(),
             "stalk" => Prowl(),
             "shots" => Shots(),
@@ -280,6 +281,16 @@ namespace DebtHunt.World
             "still" => Postcard(),
             "saves" => Saves(),
             "life" => Life(),
+            "income" => Income(),
+            "spots" => SmallOnes(),
+            "newcomer" => Newcomer(),
+            "relics" => Glows(),
+            "bench" => Benches(),
+            "finds" => Hoard(),
+            "resume" => Resumes(),
+            "balance" => Balance(),
+            "hunted" => Hunted(),
+            "retrace" => Retrace(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)
         };
 
@@ -298,7 +309,7 @@ namespace DebtHunt.World
             report.started=DateTime.Now.ToString("s");
             report.batch=Application.isBatchMode;
             report.seed=Argument("-dhseed",Home);
-            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" or "saves" ? 3600 : scenario=="walk" ? 7200 : 2400);
+            limit=Argument("-dhlimit",scenario is "world" or "nights" or "random" or "saves" ? 3600 : scenario is "walk" or "income" or "balance" or "hunted" ? 9000 : 2400);
             Application.runInBackground=true;
             Application.logMessageReceivedThreaded+=Heard;
             Write($"{scenario}: game {report.game}, Unity {report.unity}, {report.graphics}, {report.device}");
@@ -329,6 +340,7 @@ namespace DebtHunt.World
             Clock();
             Watching();
             if(living) Diarist();
+            if(reading) Reader();
             // Somebody may be sitting in front of the loudspeakers.
             if(AudioListener.volume>0 && !loud)
             {
@@ -486,7 +498,7 @@ namespace DebtHunt.World
             if(!paused && Time.timeScale!=speed) Time.timeScale=speed;
             if(Time.captureDeltaTime!=slice) Time.captureDeltaTime=slice;
             // The player's own frame limit would only make the test longer. In real time sixty frames are enough.
-            int limit=slice>0 || scenario is "perf" or "brawl" ? -1 : 60;
+            int limit=slice>0 || scenario is "perf" or "brawl" or "woods" ? -1 : 60;
             if(Application.targetFrameRate!=limit) Application.targetFrameRate=limit;
             if(QualitySettings.vSyncCount!=0) QualitySettings.vSyncCount=0;
         }

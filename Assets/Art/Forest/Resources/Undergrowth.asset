@@ -298,6 +298,7 @@ MonoBehaviour:
     - mesh: {fileID: 4300068, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
       materials:
       - {fileID: 2100000, guid: 9b00f159a8068f3adc7c05d7a105872c, type: 2}
+      - {fileID: 2100000, guid: 0a3f9cc5ebb62f9d296ca748fedfdc1d, type: 2}
     - mesh: {fileID: 4300070, guid: 3e258f5a9cbdf611968493368444af1a, type: 2}
       materials:
       - {fileID: 2100000, guid: 9b00f159a8068f3adc7c05d7a105872c, type: 2}

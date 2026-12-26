@@ -22,18 +22,22 @@ namespace DebtHunt.World
         readonly WorldStreamingController stream;
         readonly float corner,density,tall;
         readonly int size;
-        readonly List<Place> places=new();
+        readonly List<Place> places=new(),later=new();     // the ones that are drawn, and the ones that still wait for it
+        List<Place> now;
         readonly Mesh[] meshes=new Mesh[Meshes];
         readonly Plane[] planes=new Plane[6];
         readonly MaterialPropertyBlock grass=new(),weed=new();
         readonly Matrix4x4[][] batches=new Matrix4x4[Meshes+32][];
         readonly int[] filled=new int[Meshes+32];
         Collider[] found=new Collider[2048];
-        Task<byte[]> work;
+        Task work;
+        byte[] bytes;
         Texture2D texture;
         Camera eye;
         int asked,fresh=400;
-        bool grown;
+        bool grown,hidden;
+        Vector3 last;
+        readonly System.Diagnostics.Stopwatch since=new();
 
         internal ForestYard(WorldGrid world,CampaignScenery forest,CampaignLook look)
         {
@@ -64,33 +68,39 @@ namespace DebtHunt.World
         // Once per frame. The first frames ask the physics what stands where, then another thread draws paths and grass. After that the
         // grass is put on the ground square by square, as the viewer comes nearer.
         // Behind the loading screen nobody sees a long frame, and what is not ready when it opens grows before the eyes of the player. On a
-        // busy machine that was twenty seconds after the start. So there everything is asked at once, and once there is an eye it is waited for.
+        // busy machine that was twenty seconds after the start. So the clearing around him is finished there, and waited for. All the
+        // others follow while he plays: until he gets to them they are long done.
         internal void Tick(Camera camera,bool ground,bool behind)
         {
             eye=camera;
             while(asked<grid.locations.Length)
             {
-                if(grid.locations[asked]) places.Add(Ask(asked));
+                if(grid.locations[asked]) later.Add(Ask(asked));
                 asked++;
                 if(!behind) return;
             }
-            if(!grown)
-            {
-                found=null;
-                work??=Task.Run(()=>Work(places,size,corner,density,tall));
-                if(behind && eye) ((IAsyncResult)work).AsyncWaitHandle.WaitOne(20000);
-                if(!ground || !work.IsCompleted) return;
-                grown=true;
-                if(work.IsFaulted) { Debug.LogException(work.Exception); places.Clear(); return; }
-                texture=new Texture2D(size,size,TextureFormat.RG16,false,true) {name="Forest yards",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
-                texture.SetPixelData(work.Result,0);
-                texture.Apply(false,true);
-                work=null;
-                Shader.SetGlobalTexture(Map,texture);
-                Shader.SetGlobalVector(World,new Vector4(corner,corner,1f/grid.size,2));
-            }
-            if(!eye || !stream || stream.vegetation<=0) return;
+            found=null;
+            if(!eye) return;
             var at=eye.transform.position;
+            if(work==null && later.Count>0)
+            {
+                now=later.FindAll(p=>Reaches(p,at));
+                hidden=now.Count==0;
+                if(hidden) now.AddRange(later);
+                later.RemoveAll(now.Contains);
+                bytes??=Blank(size);
+                since.Restart();
+                work=Task.Run(()=>Work(now,bytes,size,corner,density,tall));
+            }
+            if(work!=null)
+            {
+                if(behind && !hidden) ((IAsyncResult)work).AsyncWaitHandle.WaitOne(20000);
+                if(ground && work.IsCompleted) Show();
+            }
+            if(!grown || !stream || stream.vegetation<=0) return;
+            // Whoever wakes up somewhere else opens his eyes in high grass, too.
+            if((at-last).sqrMagnitude>400) behind=true;
+            last=at;
             // At the start there is much to do and nothing to see yet, later a few squares per frame are enough for a runner.
             for(int budget=behind ? int.MaxValue : fresh>0 ? 14 : 3,i=0;i<places.Count && budget>0;i++)
             {
@@ -99,6 +109,22 @@ namespace DebtHunt.World
                 foreach(var s in p.squares)
                     if(!s.planted && Away(s,at)<View+4) { Plant(s); fresh--; if(--budget==0) break; }
             }
+        }
+
+        void Show()
+        {
+            var done=work;
+            work=null;
+            if(done.IsFaulted) { Debug.LogException(done.Exception); return; }
+            places.AddRange(now);
+            if(!texture) texture=new Texture2D(size,size,TextureFormat.RG16,false,true) {name="Forest yards",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+            texture.SetPixelData(bytes,0);
+            texture.Apply(false,later.Count==0);
+            if(later.Count==0) bytes=null;
+            Shader.SetGlobalTexture(Map,texture);
+            Shader.SetGlobalVector(World,new Vector4(corner,corner,1f/grid.size,2));
+            grown=true;
+            Debug.Log($"{now.Count} clearings drawn within {since.ElapsedMilliseconds} ms, {later.Count} to come");
         }
 
         static bool Reaches(Place p,Vector3 at)

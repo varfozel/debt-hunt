@@ -96,7 +96,7 @@ namespace DebtHunt.World
         void Pull(float dt)
         {
             if((pull-=dt)>0) return;
-            pull=14;
+            pull=5;
             foreach(var p in players.Values)
             {
                 if(!p || p.GetComponent<PlayerHealth>().IsDead || hunt.Barred(p.transform.position)) continue;

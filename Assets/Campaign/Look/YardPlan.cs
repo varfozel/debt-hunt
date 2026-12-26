@@ -52,11 +52,17 @@ namespace DebtHunt.World
             internal Square[] squares;
         }
 
-        internal static byte[] Work(List<Place> all,int size,float corner,float density,float tall)
+        // The map of the clearings before anything is drawn into it.
+        internal static byte[] Blank(int size)
         {
             var bytes=new byte[size*size*2];
             for(int i=0;i<bytes.Length;i+=2) bytes[i]=255;
-            foreach(var p in all)
+            return bytes;
+        }
+
+        internal static void Work(List<Place> some,byte[] bytes,int size,float corner,float density,float tall)
+        {
+            foreach(var p in some)
             {
                 float reach=p.radius+Rim+2;
                 int n=p.side=(int)(reach*2/Step);
@@ -86,7 +92,6 @@ namespace DebtHunt.World
                 p.near=p.worn=null;
                 p.shut=null;
             }
-            return bytes;
         }
 
         static byte Byte(float v) => (byte)(Clamp01(v)*255+.5f);

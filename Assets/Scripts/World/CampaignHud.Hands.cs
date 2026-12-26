@@ -107,7 +107,9 @@ namespace DebtHunt.World
             Dim(slotCloud,slotShade);
             // Four empty pockets are not worth looking at. Whoever lies on the bunk has nothing in his hands.
             if(lies) slots.Rest();
-            slots.Step(lies ? 0 : any ? 1 : .5f,dt,.25f,lies ? HudLook.LidLie : 1.2f);
+            // Whoever speaks has the lower part of the screen for himself.
+            if(hush>0) slots.Set(Mathf.Min(slots.Shown,1-Ease(hush)));
+            else slots.Step(lies ? 0 : any ? 1 : .5f,dt,.25f,lies ? HudLook.LidLie : 1.2f);
             Use(changed,dt);
         }
 
@@ -168,10 +170,11 @@ namespace DebtHunt.World
             }
             useOf=held.prefab;
             useHealthy=healthy;
-            if(useOf.Length==0 || lies || bench.Shown>0) use.Rest();
+            bool other=bench.Shown>0 || hush>0;     // something else has his attention
+            if(useOf.Length==0 || lies || other) use.Rest();
             else if(changed) use.Wake(HudLook.UseTime);
             // A wound and the cure for it in the hand: this is the moment to be told.
-            use.Step(useOf=="Medkit" && !healthy && !lies ? 1 : 0,dt,.25f,lies ? HudLook.LidLie : bench.Shown>0 ? .25f : .9f);
+            use.Step(useOf=="Medkit" && !healthy && !lies && !other ? 1 : 0,dt,.25f,lies ? HudLook.LidLie : other ? .25f : .9f);
         }
 
         // --- middle of the screen ---------------------------------------------------------------

@@ -1,0 +1,310 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Mirror;
+using UnityEngine;
+
+namespace DebtHunt.World
+{
+    // What is new for two: the collector talks to both, the small places are the same for both and are searched once, a guest fixes up what he
+    // sells, and the relics glow, call the wolf and turn to dust for him, too.
+    internal sealed partial class CampaignAutotest
+    {
+        // --- the first morning --------------------------------------------------------------------------------------------------
+
+        static readonly MethodInfo remeet=typeof(CampaignState).GetMethod("RestoreMeeting",BindingFlags.NonPublic|BindingFlags.Instance);
+
+        void ByHim(float side)
+        {
+            var at=State.Scenery.MeetingStand;
+            var way=Vector3.ProjectOnPlane(Doorstep()-at,Vector3.up).normalized;
+            var p=at+way*3.2f+Vector3.Cross(Vector3.up,way)*side;
+            Warp(State.Ground(p,out var floor) ? floor : Doorstep());
+            Look(at+Vector3.up*1.6f);
+        }
+
+        IEnumerator HostMeets()
+        {
+            friendGuarded=guarded=true;
+            EmptyPockets();
+            Strip(Friend);
+            // As on the first morning, only that the friend is there already.
+            State.TestLevel("first/met",0);
+            State.TestLevel(CampaignState.FirstSale,0);
+            Need("he can be called back",remeet!=null);
+            remeet.Invoke(State,null);
+            ByHim(1.3f);
+            yield return Soon("he talks",10,()=>State.Meeting && CampaignTalk.On);
+            Check("the clock waits",Day.IsPaused);
+            Flag("talks");
+            string theirs="";
+            yield return Meet("hears",60,t=>theirs=t);
+            Same("both hear the same words",theirs,string.Join(" | ",State.Speech()));
+            Check("he talks of the debt of two",State.Speech().Any(l=>l.Contains(Bank.TargetDebt.ToString())),State.Speech()[0]);
+            Same("nobody is told what to do meanwhile",State.Aim.id,"");
+            int line=CampaignTalk.Index;
+            Flag("hurry");
+            yield return Soon("the friend can hurry him along",10,()=>CampaignTalk.Index>line || !CampaignTalk.On,()=>CampaignTalk.Index);
+            yield return Soon("he comes to an end",70,()=>!State.Meeting);
+            yield return Rest(3.2f);
+            Check("now there is something to do",State.Aim.id.Length>0,State.Aim.id);
+            Check("the clock still waits",Day.IsPaused);
+            Flag("ended",State.Aim.id);
+            int worth=0;
+            yield return Meet("first-sale",120,t=>worth=int.Parse(t));
+            yield return Soon("the first sale lets the day begin",5,()=>!Day.IsPaused);
+            State.TestSkipMeeting();
+            Day.SetPaused(true);
+            Money(0);
+            // The tools at the door are wanted once more later.
+            State.TestGive("Loot_OldTools",Doorstep()+State.Home.transform.right*.8f);
+            Flag("day-begins");
+            friendGuarded=guarded=false;
+        }
+
+        IEnumerator GuestMeets()
+        {
+            yield return Meet("talks",60);
+            ByHim(-1.3f);
+            yield return Soon("he talks to the guest, too",10,()=>State.Meeting && CampaignTalk.On);
+            Same("who talks",CampaignTalk.Who.Length>0,true);
+            English("the collector",CampaignTalk.Line);
+            Flag("hears",string.Join(" | ",State.Speech()));
+            Same("nobody is told what to do meanwhile",State.Aim.id,"");
+            yield return Meet("hurry",30);
+            int line=CampaignTalk.Index;
+            CampaignKeys.On=true;
+            CampaignKeys.Strike(KeyCode.Space);
+            yield return Soon("the next line comes here, too",10,()=>CampaignTalk.Index>line || !CampaignTalk.On,()=>CampaignTalk.Index);
+            CampaignKeys.Rest();
+            CampaignKeys.On=false;
+            string his="";
+            yield return Meet("ended",90,t=>his=t);
+            Same("the same goal on both screens",State.Aim.id,his);
+            Check("the clock waits here, too",Day.IsPaused);
+            var tools=Lying("Loot_OldTools",State.Home.transform.position,16);
+            Need("something worth money lies by the cabin",tools);
+            yield return PickUp(tools,"Loot_OldTools");
+            yield return Soon("he is told where to sell it",8,()=>State.Aim.id=="sell/first",()=>State.Aim.id);
+            int worth=State.Worth(Bag.SelectedItem);
+            yield return Approach(Device(State.Home.Socket("sale")));
+            yield return Soon("sold",10,()=>State.On(CampaignState.FirstSale) && Count("Loot_OldTools")==0);
+            Flag("first-sale",worth.ToString());
+            yield return Meet("day-begins",60);
+        }
+
+        // --- small places ---------------------------------------------------------------------------------------------------------
+
+        IEnumerator AtSpot(int i)
+        {
+            Need("there is a place to search it from",Reach(Device(SpotId(i)),out atSpot,3)>0,Why(Device(SpotId(i))));
+            Warp(atSpot.foot);
+            Look(atSpot.aim);
+            yield return Rest(1);
+            Look(atSpot.aim);
+            yield return Frames(3);
+        }
+        Stance atSpot;
+        string Fallen(int i) => string.Join(", ",Loot(State.Spots[i].at,State.Spots[i].radius+3).Split('\n').Select(l=>l.Split(' ')[0]).OrderBy(l=>l,StringComparer.Ordinal));
+
+        IEnumerator HostSpots()
+        {
+            friendGuarded=guarded=true;
+            Strip(Friend);
+            EmptyPockets();
+            var near=Enumerable.Range(0,State.Spots.Count).Where(k=>!State.Searched(k) && Loot(State.Spots[k].at,State.Spots[k].radius+3).Length==0 && Reach(Device(SpotId(k)),out _,3)>=3)
+                .OrderBy(k=>Flat(State.Spots[k].at,State.Home.transform.position)).Take(3).ToArray();
+            Need("three of them near the cabin",near.Length==3);
+            Flag("small",SmallDigest()+" "+string.Join(",",near));
+            string theirs="";
+            yield return Meet("small-one",120,t=>theirs=t);
+            yield return Soon("searched, seen from here",10,()=>State.Searched(near[0]));
+            yield return Rest(1);
+            Same("the same things have fallen out",Fallen(near[0]),theirs);
+            // Both hands at one place, at the same moment.
+            yield return AtSpot(near[1]);
+            yield return Meet("small-two",60);
+            Flag("small-now");
+            var work=new Labours();
+            yield return HoldE(near[1],atSpot.aim,14,work);
+            CampaignKeys.On=false;
+            yield return Rest(2);
+            Check("two at one place search it",State.Searched(near[1]),$"{work.most:0.00} after {work.took:0.0} s");
+            Check("and it gives no more than for one",Contents(near[1]).Length is >=1 and <=CampaignRules.SpotFinds,string.Join(", ",Contents(near[1]).Select(Plain)));
+            Flag("small-two-done",Fallen(near[1]));
+            // The host at the third one, the guest looks on.
+            yield return Meet("small-watch",60);
+            yield return AtSpot(near[2]);
+            yield return HoldE(near[2],atSpot.aim,14,work=new Labours());
+            CampaignKeys.On=false;
+            Check("the host can search one, too",work.done,$"{work.most:0.00}");
+            yield return Rest(2);
+            Flag("small-three",Fallen(near[2]));
+            yield return Meet("small-taken",90,t=>theirs=t);
+            Check("what he takes is gone from here",Pieces(Loot(State.Spots[near[2]].at,State.Spots[near[2]].radius+3))==int.Parse(theirs),Fallen(near[2]));
+            friendGuarded=guarded=false;
+        }
+
+        IEnumerator GuestSpots()
+        {
+            string text="";
+            yield return Meet("small",60,t=>text=t);
+            var parts=text.Split(' ');
+            Same("the same small places on both sides",SmallDigest(),parts[0]);
+            var near=parts[1].Split(',').Select(int.Parse).ToArray();
+            yield return AtSpot(near[0]);
+            var work=new Labours();
+            yield return HoldE(near[0],atSpot.aim,14,work);
+            CampaignKeys.On=false;
+            yield return Soon("the guest can search a place",10,()=>State.Searched(near[0]),()=>$"{work.most:0.00} after {work.took:0.0} s, began {work.began}");
+            yield return Soon("and something falls out",10,()=>Loot(State.Spots[near[0]].at,State.Spots[near[0]].radius+3).Length>0);
+            yield return Rest(1.5f);
+            Flag("small-one",Fallen(near[0]));
+            yield return AtSpot(near[1]);
+            Flag("small-two");
+            yield return Meet("small-now",90);
+            yield return HoldE(near[1],atSpot.aim,14,work=new Labours());
+            CampaignKeys.On=false;
+            string his="";
+            yield return Meet("small-two-done",60,t=>his=t);
+            Same("the same things for both",Fallen(near[1]),his);
+            // Not empty-handed: he looks from two steps away while the other works.
+            yield return AtSpot(near[2]);
+            Warp(atSpot.foot+(atSpot.foot-atSpot.aim).normalized*2.4f);
+            Flag("small-watch");
+            yield return Meet("small-three",90,t=>his=t);
+            yield return Soon("searched, seen by the guest",10,()=>State.Searched(near[2]));
+            yield return Rest(1);
+            Same("he sees the same things",Fallen(near[2]),his);
+            var first=FindObjectsByType<LootItem>(FindObjectsSortMode.None).Where(i=>!i.IsInInventory && Flat(i.transform.position,State.Spots[near[2]].at)<State.Spots[near[2]].radius+3).OrderBy(i=>i.netId).First();
+            int before=Pieces(Loot(State.Spots[near[2]].at,State.Spots[near[2]].radius+3));
+            yield return PickUp(first,Plain(first));
+            Flag("small-taken",(before-1).ToString());
+            Yard();
+        }
+
+        // --- workbench --------------------------------------------------------------------------------------------------------------
+
+        IEnumerator HostBench()
+        {
+            friendGuarded=guarded=true;
+            if(wolves==null) OpenTrack();
+            Money(0);
+            Give(Coil);
+            int noise=Noise("Repair");
+            Flag("coil");
+            int worth=0;
+            yield return Meet("mended",120,t=>worth=int.Parse(t));
+            var item=State.TestItems.Values.FirstOrDefault(i=>Named(i,Coil) && i.IsInInventory);
+            Need("the coil is in his pocket",item);
+            Same("two good blows are written on it here, too",item.mended,2);
+            Same("the same price on both sides",State.Worth(item),worth);
+            Same("the blows were heard",Noise("Repair"),noise+CampaignRules.Blows);
+            Flag("mended-seen");
+            yield return Meet("mended-sold",60);
+            yield return Soon("the better price is in the box",10,()=>Bank.CurrentMoney==worth,()=>Bank.CurrentMoney);
+            friendGuarded=guarded=false;
+        }
+
+        IEnumerator GuestBench()
+        {
+            yield return Meet("coil",60);
+            yield return Gets(Coil);
+            var item=Bag.SelectedItem;
+            int plain=State.Worth(item);
+            yield return Hammered(2,item);
+            CampaignKeys.On=false;
+            yield return Soon("two good blows are written on it",5,()=>item.mended==2,()=>item.mended);
+            Same("it is worth more",State.Worth(item),CampaignRules.Mended(item.Value,2)*(plain/Mathf.Max(1,item.Value)));
+            Flag("mended",State.Worth(item).ToString());
+            yield return Meet("mended-seen",60);
+            yield return Approach(Anvil);
+            yield return Soon("sold",10,()=>Count(Coil)==0);
+            Flag("mended-sold");
+            Yard();
+        }
+
+        // --- relics -------------------------------------------------------------------------------------------------------------------
+
+        static readonly MethodInfo crumbles=typeof(CampaignState).GetMethod("RelicsAtDawn",BindingFlags.NonPublic|BindingFlags.Instance);
+        static LootItem[] AllRelics() => FindObjectsByType<LootItem>(FindObjectsSortMode.None).Where(i=>CampaignState.Is(i,CampaignState.Relics)).ToArray();
+        static string Glimmer() => string.Join("; ",AllRelics().Where(i=>!i.IsInInventory)
+            .Select(i=>FormattableString.Invariant($"{i.transform.position.x:0} {i.transform.position.z:0}")).OrderBy(l=>l,StringComparer.Ordinal))+$", {Embers().Length} lights";
+
+        IEnumerator HostRelics()
+        {
+            friendGuarded=guarded=true;
+            Need("it is night",Day.IsNight);
+            Money(0);
+            Strip(Friend);
+            EmptyPockets();
+            Inside(false);
+            Same("one more for the friend",Tonight().Length,CampaignRules.Relics(Day.CurrentDay,2));
+            yield return Rest(2.5f);
+            Flag("glow",Glimmer());
+            yield return Meet("glow-seen",60);
+            var wolf=Wolf;
+            Hunt.Calm();
+            yield return Meet("carries",90);
+            Check("he carries one of the night",Tonight().Any(p=>p.Value.IsInInventory));
+            bool set=false;
+            for(int a=0;a<24 && !set;a++) set=Bring(wolf,Friend.transform.position+Quaternion.Euler(0,a*15,0)*Vector3.forward*85) && Flat(wolf.transform.position,Friend.transform.position) is >60 and <110;
+            if(Check("he stands far enough away",set,How(wolf)))
+                yield return Soon("the wolf is called to the guest",25,()=>wolf.CurrentState is WerewolfState.Lured or WerewolfState.Investigate or WerewolfState.Alert or WerewolfState.Chase or WerewolfState.Stalking,()=>How(wolf));
+            Hunt.Calm();
+            Away(wolf);
+            Flag("called");
+            int worth=0;
+            yield return Meet("relic-sold",90,t=>worth=int.Parse(t));
+            yield return Soon("money in the middle of the night",10,()=>Bank.CurrentMoney==worth,()=>Bank.CurrentMoney);
+            yield return Meet("keeps-one",90);
+            Check("there is one in his pocket",Tonight().Any(p=>p.Value.IsInInventory));
+            // What the dawn does, only that the night goes on.
+            Need("the dawn can be called",crumbles!=null);
+            crumbles.Invoke(State,null);
+            yield return Rest(1);
+            Same("no relic is left",Tonight().Length,0);
+            Flag("dust");
+            yield return Meet("dust-seen",60);
+            State.TestLevel(CampaignState.BiteId(Friend),0);
+            Unbitten();
+            friendGuarded=guarded=false;
+        }
+
+        IEnumerator GuestRelics()
+        {
+            string text="";
+            yield return Meet("glow",60,t=>text=t);
+            yield return Rest(.5f);
+            Same("the same relics glow here",Glimmer(),text);
+            Flag("glow-seen");
+            Yard();
+            LootItem Next() => AllRelics().Where(i=>!i.IsInInventory).OrderBy(i=>Flat(i.transform.position,State.Home.transform.position)).FirstOrDefault();
+            var one=Next();
+            Need("there is one to fetch",one);
+            yield return PickUp(one,CampaignState.Relics);
+            yield return Rest(1.2f);
+            Check("it shines through his pocket",Embers().Any(l=>Flat(l.transform.position,Feet)<1.5f));
+            yield return Soon("he is told to bring it home",8,()=>State.Aim.id is "carry" or "sell/relic",()=>State.Aim.id);
+            Flag("carries");
+            yield return Meet("called",60);
+            int worth=State.Worth(Bag.SelectedItem);
+            yield return Approach(Device(State.Home.Socket("sale")));
+            yield return Soon("the bench takes it by night",10,()=>Count(CampaignState.Relics)==0);
+            Flag("relic-sold",worth.ToString());
+            one=Next();
+            Need("there is another one",one);
+            yield return PickUp(one,CampaignState.Relics);
+            Yard();
+            int since=said.Count;
+            Flag("keeps-one");
+            yield return Meet("dust",60);
+            yield return Soon("it is dust in his pocket",10,()=>Count(CampaignState.Relics)==0);
+            Check("he is told so",said.Count>since);
+            Same("nothing glows any more in the forest",AllRelics().Length,0);
+            Flag("dust-seen");
+        }
+    }
+}

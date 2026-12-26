@@ -10,6 +10,7 @@ namespace DebtHunt.World
         static readonly int Heat=Shader.PropertyToID("_EmissionColor"),Wet=Shader.PropertyToID("_DhWet");
         static Texture2D bars;
         readonly Light[] sky=new Light[3];
+        readonly float[] full=new float[3];
         Light beam;
         Material outlook;
         Color heaven;
@@ -28,6 +29,7 @@ namespace DebtHunt.World
             sky[0]=Lamp("Sky in the left window",new Vector3(-2.8f,1.95f,0),new Vector3(-1,.85f,.45f),13);
             sky[1]=Lamp("Sky in the right window",new Vector3(2.8f,1.95f,0),new Vector3(1,.85f,.45f),13);
             sky[2]=Lamp("Sky in the front window",new Vector3(2.02f,1.95f,-2.2f),new Vector3(1.7f,.95f,-.4f),10.4f);
+            for(int i=0;i<sky.Length;i++) full[i]=sky[i].intensity;
             beam=Lamp("Sun through the bars",Vector3.zero,Vector3.down,0);
             beam.cookie=Bars;
             beam.enabled=false;
@@ -80,6 +82,10 @@ namespace DebtHunt.World
                 var far=RenderSettings.fogColor.linear;
                 if(outlook) outlook.SetColor(Heat,far*Mathf.Min(1.4f,far.maxColorComponent*4));
             }
+            // A window has a size, a spot has none: the hands of whoever stands right before one would burn white. So he takes the light away, as he does in truth.
+            var eye=Camera.main;
+            for(int i=0;i<sky.Length;i++)
+                sky[i].intensity=full[i]*(eye ? Mathf.Lerp(.17f,1,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.6f,2.3f,Vector3.Distance(eye.transform.position,sky[i].transform.position)))) : 1);
             Shine();
         }
 

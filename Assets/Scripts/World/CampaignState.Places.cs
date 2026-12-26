@@ -62,9 +62,9 @@ namespace DebtHunt.World
             {
                 Put(Find(village,"IronStove"),village,"kitchen",UseType.Kitchen);
                 foreach(var stove in FindAll(village,"IronStove").Skip(1)) Also(stove,village.Socket("kitchen"));
-                cart=Whole(Find(village,"DH_HANDCART"));
-                Put(cart,village,"cart",UseType.Cart);
             }
+            cart=Whole(Find(village,"DH_HANDCART"));
+            if(cart) Put(cart,village ? village : home,"cart",UseType.Cart);
             var depot=SiteOf(Kind.Storage);
             if(depot)
             {
@@ -107,13 +107,14 @@ namespace DebtHunt.World
             if(cart) cartHome=new Vector4(cart.position.x,cart.position.y,cart.position.z,cart.eulerAngles.y);
         }
 
-        // One of the two villages has a broken cart, and a village stops drawing its things when it is far away.
-        // This one is whole, belongs to nobody and stays visible all the way home.
+        // The cart waits in the yard, so that whoever goes for the second time need not walk home after every fourth thing.
+        // It is no part of a village: one of the two has a broken one, and a village stops drawing its things when it is far away.
         Transform Whole(Transform old)
         {
-            if(!old || !CampaignKit.Has("DH_HANDCART_V01")) return old;
-            var whole=CampaignKit.Place("DH_HANDCART_V01",session.transform,old.position,old.rotation);
-            old.gameObject.SetActive(false);
+            if(!CampaignKit.Has("DH_HANDCART_V01")) return old;
+            var (at,turn)=scenery.CartStand();
+            var whole=CampaignKit.Place("DH_HANDCART_V01",session.transform,at,turn);
+            if(old) old.gameObject.SetActive(false);
             // Only the boards answer. A box around the raised shafts would stand on the eyes of the one who pulls.
             var box=whole.gameObject.AddComponent<BoxCollider>();
             box.isTrigger=true;
@@ -416,7 +417,7 @@ namespace DebtHunt.World
         [SyncVar] bool pulled;
         [SyncVar(hook=nameof(CartMoved))] Vector4 cartPose;
         internal Transform cart;
-        Vector4 cartHome;
+        Vector4 cartHome,yard;     // where it stands in the morning of the first day, and where it stood before he came to the door
         PlayerController porter;
         readonly List<string> cargo=new();
         float squeak;
@@ -449,9 +450,9 @@ namespace DebtHunt.World
                 return;
             }
             var item=inv.SelectedItem;
-            if(item)
+            // The full cart can be pulled with full hands, too: there is no other place left for what he holds.
+            if(item && cargo.Count<CartSize)
             {
-                if(cargo.Count>=CartSize) { Tell(actor,"The cart is full."); return; }
                 if(item.StackCount>1) { Tell(actor,"Mushrooms are better off in your pocket."); return; }
                 if(OfTheNight(item)) { Tell(actor,"The relic won't lie still on the boards. You have to carry it."); return; }
                 cargo.Add(item.mended==0 ? Clean(item) : Clean(item)+"|"+item.mended);
@@ -463,6 +464,7 @@ namespace DebtHunt.World
             porter=player;
             puller=player.netId;
             pulled=true;
+            yard=default;
             Tell(actor,"The cart squeaks, and it likes the road. E to let go, R to take a thing off.",6);
         }
 
@@ -541,11 +543,23 @@ namespace DebtHunt.World
             TickTraps(dt);
             if(pulled && porter)
             {
+                var at=porter.transform.position;
                 if(porter.GetComponent<PlayerHealth>().IsDead) LetGo(porter);
-                else if((squeak-=dt)<=0 && Moving(porter))
+                else if(Indoors(at) && Physics.Raycast(at+Vector3.up*1.2f,Vector3.up,out var roof,6,~0,QueryTriggerInteraction.Ignore) &&
+                    roof.collider.GetComponentInParent<WorldPoi>()==Home)
                 {
-                    squeak=1.35f;
-                    NoiseSystem.EmitNoise(porter.transform.position,20,"Cart");
+                    // Nobody takes it into the cabin. It stays where it was before he came to the door.
+                    LetGo(porter);
+                    if(yard!=default) cartPose=yard;
+                }
+                else
+                {
+                    if(!devices.TryGetValue(Home.Socket("door"),out var step) || (at-step.ClosedAt).sqrMagnitude>4.5f*4.5f) yard=CartNow;
+                    if((squeak-=dt)<=0 && Moving(porter))
+                    {
+                        squeak=1.35f;
+                        NoiseSystem.EmitNoise(at,20,"Cart");
+                    }
                 }
             }
         }

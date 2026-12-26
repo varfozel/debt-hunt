@@ -31,6 +31,8 @@ namespace DebtHunt.World
         Light[] lamps;
         Matrix4x4 room;
         float yaw,high,soaked,pools,blow,drift,wood;
+        Vector4 soil;       // what the ground was told last about water
+        MaterialPropertyBlock floor;
 
         // Under dense crowns by day: steps by which the eye opens, and how much more light comes from the sky, from the side and from
         // moss and grass below. Judged on the screen: a table seven metres ahead has to be seen, and it is still a wood under a heavy sky.
@@ -259,7 +261,16 @@ namespace DebtHunt.World
             float haze=Mist*.25f;
             // Behind closed clouds and in mist there is no disc in the sky that could glitter on wet things. Lightning is one. Three
             // percent of the sun are still a white hole in a puddle, so the value has to arrive at 1, although a storm is mixed in by .94 only.
-            Shader.SetGlobalVector(Wet,new Vector4(Lerp(.3f+haze,.72f,soaked),Lerp(.3f,1,pools),Storm,flash>.01f ? 0 : Max(InverseLerp(.6f,.9f,cover),Mist)));
+            var wet=new Vector4(Lerp(.3f+haze,.72f,soaked),Lerp(.3f,1,pools),Storm,flash>.01f ? 0 : Max(InverseLerp(.6f,.9f,cover),Mist));
+            Shader.SetGlobalVector(Wet,wet);
+            // By day the puddles of the ground show the sky and never the sun: it was a white hole in the road wherever it came through the
+            // trees. Metal and wood keep their light. The moon may glitter.
+            if(flash<=.01f && !state.Clock.IsNight) wet.w=1;
+            if((wet-soil).sqrMagnitude<1e-6f) return;
+            soil=wet;
+            floor??=new MaterialPropertyBlock();
+            floor.SetVector(Wet,wet);
+            foreach(var tile in state.Grid.chunks) if(tile && tile.surface) tile.surface.SetSplatMaterialPropertyBlock(floor);
         }
 
         // Walls of the cabin give back the light of its lamps and of the fire. The sky comes in only through door and windows.

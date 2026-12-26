@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.AI;
+using Mirror;
 using Kind=DebtHunt.World.WorldPoi.Kind;
 
 namespace DebtHunt.World
@@ -44,6 +45,16 @@ namespace DebtHunt.World
             yield return Do("the tower: the pause at the last blow",600,PauseAtTheLast());
         }
 
+        // So far from the ladder, with a way to it.
+        Vector3 BeforeTheTower(float far)
+        {
+            var foot=State.Scenery.TowerFoot;
+            for(int i=0;i<24;i++)
+                if(State.Ground(foot+Quaternion.Euler(0,i*75,0)*Vector3.forward*far,out var floor) && NavMesh.SamplePosition(floor,out var hit,2,NavMesh.AllAreas) &&
+                    NavMesh.CalculatePath(hit.position,foot,NavMesh.AllAreas,passage) && passage.status==NavMeshPathStatus.PathComplete) return hit.position;
+            return default;
+        }
+
         // Up there, his 70 seconds not begun yet, and the wolf 25 m from the ladder. It ends with the first blow.
         // Has he heard something there, he looks around and finds him at once. Otherwise he has to smell him first.
         IEnumerator Besieged(WerewolfAI wolf,Vector3 stand,bool heard=true)
@@ -64,10 +75,7 @@ namespace DebtHunt.World
             yield return Frames(6);
             Need("he stands on the tower",Aloft && Me.IsGrounded,$"{Spot3(Feet)}, grounded {Me.IsGrounded}");
             (smelled?.GetValue(Hunt) as IDictionary)?.Clear();
-            Vector3 from=default;
-            for(int i=0;i<24 && from==default;i++)
-                if(State.Ground(State.Scenery.TowerFoot+Quaternion.Euler(0,i*75,0)*Vector3.forward*25,out var floor) && NavMesh.SamplePosition(floor,out var hit,2,NavMesh.AllAreas) &&
-                    NavMesh.CalculatePath(hit.position,State.Scenery.TowerFoot,NavMesh.AllAreas,passage) && passage.status==NavMeshPathStatus.PathComplete) from=hit.position;
+            var from=BeforeTheTower(25);
             Need("there is a way to the ladder",from!=default && (heard ? Bring(wolf,from) : wolf.GetComponent<NavMeshAgent>().Warp(from)));
             Physics.SyncTransforms();
             Check("he gets to the place before the ladder",Hunt.Treed(wolf,out var step,out _),FormattableString.Invariant($"{Flat(step,Rungs):0.00} m from it"));
@@ -119,7 +127,8 @@ namespace DebtHunt.World
             var to=Rungs-wolf.transform.position;
             to.y=0;
             Check("he stands before it",to.magnitude is >.9f and <1.9f && Vector3.Angle(to,wolf.transform.forward)<35,FormattableString.Invariant($"{to.magnitude:0.00} m away, turned {Vector3.Angle(to,wolf.transform.forward):0} degrees from it"));
-            int blows=Noise("DoorBreak"),hits=State.TestData.hits;
+            int blows=Noise("DoorBreak"),hits=State.TestData.hits,told=said.Count;
+            string warning=said.LastOrDefault();
             guarded=false;
             Body.Heal(9);
             int hearts=Body.CurrentHearts;
@@ -133,6 +142,7 @@ namespace DebtHunt.World
             Around("he holds out up there for",t,CampaignRules.TowerHold-1.2f,3);
             Measure("the tower: blows until the last one",Noise("DoorBreak")-blows);
             Same("nobody is bitten through the boards",State.TestData.hits,hits);
+            Same("he is told once, not again just before he falls",said.Skip(told).Count(s=>s==warning),0);
             yield return Falls("he is thrown off",hearts,true);
             Quick();
             // And now he is after him.
@@ -159,7 +169,8 @@ namespace DebtHunt.World
             Measure("the tower: from the last blow to the ground",t,"s");
             Check($"{what}: beside the ladder, in nothing",Flat(Feet,Rungs) is >.6f and <4 && Mathf.Abs(Feet.y-floor.y)<.45f && Amiss()=="",FormattableString.Invariant($"{Flat(Feet,Rungs):0.0} m from it, {Feet.y-floor.y:0.00} m above the ground {Amiss()}"));
             if(real) Check($"{what}: it was dark for the moment",dark>.8f,dark);
-            Same($"{what}: it costs a heart",Body.CurrentHearts,hearts-1);
+            if(NetworkServer.active || !NetworkClient.active) Same($"{what}: it costs a heart",Body.CurrentHearts,hearts-1);
+            else yield return Soon($"{what}: it costs a heart, the host has heard of it",2,()=>Body.CurrentHearts<hearts,()=>Body.CurrentHearts);
             yield return Soon($"{what}: he can see again",3,()=>Dark()<=.01f,()=>Dark());
             Check($"{what}: he may move",Me.IsMovementEnabled && Hull.enabled && !Body.IsDead);
         }
@@ -266,6 +277,55 @@ namespace DebtHunt.World
                 yield return Soon("and he can see again",3,()=>Dark()<=.01f,()=>Dark());
                 Check("and may move",Me.IsMovementEnabled);
             }
+        }
+
+        // --- for two ---------------------------------------------------------------------------------------------------------
+
+        // The guest is up there, the host far away. The blow comes from the host, the fall is the guest's own.
+        IEnumerator HostTower()
+        {
+            if(!Day.IsNight) { Day.SetPaused(false); Day.ForceStartNight(); Day.SetPaused(true); }
+            NoKnock();
+            Inside();
+            friendGuarded=false;
+            foreach(var w in Hunt.Out) Away(w);
+            Flag("dusk");
+            yield return Meet("on-tower",90);
+            yield return Soon("the host sees him up there",5,()=>State.Scenery.OnTower(Friend.transform.position),()=>Friend.transform.position);
+            Friend.Heal(9);
+            yield return Soon("somebody hunts",30,()=>Hunt.Out.Any() && Wolf.CurrentState is not (WerewolfState.Howling or WerewolfState.Stunned),()=>How(Wolf));
+            var from=BeforeTheTower(25);
+            var wolf=Wolf;
+            Need("there is a way to the ladder",from!=default && Bring(wolf,from));
+            yield return Soon("he shakes the ladder of the guest",60,()=>wolf.Shakes,()=>How(wolf));
+            int hearts=Friend.CurrentHearts;
+            Flag("shaking",hearts.ToString());
+            double since=Real;
+            yield return Soon("the host sees him fall",60,()=>Friend.transform.position.y<State.Scenery.TowerFoot.y+2.2f,()=>How(wolf));
+            Around("after forty seconds and his way to it",Real-since,CampaignRules.TowerHold+3,4);
+            wolf.ApplyFlareBlind(12,12);
+            yield return Soon("it costs the guest a heart",3,()=>Friend.CurrentHearts==hearts-1,()=>Friend.CurrentHearts);
+            yield return Meet("landed",60);
+            Friend.Heal(9);
+        }
+
+        IEnumerator GuestTower()
+        {
+            yield return Meet("dusk",60);
+            yield return Soon("it is night here, too",20,()=>Day.IsNight);
+            Need("somebody can stand on the tower",Reach(Device(State.Key(Kind.Lookout,"hatch")),out var spot)>0);
+            Lamp(false);
+            Warp(spot.foot);
+            yield return Rest(1);
+            Need("he stands on the tower",Aloft && Me.IsGrounded,$"{Spot3(Feet)}, grounded {Me.IsGrounded}");
+            Flag("on-tower");
+            int hearts=0,since=said.Count;
+            yield return Meet("shaking",120,t=>hearts=int.Parse(t));
+            yield return Soon("the guest is told",14,()=>said.Count>since);
+            yield return Soon("the last blow takes the guest over the edge",60,()=>!Hull.enabled || !Aloft);
+            yield return Falls("the guest is thrown off",hearts,true);
+            yield return WalksOff("after the fall");
+            Flag("landed");
         }
     }
 }

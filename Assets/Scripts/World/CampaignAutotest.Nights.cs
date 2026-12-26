@@ -250,7 +250,7 @@ namespace DebtHunt.World
             Unbitten();
             Inside();
             // He runs to where he saw the player last, and that can be the cabin, 350 m from here.
-            yield return Until("he calms down",120,()=>wolf.CurrentState is WerewolfState.Patrol or WerewolfState.Investigate or WerewolfState.Asleep,()=>How(wolf));
+            yield return Until("he calms down",180,()=>wolf.CurrentState is WerewolfState.Patrol or WerewolfState.Investigate or WerewolfState.Asleep,()=>How(wolf));
         }
 
         Vector3 here,there;

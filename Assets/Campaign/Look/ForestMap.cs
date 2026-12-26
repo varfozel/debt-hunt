@@ -73,6 +73,7 @@ namespace DebtHunt.World
         readonly int size,chunk;
         readonly Vector2 corner;
         Task<byte[]> work;
+        readonly System.Diagnostics.Stopwatch since=System.Diagnostics.Stopwatch.StartNew();
         byte[] cells;
         Texture2D texture;
 
@@ -101,8 +102,10 @@ namespace DebtHunt.World
         internal bool Ready(bool wait)
         {
             if(texture) return true;
+            long before=since.ElapsedMilliseconds;
             if(wait && work!=null) ((IAsyncResult)work).AsyncWaitHandle.WaitOne(20000);
             if(work==null || !work.IsCompleted) return false;
+            Debug.Log($"Map of the forest drawn within {since.ElapsedMilliseconds} ms, {since.ElapsedMilliseconds-before} ms of them waited for");
             if(work.IsFaulted) Debug.LogException(work.Exception);
             else
             {

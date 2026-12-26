@@ -211,7 +211,8 @@ namespace DebtHunt.World
                         for(int j=from[z*n+x];j<from[z*n+x+1];j++) if(j!=i) yield return j;
             }
         }
-        static readonly NavMeshPath passage=new();
+        static NavMeshPath alley;                                        // not at once: the editor forbids it while a component is being made
+        static NavMeshPath passage => alley??=new NavMeshPath();
 
         // Two minutes with a lamp in full view. What does the wolf do?
         IEnumerator HoldsOut(Refuge r)

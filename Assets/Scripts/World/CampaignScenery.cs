@@ -114,6 +114,7 @@ namespace DebtHunt.World
             Notes();
             Signs();
             Nests();
+            Hares=new CampaignHares(state,root);
             Things();
             Spots();
             Effects();
@@ -202,6 +203,21 @@ namespace DebtHunt.World
             box.center=new Vector3(0,1.45f,0);
             box.size=new Vector3(Panel,3,.22f);
             return t;
+        }
+
+        // Where the handcart waits: inside the fence, beside the way out, its shafts to the gate.
+        internal (Vector3 at,Quaternion turn) CartStand()
+        {
+            var gate=Gates[0];
+            Vector3 outward=gate.rotation*Vector3.forward,across=gate.rotation*Vector3.right;
+            Vector3 At(float back,float aside) => Floor(gate.position-outward*back+across*aside+Vector3.up*2);
+            foreach(float back in new[]{4.6f,5.6f,3.8f,6.6f})
+                foreach(float aside in new[]{-3.3f,3.3f,-4.3f,4.3f})
+                {
+                    var p=At(back,aside);
+                    if(CampaignState.Clear(p,.8f) && CampaignState.Clear(p+outward*1.3f,.7f) && CampaignState.Clear(p-outward*1.1f,.7f)) return (p,Quaternion.LookRotation(-outward));
+                }
+            return (At(4.6f,-3.3f),Quaternion.LookRotation(-outward));
         }
 
         void Leaf(Transform parent,Vector3 hinge,Vector3 along,bool flip)

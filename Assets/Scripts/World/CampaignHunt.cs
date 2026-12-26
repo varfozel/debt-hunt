@@ -443,11 +443,10 @@ namespace DebtHunt.World
             foreach(var wolf in wolves)
                 if(wolf && Vector3.Distance(wolf.transform.position,at)<radius) wolf.Lure(at,stay);
         }
-        // A relic in a pocket calls those who have nothing better to do. Whoever is near already has his own plan.
+        // A relic in a pocket gives off a scent. The wolf decides whether it gets wind of it and has nothing better to do.
         internal void Call(Vector3 at,float radius)
         {
-            foreach(var wolf in wolves)
-                if(wolf && wolf.CurrentState==WerewolfState.Patrol && Vector3.Distance(wolf.transform.position,at) is var d && d>40 && d<radius) wolf.Lure(at,3);
+            foreach(var wolf in wolves) if(wolf) wolf.Scent(at,radius);
         }
         internal void Stirs(WerewolfAI wolf) => state.Stirs(wolf.transform.position);
         internal void Stalks(WerewolfAI wolf) => state.Sound("stalk",wolf.transform.position+Vector3.up*1.2f,.9f,48);

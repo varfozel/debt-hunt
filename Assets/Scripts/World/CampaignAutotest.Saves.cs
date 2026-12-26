@@ -325,7 +325,7 @@ namespace DebtHunt.World
         IEnumerator DoorsKept()
         {
             var home=Device(State.Home.Socket("door"));
-            var other=State.devices.Values.Where(d=>d.action==UseType.Door && d.site.kind!=Kind.Base).OrderBy(d=>d.id,StringComparer.Ordinal).FirstOrDefault(d=>Reach(d,out _)>0);
+            var other=State.devices.Values.Where(d=>d.action==UseType.Door && d.site && d.site.kind!=Kind.Base).OrderBy(d=>d.id,StringComparer.Ordinal).FirstOrDefault(d=>Reach(d,out _)>0);
             Need("there are two doors",home && other);
             EmptyPockets();
             foreach(var d in new[]{home,other}) if(d.opened) { Use(d.id); yield return Frames(2); }

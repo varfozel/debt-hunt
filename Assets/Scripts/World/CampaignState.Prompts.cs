@@ -138,7 +138,7 @@ namespace DebtHunt.World
                 case UseType.Cart:
                     if(CartTaken) return CartPuller==inv.transform ? "[E] Let go of the cart" : "Somebody is pulling the cart";
                     if(held && held.StackCount<2 && CargoCount<CartSize) return $"[E] Put {Named(Clean(held))} on the cart ({CargoCount} of {CartSize})";
-                    if(held) return CargoCount<CartSize ? "Mushrooms are better off in your pocket" : "The cart is full. Empty your hands to pull it";
+                    if(held && CargoCount<CartSize) return "Mushrooms are better off in your pocket";
                     return CargoCount>0 ? $"[E] Pull the cart ({CargoCount} of {CartSize}). R takes a thing off" : "[E] Pull the cart";
 
                 case UseType.Axe: return "[E] Take the axe";

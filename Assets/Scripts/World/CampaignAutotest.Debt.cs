@@ -596,11 +596,11 @@ namespace DebtHunt.World
             Day.OnNightStarted+=Evening;
             var last=Call.None;
             Quick(1/30f,3);
-            float time=0;
-            while(Bank.CurrentRunState==End.Playing && time<2400)
+            float time=0,most=WholeWeek+200;
+            while(Bank.CurrentRunState==End.Playing && time<most)
             {
                 time+=Time.deltaTime;
-                if(State.Collector==Call.Waiting && last!=Call.Waiting) visits.Add(Day.CurrentDay);
+                if(State.Collector==Call.Waiting && last!=Call.Waiting && CampaignRules.IsVisit(Day.CurrentDay)) visits.Add(Day.CurrentDay);
                 last=State.Collector;
                 if(State.TestFuel<20) State.TestTank(CampaignRules.TankSize);
                 if(!State.On(CampaignState.Power) && !State.On(CampaignState.Hostage) && !Body.IsDead)

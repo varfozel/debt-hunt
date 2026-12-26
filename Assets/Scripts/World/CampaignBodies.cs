@@ -1388,6 +1388,13 @@ namespace DebtHunt.World
                 hung.fist.y=-.105f; // They hang low. What he carries is worth a look.
                 return hung;
             }
+            if(CampaignState.Is(item,"Loot_Boots"))
+            {
+                // The shafts lean together: fingers in the one, thumb in the other.
+                var pair=Hung(new Vector3(0,.111f,.044f),0,.85f,.62f,52,.5f);
+                pair.fist.y=-.12f;
+                return pair;
+            }
             if(CampaignState.Is(item,"Loot_Watch"))
             {
                 // Flat as it is, the palm would swallow it.

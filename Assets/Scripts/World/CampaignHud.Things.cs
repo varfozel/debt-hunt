@@ -31,8 +31,8 @@ namespace DebtHunt.World
         readonly Ware[] wares=new Ware[HudLook.WareMost+3];     // those that are shown and those that are just going out
         readonly Ware[] rows=new Ware[HudLook.WareMost+3];
         readonly List<LootItem> heap=new();
-        readonly LootItem[] nearest=new LootItem[HudLook.WareMost];
-        readonly float[] nearestFar=new float[HudLook.WareMost];
+        readonly LootItem[] nearest=new LootItem[HudLook.WareMost*2];
+        readonly float[] nearestFar=new float[HudLook.WareMost*2];
         readonly Patch[] laid=new Patch[HudLook.WareMost+3];
         LootItem aimed;
         float nextHeap,nextAimed;
@@ -105,6 +105,9 @@ namespace DebtHunt.World
                 float far=Vector3.Distance(item.transform.position,me);
                 // Mushrooms grow everywhere. They are told only to those who nearly step on them.
                 if(CampaignState.Is(item,"ForestMushroom") && far>HudLook.WareSmall) continue;
+                // What lies behind him or under his feet needs no tag and must not take the place of one that he could read.
+                var v=eye.WorldToViewportPoint(item.transform.position+Vector3.up*.2f);
+                if(v.z<.25f || v.x<-.08f || v.x>1.08f || v.y<-.1f || v.y>1.08f) continue;
                 int at=count<nearest.Length ? count++ : nearest.Length;
                 while(at>0 && nearestFar[at-1]>far)
                 {
@@ -117,24 +120,29 @@ namespace DebtHunt.World
             }
             heap.Clear();
             foreach(var w in wares) w.here=false;
+            int taken=0;
             for(int i=0;i<count;i++)
             {
+                var item=nearest[i];
+                nearest[i]=null;
+                // Neither must what lies behind a wall, when there is more than anybody wants to read.
+                if(taken>=HudLook.WareMost || (count>HudLook.WareMost && !Clear(item))) continue;
+                taken++;
                 Ware known=null,free=null;
                 foreach(var w in wares)
                 {
-                    if(ReferenceEquals(w.item,nearest[i])) { known=w; break; }
+                    if(ReferenceEquals(w.item,item)) { known=w; break; }
                     if(free==null && w.item is null) free=w;
                 }
                 if(known==null && (known=free)!=null)
                 {
-                    known.item=nearest[i];
+                    known.item=item;
                     known.far=nearestFar[i];
                     known.lift=0;
                     known.nextLook=0;
                     known.clear=false;
                     known.worth=-1;
                 }
-                nearest[i]=null;
                 if(known==null) continue;
                 known.here=true;
                 Price(known);

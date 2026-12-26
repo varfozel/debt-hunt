@@ -167,7 +167,7 @@ namespace DebtHunt.World
             FreeHand();
             Use(bench);
             yield return Frames(2);
-            Check("an empty hand sells everything",Bank.CurrentMoney-before>=135 && Count("Loot_")==0,Bank.CurrentMoney-before);
+            Check("an empty hand sells everything",Bank.CurrentMoney-before>=State.TestPrefabs["Loot_OldTools"].Value+State.TestPrefabs["Loot_ScrapMetal"].Value && Count("Loot_")==0,Bank.CurrentMoney-before);
         }
 
         IEnumerator Stove()
@@ -543,7 +543,7 @@ namespace DebtHunt.World
             Use(State.Home.Socket("sale"));
             yield return Frames(2);
             Same("the bench takes what is on the cart",Bank.CurrentMoney-money,
-                Flat(State.Scenery.Cart.position,Me.transform.position)<=13 ? 50*(State.DoubleToday=="Loot_ScrapMetal" ? 2 : 1) : 0);
+                Flat(State.Scenery.Cart.position,Me.transform.position)<=13 ? State.TestPrefabs["Loot_ScrapMetal"].Value*(State.DoubleToday=="Loot_ScrapMetal" ? 2 : 1) : 0);
             Same("the cart is empty",State.CargoCount,0);
         }
 

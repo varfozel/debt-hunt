@@ -33,7 +33,7 @@ namespace DebtHunt.World
             GoalBarTall=4,GoalUnder=16,GoalSlide=36,GoalStrike=2.2f,GoalGlow=128,GoalShine=.40f,GoalHeat=.20f,GoalShineNight=.55f,GoalShade=.74f,
             GoalShadeNight=.50f;
         // The shade that is as wide as the words themselves: whom you owe how much must be readable in front of a white cloud, too
-        internal const float PatchDay=.70f,PatchNight=.22f,PatchSide=78,PatchOver=27,PatchCorner=.74f;
+        internal const float PatchDay=.70f,PatchNight=.22f,PatchSide=60,PatchOver=27,PatchCorner=.74f;
         // Its mark in the world and the way home: how large, how bright, from where on, and when both are the same place
         internal const float GoalMark=1.26f,GoalAway=15.5f,GoalPrompt=3.4f,HomeMark=1.06f,HomeTone=.80f,HomeFrom=35,HomeSame=22,HomeTall=4.5f;
 

@@ -467,29 +467,41 @@ namespace DebtHunt.World
             CampaignKeys.Rest();
         }
 
-        // How long he can run, and when he can again.
+        // How long he can run, and when he can again. The numbers belong to the rules: here it only counts whether he feels them.
         IEnumerator Breath()
         {
+            const float drain=CampaignRules.StaminaDrain,gain=CampaignRules.StaminaGain;
+            float full=CampaignRules.Stamina,want=full/drain;
+            Around("full lungs, as the rules have them",Me.MaxStamina,full,.1);
+            // More road than the usual floor has.
+            float length=(want*1.4f+6)*RunPace;
+            Block(new Vector3(0,-1,length*.5f+79),new Vector3(30,2,length));
             yield return Still(new Vector3(0,0,-70));
             CampaignKeys.Hold(KeyCode.LeftShift);
             CampaignKeys.Stick=Vector2.up;
             var r=new Trace();
-            yield return Record(r,12,()=>Me.IsExhausted);
+            yield return Record(r,want*1.3f+4,()=>Me.IsExhausted);
             float ran=Flat(r.at[0],Feet);
             Check("he gets out of breath",Me.IsExhausted,$"{Me.CurrentStamina:0} left after {r.t[^1]:0.0} s");
             Measure("he runs for",r.t[^1],"s");
             Measure("he runs for",ran,"m");
-            Check("a run is worth something",ran is >20 and <60,ran);
-            // Out of breath he walks, whatever he holds, and then a new run starts by itself.
+            Around("as long as his breath should last",r.t[^1],want,want*.05+.3);
+            // The user on the 26th: his breath was gone at once.
+            Check("a run is worth something",r.t[^1]>12 && ran>80,FormattableString.Invariant($"{r.t[^1]:0.0} s, {ran:0} m"));
+            // Out of breath he walks, whatever he holds, and then a new run starts by itself. That one must not be over after three steps.
             var again=new Trace();
             yield return Record(again,12,()=>Me.IsSprinting);
             Measure("he can run again after",again.t.Count>0 ? again.t[^1] : 0,"s");
             Check("holding the key he runs again by himself",Me.IsSprinting,Me.CurrentStamina);
+            var second=new Trace();
+            yield return Record(second,want,()=>!Me.IsSprinting);
+            Measure("with the key still down he runs for another",second.t[^1],"s");
+            Check("the second run is a run, too",second.t[^1]>=3 || Me.IsSprinting,FormattableString.Invariant($"{second.t[^1]:0.0} s"));
             CampaignKeys.Rest();
-            float time=0;
-            while(Me.CurrentStamina<Me.MaxStamina-.5f && time<20) { time+=Time.deltaTime; yield return null; }
+            float time=0,rest=full/gain+CampaignRules.StaminaPause+CampaignRules.StaminaSpent+1;
+            while(Me.CurrentStamina<Me.MaxStamina-.5f && time<rest+5) { time+=Time.deltaTime; yield return null; }
             Measure("he is rested after",time,"s");
-            Check("he recovers",time<15,time);
+            Check("he recovers",time<rest,time);
         }
 
         // --- jumps --------------------------------------------------------------------------------------------------------

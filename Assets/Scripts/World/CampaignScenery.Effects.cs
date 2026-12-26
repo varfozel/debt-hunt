@@ -545,6 +545,7 @@ namespace DebtHunt.World
             MoveWisp();
             MoveRelics();
             MoveCrows(view);
+            Hares.Step(view,Time.deltaTime);
             MoveThings(view);
             if((slow-=Time.deltaTime)>0) return;
             slow=.4f;
@@ -807,6 +808,8 @@ namespace DebtHunt.World
 
         Vector3 axle;
         bool rolling,mud;
+        int loaded=int.MaxValue;     // what lay on it when this machine looked last
+        float handUntil;
         float nextGround;
         const float Shaft=1.71f,AxleZ=.39f;
 
@@ -847,6 +850,12 @@ namespace DebtHunt.World
                 }
                 me.SetSpeedMultiplier((mine ? OnRoad(me.transform.position) ? .82f : .58f : gold ? .9f : 1)*(mud ? .8f : 1));
             }
+            // Whoever loads it has the next thing in his hand at once, and E, E, E empties his pockets.
+            int load=state.CargoCount;
+            bool near=me && !who && (cart.position-me.transform.position).sqrMagnitude<16;
+            if(load>loaded && near) handUntil=Time.time+.8f;
+            loaded=load;
+            if(near && Time.time<handUntil && state.NextToLoad()) handUntil=0;
             // R takes the last thing off, while he pulls and while he only stands beside it.
             if(me && Input.GetKeyDown(KeyCode.R) && !CampaignMenu.Open && !state.AtBench && (cart.position-me.transform.position).sqrMagnitude<16)
                 state.Unload(me.gameObject);

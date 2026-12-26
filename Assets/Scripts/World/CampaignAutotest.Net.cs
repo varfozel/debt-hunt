@@ -26,9 +26,12 @@ namespace DebtHunt.World
             yield return Must("a friend comes",900,FriendComes());
             yield return Pair("see",120,SeeEachOther(1.6f));
             yield return Pair("voice",300,HostTalks());
+            yield return Pair("meet",300,HostMeets());
             yield return Pair("use",240,HostUses());
             yield return Pair("trade",300,HostTrades());
             yield return Pair("fittings",300,HostFits());
+            yield return Pair("spots",400,HostSpots());
+            yield return Pair("bench",300,HostBench());
             yield return Pair("cart",400,HostCart());
             yield return Pair("throw",240,HostSeesThrow());
             yield return Pair("trap",300,HostSeesTrap());
@@ -39,8 +42,10 @@ namespace DebtHunt.World
             yield return Pair("look",300,HostStaysBlind());
             yield return Pair("fall",300,HostRevives());
             yield return Pair("wolves",300,HostWolves());
+            yield return Pair("tower",300,HostTower());
             yield return Pair("dark",500,HostInTheDark());
             yield return Pair("choke",300,HostChokes());
+            yield return Pair("relics",400,HostRelics());
             yield return Pair("dawn",240,HostDawn());
             yield return Pair("crate",300,HostSeesFind(CampaignState.Crate));
             yield return Pair("bunk",240,HostLiesDown());
@@ -64,9 +69,12 @@ namespace DebtHunt.World
             yield return Must("come in",1500,ComesIn(true));
             yield return Pair("see",120,SeeEachOther(-1.6f));
             yield return Pair("voice",300,GuestTalks());
+            yield return Pair("meet",300,GuestMeets());
             yield return Pair("use",240,GuestUses());
             yield return Pair("trade",300,GuestTrades());
             yield return Pair("fittings",300,GuestFits());
+            yield return Pair("spots",400,GuestSpots());
+            yield return Pair("bench",300,GuestBench());
             yield return Pair("cart",400,GuestCart());
             yield return Pair("throw",240,GuestThrows());
             yield return Pair("trap",300,GuestTraps());
@@ -77,8 +85,10 @@ namespace DebtHunt.World
             yield return Pair("look",300,GuestLooks());
             yield return Pair("fall",300,GuestFalls());
             yield return Pair("wolves",300,GuestWolves());
+            yield return Pair("tower",300,GuestTower());
             yield return Pair("dark",500,GuestInTheDark());
             yield return Pair("choke",300,GuestClears());
+            yield return Pair("relics",400,GuestRelics());
             yield return Pair("dawn",240,GuestDawn());
             yield return Pair("crate",300,GuestFinds(CampaignState.Crate,3));
             yield return Pair("bunk",240,GuestLiesDown());
@@ -190,7 +200,7 @@ namespace DebtHunt.World
         }
 
         // What the look really met, in which order, and how far he stands from where he wanted to be.
-        string Instead(IInteractable thing,Spot spot,IInteractable seen)
+        string Instead(IInteractable thing,Stance spot,IInteractable seen)
         {
             var ray=new Ray(Eye.transform.position,Eye.transform.forward);
             var met=Physics.RaycastAll(ray,6,~0,QueryTriggerInteraction.Collide).Where(h=>!Mine(h.collider)).OrderBy(h=>h.distance).Take(5)

@@ -17,20 +17,50 @@ namespace DebtHunt.World
     // pockets and takes the work from the radio. Nothing is given to him and nothing is set. What comes out is a diary: money, hearts, deaths, time.
     internal sealed partial class CampaignAutotest
     {
-        // Careful: at home behind the wire before dark. Bold: takes the work of the night and searches on with the flashlight.
-        bool bold;
-        const float Wit=.7f;                                            // nobody decides at once
+        // Who plays. Careful: at home behind the wire before dark, there he mends what he has found. Bold: takes the work of the night and
+        // looks for the relics. Lazy: walks, stays near the cabin, takes his time and does nothing the radio asks for.
+        sealed class Nature
+        {
+            public string name;
+            public bool nights,jobs,bench,walks;
+            public float wit=.7f,reach=9999,hand=.8f;                    // seconds before he decides, how far from the cabin, how many blows sit
+            // No machine: crooked ways, only a part of them at a run, and seconds of looking before a search, before every thing, at bench and table.
+            public float pace=1,runs=1,looks,picks,counts;
+            public bool all;                                             // everything is fixed up before it is sold
+            public int relics=-1;                                        // how many he fetches in a night, below zero as many as he can
+            public bool cart=true,heals;                                 // follows the line to the handcart; buys a medkit after a bite
+            public bool creeps,distant;                                  // ducks without a light while the wolf is near; goes for the farthest relic
+        }
+        static readonly Nature[] natures=
+        {
+            new() {name="careful",jobs=true,bench=true},
+            new() {name="bold",nights=true,jobs=true,bench=true},
+            new() {name="lazy",walks=true,wit=3,reach=190},
+            new() {name="newcomer",wit=1.2f,hand=.55f},
+            new() {name="stays",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=0,heals=true},
+            new() {name="carries",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=0,cart=false,heals=true},
+            new() {name="mends",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=0,bench=true,all=true,heals=true},
+            new() {name="fetches",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=1,heals=true},
+            new() {name="both",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=1,bench=true,all=true,heals=true},
+            new() {name="hunted",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=2,cart=false},
+            new() {name="ducks",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=2,cart=false,creeps=true},
+            new() {name="distant",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=1,cart=false,distant=true},
+            new() {name="creeper",wit=1.2f,hand=.667f,pace=.8f,runs=.5f,looks=6,picks=3,counts=10,relics=1,cart=false,distant=true,creeps=true}
+        };
+        Nature self=natures[0];
+        bool bold => self.nights;
+        // "-dhwho careful,lazy" plays only these.
+        static IEnumerable<string> Players(string all) => Argument("-dhwho",all).Split(',').Where(w=>natures.Any(n=>n.name==w));
 
         IEnumerable<Step> Life()
         {
             Quick();
             yield return Must("the keys are ours",5,Fingers());
-            foreach(bool nerve in new[]{false,true})
+            foreach(string who in Players("careful,bold"))
             {
-                string who=nerve ? "bold" : "careful";
                 yield return Chapter(who);
-                yield return Must(who+": start",900,Enter(report.seed));
-                yield return Do(who+": from the first morning to the end",5400,Live(nerve));
+                yield return Must(who+": start",900,Enter(report.seed,welcome:true));
+                yield return Do(who+": from the first morning to the end",7200,Live(who));
                 yield return Do(who+": the diary",30,Written(who));
                 yield return Do(who+": leave",120,LeaveIfInside());
             }
@@ -48,8 +78,9 @@ namespace DebtHunt.World
         {
             public int day,money,left,earned,paid,due,hearts,rest,hits,deaths,found,opened,sales,jobs,wages,stuck;
             public bool night;
-            public float seconds,walked,indoors,idle,near,hunted,silence,circled,slept;
-            public int shots;
+            public float seconds,walked,indoors,idle,near,hunted,silence,circled,slept,bench;
+            public int shots,spots,relics,mended,gain,lent,fuel,tank,tankLeft;
+            public float dark,choked;                                    // seconds of the night without current, and how many of them for the fuel line
             public string job="",silent="";
         }
         readonly List<Leaf> diary=new();
@@ -64,11 +95,12 @@ namespace DebtHunt.World
         void NewLeaf()
         {
             EndLeaf();
-            leaf=new Leaf {day=Day.CurrentDay,night=Day.IsNight,money=Bank.CurrentMoney,earned=State.TestData.earned,paid=State.PaidIn,due=State.DueNow,hearts=Body.CurrentHearts};
+            leaf=new Leaf {day=Day.CurrentDay,night=Day.IsNight,money=Bank.CurrentMoney,earned=State.TestData.earned,paid=State.PaidIn,due=State.DueNow,hearts=Body.CurrentHearts,tank=Mathf.RoundToInt(State.TestFuel)};
             diary.Add(leaf);
             calm=0;
             foreach(var id in seen.Where(p=>!p.Value || p.Value.IsInInventory).Select(p=>p.Key).ToArray()) seen.Remove(id);
             if(!leaf.night) looked.Clear();
+            NewLight();
             hadWork[0]=State.WorkDone(false);
             hadWork[1]=State.WorkDone(true);
         }
@@ -81,6 +113,7 @@ namespace DebtHunt.World
             leaf.earned=State.TestData.earned-leaf.earned;
             leaf.paid=State.PaidIn-leaf.paid;
             leaf.rest=Body.CurrentHearts;
+            leaf.tankLeft=Mathf.RoundToInt(State.TestFuel);
             Note("diary: "+Told(leaf));
             leaf=null;
         }
@@ -93,7 +126,9 @@ namespace DebtHunt.World
 
         static string Told(Leaf l) => FormattableString.Invariant($"day {l.day}{(l.night ? " night" : "")}, {l.seconds:0} s: ${l.money} to ${l.left}, earned {l.earned}, paid in {l.paid} (due {l.due}), ")+
             FormattableString.Invariant($"hearts {l.hearts} to {l.rest}, {l.hits} hits, {l.deaths} deaths, {l.walked:0} m on foot, {l.found} things found, {l.opened} crates, {l.sales} sales, ")+
-            FormattableString.Invariant($"work {l.jobs} for {l.wages}, wolf near {l.near:0} s, circling {l.circled:0} s, hunting {l.hunted:0} s, {l.shots} shots and flares, asleep {l.slept:0} s, indoors {l.indoors:0} s, waiting {l.idle:0} s, nothing happened for {l.silence:0} s ({l.silent})")+(l.job=="" ? "" : ", "+l.job);
+            FormattableString.Invariant($"{l.spots} small places, {l.relics} relics, {l.mended} mended for {l.gain}, {(l.lent>0 ? $"SHORT BY {l.lent}, " : "")}")+
+            FormattableString.Invariant($"work {l.jobs} for {l.wages}, wolf near {l.near:0} s, circling {l.circled:0} s, hunting {l.hunted:0} s, {l.shots} shots and flares, asleep {l.slept:0} s, indoors {l.indoors:0} s, waiting {l.idle:0} s, nothing happened for {l.silence:0} s ({l.silent}), ")+
+            FormattableString.Invariant($"tank {l.tank} to {l.tankLeft}, {l.fuel} for fuel{(l.night ? $", without current {l.dark:0} s, {l.choked:0} of them for the fuel line" : "")}")+(l.job=="" ? "" : ", "+l.job);
 
         // In every frame, beside everything he does. It only looks.
         void Diarist()
@@ -117,12 +152,14 @@ namespace DebtHunt.World
             if(Hunt.Out.Any(w=>w.IsChasingPlayer)) leaf.hunted+=dt;
             if(Hunt.Out.Any(w=>w.CurrentState==WerewolfState.Stalking)) leaf.circled+=dt;
             if(State.Lies(Me)) leaf.slept+=dt;
+            if(leaf.night && !State.On(CampaignState.Power) && !State.On(CampaignState.Hostage)) { leaf.dark+=dt; if(State.On(CampaignState.Choke)) leaf.choked+=dt; }
             if(Flat(at,State.Home.transform.position)<4.2f) leaf.indoors+=dt;
             int have=0;
             for(int i=0;i<PlayerInventory.SlotCount;i++) if(Bag.GetSlot(i)) have+=Bag.GetSlot(i).StackCount;
             if(have>hadThings) leaf.found+=have-hadThings;
             hadThings=have;
             for(int i=0;i<2;i++) if(!hadWork[i] && State.WorkDone(i==1)) { hadWork[i]=true; leaf.jobs++; leaf.wages+=State.Work(i==1).pay; }
+            Lend();
             // Something new: money, a word on the screen, a blow, a thing in the pocket, or the wolf.
             int now=HashCode.Combine(Bank.CurrentMoney,said.Count,hearts,have);
             if(now!=pulse || wolf<25) { Silence(); pulse=now; }
@@ -138,10 +175,10 @@ namespace DebtHunt.World
 
         IEnumerator Written(string who)
         {
-            var text=new StringBuilder("day;night;seconds;money;left;earned;paid;due;hearts;rest;hits;deaths;walked;found;crates;sales;jobs;wages;near;circled;hunted;shots;slept;indoors;waiting;silence;stuck;job\n");
+            var text=new StringBuilder("day;night;seconds;money;left;earned;paid;due;hearts;rest;hits;deaths;walked;found;crates;sales;jobs;wages;near;circled;hunted;shots;slept;indoors;waiting;silence;stuck;job;spots;relics;mended;gain;bench;short;fuel;tank;dark\n");
             foreach(var l in diary)
                 text.Append(string.Join(";",new object[]{l.day,l.night ? 1 : 0,Mathf.Round(l.seconds),l.money,l.left,l.earned,l.paid,l.due,l.hearts,l.rest,l.hits,l.deaths,Mathf.Round(l.walked),l.found,l.opened,l.sales,
-                    l.jobs,l.wages,Mathf.Round(l.near),Mathf.Round(l.circled),Mathf.Round(l.hunted),l.shots,Mathf.Round(l.slept),Mathf.Round(l.indoors),Mathf.Round(l.idle),Mathf.Round(l.silence),l.stuck,l.job}.Select(o=>Convert.ToString(o,CultureInfo.InvariantCulture)))).Append('\n');
+                    l.jobs,l.wages,Mathf.Round(l.near),Mathf.Round(l.circled),Mathf.Round(l.hunted),l.shots,Mathf.Round(l.slept),Mathf.Round(l.indoors),Mathf.Round(l.idle),Mathf.Round(l.silence),l.stuck,l.job,l.spots,l.relics,l.mended,l.gain,Mathf.Round(l.bench),l.lent,l.fuel,l.tank,Mathf.Round(l.dark)}.Select(o=>Convert.ToString(o,CultureInfo.InvariantCulture)))).Append('\n');
             File.WriteAllText(Path.Combine(folder,$"life_{who}.csv"),text.ToString());
             Measure(who+": earned",diary.Sum(l=>l.earned),"$");
             Measure(who+": deaths",diary.Sum(l=>l.deaths));
@@ -151,6 +188,10 @@ namespace DebtHunt.World
             Measure(who+": shots and flares",diary.Sum(l=>l.shots));
             Measure(who+": asleep",diary.Sum(l=>l.slept),"s");
             Measure(who+": work done",diary.Sum(l=>l.jobs));
+            Measure(who+": small places searched",diary.Sum(l=>l.spots));
+            Measure(who+": relics brought home",diary.Sum(l=>l.relics));
+            Measure(who+": things mended",diary.Sum(l=>l.mended));
+            Measure(who+": worth more by that",diary.Sum(l=>l.gain),"$");
             Measure(who+": paid by the radio",diary.Sum(l=>l.wages),"$");
             Measure(who+": on foot",diary.Sum(l=>l.walked),"m");
             Measure(who+": waiting for something",diary.Sum(l=>l.idle),"s");
@@ -162,9 +203,12 @@ namespace DebtHunt.World
 
         // --- day after day --------------------------------------------------------------------------------------------
 
-        IEnumerator Live(bool nerve)
+        // Kept: whatever is missing when the collector counts is put into the box, and written down. So every week has its seven mornings.
+        IEnumerator Live(string who,bool kept=false)
         {
-            bold=nerve;
+            self=natures.First(n=>n.name==who);
+            lender=kept;
+            Forget();
             guarded=paused=false;
             diary.Clear();
             seen.Clear();
@@ -178,7 +222,6 @@ namespace DebtHunt.World
             hadHearts=Body.CurrentHearts;
             hadThings=0;
             living=true;
-            Day.SetPaused(false);
             Cursor.lockState=CursorLockMode.Locked;
             CampaignKeys.On=true;
             CampaignKeys.Rest();
@@ -204,7 +247,7 @@ namespace DebtHunt.World
                 }
                 yield return Wait(3);
                 var end=Bank.CurrentRunState;
-                Note($"{(nerve ? "bold" : "careful")}: {end} on day {Day.CurrentDay}, {State.PaidIn} of {Bank.TargetDebt} paid, {Bank.CurrentMoney} left, earned {State.TestData.earned}");
+                Note($"{who}: {end} on day {Day.CurrentDay}, {State.PaidIn} of {Bank.TargetDebt} paid, {Bank.CurrentMoney} left, earned {State.TestData.earned}");
                 EndLeaf();
                 living=false;
                 if(end==End.DebtPaidDecision) { State.Decide(false); yield return Frames(5); }
@@ -228,14 +271,16 @@ namespace DebtHunt.World
             if(Body.IsDead) { yield return Pause(1,"dead"); yield break; }
             if(Threat() is WerewolfAI wolf) { yield return Escape(wolf); yield break; }
             if(OnWatch && Circler()) { yield return StareDown(24); yield break; }
-            yield return Wait(Wit);
+            if(CampaignTalk.On) { doing="listens to "+CampaignTalk.Who; CampaignKeys.Rest(); yield return Wait(.5f); yield break; }
+            yield return Wait(self.wit);
             Glance();
             bool night=Day.IsNight,home=AtHome;
             int goods=Wares();
             if(home)
             {
                 if(State.On(CampaignState.Choke)) { yield return Attend("clears the fuel line",State.Home.Socket("generator"),""); yield break; }
-                if(HasGold() && State.Collector==CampaignState.Call.Waiting && State.DueNow>0) { yield return Attend("gives the collector gold",State.Home.Socket("collector"),"Loot_GoldBar"); yield break; }
+                if(HasGold() && State.Visit==CampaignState.Call.Waiting && State.DueNow>0) { yield return Attend("gives the collector gold",State.Home.Socket("collector"),"Loot_GoldBar"); yield break; }
+                if(ToMend(out int broken)) { yield return Mend(broken); yield break; }
                 if(goods>0) { yield return Sell(); yield break; }
                 if(State.CodeKnown && !State.SafeOpen && !State.CollectorHere) { yield return Attend("opens the safe",State.Home.Socket("safe"),""); yield return Wait(1); yield break; }
                 if(Body.CurrentHearts<2 && Heal() is IEnumerator cure) { yield return cure; yield break; }
@@ -246,7 +291,9 @@ namespace DebtHunt.World
             }
             // The collector counts what is in the box, and the box is at home.
             bool wanted=State.CollectorHere && Bank.CurrentMoney<State.DueNow && goods>0;
-            if(wanted || Late() || Full && goods>=120 || goods>=700) { yield return GoHome(wanted ? "brings the money" : Late() ? "before dark" : "with full pockets"); yield break; }
+            bool fading=Glowing()>0 && (Glowing()>=3 || Day.PhaseTimeRemaining<WayHome+25);
+            if(wanted || fading || Late() || Full && goods>=120 || goods>=700)
+            { yield return GoHome(wanted ? "brings the money" : fading ? "before the relics turn to dust" : Late() ? "before dark" : "with full pockets"); yield break; }
             var goal=Best(out string why);
             if(goal!=null) { Note(why); yield return goal; yield break; }
             if(!home) { yield return GoHome("nothing left to look for"); yield break; }
@@ -304,8 +351,10 @@ namespace DebtHunt.World
                 var item=pair.Value;
                 if(!item || item.IsInInventory || seen.ContainsKey(pair.Key)) continue;
                 var at=item.transform.position;
-                if((at-Feet).sqrMagnitude<far*far && Visible(at+Vector3.up*.08f,far)) seen[pair.Key]=item;
+                float glow=Dust(pair.Key) ? 65 : far;
+                if((at-Feet).sqrMagnitude<glow*glow && Visible(at+Vector3.up*.08f,glow)) seen[pair.Key]=item;
             }
+            LookAround();
         }
 
         // What a thing is worth to him today: its price, and what the radio pays for it.
@@ -362,7 +411,7 @@ namespace DebtHunt.World
                 if(Beyond(w)) continue;
                 float d=Vector3.Distance(w.transform.position,Feet);
                 bool hot=w.IsChasingPlayer && d<60 || w.CurrentState==WerewolfState.Breaking && d<12 ||
-                    d<14 && w.CurrentState is not (WerewolfState.Stalking or WerewolfState.Stunned or WerewolfState.RetreatAfterHit or WerewolfState.GoingHome or WerewolfState.Asleep);
+                    d<14 && !crept && w.CurrentState is not (WerewolfState.Stalking or WerewolfState.Stunned or WerewolfState.RetreatAfterHit or WerewolfState.GoingHome or WerewolfState.Asleep);
                 if(!hot || d>=near) continue;
                 near=d;
                 worst=w;
@@ -400,7 +449,7 @@ namespace DebtHunt.World
         IEnumerator Escape(WerewolfAI wolf)
         {
             doing="flees from the wolf";
-            Lamp(true);
+            Lamp(!self.creeps);
             float since=Time.time,quiet=0;
             int thrown=0;
             Note($"the wolf is {Vector3.Distance(wolf.transform.position,Feet):0} m away, {wolf.CurrentState}, {Where()}");
@@ -418,6 +467,7 @@ namespace DebtHunt.World
                 var w=Threat();
                 if(!w)
                 {
+                    if(self.creeps && Low()>0) break;
                     CampaignKeys.Rest();
                     if((quiet+=Time.deltaTime)>3) break;
                     yield return null;
@@ -464,7 +514,16 @@ namespace DebtHunt.World
         // --- where to ------------------------------------------------------------------------------------------------------
 
         static readonly Kind[] outside={Kind.Sawmill,Kind.Radio,Kind.Settlement,Kind.Storage,Kind.Danger,Kind.Lookout,Kind.Camp,Kind.Shelter,Kind.Truck,Kind.Shed};
-        const float Pace=5.3f;                                           // running as long as the breath lasts, then walking
+        // Running as long as the breath lasts, then walking until half of it is back.
+        float Pace
+        {
+            get
+            {
+                if(self.walks) return WalkPace*.95f;
+                float run=.51f*CampaignRules.Stamina/CampaignRules.StaminaDrain,rest=.51f*CampaignRules.Stamina/CampaignRules.StaminaGain+CampaignRules.StaminaPause;
+                return (run*RunPace+rest*WalkPace)/(run+rest)*.95f;
+            }
+        }
 
         static float Far(Vector3 a,Vector3 b) => Flat(a,b)*1.25f;         // nobody walks as the crow flies
         float WayHome => Far(Feet,State.Home.transform.position)/Pace;
@@ -485,9 +544,11 @@ namespace DebtHunt.World
             IEnumerator deed=null;
             string text="";
             float left=bold ? 9999 : Day.PhaseTimeRemaining-12;
+            float pace=Pace;
             void Offer(string what,float worth,Vector3 at,float seconds,Func<IEnumerator> how)
             {
-                float there=Far(Feet,at)/Pace,back=Far(at,State.Home.transform.position)/Pace;
+                if(Flat(at,State.Home.transform.position)>self.reach) return;
+                float there=Far(Feet,at)/pace,back=Far(at,State.Home.transform.position)/pace;
                 if(there+seconds+(Short ? 0 : back)>left) return;
                 float rate=worth/(there+seconds+back*.45f);
                 if(rate<=best) return;
@@ -498,6 +559,7 @@ namespace DebtHunt.World
             foreach(var pair in seen.ToArray())
                 if(Worthwhile(pair.Value)) Offer("picks up "+pair.Value.name,Price(pair.Value),pair.Value.transform.position,3,()=>Fetch(pair.Value,"what he has seen"));
             bool laden=Full && Cheapest(out float least)>=0 && least>=110;
+            if(!laden) SmallPlaces(Offer);
             foreach(var kind in outside)
             {
                 var site=State.SiteOf(kind);
@@ -519,9 +581,9 @@ namespace DebtHunt.World
             }
             // He has been told about it.
             foreach(string id in new[]{CampaignState.Crate,CampaignState.Pack})
-                if((int)State.Level(id)==1 && !looked.Contains(id) && !Day.IsNight && Day.PhaseProgress>.1f) Offer("looks for "+id,240,State.PoseOf(id).position,8,()=>OpenFind(id));
+                if(self.jobs && (int)State.Level(id)==1 && !looked.Contains(id) && !Day.IsNight && Day.PhaseProgress>.1f) Offer("looks for "+id,240,State.PoseOf(id).position,8,()=>OpenFind(id));
             // Four numbers in the four quiet places open the safe. The first evening in the cabin has told him.
-            if(!State.SafeOpen && (Day.CurrentDay>1 || Day.IsNight))
+            if(self.jobs && !State.SafeOpen && (Day.CurrentDay>1 || Day.IsNight))
                 for(int k=0;k<4;k++)
                     if(!State.DigitKnown(k) && Device(State.Home.Socket("note/"+(int)State.DigitAt(k))) is WorldDevice note && note && !looked.Contains(note.id))
                         Offer("looks for a number of the safe",170,note.transform.position,6,()=>Learns(note));
@@ -532,7 +594,7 @@ namespace DebtHunt.World
         }
 
         readonly HashSet<(int day,bool night)> tried=new();
-        bool Asked(CampaignRules.Work w,bool night) => w.job!=Job.None && (!night || Day.IsNight) && !State.WorkDone(night) && !State.WorkFailed(night) && !tried.Contains((Day.CurrentDay,night));
+        bool Asked(CampaignRules.Work w,bool night) => self.jobs && w.job!=Job.None && (!night || Day.IsNight) && !State.WorkDone(night) && !State.WorkFailed(night) && !tried.Contains((Day.CurrentDay,night));
         // What the radio asks for and he can do now, with what he carries.
         Func<IEnumerator> Errand(CampaignRules.Work w,bool night)
         {
@@ -562,7 +624,7 @@ namespace DebtHunt.World
                 doing="waits for the saw";
                 if(State.On(State.Jam))
                 {
-                    yield return Wait(Wit);
+                    yield return Wait(self.wit);
                     yield return Attend("frees the log",saw,"");
                     if(halted!="") yield break;
                     yield return Frames(3);
@@ -629,7 +691,7 @@ namespace DebtHunt.World
         IEnumerator Sell()
         {
             doing="sells";
-            int had=Bank.CurrentMoney;
+            int had=Bank.CurrentMoney,glow=Glowing();
             yield return Touch(Device(State.Home.Socket("sale")),OfferUp);
             for(int i=0;i<5 && Wares()>0 && halted=="";i++)
             {
@@ -638,17 +700,18 @@ namespace DebtHunt.World
                 CampaignKeys.Strike(KeyCode.E);
                 yield return Frames(3);
             }
-            if(Bank.CurrentMoney>had && leaf!=null) leaf.sales++;
+            if(Bank.CurrentMoney<=had || leaf==null) yield break;
+            leaf.sales++;
+            leaf.relics+=glow-Glowing();
         }
 
         IEnumerator Heal() => Count("Medkit")>0 ? Bandage() : Bag.CountUnits("forest_mushroom")>=State.BrewNeeds(Me) ?
             Attend("brews mushrooms",State.Home.Socket("stove"),"ForestMushroom") : null;
         IEnumerator Bandage() { doing="uses a medkit"; if(Pick("Medkit")) { yield return null; Click(); } yield return Wait(1); }
 
-        static float NightLength(int day) => new[]{60f,90,120,150,180,195,195}[Mathf.Clamp(day-1,0,6)];
         // What is left of the night, and half of it with the better coil. Whoever fills up for a whole night at three in the morning pays the collector's money for it.
         float NightNeeds => CampaignRules.FuelPerSecond*(State.On(CampaignRules.Flood) ? CampaignRules.FloodFuel : 1)*(State.On(CampaignState.Coil) ? .5f : 1)*
-            (Day.IsNight ? Day.PhaseTimeRemaining : NightLength(Day.CurrentDay))+8;
+            (Day.IsNight ? Day.PhaseTimeRemaining : CampaignRules.NightLength(Day.CurrentDay))+8;
 
         IEnumerator Engine()
         {
@@ -699,6 +762,7 @@ namespace DebtHunt.World
             CampaignKeys.Strike(ware<9 ? KeyCode.Alpha1+ware : KeyCode.Alpha0);
             yield return Wait(.8f);
             Check($"{name}: ordered with the key {ware+1}",Bank.CurrentMoney<money,$"${money} before, ${Bank.CurrentMoney} now");
+            if(leaf!=null && fitting<0 && CampaignRules.Shop[ware].prefab=="Canister") leaf.fuel+=money-Bank.CurrentMoney;
             CampaignKeys.Strike(KeyCode.Escape);
             yield return Wait(.4f);
             Check("Escape closes the shop",!CampaignMenu.Open);
@@ -812,7 +876,7 @@ namespace DebtHunt.World
         // --- hands and feet -------------------------------------------------------------------------------------------------
 
         // The nearest place to stand and reach it from.
-        bool Handle(Component target,out Spot spot)
+        bool Handle(Component target,out Stance spot)
         {
             spot=default;
             var thing=target.GetComponentInParent<IInteractable>();
@@ -847,7 +911,7 @@ namespace DebtHunt.World
                             var ray=aim-eye;
                             if(ray.sqrMagnitude<.0001f || Seen(eye,ray.normalized,arm-.12f)!=thing) continue;
                             best=d;
-                            spot=new Spot {foot=foot,aim=aim};
+                            spot=new Stance {foot=foot,aim=aim};
                             break;
                         }
                     }
@@ -856,10 +920,12 @@ namespace DebtHunt.World
             return best<float.PositiveInfinity;
         }
 
-        // Walks there, looks at it, presses E.
-        IEnumerator Touch(Component target,Action hand=null)
+        // Walks there, looks at it, presses E. With an end to wait for he keeps the key down until then.
+        IEnumerator Touch(Component target,Action hand=null,KeyCode key=KeyCode.E,Func<bool> until=null,float most=12)
         {
             halted="";
+            float wait=ponder;                                           // not for the doors on the way
+            ponder=0;
             if(!target) { halted="gone"; yield break; }
             var thing=target.GetComponentInParent<IInteractable>();
             // Up the tower for what is up there.
@@ -880,29 +946,44 @@ namespace DebtHunt.World
                     if(target) Note($"{target.name} at {Spot3(target.transform.position)}: {Why(target)}");
                     yield break;
                 }
-                yield return March(spot.foot,.4f,Broken,120);
+                yield return March(spot.foot,.4f,Heed,120,round<2);
+                if(halted=="beside it") { halted=""; continue; }
                 if(halted is "no way" or "too long") Note($"{target.name}: {halted}, {Flat(Feet,spot.foot):0.0} m short of it");
                 if(halted!="") yield break;
                 CampaignKeys.Rest();
+                for(;wait>0;wait-=Time.deltaTime)
+                {
+                    if(Heed() is {Length: >0} other) { halted=other; yield break; }
+                    yield return null;
+                }
                 hand?.Invoke();
                 bool hit=false;
-                for(int i=0;i<10 && !hit && target;i++)
+                var aim=spot.aim;                                       // the look that has met it is the one he keeps
+                for(int i=0;i<9 && !hit && target;i++)
                 {
-                    Look(i==0 ? spot.aim : spot.aim+Quaternion.Euler(0,0,i*40)*Vector3.right*.05f);
-                    yield return null;
-                    hit=Focus()==thing;
+                    if(i%3!=0 || !Middle(thing,out aim)) aim=i==0 ? spot.aim : spot.aim+Quaternion.Euler(0,0,i*40)*Vector3.right*.05f;
+                    for(int k=0;k<3;k++) { Look(aim); yield return null; }
+                    hit=target && Firm(thing);
                 }
-                // An arm too short by a hand: half a step more.
+                // An arm too short by a hand: half a step more. Whoever stands at the end of his arm loses the thing with the next breath.
                 for(float t=0;t<.5f && !hit && target;t+=Time.deltaTime)
                 {
-                    Look(spot.aim);
+                    Look(aim=spot.aim);
                     CampaignKeys.Stick=Vector2.up;
                     yield return null;
-                    hit=Focus()==thing;
+                    hit=Firm(thing);
                 }
                 CampaignKeys.Rest();
+                hit|=target && Focus()==thing;
                 if(!hit) { yield return Wait(.2f); continue; }
-                CampaignKeys.Strike(KeyCode.E);
+                CampaignKeys.Strike(key);
+                if(until!=null)
+                {
+                    CampaignKeys.Hold(key);
+                    for(float t=0;t<most && target && !until() && Broken()=="";t+=Time.deltaTime) { Look(aim); yield return null; }
+                    if(Broken() is {Length: >0} why) halted=why;
+                    CampaignKeys.Rest();
+                }
                 yield return Frames(3);
                 yield break;
             }
@@ -910,13 +991,49 @@ namespace DebtHunt.World
             Note($"{(target ? target.name : "it")}: he stands at {Spot3(Feet)} and cannot get it under the crosshair");
         }
 
+        // The middle of what he sees of a thing from where his eyes are now. The edge of a table is gone with the next breath.
+        static readonly bool[,] lit=new bool[13,13];
+        bool Middle(IInteractable thing,out Vector3 aim)
+        {
+            aim=default;
+            var eye=Eye.transform.position;
+            var box=Shape(thing);
+            var to=box.center-eye;
+            if(to.sqrMagnitude<.01f) return false;
+            float half=Mathf.Min(55,Mathf.Atan2(box.extents.magnitude,Mathf.Max(.3f,to.magnitude))*Mathf.Rad2Deg),reach=Arm-.12f,best=0;
+            var turn=Quaternion.LookRotation(to);
+            for(int i=0;i<13;i++) for(int k=0;k<13;k++) lit[i,k]=Seen(eye,turn*Quaternion.Euler((k/6f-1)*half,(i/6f-1)*half,0)*Vector3.forward,reach)==thing;
+            for(int i=0;i<13;i++) for(int k=0;k<13;k++)
+            {
+                if(!lit[i,k]) continue;
+                int r=1;
+                for(;r<7;r++)
+                {
+                    bool whole=true;
+                    for(int a=-r;a<=r && whole;a++) for(int b=-r;b<=r && whole;b++) whole=i+a is >=0 and <13 && k+b is >=0 and <13 && lit[i+a,k+b];
+                    if(!whole) break;
+                }
+                float worth=r+1-(Mathf.Abs(i-6)+Mathf.Abs(k-6))*.05f;
+                if(worth<=best) continue;
+                best=worth;
+                aim=eye+turn*Quaternion.Euler((k/6f-1)*half,(i/6f-1)*half,0)*Vector3.forward*Mathf.Min(1.2f,to.magnitude);
+            }
+            return best>0;
+        }
+
+        bool Firm(IInteractable thing) => Focus()==thing && Seen(Eye.transform.position,Eye.transform.forward,Arm-.15f)==thing;
+
         string halted="";                                                // why he stopped, empty when he has arrived
+        float ponder,strode;                                             // so long he looks before he touches the next thing; metres on foot
+        bool AtARun => self.runs>=1 || Mathf.Repeat(strode,40)<40*self.runs || Threat();
         bool opening;
 
         bool Inner(Vector3 p) => Flat(p,State.Home.transform.position)<State.Scenery.Ring;
+        // On the inner side of the cabin door.
+        bool Indoors(Vector3 p) => Device(State.Home.Socket("door")) is WorldDevice d && d && Flat(p,State.Home.transform.position)<5 && Vector3.Dot(p-d.ClosedAt,d.Inward)>.05f;
 
         // W, Shift and the mouse. He looks where he goes, runs until he is out of breath and walks until he has it back.
-        IEnumerator March(Vector3 goal,float within,Func<string> halt,float seconds=240)
+        IEnumerator March(Vector3 goal,float within,Func<string> halt,float seconds=240,bool choosy=false)
         {
             halted="";
             if(State.SiteOf(Kind.Lookout) is WorldPoi tower && State.Scenery.OnTower(Feet) && (goal.y<tower.transform.position.y+4 || Flat(goal,tower.transform.position)>6)) yield return DownTheLadder();
@@ -937,6 +1054,14 @@ namespace DebtHunt.World
                     fresh=false;
                     if(plans++>14) { halted="no way"; break; }
                     // A live wire cuts the paths of the wolf, and these are his. Through the gate he goes by eye.
+                    if(!opening && Device(State.Home.Socket("door")) is WorldDevice own && own && !own.opened && !State.On(own.id+"/broken") && Indoors(Feet) && !Indoors(goal))
+                    {
+                        opening=true;
+                        yield return Touch(own);
+                        opening=false;
+                        if(halted!="") break;
+                        yield return Wait(.35f);
+                    }
                     if(State.On(CampaignState.Power) && Inner(Feet)!=Inner(goal))
                     {
                         yield return ThroughGate(goal);
@@ -946,7 +1071,7 @@ namespace DebtHunt.World
                     }
                     if(!Route(Feet,goal,line)) line.Clear();
                     // A shut door ends the path. Then first to the door.
-                    if(!opening && (line.Count==0 || Flat(line[^1],goal)>1.8f) && State.ShutDoorNear(goal,14) is WorldDevice door && door)
+                    if(!opening && !(Indoors(Feet) && Indoors(goal)) && (line.Count==0 || Flat(line[^1],goal)>1.8f) && State.ShutDoorNear(goal,14) is WorldDevice door && door)
                     {
                         opening=true;
                         yield return Touch(door);
@@ -979,21 +1104,27 @@ namespace DebtHunt.World
                 Head(Ahead(line,i,Feet,closely ? .45f : 2.1f));
                 float breath=Me.CurrentStamina/Mathf.Max(1,Me.MaxStamina);
                 run=run ? breath>.04f : breath>.55f;
-                CampaignKeys.Hold(KeyCode.LeftShift,run && !closely && Flat(Feet,goal)>within+1.2f && !State.Scenery.Climbing);
-                CampaignKeys.Stick=Vector2.up;
-                Lamp(Day.IsNight);
+                int low=Low();
+                CampaignKeys.Hold(KeyCode.LeftControl,low>0);
+                CampaignKeys.Hold(KeyCode.LeftShift,low==0 && run && Hurries && AtARun && !closely && Flat(Feet,goal)>within+1.2f && !State.Scenery.Climbing);
+                CampaignKeys.Stick=low>1 ? Vector2.zero : Vector2.up*self.pace;
+                Lamp(Day.IsNight && low==0);
                 yield return null;
                 float dt=Time.deltaTime;
                 clock+=dt;
+                if(trip!=null && low>0) trip.ducked+=dt;
+                if(low>1) { mark=Feet; still=beat=0; continue; }
                 if((beat+=dt)<.5f) continue;
                 beat=0;
                 Glance();
                 float moved=Flat(mark,Feet);
                 mark=Feet;
+                strode+=moved;
                 still=moved<.25f ? still+.5f : 0;
                 if(still<1) continue;
                 still=0;
                 if(Me.Held || !Me.IsMovementEnabled) continue;                 // a trap, or a stumble
+                if(choosy && Flat(Feet,goal)<2.6f) { halted="beside it"; break; }
                 hangs=Flat(hung,Feet)<2.5f ? hangs+1 : 1;
                 hung=Feet;
                 if(Detour(line,i,round)) yield return Round(round);
@@ -1002,13 +1133,75 @@ namespace DebtHunt.World
                 if(hangs<4) continue;
                 if(leaf!=null) leaf.stuck++;
                 var thing=InTheWay(goal-Feet,out var touched);
+                Plot(line,i,Feet);
                 Check("nothing holds him on his way",false,$"at {Spot3(Feet)} on the way to {Spot3(goal)}, before him {(thing ? Whole(thing) : "nothing")} at {Spot3(touched)}, {doing}. {Amiss()}",false);
                 for(float far=2;far<16;far+=1) if(Footing(Ahead(line,i,Feet,far),out var foot)) { Warp(foot); break; }
                 hangs=0;
                 mark=Feet;
             }
             CampaignKeys.Rest();
+            if(crept) CampaignKeys.Hold(KeyCode.LeftControl);
         }
+
+        // A tool, no test: "-dhways -217.4,174.6>-180.2,226.7;x,z>x,z" sets him down on the first point and lets him go to the second one.
+        IEnumerable<Step> Retrace()
+        {
+            Quick();
+            yield return Must("the keys are ours",5,Fingers());
+            yield return Must("start",900,Enter(report.seed));
+            foreach(string pair in (Argument("-dhways") ?? "").Split(';')) yield return Do(pair,400,Retraced(pair));
+            yield return Do("leave",120,LeaveIfInside());
+        }
+        IEnumerator Retraced(string pair)
+        {
+            Vector3 Of(string s)
+            {
+                var v=s.Split(',').Select(n=>float.Parse(n,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                return State.Ground(new Vector3(v[0],0,v[1]),out var floor) ? floor : new Vector3(v[0],30,v[1]);
+            }
+            var ends=pair.Split('>');
+            Vector3 from=Of(ends[0]),to=Of(ends[1]);
+            guarded=true;
+            Warp(from);
+            yield return Wait(1);
+            var line=new List<Vector3>();
+            string Mesh(Vector3 p)
+            {
+                var path=new UnityEngine.AI.NavMeshPath();
+                bool any=UnityEngine.AI.NavMesh.CalculatePath(p,to,UnityEngine.AI.NavMesh.AllAreas,path);
+                return $"{Spot3(p)} {(any ? path.status.ToString() : "nothing")}{(any && path.corners.Length>0 ? $" as far as {Spot3(path.corners[^1])}" : "")}";
+            }
+            Note($"he stands at {Spot3(Feet)} and wants to {Spot3(to)}, {Flat(Feet,to):0.0} m; footholds: {string.Join("; ",Footholds(Feet).Select(Mesh))}; there: {string.Join(" ",Footholds(to).Select(Spot3))}");
+            Note($"the way: {(Route(Feet,to,line) ? string.Join(" > ",line.Select(Spot3)) : "none")}");
+            Note($"round him: {Closely(Feet,to)}");
+            plots.Clear();
+            Detour(new[]{Feet+(to-Feet).normalized*3},0,new List<Vector3>());
+            Plot(line.Count>0 ? line : new List<Vector3> {to},0,Feet);
+            CampaignKeys.On=true;
+            yield return March(to,1.5f,null,120);
+            CampaignKeys.On=false;
+            Check(pair,halted=="",$"{halted}, he stands at {Spot3(Feet)}");
+        }
+
+        // The careful way through the night. 0: upright. 1: close to the ground and without a light, for he is near. 2: still as a stone, for he
+        // stands beside him. Once he is after him and has him in sight, only legs help.
+        int Low()
+        {
+            if(!self.creeps || !Day.IsNight || AtHome) { crept=false; return 0; }
+            int how=0;
+            foreach(var w in Hunt.Out)
+            {
+                float d=Flat(w.transform.position,Feet);
+                if(d>(crept ? 75 : 60)) continue;
+                if(w.IsChasingPlayer && Visible(w.transform.position+Vector3.up*1.4f,60)) { crept=false; return 0; }
+                how=Mathf.Max(how,d<12 ? 2 : 1);
+            }
+            crept=how>0;
+            stoneFor=how>1 ? stoneFor+Time.deltaTime : Mathf.Max(0,stoneFor-Time.deltaTime);
+            return how>1 && stoneFor>15 ? 1 : how;
+        }
+        bool crept;
+        float stoneFor;
 
         // The paths are the wolf's. They know nothing of an open door, and they pass a corner closer than shoulders allow. Where he hangs he
         // looks for room, as everybody does with his eyes: over the floor around him, step by step, as far along the path as he can get.
@@ -1061,11 +1254,19 @@ namespace DebtHunt.World
                 way.Reverse();
                 return true;
             }
+            Plot(line,from,start);
+            return false;
+        }
+        // Seen from above, what he could see of the floor when he last looked for room.
+        void Plot(IReadOnlyList<Vector3> line,int from,Vector3 start)
+        {
+            int middle=Across*Across/2;
             if(plots.All(p=>Flat(p,start)>1) && plots.Count<6)
             {
                 plots.Add(start);
+                Note($"his line: {string.Join(" > ",line.Skip(from).Take(5).Select(Spot3))}, power {(State.On(CampaignState.Power) ? "on" : "off")}, {(Inner(start) ? "inside" : "outside")} the wire");
                 // Seen from above, north is up. A dot is floor he can get to, a hash has no room for him.
-                Note(FormattableString.Invariant($"no way out of {start:0.00}, {Across*Tread:0.0} m across, he wants to {Ahead(line,from,start,2):0.0}"));
+                Note(FormattableString.Invariant($"no way out of {start:0.00}, {Across*Tread:0.0} m across, he wants to {Ahead(line,from,start,2):0.0}. Round him: {Closely(start,Ahead(line,from,start,2))}. Cabin door {(Device(State.Home.Socket("door")) is WorldDevice leaf ? $"{(leaf.opened ? "open" : "shut")} at {Spot3(leaf.ClosedAt)}, inward {leaf.Inward}" : "none")}"));
                 for(int z=Across-1;z>=0;z--)
                 {
                     var row=new System.Text.StringBuilder(Across);
@@ -1073,9 +1274,22 @@ namespace DebtHunt.World
                     if(row.ToString().Trim().Length>0) Note(row.ToString());
                 }
             }
-            return false;
         }
         readonly List<Vector3> plots=new();
+        // What stands around him, and what stands on the way he wants to go.
+        string Closely(Vector3 at,Vector3 to)
+        {
+            var names=new HashSet<string>();
+            var hull=Hull;
+            float r=hull.radius;
+            foreach(float far in new[]{0,.3f,.6f,.9f,1.2f})
+            {
+                var p=at+Vector3.ProjectOnPlane(to-at,Vector3.up).normalized*far;
+                int m=Physics.OverlapCapsuleNonAlloc(p+Vector3.up*(r+.1f),p+Vector3.up*(hull.height-r),r*.98f,around,~0,QueryTriggerInteraction.Ignore);
+                for(int i=0;i<m;i++) if(!Mine(around[i])) names.Add(FormattableString.Invariant($"{Whole(around[i])} ({far:0.0} m)"));
+            }
+            return names.Count==0 ? "nothing" : string.Join(", ",names);
+        }
 
         // Room for a person who comes from a floor of this height.
         bool Treads(Vector3 p,float from,out float y)

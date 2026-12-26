@@ -108,7 +108,7 @@ namespace DebtHunt.World
                 var who=p.GetComponent<PlayerHealth>();
                 if(who.IsDead || !Carries(who,"Loot_SwampArtifact")) continue;
                 Sound("whisper",p.transform.position+Vector3.up*1.2f,.35f,12);
-                if(warned.Add(who)) Tell(p.gameObject,"The relic whispers in your pocket. The wolf is coming for you now.",8);
+                if(warned.Add(who)) Tell(p.gameObject,"The relic whispers, and the wolf hears it from afar. Crouch with your light off, and it loses the trail.",9);
             }
         }
 

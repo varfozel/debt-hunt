@@ -25,7 +25,7 @@ namespace DebtHunt.World
         Goal aim=new("","",HudIcon.Mark);
         float aimAt,shownAt;
         int target=-1,stuffed;      // stuffed: how often he came home with full pockets
-        bool crammed;
+        bool crammed,loading;
         float cartSince=-1,cartWay;
         LootItem found,mending;     // what "gather" and "mend" are about
 
@@ -61,7 +61,7 @@ namespace DebtHunt.World
                 "sell" => worth==0,
                 "search" => int.TryParse(id.Substring(slash+1),out int i) && i<Spots.Count && Searched(i),
                 "gather" => !found || found.IsInInventory,
-                "mend" => !mending || mending.mended!=0,
+                "mend" => mending && mending.mended!=0,
                 "pay" => DueNow==0,
                 "home" => AtHome(me.transform.position),
                 "power" => On(Power),
@@ -71,7 +71,8 @@ namespace DebtHunt.World
                 "door" => !Ajar && !Broken && Indoors(me.transform.position),
                 "inside" => Indoors(me.transform.position),
                 "cart" => CartTaken,
-                "load" => free>0,
+                "load" => free>0 || CargoCount>=CartSize,
+                "room" => free>0,
                 "relic" => relic,
                 "carry" => AtHome(me.transform.position),
                 _ => false
@@ -108,6 +109,28 @@ namespace DebtHunt.World
                 fuelCan|=item is CanisterItem;
                 if(!Kept(item)) worth+=Worth(item);
             }
+        }
+
+        // The next pocket whose thing can lie on the cart, or -1. Tools go along only when somebody wants them to.
+        int ToLoad(bool forSale)
+        {
+            var inv=PlayerInventory.LocalInventory;
+            for(int i=0;inv && i<PlayerInventory.SlotCount;i++)
+            {
+                var item=inv.GetSlot(i);
+                if(item && item.StackCount<2 && !Is(item,Relics) && (!forSale || !Kept(item) && Worth(item)>0)) return i;
+            }
+            return -1;
+        }
+
+        // He has just laid something on the cart and stands there with an empty hand: the next thing for it comes out of the pocket.
+        internal bool NextToLoad()
+        {
+            var inv=PlayerInventory.LocalInventory;
+            if(!inv || inv.SelectedItem) return false;
+            int next=CargoCount<CartSize ? ToLoad(true) : -1;
+            if(next>=0) inv.SelectSlot(next);
+            return true;
         }
 
         Vector3 Device(string key,float up) =>
@@ -148,15 +171,15 @@ namespace DebtHunt.World
             return false;
         }
 
-        // Whoever had to turn back with full pockets twice hears of the cart: at home, before he sets out, and only as long as he cares.
+        // Whoever came home with full pockets hears of the cart: at home, before he sets out again, and only as long as he cares.
         Vector3? Barrow(Vector3 here,bool home,float left)
         {
             var t=scenery.Cart;
-            if(stuffed<2 || clock.CurrentDay<2 || !t || CartTaken) return null;
+            if(stuffed<1 || !t || CartTaken) return null;
             var moved=t.position-(Vector3)cartHome;
             moved.y=0;
             float way=Vector3.Distance(here,t.position),back=Vector3.Distance(t.position,Home.transform.position);
-            if(moved.sqrMagnitude>3*3 || back>340 || left<way/4.6f+back/3.2f+40) return null;
+            if(moved.sqrMagnitude>3*3 || left<way/4.6f+back/3.2f+90) return null;
             if(cartSince<0)
             {
                 if(!home) return null;
@@ -213,7 +236,10 @@ namespace DebtHunt.World
             if(night) return Dark(me,here,home,home ? worth+CartWorth(bench) : worth,free,cash,relic,fuelCan,bench,door,cash>=due && due>0,table,due);
 
             // --- day ---
-            float left=clock.IsPaused ? 9999 : clock.PhaseTimeRemaining,walk=Vector3.Distance(here,door)/5.2f;
+            // The cart is slow: whoever pulls it has to set out for home much earlier.
+            var barrow=scenery.Cart;
+            bool mine=barrow && CartPuller==me.transform,beside=barrow && !AtHome(barrow.position) && (mine || !CartTaken && (barrow.position-here).sqrMagnitude<14*14);
+            float left=clock.IsPaused ? 9999 : clock.PhaseTimeRemaining,walk=Vector3.Distance(here,door)/(mine ? 2.6f : 5.2f);
             if(!home && left<Mathf.Max(48,walk+34))
                 return new("home","Get back to the cabin before dark",HudIcon.House,door,"The wolf comes out at night",0,0,left<walk+16);
             if(!On(FirstSale))
@@ -238,12 +264,14 @@ namespace DebtHunt.World
             if(home && left<48) return On(Power) || On(Hostage) ? Evening(here,door) : Engine(fuelCan,free,cash,door,true);
             // While he is at home and has the money: power for the night is the first thing it is good for.
             if(home && !On(Hostage) && Level(Fuel)<NightFuel && (fuelCan || Can() || cash>=Price(canWare))) return Engine(fuelCan,free,cash,door,false);
-            var barrow=scenery.Cart;
-            bool mine=barrow && CartPuller==me.transform,beside=barrow && (mine || !CartTaken && (barrow.position-here).sqrMagnitude<14*14);
-            if(free==0 && worth>0)
+            // Whoever has begun to load goes on until his pockets or the boards say no.
+            loading=beside && CargoCount<CartSize && (free==0 && ToLoad(false)>=0 || loading && ToLoad(true)>=0);
+            if(loading) return new("load",mine ? "Let go of the cart and load it" : "Put what you hold on the cart",HudIcon.Pack,
+                barrow.position+Vector3.up,debt,CargoCount,CartSize);
+            if(free==0)
             {
-                if(beside && CargoCount<CartSize) return new("load",mine ? "Let go of the cart and load it" : "Put what you hold on the cart",HudIcon.Pack,
-                    barrow.position+Vector3.up,debt,CargoCount,CartSize);
+                // Four tools and no pocket for what he finds.
+                if(worth==0) return new("room","Your pockets are full. Put something down",HudIcon.Pack,null,"G drops what you hold. What you find needs a free pocket");
                 return new("home/full",beside && CargoCount>0 ? $"The cart is full, and so are your pockets: ${worth+CartWorth(barrow.position)}" :
                     $"Your pockets are full. Bring it home: ${worth}",HudIcon.Pack,bench,debt);
             }
@@ -257,14 +285,14 @@ namespace DebtHunt.World
             }
 
             if(free>0 && Barrow(here,home,left) is Vector3 stands)
-                return new("cart","Fetch the handcart from the village. It carries six things",HudIcon.Pack,stands,debt);
+                return new("cart","Take the handcart along. It carries six things",HudIcon.Pack,stands,"It is quick on the road and slow in the woods");
 
             int spot=NextSpot(here);
             if(spot>=0)
             {
                 var s=Spots[spot];
                 // Only if he can be there, search it and be back.
-                if(left<(Vector3.Distance(here,s.at)+Vector3.Distance(s.at,door))/4.6f+30)
+                if(left<(Vector3.Distance(here,s.at)+Vector3.Distance(s.at,door))/(mine ? 2.6f : 4.6f)+30)
                     return home ? Evening(here,door) : new("home",worth>0 ? $"Bring it home: ${worth}" : "Get back to the cabin before dark",HudIcon.House,door,"The wolf comes out at night");
                 return new("search/"+spot,"Search "+WorldSpots.The(s.kind),HudIcon.Search,s.at+Vector3.up*1.4f,debt);
             }
@@ -294,7 +322,7 @@ namespace DebtHunt.World
 
         Goal Dark(PlayerHealth me,Vector3 here,bool home,int worth,int free,int cash,bool relic,bool fuelCan,Vector3 bench,Vector3 door,bool canPay,Vector3 table,int due)
         {
-            if(relic && !home) return new("carry","Bring the relic home. The wolf can hear it",HudIcon.Artifact,door,"It is dust at dawn",0,0,true);
+            if(relic && !home) return new("carry","Bring the relic home. The wolf can hear it",HudIcon.Artifact,door,"Crouch (Ctrl) with your light off, and it loses the trail",0,0,true);
             if(relic) return new("sell/relic","Sell the relic before dawn",HudIcon.Artifact,bench,"By dawn it is dust",0,0,true);
             bool power=On(Power) || On(Hostage);
             if(home && !power && (Level(Fuel)>0 || fuelCan || On(Choke) || Can() || cash>=Price(canWare) && clock.PhaseTimeRemaining>40)) return Engine(fuelCan,free,cash,door,true);
@@ -317,11 +345,13 @@ namespace DebtHunt.World
         }
 
         // The nearest place nobody has searched, and preferably one that does not lead away from the cabin. He sticks to one until another
-        // is much nearer.
+        // is much nearer. With the cart it is better one beside a road.
         int NextSpot(Vector3 here)
         {
             var home=Home.transform.position;
-            float Way(int i) => Vector3.Distance(here,Spots[i].at)+.3f*Vector3.Distance(home,Spots[i].at);
+            var barrow=scenery.Cart;
+            bool rolling=barrow && CargoCount<CartSize && (CartTaken || CargoCount>0) && (barrow.position-here).sqrMagnitude<20*20;
+            float Way(int i) => Vector3.Distance(here,Spots[i].at)+.3f*Vector3.Distance(home,Spots[i].at)+(rolling && !Wayside(i) ? 70 : 0);
             int best=-1;
             float near=float.MaxValue;
             for(int i=0;i<Spots.Count;i++)
@@ -332,6 +362,26 @@ namespace DebtHunt.World
             }
             if(target>=0 && target<Spots.Count && !Searched(target) && Way(target)<near+28) return target;
             return target=best;
+        }
+
+        // Near enough to a road that the cart can wait there.
+        bool[] wayside;
+        bool Wayside(int spot)
+        {
+            if(wayside==null || wayside.Length!=Spots.Count)
+            {
+                wayside=new bool[Spots.Count];
+                for(int i=0;i<wayside.Length;i++)
+                    foreach(var road in Grid.routes)
+                        for(int k=1;k<road.points.Length && !wayside[i];k++)
+                        {
+                            Vector3 a=road.points[k-1],leg=road.points[k]-a,to=Spots[i].at-a;
+                            leg.y=to.y=0;
+                            float t=Mathf.Clamp01(Vector3.Dot(to,leg)/Mathf.Max(.01f,leg.sqrMagnitude));
+                            wayside[i]=(to-leg*t).sqrMagnitude<16*16;
+                        }
+            }
+            return wayside[spot];
         }
     }
 }

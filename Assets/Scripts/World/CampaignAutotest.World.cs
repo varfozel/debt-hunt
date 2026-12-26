@@ -186,6 +186,18 @@ namespace DebtHunt.World
                 }
                 if(live) Same("no way in while the current is on",found,0);
                 else Check("ways in without current",all>8 && found>=all*3/4,$"{found} of {all}");
+                // Step by step along the wire: where does his map lead through it?
+                var holes=new List<float>();
+                for(float a=0;a<360;a+=.5f)
+                {
+                    var way=Quaternion.Euler(0,a,0)*Vector3.forward;
+                    if(!State.Ground(home+way*(ring-1.7f),out var inner) || !State.Ground(home+way*(ring+1.7f),out var outer)) continue;
+                    if(!NavMesh.SamplePosition(inner,out var from,.6f,NavMesh.AllAreas) || !NavMesh.SamplePosition(outer,out var to,.6f,NavMesh.AllAreas)) continue;
+                    if(Flat(from.position,home)<ring-.4f && Flat(to.position,home)>ring+.4f && !NavMesh.Raycast(from.position,to.position,out _,NavMesh.AllAreas)) holes.Add(a);
+                }
+                var strange=holes.Where(a=>{ var p=home+Quaternion.Euler(0,a,0)*Vector3.forward*ring; return !State.Scenery.Gates.Any(g=>Flat(g.position,p)<g.width*.5f+.8f); }).ToArray();
+                Check(live ? "his map is shut all along the live wire" : "his map leads through the wire only at the gates",strange.Length==0 && (!live || holes.Count==0),
+                    FormattableString.Invariant($"{holes.Count} of 720 lines get through, {strange.Length} of them where no gate is: {string.Join(" ",strange.Take(12))}; the gates: {string.Join(", ",State.Scenery.Gates.Select(g=>$"{Mathf.Repeat(Mathf.Atan2(g.position.x-home.x,g.position.z-home.z)*Mathf.Rad2Deg,360):0} degrees {g.width:0.0} m wide"))}"));
             }
             State.Use(State.Home.Socket("generator"),Near(State.Home.Socket("generator")));
             yield return Frames(6);

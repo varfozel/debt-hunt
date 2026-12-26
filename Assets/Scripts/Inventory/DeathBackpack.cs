@@ -27,6 +27,13 @@ public class DeathBackpack : NetworkBehaviour, IInteractable
     public bool CanFieldRevive => !spent && OwnerHealth != null && OwnerHealth.IsDead;
     public int StoredItemCount => IsNetworkActive ? syncedStoredUnitCount : CalculateLocalUnitCount();
 
+    // Whoever dies in a doorway leaves the way open for the others. The bag is looked at and taken as before, but nobody runs into it.
+    private void Awake()
+    {
+        foreach (Collider part in GetComponentsInChildren<Collider>(true))
+            part.isTrigger = true;
+    }
+
     public void Initialize(PlayerHealth owner, List<LootItem> items)
     {
         ownerHealth = owner;

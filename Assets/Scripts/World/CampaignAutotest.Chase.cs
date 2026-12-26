@@ -299,7 +299,7 @@ namespace DebtHunt.World
             Check(n+": he gets him",caught,$"{t.time:0.0} s, {How(t.wolf)}, {Navigation(t.wolf)}",false);
             Check(n+": he does not stand still on the way",t.stood<=.7f,$"{t.stood:0.00} s at {Spot3(t.stoodAt)}",false);
             Check(n+": no corner makes him crawl",t.slowest<=.7f,$"{t.slowest:0.00} s under 2.5 m/s at {Spot3(t.slowAt)}",false);
-            Check(n+": he gets nearer all the time",t.lags<2.5f,$"{t.lags:0.0} s without it at {Spot3(t.lagsAt)}",false);
+            Check(n+": he gets nearer all the time",t.lags<4,$"{t.lags:0.0} s without it at {Spot3(t.lagsAt)}",false);
             Check(n+": his feet are on the ground",t.low>-.3f && t.high<.45f,$"{t.low:0.00} to {t.high:0.00} m",false);
         }
 

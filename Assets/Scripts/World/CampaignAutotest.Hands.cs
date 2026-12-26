@@ -98,7 +98,7 @@ namespace DebtHunt.World
 
         // --- into the forest and out again ----------------------------------------------------------
 
-        IEnumerator Enter(int seed,bool fresh=true,string mode="solo",string ip="127.0.0.1",float seconds=420)
+        IEnumerator Enter(int seed,bool fresh=true,string mode="solo",string ip="127.0.0.1",float seconds=420,bool welcome=false)
         {
             Slot(seed);
             if(session.Playing || session.Failed) yield return Leave();
@@ -115,7 +115,23 @@ namespace DebtHunt.World
             // A test alone presses faster than any hand. Two people play by the clock, there the real pause counts.
             if(!Twosome) State.Patience=0;
             yield return Frames(4);
+            if(!welcome) yield return Hushed();
         }
+
+        // Every campaign begins with the collector in the yard and a clock that waits for the first sale. Whoever tests something
+        // else lets him go at once: listening is the business of `newcomer`.
+        IEnumerator Hushed()
+        {
+            // Only on the first morning: later the clock may stand still for other reasons.
+            if(Day.CurrentDay==1 && !Day.IsNight) State.TestSkipMeeting();
+            for(double from=Real;CampaignTalk.On && Real<from+30;) yield return null;
+            Need("nobody talks any more",!CampaignTalk.On,CampaignTalk.Line);
+            yield return Frames(3);
+        }
+
+        // How long it is light or dark on a day. The rules know, the tests only ask.
+        static float Lasts(int day,bool night) => night ? CampaignRules.NightLength(day) : CampaignRules.DayLength(day);
+        static float WholeWeek => Enumerable.Range(1,CampaignRules.Nights).Sum(d=>Lasts(d,false)+Lasts(d,true))+CampaignRules.Wait(CampaignRules.LastMorning);
 
         IEnumerator Leave()
         {
@@ -163,7 +179,7 @@ namespace DebtHunt.World
                 if(extra.Length>0) list.Add($"{what} new: {string.Join(", ",extra)}");
             }
             static string At(Vector3 p) => FormattableString.Invariant($"{p.x:0.0} {p.y:0.0} {p.z:0.0}");
-            static string Thing(WorldCampaign.Item i) => i.id+" "+i.prefab+" x"+i.count;
+            static string Thing(WorldCampaign.Item i) => i.id+" "+i.prefab+" x"+i.count+(i.mended==0 ? "" : " mended "+i.mended);
             Is("day",a.day,b.day); Is("night",a.night,b.night); Is("permanent",a.permanent,b.permanent);
             if(Mathf.Abs(a.progress-b.progress)>.03f) list.Add($"progress: {a.progress} became {b.progress}");
             Is("money",a.balance,b.balance); Is("debt",a.debt,b.debt); Is("paid in",a.paidIn,b.paidIn); Is("strikes",a.strikes,b.strikes);
@@ -181,7 +197,7 @@ namespace DebtHunt.World
                 if(b.running.Find(o=>o.id==m.id) is WorldCampaign.Mark still && Mathf.Abs(still.value-m.value)>4) list.Add($"{m.id} still runs for {m.value} s, became {still.value} s");
             if(Mathf.Abs(a.waited-b.waited)>4) list.Add($"the collector has waited {a.waited} s, became {b.waited} s");
             Set("open",a.open,b.open);
-            Set("on the cart",a.load.Select((i,n)=>n+" "+i.prefab),b.load.Select((i,n)=>n+" "+i.prefab));
+            Set("on the cart",a.load.Select((i,n)=>n+" "+i.prefab+" "+i.mended),b.load.Select((i,n)=>n+" "+i.prefab+" "+i.mended));
             Set("on the ground",a.dropped.Select(i=>Thing(i)+" at "+At(i.position)),b.dropped.Select(i=>Thing(i)+" at "+At(i.position)));
             Set("collected",a.collected.Where(c=>!c.StartsWith("cart/")),b.collected.Where(c=>!c.StartsWith("cart/")));
             Set("players",a.survivors.Select(s=>$"{s.key} {s.hearts} hearts, bite {s.bite}, slot {s.selected}, light {s.light}"),
@@ -244,7 +260,7 @@ namespace DebtHunt.World
             return focus.GetValue(own) as IInteractable;
         }
 
-        struct Spot { public Vector3 foot,aim; }
+        struct Stance { public Vector3 foot,aim; }
 
         static Bounds Shape(IInteractable thing)
         {
@@ -304,7 +320,7 @@ namespace DebtHunt.World
         }
 
         // Places where somebody can stand, look and get the prompt. Zero means that the thing cannot be used by a player at all.
-        int Reach(Component target,out Spot spot,int enough=1)
+        int Reach(Component target,out Stance spot,int enough=1)
         {
             spot=default;
             var thing=target.GetComponentInParent<IInteractable>(true);
@@ -332,7 +348,7 @@ namespace DebtHunt.World
                             var aim=i==3 ? box.ClosestPoint(eye) : box.center+Vector3.up*(box.extents.y*(i==0 ? 0 : i==1 ? .6f : -.6f));
                             var ray=aim-eye;
                             if(ray.sqrMagnitude<.0001f || Seen(eye,ray.normalized,arm)!=thing) continue;
-                            if(found++==0) spot=new Spot {foot=foot,aim=aim};
+                            if(found++==0) spot=new Stance {foot=foot,aim=aim};
                             break;
                         }
                         if(found>=enough) return found;
@@ -487,27 +503,58 @@ namespace DebtHunt.World
         // --- walking --------------------------------------------------------------------------------------------
 
         HuntRoutes routes;
+        // Points of the mesh near by, the nearest first. The nearest of all may lie behind the wall of the house, or beyond the wire.
+        List<Vector3> Footholds(Vector3 of)
+        {
+            var list=new List<Vector3>();
+            var up=Vector3.up*1.2f;
+            bool any=NavMesh.SamplePosition(of,out var first,3,NavMesh.AllAreas);
+            if(any && (Flat(first.position,of)<.35f || Free(first.position+up,of+up))) list.Add(first.position);
+            var more=new List<Vector3>();
+            for(int i=0;i<48;i++)
+            {
+                var p=of+Quaternion.Euler(0,i*22.5f,0)*Vector3.forward*(i<16 ? .7f : i<32 ? 1.2f : 1.9f);
+                if(NavMesh.SamplePosition(p,out var hit,.5f,NavMesh.AllAreas) && Free(hit.position+up,of+up)) more.Add(hit.position);
+            }
+            foreach(var p in more.OrderBy(p=>Flat(p,of)))
+                if(list.Count<8 && list.All(o=>Flat(o,p)>.45f)) list.Add(p);
+            if(list.Count==0 && any) list.Add(first.position);
+            return list;
+        }
+
+        // Over the mesh itself, piece by piece: one search only looks at so many triangles and then gives the nearest point it has found.
+        bool Straight(Vector3 at,Vector3 to,List<Vector3> corners)
+        {
+            var path=new NavMeshPath();
+            for(int i=0;i<24;i++)
+            {
+                if(!NavMesh.CalculatePath(at,to,NavMesh.AllAreas,path) || path.corners.Length<2) break;
+                corners.AddRange(path.corners.Skip(1));
+                if(path.status==NavMeshPathStatus.PathComplete) return true;
+                var end=path.corners[^1];
+                if(Flat(end,to)>Flat(at,to)-3) break;
+                at=end;
+            }
+            corners.Clear();
+            return false;
+        }
+
         bool Route(Vector3 from,Vector3 to,List<Vector3> corners)
         {
             corners.Clear();
-            if(!NavMesh.SamplePosition(from,out var a,3,NavMesh.AllAreas) || !NavMesh.SamplePosition(to,out var b,3,NavMesh.AllAreas)) return false;
-            // The nearest point of the mesh may lie behind the wall of the house.
-            if(Flat(b.position,to)>.35f && !Free(b.position+Vector3.up*1.2f,to+Vector3.up*1.2f))
-            {
-                float near=float.PositiveInfinity;
-                for(int i=0;i<48;i++)
-                {
-                    var p=to+Quaternion.Euler(0,i*22.5f,0)*Vector3.forward*(i<16 ? .7f : i<32 ? 1.2f : 1.9f);
-                    if(!NavMesh.SamplePosition(p,out var c,.5f,NavMesh.AllAreas) || Flat(c.position,to)>=near || !Free(c.position+Vector3.up*1.2f,to+Vector3.up*1.2f)) continue;
-                    near=Flat(c.position,to);
-                    b=c;
-                }
-            }
             routes??=new HuntRoutes(State.Grid);
             var legs=new List<Vector3>();
-            if(!routes.Plan(a.position,b.position,legs)) return false;
+            List<Vector3> starts=Footholds(from),ends=Footholds(to);
+            if(starts.Count==0 || ends.Count==0) return false;
+            Vector3 at=default;
+            // Beside a bench the nearest point of the mesh can be an island between the furniture. Then the next one.
+            bool planned=false;
+            foreach(var start in starts)
+                foreach(var end in ends.Take(3))
+                    if(!planned && routes.Plan(start,end,legs)) { planned=true; at=start; }
+            // The planner is made for the wolf. Where he does not go a man may still get through.
+            if(!planned) return Straight(starts[0],ends[0],corners);
             var path=new NavMeshPath();
-            var at=a.position;
             foreach(var leg in legs)
             {
                 if(!NavMesh.CalculatePath(at,leg,NavMesh.AllAreas,path) || path.corners.Length==0) return false;

@@ -19,6 +19,10 @@ namespace DebtHunt.World
         // The frame in which a key goes down and the one in which it comes up, and who has asked for them last.
         static readonly Dictionary<KeyCode,int> struck=new(),lifted=new(),asked=new(),awaited=new();
 
+        // Who was told that a key has just gone down, and what he had before him in that moment.
+        internal static string By="";
+        internal static System.Func<string> Witness;
+
         // This frame, or the next one if somebody has already asked for the key. So everybody sees it once.
         static int Soonest(Dictionary<KeyCode,int> seen,KeyCode key) => Time.frameCount+(seen.TryGetValue(key,out int frame) && frame==Time.frameCount ? 1 : 0);
         internal static void Hold(KeyCode key,bool down=true)
@@ -27,12 +31,15 @@ namespace DebtHunt.World
             else if(held.Remove(key)) lifted[key]=Soonest(awaited,key);
         }
         // Down for exactly one frame, up in the one after it. With Hold behind it, it stays down.
-        internal static void Strike(KeyCode key) { struck[key]=Soonest(asked,key); lifted[key]=struck[key]+1; }
+        internal static void Strike(KeyCode key) { By=""; struck[key]=Soonest(asked,key); lifted[key]=struck[key]+1; }
         internal static void Rest() { Stick=Mouse=Vector2.zero; held.Clear(); struck.Clear(); lifted.Clear(); }
         internal static bool Struck(KeyCode key)
         {
             asked[key]=Time.frameCount;
-            return struck.TryGetValue(key,out int frame) && frame==Time.frameCount;
+            if(!struck.TryGetValue(key,out int frame) || frame!=Time.frameCount) return false;
+            var who=new System.Diagnostics.StackTrace(2,false).GetFrame(0)?.GetMethod();
+            if(who!=null && who.Name!="Any") By+=$"{who.DeclaringType?.Name}.{who.Name} ({Witness?.Invoke()}) ";
+            return true;
         }
         internal static bool Lifted(KeyCode key)
         {

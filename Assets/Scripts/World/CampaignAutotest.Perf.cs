@@ -29,12 +29,14 @@ namespace DebtHunt.World
             yield return Do("saving",60,CostOfSaving());
             yield return Do("day",60,Hour(false,.35f));
             yield return Do("day, road",240,Ride("day, road",6,20));
+            yield return Do("day, in the woods",240,Wander("day, woods",4.6f,18));
             foreach(var kind in new[]{Kind.Sawmill,Kind.Settlement,Kind.Storage})
                 yield return Do("day, "+kind,120,Around("day, "+kind,kind,14));
             yield return Do("day, from the tower",120,FromTheTower("day, tower",12));
             yield return Do("day, cabin",120,AtTheCabin("day, cabin",12));
             yield return Do("night",60,Hour(true,.5f));
             yield return Do("night, road with a lamp",240,Ride("night, road",6,20,true));
+            yield return Do("night, in the woods with a lamp",240,Wander("night, woods",4.6f,18,true));
             yield return Do("night, cabin with everything on",120,AtTheCabin("night, cabin",12));
             yield return Do("night, two wolves and a flare",120,Brawl("night, wolves and a flare",8));
             yield return Do("leave",120,LeaveIfInside());
@@ -62,6 +64,21 @@ namespace DebtHunt.World
             yield return Do("night",60,Hour(true,.5f));
             yield return Do("night, cabin with everything on",120,AtTheCabin("night, cabin",6));
             foreach(string name in new[]{"the first fight","the second fight"}) yield return Do(name,120,Brawl(name,8));
+            yield return Do("leave",120,LeaveIfInside());
+        }
+
+        // Only the forest floor: what grows there costs time on every step a player takes.
+        IEnumerable<Step> Woods()
+        {
+            Slow();
+            yield return Must("start",900,Enter(report.seed));
+            yield return Must("a picture to measure",60,Film(1920,1080));
+            yield return Do("day",60,Hour(false,.35f));
+            yield return Do("day, in the woods",240,Wander("day, woods",4.6f,18));
+            yield return Do("day, cabin",120,AtTheCabin("day, cabin",8));
+            yield return Do("night",60,Hour(true,.5f));
+            yield return Do("night, in the woods with a lamp",240,Wander("night, woods",4.6f,18,true));
+            yield return Do("night, cabin with everything on",120,AtTheCabin("night, cabin",8));
             yield return Do("leave",120,LeaveIfInside());
         }
 
@@ -316,6 +333,28 @@ namespace DebtHunt.World
             {
                 var p=Along(road,24+t*pace);
                 var ahead=Along(road,24+t*pace+7);
+                if(State.Ground(p,out var floor)) Warp(floor);
+                Face(ahead+Vector3.up*1.2f+Quaternion.Euler(0,Mathf.Sin(t*.5f)*50,0)*(ahead-p));
+            });
+            Lamp(false);
+        }
+
+        // From one small place to the next, straight through the trees, as somebody goes who searches.
+        IEnumerator Wander(string name,float pace,float seconds,bool lamp=false)
+        {
+            var open=State.Grid.Spots.Select(s=>s.at).ToList();
+            var way=new List<Vector3> {State.Home.transform.position};
+            while(open.Count>0 && way.Count<14)
+            {
+                var next=open.OrderBy(p=>Flat(p,way[^1])).First();
+                open.Remove(next);
+                way.Add(next);
+            }
+            Lamp(lamp);
+            yield return Measured(name,seconds,t=>
+            {
+                var p=Along(way,20+t*pace);
+                var ahead=Along(way,20+t*pace+7);
                 if(State.Ground(p,out var floor)) Warp(floor);
                 Face(ahead+Vector3.up*1.2f+Quaternion.Euler(0,Mathf.Sin(t*.5f)*50,0)*(ahead-p));
             });

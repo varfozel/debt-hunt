@@ -9,12 +9,14 @@ namespace DebtHunt.World
     // Worked out from the seed and the finished ground, so every machine finds the same ones and nothing of them is saved or sent.
     internal static class WorldSpots
     {
-        const int Most=74,Woods=32;
-        const float Near=58,NearTo=138;     // metres from the cabin
+        const int Most=80,Woods=32;
+        const float Near=58,NearTo=138,Second=88,SecondTo=178;     // metres from the cabin
         static readonly SpotKind[] beside={SpotKind.Trailer,SpotKind.Freight,SpotKind.Pole,SpotKind.Shrine,SpotKind.Table,SpotKind.Cart,SpotKind.Fuel,SpotKind.Pack};
         static readonly SpotKind[] inside={SpotKind.Tent,SpotKind.Grave,SpotKind.Hollow,SpotKind.Hide,SpotKind.Woodpile,SpotKind.Rock,SpotKind.Cabinet,SpotKind.Well};
         // Around the cabin, one in every direction. Whoever does not dare to go far finds these.
         static readonly SpotKind[] first={SpotKind.Tent,SpotKind.Fuel,SpotKind.Grave,SpotKind.Table,SpotKind.Woodpile};
+        // And behind them, in the gaps: he who comes home with full pockets sets out again, and the ground that he has searched is empty.
+        static readonly SpotKind[] second={SpotKind.Cart,SpotKind.Hollow,SpotKind.Pack,SpotKind.Rock,SpotKind.Shrine,SpotKind.Hide};
 
         internal static string Name(SpotKind kind) => kind switch
         {
@@ -114,15 +116,20 @@ namespace DebtHunt.World
             }
 
             float turn=Any()*360;
-            for(int i=0;i<first.Length;i++)
-                for(int tries=0;tries<140;tries++)
-                {
-                    float angle=(turn+(i+Any()*.9f)*360/first.Length)*Mathf.Deg2Rad;
-                    var p=home+new Vector2(Mathf.Sin(angle),Mathf.Cos(angle))*Mathf.Lerp(Near,NearTo,Any());
-                    if(!Fits(p,Radius(first[i]),40,1.2f,out float y)) continue;
-                    Add(first[i],p,y,home,50);
-                    break;
-                }
+            void Around(SpotKind[] kinds,float from,float to,float offset)
+            {
+                for(int i=0;i<kinds.Length;i++)
+                    for(int tries=0;tries<140;tries++)
+                    {
+                        float angle=(turn+(i+offset+Any()*.9f)*360/kinds.Length)*Mathf.Deg2Rad;
+                        var p=home+new Vector2(Mathf.Sin(angle),Mathf.Cos(angle))*Mathf.Lerp(from,to,Any());
+                        if(!Fits(p,Radius(kinds[i]),40,1.2f,out float y)) continue;
+                        Add(kinds[i],p,y,home,50);
+                        break;
+                    }
+            }
+            Around(first,Near,NearTo,0);
+            Around(second,Second,SecondTo,.5f);
 
             var deck=new List<SpotKind>();
             foreach(var route in grid.routes)

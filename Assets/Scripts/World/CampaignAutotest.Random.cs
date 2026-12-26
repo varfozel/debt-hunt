@@ -46,17 +46,20 @@ namespace DebtHunt.World
                 else if(roll<34)
                 {
                     // The places as often as the cabin, although the cabin has more things.
-                    var home=State.devices.Values.Where(d=>d && d.gameObject.activeInHierarchy && d.site==State.Home).ToArray();
+                    var home=State.devices.Values.Where(d=>d && d.gameObject.activeInHierarchy && d.site==State.Home && d.action!=WorldDevice.Action.Spot).ToArray();
                     var away=State.devices.Values.Where(d=>d && d.gameObject.activeInHierarchy && d.site!=State.Home).ToArray();
-                    var from=dice.Next(100)<45 ? home : away;
+                    var small=State.devices.Values.Where(d=>d && d.gameObject.activeInHierarchy && d.action==WorldDevice.Action.Spot).ToArray();
+                    int which=dice.Next(100);
+                    var from=which<40 ? home : which<75 || small.Length==0 ? away : small;
                     var thing=from.OrderBy(d=>d.id,StringComparer.Ordinal).ElementAt(dice.Next(from.Length));
                     int times=dice.Next(8)==0 ? 3 : 1;
                     act=$"press {thing.id}{(times>1 ? " three times" : "")} with {InHand()}";
-                    play=Presses(thing,times);
+                    play=from==small ? Rob(thing) : Presses(thing,times);
                 }
                 else if(roll<48)
                 {
                     string ware=State.TestPrefabs.ContainsKey("Trap") && dice.Next(10)==0 ? "Trap" : wares[dice.Next(wares.Length)];
+                    if(!State.TestPrefabs.ContainsKey(ware)) ware="Loot_ScrapMetal";
                     act="find "+ware;
                     play=Act(()=>Find(ware));
                 }
@@ -150,6 +153,18 @@ namespace DebtHunt.World
         }
 
         // What must hold at any moment, whatever somebody has done.
+        // The work of the hands needs a key that is held, and this test has none. So he begins where the work is done.
+        static readonly System.Reflection.MethodInfo executes=typeof(CampaignState).GetMethod("Execute",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+        IEnumerator Rob(WorldDevice spot)
+        {
+            if(Reach(spot,out var stand)==0) yield break;
+            Warp(stand.foot);
+            Look(stand.aim);
+            yield return null;
+            executes?.Invoke(State,new object[]{spot.id,Me.gameObject});
+            yield return Wait(.8f);
+        }
+
         string Wrong()
         {
             if(Bank.CurrentMoney<0) return $"money {Bank.CurrentMoney}";

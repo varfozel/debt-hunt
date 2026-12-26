@@ -60,7 +60,7 @@ namespace DebtHunt.World
 
         string End(WorldGrid.Site site) => site==WorldGrid.Site.Junction ? "the crossroads" : "the "+PlaceName(Grid.locations[(int)site].kind);
 
-        static bool Clear(Vector3 floor,float room)
+        internal static bool Clear(Vector3 floor,float room)
         {
             int n=Physics.OverlapSphereNonAlloc(floor+Vector3.up*(room+.08f),room,solids,~0,QueryTriggerInteraction.Ignore);
             for(int i=0;i<n;i++) if(solids[i] is not TerrainCollider) return false;

@@ -11,6 +11,7 @@ internal sealed class WolfMotion
     internal static bool Everywhere;                       // Tests film him with cameras of their own.
     internal static bool Stepwise;                         // ... and look at him as a guest does.
     internal static int Rays;                              // Rays of the last frame, for the tests.
+    private static int early;                              // ... of them those for the body, ahead of the Animator
 
     private const float Sight = 60f, Blend = 0.15f, Up = 0.6f, Down = 0.9f;
 
@@ -26,8 +27,9 @@ internal sealed class WolfMotion
         internal float held, heldWas, heading, headingWas;  // held: 0 in the air, 1 it carries
         internal Vector3 drift, slide;                      // drift: where it really stands, seen from where the clip has it. slide: how fast the clip drags it over the ground
         internal float twist, swivel;
+        internal Vector3 flies;                             // m/s over the ground, in the air
         internal Vector3 centre, rawCentre, toe, back;      // raw: as the clip has it
-        internal float centreHeight;
+        internal float centreHeight, clear;                 // clear: of its lowest point
         internal float step = -1f, takes;                   // a step of its own, when the clip and the ground have come too far apart
         internal Vector3 from, to;
         internal float fromTwist, toTwist, lift, high;
@@ -39,6 +41,9 @@ internal sealed class WolfMotion
         internal Quaternion rawTurn, turn;
         internal float weight;                              // an arm follows the body until its hand comes near the ground
         internal float raised;                              // ... and is lifted when it would go into it
+        internal bool printed, own;                         // a creeping hand: it stands somewhere; it takes a step that the clip knows nothing of
+        internal Vector3 print, printFrom, printNormal;     // where
+        internal float printYaw, printYawFrom, goes = -1f, under; // goes: 0..1 on its way to the next place. under: how far ahead its shoulder is
         internal float Over => drift.magnitude / 0.17f + Mathf.Abs(twist) / 30f;
     }
 
@@ -61,11 +66,12 @@ internal sealed class WolfMotion
     private readonly Animator animator;
     private readonly Limb[] legs = { new Limb(), new Limb() }, arms = { new Limb(), new Limb() };
     private readonly Transform[] spine = new Transform[3], neck = new Transform[3], tail = new Transform[6];
-    private readonly Transform pelvis;
+    private readonly Transform pelvis, flanks;
     private readonly bool ready;
     private readonly Renderer[] hair;
     private readonly Transform[] joints, fingers;           // all but the face
-    private readonly Quaternion[] pose, fingerPose, limbPose;
+    private readonly Quaternion[] pose, fingerPose, fingerStand, limbPose;
+    private readonly int[] fingerSide;
     private readonly Transform[] limbJoints;
     private Vector3 hipsAt;
     private bool poseKnown;
@@ -83,6 +89,11 @@ internal sealed class WolfMotion
     private float shown, stride = 1f, gallop, flees, launched = 9f;
     private WerewolfState before = WerewolfState.Inactive;
     private readonly float seed;
+
+    // the stalk: close to the ground, on all fours, and a statue when he stops
+    private float low, creeping, crawl, quiet;               // 0..1: how deep he crouches, as told and as it comes out, how much his hands carry, how still he is
+    private float beatAt, beats, cadence;                    // where the clip is in his stride, 0..1, how far it has gone since the last frame, and in a second
+    private bool still, beatKnown;
 
     // the body
     private float weight, hold, ground = 1f, fours, level, rise, tip, drop, spent;
@@ -115,6 +126,7 @@ internal sealed class WolfMotion
         Transform B(string name) => all.TryGetValue(name, out Transform t) ? t : null;
 
         pelvis = B("Pelvis");
+        flanks = B("Breath");
         for (int i = 0; i < 3; i++)
             spine[i] = B("Spine_0" + (i + 1));
         neck[0] = B("Neck_01");
@@ -134,6 +146,8 @@ internal sealed class WolfMotion
         pose = new Quaternion[joints.Length];
         fingers = small.ToArray();
         fingerPose = new Quaternion[fingers.Length];
+        fingerStand = new Quaternion[fingers.Length];
+        fingerSide = new int[fingers.Length];
         if (!ready)
             return;
 
@@ -155,6 +169,15 @@ internal sealed class WolfMotion
             return;
         }
         Matrix4x4 mesh = (model.worldToLocalMatrix * skin.transform.localToWorldMatrix).inverse;
+        // The fingers of a hand that carries: straight and a little bent back, as in his gallop.
+        for (int i = 0; i < fingers.Length; i++)
+        {
+            string name = fingers[i].name;
+            int b = System.Array.IndexOf(bones, fingers[i]), p = System.Array.IndexOf(bones, fingers[i].parent);
+            Quaternion rest = b < 0 || p < 0 ? fingers[i].localRotation : (poses[p] * poses[b].inverse).rotation;
+            fingerStand[i] = rest * Quaternion.AngleAxis(name.StartsWith("Thumb") ? -20f : name.Contains("_01") ? -47f : -37f, Vector3.right);
+            fingerSide[i] = name.EndsWith("_L") ? 1 : 0;
+        }
 
         for (int side = 0; side < 2; side++)
         {
@@ -260,22 +283,35 @@ internal sealed class WolfMotion
             }
             before = state;
         }
-        bool runs = state == WerewolfState.Chase && (strikes ? Speed > 4f : Speed > 1.4f || launched < 0.45f);
+        // Stalking he keeps close to the ground. From cover to cover he leaps on all fours, else he creeps. Out of it he comes at once when he charges.
+        bool stalks = alive && state == WerewolfState.Stalking;
+        low = Mathf.MoveTowards(low, stalks ? 1f : 0f, dt * (stalks ? 1.7f : state == WerewolfState.Chase ? 6f : state == WerewolfState.Alert ? 3f : 2f));
+        still = low > 0.6f && Speed < (still ? 0.25f : 0.1f) && Mathf.Abs(turning) < (still ? 45f : 12f);
+        bool runs = (state == WerewolfState.Chase && (strikes ? Speed > 4f : Speed > 1.4f || launched < 0.45f)) || (stalks && Speed > (gallop > 0.5f ? 2.6f : 3.2f));
         gallop = Mathf.MoveTowards(gallop, runs ? 1f : 0f, dt * (runs ? 12f : 5f));
         flees = Mathf.MoveTowards(flees, state == WerewolfState.RetreatAfterHit && Speed > 0.5f ? 1f : 0f, dt * 7f);
-        float least = Mathf.Max(flees * 5.5f, gallop * 7.4f);
+        float creeps = stalks ? Mathf.Max(0.8f, low * 3.6f) : low * 3.6f;
+        float least = Mathf.Max(Mathf.Max(flees * 5.5f, gallop * 7.4f), creeps);
 
         // Slower than the gait was made for: shorter strides, and a little slower ones.
         // Below 4 m/s the controller chooses the blow instead of the leap, and for that it has to know how slow he really is.
-        shown = strikes && Speed <= 4f ? Speed : Mathf.Max(Speed, least);
+        // Turned into a statue in the middle of a leap, he needs a moment to come down from four legs to two.
+        float now = strikes && Speed <= 4f ? Speed : Mathf.Max(Speed, least);
+        shown = !stalks || shown < 6f || shown > 7.6f ? now : Mathf.Max(now, shown - 7f * dt);
         float share = shown > 0.01f ? Mathf.Clamp01(Speed / shown) : 1f;
         int plays = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0).shortNameHash : animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
         if (plays != MoveHash && plays != RetreatHash)
             share = 1f; // a leap, a blow or a howl keeps its own time
-        float rate = share > 0.98f ? 1f : Mathf.Max(0.3f, Mathf.Pow(share, 0.6f));
-        stride = share > 0.98f ? 1f : share / rate;
+        // Creeping he takes shorter ones: his arms do not reach as far as his legs.
+        float creep = low * (1f - gallop), rate = share > 0.98f ? 1f : Mathf.Max(0.3f, Mathf.Pow(share, Mathf.Lerp(0.6f, 0.3f, creep)));
+        if (creep < 0.5f)
+            stride = share > 0.98f ? 1f : share / rate;
+        else if (!still) // The paw that is in the air when he stops stays where it is.
+            stride += (Mathf.Max(share / rate, 0.4f) - stride) * (1f - Mathf.Exp(-dt / 0.12f));
         if (Speed > 0.5f)
             rate *= 1f + 0.05f * (Mathf.PerlinNoise(Time.time * 0.9f, seed) - 0.5f);
+        if (still)
+            rate = animator.IsInTransition(0) ? 1f : 0f;
         animator.SetFloat(SpeedHash, alive ? shown : 0f);
         animator.speed = alive ? rate : 1f;
 
@@ -287,17 +323,17 @@ internal sealed class WolfMotion
         fresh = poseKnown = false;
         velocity = accel = Vector3.zero;
         turning = swing = climb = 0f;
-        planeKnown = tailKnown = false;
-        weight = 0f;
+        planeKnown = tailKnown = beatKnown = false;
+        weight = crawl = creeping = 0f;
         foreach (Limb l in legs) Loose(l);
-        foreach (Limb l in arms) Loose(l);
+        foreach (Limb l in arms) { Loose(l); l.printed = false; }
         pitch = roll = sink = bend = jolt = twistJolt = default;
     }
 
     private static void Loose(Limb l)
     {
         l.known = l.floorKnown = false;
-        l.drift = l.slide = Vector3.zero;
+        l.drift = l.slide = l.flies = Vector3.zero;
         l.twist = l.swivel = 0f;
         l.step = -1f;
         l.lift = l.weight = l.stood = 0f;
@@ -333,17 +369,18 @@ internal sealed class WolfMotion
     /// <summary>"own": a pose that has its place, in the trap, blinded, asleep, dead. "lies": it rests on the ground with the whole body.</summary>
     internal void After(float dt, bool own, bool lies)
     {
-        Rays = 0;
+        Rays = early;
+        early = 0;
         if (!ready || dt < 1e-5f || !model.gameObject.activeInHierarchy)
             return;
         if (!Watched(root.position))
         {
             if (weight > 0f)
             {
-                weight = 0f;
-                planeKnown = tailKnown = poseKnown = false;
+                weight = crawl = creeping = 0f;
+                planeKnown = tailKnown = poseKnown = beatKnown = false;
                 foreach (Limb l in legs) Loose(l);
-                foreach (Limb l in arms) Loose(l);
+                foreach (Limb l in arms) { Loose(l); l.printed = false; }
                 model.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             }
             marked = false;
@@ -380,6 +417,10 @@ internal sealed class WolfMotion
         fours = Fours();
         float lying = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 0.8f, pelvis.position.y - at.y));
         float firm = hold * (1f - lying);
+        float deep = Mathf.SmoothStep(0f, 1f, low) * firm;
+        creeping = Mathf.MoveTowards(creeping, deep * (1f - fours), dt / 0.16f);
+        crawl = Mathf.MoveTowards(crawl, deep > 0.55f && fours < 0.5f && Speed < 3f ? 1f : 0f, dt / (fours > 0.5f ? 0.12f : 0.22f));
+        quiet = Mathf.MoveTowards(quiet, still ? 1f : 0f, dt / 0.35f);
 
         Plane(at, ahead, right, dt);
         aside = velocity - ahead * Vector3.Dot(velocity, ahead);
@@ -412,10 +453,10 @@ internal sealed class WolfMotion
         sink.Go(0.06f * Mathf.Clamp01(new Vector2(along, across).magnitude / 14f), 2.4f, 0.7f, dt);
         jolt.Go(0f, 3.2f, 0.35f, dt);
         twistJolt.Go(0f, 2.8f, 0.4f, dt);
-        float up = Mathf.Lerp(Mathf.Lerp(0.45f, 1f, fours), 1f, lying), over = Mathf.Lerp(Mathf.Lerp(0.25f, 0.6f, fours), 1f, lying);
+        float four = Mathf.Max(fours, crawl), up = Mathf.Lerp(Mathf.Lerp(0.45f, 1f, four), 1f, lying), over = Mathf.Lerp(Mathf.Lerp(0.25f, 0.6f, four), 1f, lying);
         Quaternion tilt = Quaternion.FromToRotation(Vector3.up, (Vector3.up - ahead * (rise * up) - right * (tip * over)).normalized);
         Quaternion body = Quaternion.Slerp(Quaternion.identity, tilt, weight) * course * Quaternion.Euler(pitch.at * weight, 0f, roll.at * weight);
-        Vector3 stand = new Vector3(at.x, Mathf.Lerp(at.y, level - sink.at, weight), at.z);
+        Vector3 stand = new Vector3(at.x, Mathf.Lerp(at.y, level - sink.at - creeping * Crouch - Mathf.Max(0f, deep - creeping) * 0.10f, weight), at.z) + ahead * (Forward * creeping * weight);
         model.SetPositionAndRotation(stand, body);
 
         // A leg that would have to be longer than it is pulls him down.
@@ -431,15 +472,20 @@ internal sealed class WolfMotion
         if (drop > 0.0005f)
             model.position = stand - Vector3.up * (drop * weight);
 
-        Bend(ahead, right, dt);
+        Bend(ahead, right, creeping, dt);
         Tail(ahead, dt);
         float w = weight * ground;
         if (w > 0f)
             foreach (Limb l in legs) Leg(l, w);
-        foreach (Limb l in arms)
+        Beat();
+        for (int i = 0; i < 2; i++)
         {
+            Limb l = arms[i];
+            if (crawl > 0f) Creep(i, at, ahead, right, w, dt);
+            else l.printed = false;
             if (hands) Arm(l, w * l.weight);
-            Guard(l, at, ahead, right, hands, dt);
+            if (crawl < 0.5f) Guard(l, at, ahead, right, hands, dt);
+            else l.raised = 0f;
             if (l.raised > 0.003f) Arm(l, w);
         }
         Calm(limbJoints, limbPose, poseKnown, 28f * beat);
@@ -499,6 +545,18 @@ internal sealed class WolfMotion
         return y > -1e9f;
     }
 
+    /// <summary>What he would stand on at this place: a thing no higher than 90 cm above it or the earth itself, and no lower than 1.3 m under it.</summary>
+    internal static bool Under(Vector3 at, out float y)
+    {
+        early++;
+        int n = Physics.RaycastNonAlloc(at + Vector3.up * 1.9f, Vector3.down, hits, 3.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        y = float.NegativeInfinity;
+        for (int i = 0; i < n; i++)
+            if (hits[i].point.y > y && hits[i].normal.y > 0.4f && (hits[i].point.y < at.y + 0.9f || hits[i].collider is TerrainCollider) && Solid(hits[i]))
+                y = hits[i].point.y;
+        return y > -1e9f;
+    }
+
     private float LevelAt(Vector3 at, Vector3 ahead, Vector3 right, float x, float z)
     {
         float dx = x - at.x, dz = z - at.z;
@@ -538,7 +596,7 @@ internal sealed class WolfMotion
             fall = ahead * rise + right * tip;
             // Seen from here, not from where he will be.
             float here = (ya + yb) * 0.5f - rise * Vector3.Dot(soon, ahead) - tip * Vector3.Dot(soon, right);
-            level += (Mathf.Clamp(here, at.y - 0.6f, at.y + 0.6f) - level) * (first && pair == 1 ? 0.5f : first ? 1f : kLevel);
+            level += (Mathf.Clamp(here, at.y - 0.8f, at.y + 0.8f) - level) * (first && pair == 1 ? 0.5f : first ? 1f : kLevel);
         }
         planeKnown = true;
     }
@@ -548,16 +606,19 @@ internal sealed class WolfMotion
     // How high the paw is in the clip, whether it carries, and how far the clip would drag it over the ground in this frame.
     private void Read(Limb l, Vector3 at, Vector3 ahead, Quaternion slope, float low, float high, float firm, float dt)
     {
-        float least = 9f;
+        float least = 9f, off = 0f;
         for (int i = 0; i < l.pads; i++)
         {
             Vector3 p = l.bone[i].TransformPoint(l.local[i]);
             l.now[i] = p;
             l.height[i] = p.y - at.y - l.flesh;
             least = Mathf.Min(least, l.height[i]);
+            off += Vector3.Dot(p - at, ahead) / l.pads;
         }
+        // Shorter strides, but no shorter paw: it is moved as a whole.
+        Vector3 nearer = ahead * ((off - l.middle) * (stride - 1f));
         l.held = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(low, high, least + l.flesh));
-        float off = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(high, high + 0.045f, least + l.flesh)); // first it leaves the ground, then it goes where the clip wants it
+        float flies = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(high, high + 0.045f, least + l.flesh)); // first it leaves the ground, then it goes where the clip wants it
 
         l.rawCentre = l.centre = Vector3.zero;
         float all = 0f, loads = 0f;
@@ -566,11 +627,10 @@ internal sealed class WolfMotion
         {
             float load = Mathf.Max(0.001f, 1f - (l.height[i] - least) / 0.03f);
             l.rawCentre += l.now[i] * load;
-            // Shorter strides, along the slope, seen from above.
+            // Along the slope, seen from above.
             Vector3 d = l.now[i] - at;
             d.y = 0f;
-            d += ahead * ((Vector3.Dot(d, ahead) - l.middle) * (stride - 1f));
-            d = slope * d;
+            d = slope * (d + nearer);
             d.y = 0f;
             l.now[i] = new Vector3(at.x + d.x, 0f, at.z + d.z);
             l.centre += l.now[i] * load;
@@ -586,6 +646,7 @@ internal sealed class WolfMotion
         l.rawCentre /= all;
         l.centre /= all;
         l.centreHeight = Mathf.Max(0f, l.rawCentre.y - at.y - l.flesh);
+        l.clear = Mathf.Max(0f, least);
         l.toe = l.pads == 4 ? (l.now[0] + l.now[1]) * 0.5f : l.now[0];
         l.back = l.pads == 4 ? (l.now[2] + l.now[3]) * 0.5f : l.now[2];
         Vector3 points = l.toe - l.back;
@@ -596,6 +657,7 @@ internal sealed class WolfMotion
         if (l.known && loads > 0f)
         {
             slid /= loads;
+            l.flies += (slid / dt - l.flies) * (1f - Mathf.Exp(-dt / 0.025f));
             float turned = Mathf.DeltaAngle(l.headingWas, l.heading);
             float carries = Mathf.Min(l.held, l.heldWas) * firm;
             if (l.step < 0f)
@@ -617,7 +679,7 @@ internal sealed class WolfMotion
         if (l.step < 0f)
         {
             // In the air the rest fades away. In a curve it lands where his weight will be: it stands under him in the middle of its step.
-            float fade = Mathf.Exp(-dt * Mathf.Max(off, 1f - firm) / 0.05f), half = l.stance * 0.5f * firm;
+            float fade = Mathf.Exp(-dt * Mathf.Max(flies, 1f - firm) / 0.05f), half = l.stance * 0.5f * firm;
             Vector3 lead = Vector3.ClampMagnitude(aside * half, 0.2f);
             float turn = Mathf.Clamp(turning * half, -25f, 25f);
             l.drift = lead + (l.drift - lead) * fade;
@@ -643,6 +705,8 @@ internal sealed class WolfMotion
             Limb l = legs[i], other = legs[1 - i];
             if (l.step >= 0f)
             {
+                if (still)
+                    continue;
                 l.step += dt / l.takes;
                 float t = Mathf.Clamp01(l.step), s = t * t * (3f - 2f * t);
                 l.drift = Vector3.Lerp(l.from, l.to, s);
@@ -656,7 +720,7 @@ internal sealed class WolfMotion
                 continue;
             }
             float over = l.Over;
-            if (firm < 0.5f || l.held < 0.7f || over < 1f || Speed > 4f)
+            if (firm < 0.5f || l.held < 0.7f || over < 1f || Speed > 4f || still)
                 continue;
             if (other.step >= 0f || other.held < 0.5f)
                 if (over < 2.1f || other.step < 0.35f && other.step >= 0f)
@@ -683,6 +747,9 @@ internal sealed class WolfMotion
         Vector3 toe = centre + twist * (l.toe - l.centre), back = centre + twist * (l.back - l.centre);
         float plane = LevelAt(at, ahead, right, centre.x, centre.z), floor = plane;
         Vector3 normal = (Vector3.up - ahead * rise - right * tip).normalized;
+        // In the air it looks where it will be in a moment. So it rises before the root and not inside it.
+        float air = 1f - (l.step >= 0f ? 0f : l.held), looks = Mathf.InverseLerp(0.35f, 0.9f, air);
+        Vector3 soon = Vector3.ClampMagnitude(l.flies * 0.05f, 0.24f) * looks;
         if (foot)
         {
             Vector3 way = toe - back;
@@ -690,22 +757,24 @@ internal sealed class WolfMotion
             Vector3 point = length > 0.02f ? way / length : ahead;
             // The ball and the toes stand 18 cm apart, whatever the pose.
             toe = back + point * Mathf.Max(length, 0.16f);
-            bool a = Floor(toe.x, toe.z, LevelAt(at, ahead, right, toe.x, toe.z), out float ya, out Vector3 na);
-            bool b = Floor(back.x, back.z, LevelAt(at, ahead, right, back.x, back.z), out float yb, out Vector3 nb);
+            toe += soon;
+            float la = LevelAt(at, ahead, right, toe.x, toe.z), lb = LevelAt(at, ahead, right, back.x, back.z);
+            bool a = Floor(toe.x, toe.z, la, out float ya, out Vector3 na);
+            bool b = Floor(back.x, back.z, lb, out float yb, out Vector3 nb);
             if (a || b)
             {
-                if (!a) { ya = yb; na = nb; }
-                if (!b) { yb = ya; nb = na; }
+                if (!a) { ya = yb - lb + la; na = nb; }
+                if (!b) { yb = ya - la + lb; nb = na; }
                 Vector3 side = new Vector3(point.z, 0f, -point.x), mean = (na + nb).normalized;
-                float slant = Mathf.Clamp((ya - yb) / Mathf.Max(length, 0.16f), -0.62f, 0.62f), across = Mathf.Clamp(-Vector3.Dot(mean, side) / Mathf.Max(0.3f, mean.y), -0.5f, 0.5f);
+                float slant = Mathf.Clamp((ya - yb) / Mathf.Max(length + Vector3.Dot(soon, point), 0.16f), -0.62f, 0.62f), across = Mathf.Clamp(-Vector3.Dot(mean, side) / Mathf.Max(0.3f, mean.y), -0.5f, 0.5f);
                 normal = (Vector3.up - point * slant - side * across).normalized;
                 float where = Mathf.Clamp01(Vector3.Dot(centre - back, point) / Mathf.Max(length, 0.16f));
-                floor = Mathf.Lerp(yb, ya, where);
+                floor = plane + Mathf.Lerp(Mathf.Lerp(yb - lb, ya - la, where), Mathf.Max(yb - lb, ya - la), looks);
             }
         }
-        else if (Floor(centre.x, centre.z, plane, out float y, out Vector3 n))
+        else if ((l.weight > 0.01f || l.centreHeight < 0.34f) && Floor(centre.x + soon.x, centre.z + soon.z, LevelAt(at, ahead, right, centre.x + soon.x, centre.z + soon.z), out float y, out Vector3 n))
         {
-            floor = y;
+            floor = plane + y - LevelAt(at, ahead, right, centre.x + soon.x, centre.z + soon.z);
             normal = n.y > 0.75f ? n : Vector3.Slerp(Vector3.up, n, 0.6f);
         }
 
@@ -717,13 +786,14 @@ internal sealed class WolfMotion
             l.normal = normal;
             l.floorKnown = true;
         }
-        float air = 1f - (l.step >= 0f ? 0f : l.held);
         float k = air < 0.02f ? 1f : 1f - Mathf.Exp(-dt / (air * (floor > l.floor ? 0.03f : 0.09f)));
         l.floor += (floor - l.floor) * k;
         l.normal = Vector3.Slerp(l.normal, normal, air < 0.02f ? 1f : 1f - Mathf.Exp(-dt / (air * 0.06f)));
 
         Quaternion lie = Quaternion.FromToRotation(Vector3.up, l.normal) * twist;
-        Vector3 sole = new Vector3(centre.x, plane + l.floor + (l.centreHeight + l.flesh) + l.lift, centre.z);
+        // Creeping he hardly lifts them.
+        float high = l.centreHeight - Mathf.Max(0f, l.clear - 0.05f) * 0.6f * creeping;
+        Vector3 sole = new Vector3(centre.x, plane + l.floor + (high + l.flesh) + l.lift, centre.z);
         l.goal = sole + lie * (l.rawEnd - l.rawCentre);
         l.turn = lie * l.rawTurn;
         if (!foot)
@@ -872,20 +942,141 @@ internal sealed class WolfMotion
 
     private static void Add(Transform bone, Quaternion turn) => bone.rotation = turn * bone.rotation;
 
+    // --- the stalk -----------------------------------------------------------------------------------------------------------------
+    // Close to the ground, on all fours. For the legs there is a clip, only that they fold. The hands walk by themselves:
+    // each one lands a little before the paw of the other side. So they keep the beat of the clip, and stop where it stops.
+
+    private const float Crouch = 0.23f, Forward = 0.17f;    // metres his hips come down, and forward over his hands
+    private const float Swings = 0.45f;                     // of a stride a hand is in the air
+    private const float Wrist = 0.235f;                     // its joint over the ground when it carries. He stands on his fingers.
+    private static readonly Quaternion Palm = new Quaternion(-0.9625f, -0.023f, 0.094f, -0.254f); // the right one, as seen from the body
+
+    // The clips have two strides in one turn. In each the right paw comes down at 0.92 and leaves at 0.44, the left one half a stride later.
+    private void Beat()
+    {
+        AnimatorStateInfo now = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
+        float at = now.shortNameHash == MoveHash ? Mathf.Repeat(now.normalizedTime * 2f, 1f) : -1f;
+        beats = beatKnown && at >= 0f && beatAt >= 0f ? Mathf.Repeat(at - beatAt + 0.5f, 1f) - 0.5f : 0f;
+        beatAt = at;
+        beatKnown = true;
+    }
+
+    private void Creep(int i, Vector3 at, Vector3 ahead, Vector3 right, float w, float dt)
+    {
+        Limb l = arms[i], other = arms[1 - i];
+        float side = i == 0 ? 1f : -1f, yaw = root.eulerAngles.y;
+        if (i == 0)
+            cadence += (Mathf.Max(0f, beats) / dt - cadence) * (1f - Mathf.Exp(-dt / 0.15f));
+        Vector3 joint = l.upper.position;
+        float under = Vector3.Dot(joint - at, ahead);
+        l.under = l.printed ? Mathf.Lerp(under, l.under, Mathf.Exp(-dt / 0.15f)) : under;
+
+        // Under his shoulder, and half the way ahead that he makes while it stands there.
+        float half = 0.5f * (1f - Swings) / Mathf.Max(0.55f, cadence), lead = Mathf.Clamp(turning * half, -28f, 28f);
+        Vector3 home = ahead * (l.under + 0.02f) + right * (side * 0.30f);
+        Vector3 to = at + Quaternion.AngleAxis(lead, Vector3.up) * home + Vector3.ClampMagnitude(new Vector3(velocity.x, 0f, velocity.z) * half, 0.42f);
+        float toYaw = yaw + lead;
+        if (!l.printed)
+        {
+            // It comes down from where the clip has it.
+            l.printed = true;
+            l.goes = 0f;
+            l.own = true;
+            l.printFrom = new Vector3(l.end.position.x, 0f, l.end.position.z);
+            l.printFrom.y = LevelAt(at, ahead, right, l.printFrom.x, l.printFrom.z);
+            l.printYawFrom = yaw;
+            l.printNormal = Vector3.up;
+        }
+        else if (l.goes < 0f && !still)
+        {
+            float since = beatAt < 0f ? 1f : Mathf.Repeat(beatAt - (i == 0 ? 0.85f : 0.35f), 1f);
+            Vector3 off = l.print - at - home;
+            off.y = 0f;
+            float away = (l.print - joint).magnitude;
+            bool beat = beats > 0f && since < Swings * 0.4f && Speed > 0.15f;
+            bool must = other.goes < 0f && (off.magnitude > (beats > 0f && Speed > 0.5f ? 0.62f : 0.36f) || Mathf.Abs(Mathf.DeltaAngle(l.printYaw, yaw)) > 32f) || away > (l.first + l.second + Wrist) * 1.02f;
+            if (beat || must)
+            {
+                l.own = !beat;
+                l.goes = 0f;
+                l.printFrom = l.print;
+                l.printYawFrom = l.printYaw;
+            }
+        }
+
+        Vector3 place = l.print, normal = l.printNormal;
+        float turn = l.printYaw, lift = 0f, flex = 0f, grip = 1f;
+        if (l.goes >= 0f)
+        {
+            if (!still)
+                l.goes += l.own ? dt / 0.30f : Mathf.Max(0f, beats) / Swings;
+            float t = Mathf.Clamp01(l.goes), s = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.08f, 0.92f, t));
+            float ground = LevelAt(at, ahead, right, to.x, to.z);
+            if (Floor(to.x, to.z, ground, out float y, out Vector3 n))
+                to.y = y;
+            else
+            {
+                to.y = ground;
+                n = Vector3.up;
+            }
+            place = Vector3.Lerp(l.printFrom, to, s);
+            turn = Mathf.LerpAngle(l.printYawFrom, toYaw, s);
+            normal = Vector3.Slerp(l.printNormal, n, s);
+            // The wrist goes up first and the fingers trail. It is put down flat and softly.
+            float up = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI * Mathf.Pow(t, 0.9f))), 0.7f);
+            flex = 46f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.82f));
+            lift = 0.09f * up + 0.26f * Mathf.Sin(flex * Mathf.Deg2Rad) - 0.225f * (1f - Mathf.Cos(flex * Mathf.Deg2Rad));
+            grip = 1f - 0.45f * up;
+            if (t >= 1f)
+            {
+                l.goes = -1f;
+                l.print = to;
+                l.printYaw = toYaw;
+                l.printNormal = n;
+            }
+        }
+        Quaternion lie = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, normal), 0.7f);
+        Vector3 goal = l.goal;
+        Quaternion palm = l.turn;
+        l.goal = place + Vector3.up * (Wrist + lift);
+        l.turn = lie * Quaternion.Euler(0f, turn, 0f) * Quaternion.AngleAxis(flex, Vector3.right) * (i == 0 ? Palm : new Quaternion(Palm.x, -Palm.y, -Palm.z, Palm.w));
+        float much = Mathf.SmoothStep(0f, 1f, crawl) * w;
+        Arm(l, much);
+        l.goal = goal;
+        l.turn = palm;
+        for (int k = 0; k < fingers.Length; k++)
+            if (fingerSide[k] == i)
+                fingers[k].localRotation = Quaternion.Slerp(fingers[k].localRotation, fingerStand[k], much * grip);
+    }
+
     // The head goes first, breast and hips follow. In the lean of a curve he keeps his eyes level.
-    private void Bend(Vector3 ahead, Vector3 right, float dt)
+    // "bow": how far he has let himself down on his hands.
+    private void Bend(Vector3 ahead, Vector3 right, float bow, float dt)
     {
         float firm = hold * weight;
+        bow *= weight;
         bend.Go(Mathf.Clamp(turning * 0.15f + swing * 0.012f, -40f, 40f), 3.4f, 0.8f, dt);
-        float t = Time.time, wild = Mathf.Lerp(1f, 0.5f, fours);
+        float t = Time.time, wild = Mathf.Lerp(1f, 0.5f, fours) * (1f - quiet);
         float idleYaw = (Mathf.PerlinNoise(t * 0.33f, seed + 7f) - 0.5f) * 7f * wild, idlePitch = (Mathf.PerlinNoise(seed + 3f, t * 0.41f) - 0.5f) * 5f * wild;
-        float breath = Mathf.Sin(t * Mathf.Lerp(3.6f, 12.5f, spent)) * spent * Mathf.Lerp(2.6f, 0.6f, Mathf.Clamp01(Speed / 5f));
+        float breath = Mathf.Sin(t * Mathf.Lerp(3.6f, 12.5f, spent)) * spent * Mathf.Lerp(2.6f, 0.6f, Mathf.Clamp01(Speed / 5f)) * (1f - quiet);
         float yaw = bend.at + twistJolt.at * 0.5f;
         Vector3 u = Vector3.up;
+        if (bow > 0f)
+        {
+            // Of a statue only the flanks move.
+            float air = Mathf.Sin(t * 2.1f + seed);
+            flanks.localPosition += new Vector3(0f, 0.39f, 0.92f) * (0.013f * bow * air);
+            Add(pelvis, Quaternion.AngleAxis(14f * bow, right));
+            Add(spine[0], Quaternion.AngleAxis(6f * bow, right));
+            Add(spine[1], Quaternion.AngleAxis((6f - 0.5f * air) * bow, right));
+            Add(spine[2], Quaternion.AngleAxis(4f * bow, right));
+        }
         Add(spine[0], Quaternion.AngleAxis(yaw * 0.10f * firm, u) * Quaternion.AngleAxis(0.05f + (idlePitch * 0.12f + jolt.at * 0.15f) * firm, right));
         Add(spine[1], Quaternion.AngleAxis((yaw * 0.13f + idleYaw * 0.10f) * firm, u) * Quaternion.AngleAxis(0.05f + (breath * 0.4f + jolt.at * 0.2f) * firm, right));
         Add(spine[2], Quaternion.AngleAxis((yaw * 0.15f + idleYaw * 0.15f) * firm, u) * Quaternion.AngleAxis((breath * 0.6f + idlePitch * 0.15f + jolt.at * 0.2f) * firm, right));
         float even = -roll.at * 0.75f * firm, lift = -pitch.at * 0.55f * firm;
+        if (bow > 0f) // The head hangs lower than the shoulders and looks straight ahead.
+            lift -= Mathf.Clamp(-3f - Mathf.Asin(Mathf.Clamp((neck[2].rotation * Vector3.up).y, -1f, 1f)) * Mathf.Rad2Deg, -20f, 65f) * bow;
         for (int i = 0; i < 3; i++)
         {
             float part = i == 0 ? 0.28f : i == 1 ? 0.32f : 0.40f;
@@ -908,9 +1099,10 @@ internal sealed class WolfMotion
         }
         Vector3 back = (pelvis.position - spine[2].position).normalized, right = Vector3.Cross(Vector3.up, ahead), before = Vector3.zero, pull = accel * -0.010f;
         float over = Mathf.Max(back.y, -0.1f) + 0.06f, firm = weight * hold;
+        Quaternion hangs = Quaternion.AngleAxis(-24f * creeping, right);
         for (int i = 0; i < 6; i++)
         {
-            Vector3 rest = tailRest[i];
+            Vector3 rest = hangs * tailRest[i];
             rest = (rest - right * (Vector3.Dot(rest, right) * Mathf.Min(0.15f * i, 0.5f))).normalized; // it is too heavy to wag
             Vector3 to = (rest + pull * (0.4f + 0.12f * i)).normalized, p = tailAt[i], v = tailSpeed[i];
             if (fours > 0f && to.y > over)

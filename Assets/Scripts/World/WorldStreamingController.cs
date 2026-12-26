@@ -171,6 +171,8 @@ namespace DebtHunt.World
         {
             forest=Undergrowth.Active;
             if(!forest || forest.kinds==null || forest.kinds.Length==0 || !Application.IsPlaying(gameObject)) return;
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            int all=0;
             alike=new int[forest.kinds.Length*3];
             for(int i=0;i<alike.Length;i++) alike[i]=Array.FindIndex(forest.kinds,k => k.tiers[i%3].mesh==forest.kinds[i/3].tiers[i%3].mesh);
             var planner=new Undergrowth.Planner(grid,glade,forest);
@@ -202,9 +204,11 @@ namespace DebtHunt.World
                     }
                     if(things.Count==0) continue;
                     c.low=things.ToArray();
+                    all+=things.Count;
                     foreach(var thing in c.low) c.bounds.Encapsulate(new Bounds(thing.middle,Vector3.one*(thing.size*2+.5f)));
                 }
             }
+            Debug.Log($"Undergrowth of {all} things within {watch.ElapsedMilliseconds} ms");
         }
 
         // One static mesh per tile instead of a GameObject and collider for each trunk.
