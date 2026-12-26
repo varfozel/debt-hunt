@@ -47,7 +47,12 @@ namespace DebtHunt.World
         internal static double Now => Networked ? NetworkTime.time : Time.timeAsDouble;
         internal bool Live => game && game.CurrentRunState is GameManager.RunState.Playing or GameManager.RunState.EndlessHunt;
 
-        void Awake() => Active=this;
+        void Awake()
+        {
+            Active=this;
+            CampaignToil.Forget();
+            CampaignTalk.Quiet();
+        }
         void OnDestroy()
         {
             NoiseSystem.OnNoiseEmitted-=Overheard;
@@ -135,6 +140,8 @@ namespace DebtHunt.World
                 if(site.kind==Kind.Base)
                 {
                     Place(site.Socket("tools"),"Loot_OldTools",site.transform.TransformPoint(1.25f,0,-4.6f));
+                    // The first night asks whether he dares to go out. Somebody has left him an answer.
+                    Place(site.Socket("flare"),"Flare",site.transform.TransformPoint(1.72f,0,-4.5f));
                     continue;
                 }
                 for(int i=0;i<site.loot.Length;i++)
@@ -143,18 +150,13 @@ namespace DebtHunt.World
             foreach(var item in data.dropped) Spawn(item);
             game.OnEconomyChanged+=Economy;
             RestoreDebt();
+            RestoreMeeting();
             RestoreBase();
             RestorePlaces();
             RestoreNight();
             RestoreTraps();
             // The file does not know what the ranger's map said this morning, nor what was counted through the binoculars today.
             if(On(CampaignRules.Atlas) || (int)Level("stock/day")==clock.CurrentDay) Stock();
-            if(clock.CurrentDay==1 && !clock.IsNight && clock.PhaseProgress<.1f)
-            {
-                OfferWork(HudLook.WorkFirst);
-                if(CampaignRules.Raise(CampaignRules.Tier) is >0 and var more)
-                    Soon(30,$"The lender remembers you, and he asks for more. This debt is {more}% bigger.",8);
-            }
             scenery.Refresh();
             // Last of all. A world that was restored only by half must never be saved over the good one.
             ownsCampaign=true;
@@ -180,6 +182,8 @@ namespace DebtHunt.World
             FindsAtDawn(day);
             if(On(CampaignRules.Atlas)) Stock();
             else SetWord("stock","");
+            SpotsAtDawn(day);
+            RelicsAtDawn();
             NightIsOver(day);
             DebtAtDawn(day);
             data.called=!CampaignRules.IsVisit(day);
@@ -219,6 +223,8 @@ namespace DebtHunt.World
         {
             if(ownsCampaign) Tick(Time.deltaTime);
             Keys();
+            CampaignToil.Tick(this);
+            if(clock && game && scenery) { Listen(); TickGoals(); }
         }
 
         void Tick(float dt)
@@ -232,6 +238,7 @@ namespace DebtHunt.World
                 foreach(var id in expired) Expire(id);
             }
             TickDebt();
+            TickGrace(dt);
             Follow(dt);
             if(!Live) return;
             TickBunk(dt);
@@ -348,7 +355,8 @@ namespace DebtHunt.World
         internal WorldDevice Offer(GameObject target,WorldPoi site,string key,UseType action)
         {
             if(!target) return null;
-            if(!target.GetComponent<Collider>()) Cover(target);
+            // A small place has handles of its own. A box around all of it would lie in front of what falls out.
+            if(action!=UseType.Spot && !target.GetComponent<Collider>()) Cover(target);
             var d=target.AddComponent<WorldDevice>();
             d.id=site.Socket(key);
             d.state=this;
@@ -360,7 +368,7 @@ namespace DebtHunt.World
 
         public void Use(string id,GameObject actor)
         {
-            if(Rises(actor)) return;
+            if(CampaignToil.On || Rises(actor)) return; // Both hands are busy.
             used=Time.frameCount;
             if(id!=null && devices.TryGetValue(id,out var device) && UseLocally(device,actor)) return;
             if(!NetworkClient.active) { Execute(id,actor); return; }
@@ -381,6 +389,7 @@ namespace DebtHunt.World
         static bool Near(GameObject actor,WorldDevice device,float reach=3.4f)
         {
             var from=actor.transform.position+Vector3.up;
+            if(device.action==UseType.Spot) reach=8;
             if(Vector3.Distance(from,device.transform.position)<reach) return true;
             return device.TryGetComponent<Collider>(out var c) && c.enabled && c.bounds.SqrDistance(from)<reach*reach;
         }
@@ -532,6 +541,7 @@ namespace DebtHunt.World
             loot.name=item.prefab;
             loot.Sold+=()=>spawned.Remove(item.id);
             loot.stackCount=item.count;
+            loot.mended=item.mended;
             spawned.Add(item.id,loot);
             if(isServer) NetworkServer.Spawn(loot.gameObject);
             return loot;
@@ -611,7 +621,7 @@ namespace DebtHunt.World
         }
 
         static Item Record(string id,LootItem item,int slot=-1) =>
-            new Item {id=id,prefab=item.name,position=item.transform.position,slot=slot,count=item.StackCount};
+            new Item {id=id,prefab=item.name,position=item.transform.position,slot=slot,count=item.StackCount,mended=item.mended};
 
         public void SaveNow()
         {
@@ -626,7 +636,7 @@ namespace DebtHunt.World
             data.progress=clock.PhaseProgress;
             data.paidIn=paidIn;
             data.strikes=strikes;
-            data.waited=Collector==Call.Waiting ? Mathf.Max(.1f,CallTime) : 0;
+            data.waited=Visit==Call.Waiting ? Mathf.Max(.1f,CallTime) : 0;
             data.fuel=fuel;
             data.cart=CartNow;
             data.news=Word("radio");
@@ -674,7 +684,7 @@ namespace DebtHunt.World
                     continue;
                 }
                 if(carried.Contains(pair.Key) || pair.Value is FlareItem {Burning:true}) continue;
-                if(data.collected.Contains(pair.Key) || pair.Key.Contains("/contents") || pair.Key.Contains('#'))
+                if(data.collected.Contains(pair.Key) || pair.Key.Contains("/contents") || pair.Key.Contains('#') || pair.Key.StartsWith(RelicKey,StringComparison.Ordinal))
                     data.dropped.Add(Record(pair.Key,pair.Value));
             }
             try

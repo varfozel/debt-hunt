@@ -47,6 +47,10 @@ namespace DebtHunt.World
 
         public WorldCampaign Campaign { get; private set; }
 
+        Spot[] spots;
+        // Asked for the first time when ground, roads and places are finished.
+        internal Spot[] Spots => spots ??= WorldSpots.Plan(this);
+
         // Called once by the campaign owner before gameplay. Never regenerate on chunk activation.
         public void Begin(WorldCampaign campaign)
         {
@@ -96,6 +100,7 @@ namespace DebtHunt.World
                 yield return "Collisions";
                 stream.enabled=true;
             }
+            spots=null;
             foreach(var stage in stream.PrepareTiles()) yield return stage;
             Campaign=campaign;
         }

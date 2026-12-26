@@ -281,6 +281,13 @@ namespace DebtHunt.World
                 yield return null;
             }
             if(leaving) yield break;
+            // Somebody is waiting for him in the yard.
+            if(State.Meeting)
+            {
+                var to=State.Scenery.MeetingStand-player.transform.position;
+                to.y=0;
+                if(to.sqrMagnitude>.2f) player.transform.rotation=Quaternion.LookRotation(to);
+            }
             playing=true;
             lobby=null;
             CampaignHud.Fade(1,.01f);

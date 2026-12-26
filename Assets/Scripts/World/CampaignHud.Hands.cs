@@ -14,9 +14,10 @@ namespace DebtHunt.World
             internal CanvasGroup group;
             internal Image icon,plate,line;
             internal TextMeshProUGUI name,worth,twice,count,key;
+            internal readonly Image[] pips=new Image[CampaignRules.Blows];     // good blows it has had at the workbench
             internal LootItem item;
             internal string prefab="";
-            internal int stack;
+            internal int stack,better;
             internal float until,shown,chosen;
         }
 
@@ -50,6 +51,8 @@ namespace DebtHunt.World
                 s.key=Text(Box(box,"Key",upperLeft,8,4,20,14),HudLook.SlotSmall,Of(HudLook.Muted),TextAlignmentOptions.TopLeft);
                 s.key.SetText("{0}",i+1);
                 s.count=Text(Box(box,"Count",upperRight,HudLook.SlotCount,4,50,14),HudLook.SlotSmall,Of(HudLook.Light),TextAlignmentOptions.TopRight);
+                for(int k=0;k<s.pips.Length;k++)
+                    s.pips[k]=Icon(box,upperMiddle,0,HudLook.SlotWorthDrop+5.5f,HudLook.PipSize,HudIcon.Dot,Of(HudLook.Amber));
                 s.line=Picture(Box(box,"Line",lowerMiddle,0,0,HudLook.SlotLineWide,HudLook.SlotLineTall),null,Of(HudLook.Amber));
                 Fill(s,null,0,true);
             }
@@ -80,10 +83,10 @@ namespace DebtHunt.World
                 var s=slot[i];
                 var item=inventory.GetSlot(i);
                 if(!item) item=null; // a thing that is gone still sits in the slot for a moment
-                int stack=item ? item.StackCount : 0;
-                if(priced || !ReferenceEquals(item,s.item) || stack!=s.stack)
+                int stack=item ? item.StackCount : 0,better=state.Fixed(item);
+                if(priced || !ReferenceEquals(item,s.item) || stack!=s.stack || better!=s.better)
                 {
-                    bool swapped=!ReferenceEquals(item,s.item),other=swapped || stack!=s.stack;
+                    bool swapped=!ReferenceEquals(item,s.item),other=swapped || stack!=s.stack || better!=s.better;
                     Fill(s,item,stack,false);
                     changed|=swapped && i==now;
                     if(other)
@@ -112,6 +115,7 @@ namespace DebtHunt.World
         {
             s.item=item;
             s.stack=stack;
+            s.better=state.Fixed(item);
             s.prefab=item ? item.name.Replace("(Clone)","") : "";
             bool has=s.prefab.Length>0;
             s.icon.enabled=has;
@@ -125,6 +129,11 @@ namespace DebtHunt.World
             {
                 s.worth.SetText(HudWords.Money,worth);
                 s.worth.color=Of(twice ? HudLook.Amber : HudLook.Muted);
+            }
+            for(int k=0;k<s.pips.Length;k++)
+            {
+                s.pips[k].enabled=worth>0 && k<s.better;
+                if(s.pips[k].enabled) Move(s.pips[k].rectTransform,s.worth.preferredWidth*.5f+7+k*(HudLook.PipStep-1),HudLook.SlotWorthDrop+5.5f);
             }
             s.count.enabled=has && stack>1;
             if(s.count.enabled) s.count.SetText(HudWords.Pieces,stack);
@@ -159,21 +168,31 @@ namespace DebtHunt.World
             }
             useOf=held.prefab;
             useHealthy=healthy;
-            if(useOf.Length==0 || lies) use.Rest();
+            if(useOf.Length==0 || lies || bench.Shown>0) use.Rest();
             else if(changed) use.Wake(HudLook.UseTime);
             // A wound and the cure for it in the hand: this is the moment to be told.
-            use.Step(useOf=="Medkit" && !healthy && !lies ? 1 : 0,dt,.25f,lies ? HudLook.LidLie : .9f);
+            use.Step(useOf=="Medkit" && !healthy && !lies ? 1 : 0,dt,.25f,lies ? HudLook.LidLie : bench.Shown>0 ? .25f : .9f);
         }
 
         // --- middle of the screen ---------------------------------------------------------------
 
+        // A key and what it does. A thing may answer to more than one.
+        sealed class Offer
+        {
+            internal RectTransform cap;
+            internal TextMeshProUGUI key,words;
+            internal Image mouse;
+            internal float left,wide,tall;      // the keys and their gap, the words
+        }
+
         Block point,prompt;
-        RectTransform dot,capBox;
-        TextMeshProUGUI source,ask,capText;
-        Image askMouse,askButton,askCloud;
+        RectTransform dot;
+        TextMeshProUGUI source;
+        Image askCloud;
+        readonly Offer[] offers=new Offer[3];
         string asked="";
         bool usable,facesMap;
-        float dotSize,snareWide;
+        float dotSize,snareWide,askTop;
         Vector2 askSize;
 
         // A key as it looks on the keyboard. Its width follows the letters.
@@ -196,12 +215,15 @@ namespace DebtHunt.World
 
             prompt=Make("Prompt",living.transform);
             askCloud=Picture(Box(prompt.rect,"Cloud",middle,0,-HudLook.PromptDrop,200,60),HudArt.Soft,Of(HudLook.Shadow,HudLook.SayPlate),true,HudLook.CloudCorner);
-            capBox=Key(prompt.rect,middle,HudLook.KeySize,HudLook.KeyText);
-            capText=capBox.GetComponentInChildren<TextMeshProUGUI>();
-            askMouse=Icon(prompt.rect,middle,0,-HudLook.PromptDrop,HudLook.KeySize,HudIcon.Mouse,Of(HudLook.Light));
-            askButton=Icon(askMouse.transform,middle,0,0,HudLook.KeySize,HudIcon.MouseLeft,Of(HudLook.Amber));
-            ask=Text(Box(prompt.rect,"Words",middle,0,-HudLook.PromptDrop,HudLook.PromptWide,60),HudLook.PromptSize,Of(HudLook.Light),TextAlignmentOptions.Left,"",HudFace.Strong);
-            ask.textWrappingMode=TextWrappingModes.Normal;
+            for(int i=0;i<offers.Length;i++)
+            {
+                var o=offers[i]=new Offer {cap=Key(prompt.rect,middle,HudLook.KeySize,HudLook.KeyText)};
+                o.key=o.cap.GetComponentInChildren<TextMeshProUGUI>();
+                o.mouse=Icon(prompt.rect,middle,0,0,HudLook.KeySize,HudIcon.Mouse,Of(HudLook.Light));
+                Icon(o.mouse.transform,middle,0,0,HudLook.KeySize,HudIcon.MouseLeft,Of(HudLook.Amber));
+                o.words=Text(Box(prompt.rect,"Words",middle,0,0,HudLook.PromptWide,60),HudLook.PromptSize,Of(HudLook.Light),TextAlignmentOptions.Left,"",HudFace.Strong);
+                o.words.textWrappingMode=TextWrappingModes.Normal;
+            }
 
             // The interaction code writes its answer into a label every frame. This one is never drawn, only read.
             var ui=new GameObject("Interaction",typeof(RectTransform)).AddComponent<InteractionUI>();
@@ -226,6 +248,7 @@ namespace DebtHunt.World
                 TextAlignmentOptions.Capline,HudWords.Snare,HudFace.Strong);
             snareWide=words.preferredWidth;
             cloud.sizeDelta=new Vector2(snareWide+HudLook.SayPadX*2,cloud.sizeDelta.y);
+            BuildToil();
         }
 
         Block snare;
@@ -243,9 +266,9 @@ namespace DebtHunt.World
 
         void Middle(bool dead,float dt)
         {
-            // Nobody opens a door with his boot in the iron.
-            bool held=Held(dead,dt);
-            string words=!dead && !held && !lies && source.gameObject.activeSelf ? source.text : "";
+            // Nobody opens a door with his boot in the iron, or with his hands in the earth.
+            bool busy=Held(dead,dt)|Toils(dead,dt);
+            string words=!dead && !busy && !lies && source.gameObject.activeSelf ? source.text : "";
             bool has=!string.IsNullOrEmpty(words);
             if(has && words!=asked)
             {
@@ -258,43 +281,89 @@ namespace DebtHunt.World
             dotSize=Mathf.MoveTowards(dotSize,has && usable ? 1 : 0,dt*9);
             float s=Mathf.Lerp(HudLook.DotSmall/HudLook.DotLarge,1,Ease(dotSize));
             if(dot.localScale.x!=s) dot.localScale=new Vector3(s,s,1);
-            point.Step(lies ? 0 : Mathf.Lerp(HudLook.DotAlpha,1,dotSize),dt,.25f,lies ? HudLook.LidLie : 1.2f);
+            // The needle over the bench is all one looks at.
+            point.Step(lies || bench.Shown>.3f ? 0 : Mathf.Lerp(HudLook.DotAlpha,1,dotSize),dt,.25f,lies ? HudLook.LidLie : bench.Shown>.3f ? .2f : 1.2f);
         }
 
-        // "[E] Open", "[E / LMB] Bring back" or a plain hint without a key.
+        // "[E] Open", "[E / LMB] Bring back" or a plain hint without a key. Every line of it is a row with a key of its own.
         void Ask(string words)
         {
             asked=words;
-            string key="",rest=words;
-            int end=words[0]=='[' ? words.IndexOf(']') : -1;
+            usable=false;
+            int from=0,rows=0;
+            float left=0,wide=0,tall=0;
+            foreach(var o in offers)
+            {
+                string line="";
+                while(from<words.Length && line.Length==0)
+                {
+                    int end=words.IndexOf('\n',from);
+                    if(end<0) end=words.Length;
+                    line=words.Substring(from,end-from).Trim();
+                    from=end+1;
+                }
+                Fill(o,line);
+                if(line.Length==0) continue;
+                rows++;
+                left=Mathf.Max(left,o.left);
+                wide=Mathf.Max(wide,o.wide);
+                tall+=o.tall;
+            }
+            if(rows>1) tall+=(rows-1)*HudLook.PromptStep;
+            // The first row stands where it always stood. The keys stand below one another, and so do the words.
+            askTop=-HudLook.PromptDrop+offers[0].tall*.5f;
+            askSize=new Vector2(left+wide,tall);
+            float x=-askSize.x*.5f,y=askTop;
+            foreach(var o in offers)
+            {
+                if(o.tall<=0) continue;
+                float mid=y-o.tall*.5f,at=x+left-o.left;
+                if(o.cap.gameObject.activeSelf)
+                {
+                    Move(o.cap,at+o.cap.sizeDelta.x*.5f,mid);
+                    at+=o.cap.sizeDelta.x+HudLook.KeyGap;
+                }
+                if(o.mouse.gameObject.activeSelf) Move(o.mouse.rectTransform,at+HudLook.KeySize*.5f-3,mid);
+                Move(o.words.rectTransform,x+left+o.wide*.5f,mid);
+                y-=o.tall+HudLook.PromptStep;
+            }
+            askCloud.rectTransform.sizeDelta=askSize+new Vector2(HudLook.SayPadX,HudLook.SayPadY)*2;
+            Move(askCloud.rectTransform,0,askTop-tall*.5f);
+        }
+
+        void Fill(Offer o,string line)
+        {
+            bool any=line.Length>0;
+            string key="";
+            int end=any && line[0]=='[' ? line.IndexOf(']') : -1;
             if(end>0)
             {
-                key=words.Substring(1,end-1);
-                rest=words.Substring(end+1).Trim();
+                key=line.Substring(1,end-1);
+                line=line.Substring(end+1).Trim();
+                usable=true;
             }
-            usable=end>0;
             bool mouse=key.Contains("LMB");
             if(mouse) key=key.Replace("LMB","");
             key=key.Trim(' ','/');
-            ask.text=rest;
-            ask.color=Of(usable ? HudLook.Light : HudLook.Muted);
-            float wide=Mathf.Min(HudLook.PromptWide,Mathf.Ceil(ask.preferredWidth)+1);
-            float tall=ask.GetPreferredValues(wide,0).y,cap=0;
-            capBox.gameObject.SetActive(key.Length>0);
+            o.cap.gameObject.SetActive(key.Length>0);
+            o.mouse.gameObject.SetActive(mouse);
+            o.words.gameObject.SetActive(any);
+            o.left=o.wide=o.tall=0;
+            if(!any) return;
             if(key.Length>0)
             {
-                capText.text=key;
-                cap=Mathf.Max(HudLook.KeySize,Mathf.Ceil(capText.preferredWidth)+16);
-                capBox.sizeDelta=new Vector2(cap,HudLook.KeySize);
+                o.key.text=key;
+                float cap=Mathf.Max(HudLook.KeySize,Mathf.Ceil(o.key.preferredWidth)+16);
+                o.cap.sizeDelta=new Vector2(cap,HudLook.KeySize);
+                o.left+=cap+HudLook.KeyGap;
             }
-            askMouse.gameObject.SetActive(mouse);
-            float all=wide+(cap>0 ? cap+HudLook.KeyGap : 0)+(mouse ? HudLook.KeySize+HudLook.KeyGap*.6f : 0),x=-all*.5f;
-            if(cap>0) { Move(capBox,x+cap*.5f,-HudLook.PromptDrop); x+=cap+HudLook.KeyGap; }
-            if(mouse) { Move(askMouse.rectTransform,x+HudLook.KeySize*.5f-3,-HudLook.PromptDrop); x+=HudLook.KeySize+HudLook.KeyGap*.6f; }
-            ask.rectTransform.sizeDelta=new Vector2(wide,tall);
-            Move(ask.rectTransform,x+wide*.5f,-HudLook.PromptDrop);
-            askSize=new Vector2(all,Mathf.Max(tall,HudLook.KeySize));
-            askCloud.rectTransform.sizeDelta=askSize+new Vector2(HudLook.SayPadX,HudLook.SayPadY)*2;
+            if(mouse) o.left+=HudLook.KeySize+HudLook.KeyGap*.6f;
+            o.words.text=line;
+            o.words.color=Of(end>0 ? HudLook.Light : HudLook.Muted);
+            o.wide=Mathf.Min(HudLook.PromptWide,Mathf.Ceil(o.words.preferredWidth)+1);
+            float tall=o.words.GetPreferredValues(o.wide,0).y;
+            o.words.rectTransform.sizeDelta=new Vector2(o.wide,tall);
+            o.tall=Mathf.Max(tall,HudLook.KeySize);
         }
 
         // --- last hunt ----------------------------------------------------------------------------

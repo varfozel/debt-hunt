@@ -112,6 +112,7 @@ namespace DebtHunt.World
             Track(actor,gold:sum);
             Sound("coins",actor.transform.position+Vector3.up,.9f,24);
             Say($"+${sum}. ${game.CurrentMoney} in the cash box.",4);
+            SoldSomething();
             foreach(var (what,n) in sold)
             {
                 if(half) { if(what=="Loot_SwampArtifact") Worked(CampaignRules.Job.Trade); continue; }
@@ -283,7 +284,10 @@ namespace DebtHunt.World
             "Defibrillator" => "defibrillator", "Canister" => "fuel can", "Axe" => "axe", "Trap" => "bear trap",
             "Loot_ScrapMetal" => "scrap metal", "Loot_OldTools" => "old tools", "Loot_CopperCoil" => "copper coil",
             "Loot_SwampArtifact" => "swamp relic", "Loot_MilitaryCase" => "military case",
-            "Loot_GoldBar" => "gold bar", _ => "mushrooms"
+            "Loot_GoldBar" => "gold bar", "Loot_Boots" => "army boots", "Loot_Kettle" => "copper kettle", "Loot_Brandy" => "bottle of brandy",
+            "Loot_Lamp" => "storm lamp", "Loot_Antlers" => "antlers", "Loot_Radio" => "transistor radio", "Loot_Coins" => "jar of coins",
+            "Loot_Glasses" => "binoculars", "Loot_Watch" => "pocket watch", "Loot_Camera" => "old camera",
+            "Loot_Candlestick" => "silver candlestick", "Loot_Samovar" => "samovar", "Loot_Violin" => "violin", _ => "mushrooms"
         };
 
         // The one in the hand: sell, put, use what.

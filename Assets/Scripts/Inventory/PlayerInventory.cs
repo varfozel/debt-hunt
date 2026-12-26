@@ -149,7 +149,8 @@ public class PlayerInventory : NetworkBehaviour
         if (IsNetworkActive && hasPendingUnresolvedSlot)
             RefreshSlotsFromNetwork();
 
-        if (!HasLocalControl || !inputEnabled)
+        // At the workbench both hands are busy.
+        if (!HasLocalControl || !inputEnabled || DebtHunt.World.CampaignToil.Bench)
             return;
 
         HandleSlotSelectionInput();

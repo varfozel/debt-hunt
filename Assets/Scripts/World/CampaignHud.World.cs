@@ -193,6 +193,13 @@ namespace DebtHunt.World
             internal DeathBackpack bag;
             internal bool mine;
             internal bool own;                      // marked by the game itself, not by a friend
+            internal bool counts=true,plain;        // tells how far it is; is only words, without a picture
+            internal bool leads;                    // shows the way when the thing is not in the picture
+            internal bool shy,hides;                // where words are it goes out instead of aside; and does so just now
+            internal bool here;
+            internal int place=-1;                  // of the small places
+            internal float done;                    // when that was searched
+            internal LootItem thing;
             internal float lift;                    // stands above the thing, so that the thing itself can be seen
             internal float half=HudLook.SignHalf;   // room for the name
             internal bool named;
@@ -211,6 +218,7 @@ namespace DebtHunt.World
             signs=Make("Signs",afar.transform);
             // Four players may point at once, and the binoculars find the wolf and something in the grass.
             for(int i=0;i<6;i++) marks.Add(NewSign(HudIcon.Mark,HudLook.Amber));
+            BuildPlaces();
         }
 
         Sign NewSign(HudIcon icon,float[] tone)
@@ -244,13 +252,13 @@ namespace DebtHunt.World
             if(beast)
             {
                 // He is told again and again while he walks, and in some nights there are two of him: every one keeps the sign
-                // that is nearest and has not been moved in the same breath.
+                // that is nearest and has not been moved in the same breath. Two who tell the same one at once mean the same place.
                 float near=60*60;
                 foreach(var m in marks)
                 {
-                    if(m.until<=Time.time || m.who!=who || Time.time-m.told<1) continue;
+                    if(m.until<=Time.time || m.who!=who) continue;
                     float d=(m.to-at).sqrMagnitude;
-                    if(d<near) { near=d; s=m; }
+                    if(d<near && (Time.time-m.told>=1 || d<HudLook.SameWolf*HudLook.SameWolf)) { near=d; s=m; }
                 }
             }
             // One mark a person. The oldest one goes when more people point than there are marks.
@@ -308,17 +316,27 @@ namespace DebtHunt.World
             spot.rim=Project(at,Mathf.Max(HudLook.MarkRim,s.half+8),HudLook.MarkRim,s.lift,out var p);
             bool rims=spot.rim!=HudCrowd.Rim.None,fresh=s.alpha<=0;
             if(rims && !clamp) goal=0;
+            s.leads=clamp;
+            if(s.shy && !rims && s.done<=0)
+            {
+                // A name that does not stand at its place names the wrong thing. It comes back a little later than it went.
+                float room=s.hides ? 9 : 1,wide=s.half+room,tall=HudLook.PlaceRoom+room;
+                s.hides=crowd.Says(p.x-wide,p.y-tall,p.x+wide,p.y+tall);
+                if(s.hides) goal=0;
+            }
             s.alpha=Mathf.MoveTowards(s.alpha,goal,dt*(goal>s.alpha ? 7 : 2.5f));
             if(s.group.alpha!=s.alpha) s.group.alpha=s.alpha;
             if(s.alpha<=0) return false;
             s.seen=rims ? p.normalized : p-new Vector2(0,s.lift);
             spot.half=rims ? Mathf.Max(s.half,HudLook.AimHalf) : s.half;
             spot.rise=rims && s.seen.y>.5f ? s.named ? HudLook.AimRise : HudLook.AimBare : s.named ? HudLook.SignRise : HudLook.SignBare;
-            spot.drop=rims && s.seen.y<-.5f ? HudLook.AimDrop : HudLook.SignDrop;
+            spot.drop=rims && s.seen.y<-.5f ? HudLook.AimDrop : s.counts ? HudLook.SignDrop : HudLook.SignBare;
+            if(s.plain) spot.rise=spot.drop=HudLook.PlaceRoom;
             crowd.Put(spot,p.x,p.y,fresh);
             standing.Add(s);
             float pop=s.size*(1+.5f*Mathf.Exp(-(Time.time-s.born)*9));
             s.icon.rectTransform.localScale=new Vector3(pop,pop,1);
+            if(!s.counts) return true;
             int metres=Mathf.RoundToInt(Vector3.Distance(at,player.transform.position));
             if(metres!=s.metres)
             {
@@ -329,18 +347,23 @@ namespace DebtHunt.World
         }
 
         // When all of them have found their places.
-        static void Stand(Sign s)
+        void Stand(Sign s)
         {
             var spot=s.spot;
             var place=new Vector2(spot.X,spot.Y);
             s.rect.anchoredPosition=place;
-            bool rims=spot.rim!=HudCrowd.Rim.None,aims=rims || (place-new Vector2(spot.x,spot.y)).sqrMagnitude>HudLook.SignAway*HudLook.SignAway;
-            if(s.arrowIcon.enabled!=aims) s.arrowIcon.enabled=aims;
-            if(!aims) return;
+            bool rims=spot.rim!=HudCrowd.Rim.None,aims=rims ? s.leads : (place-new Vector2(spot.x,spot.y)).sqrMagnitude>HudLook.SignAway*HudLook.SignAway;
             var way=rims ? s.seen : (s.seen-place).normalized;
             // Below the icon stands the distance and above it the name. The arrow goes around them.
             float around=way.y<0 || s.named ? HudLook.MarkWords*Ease(Mathf.InverseLerp(.25f,.75f,Mathf.Abs(way.y))) : 0;
-            s.arrow.anchoredPosition=way*(HudLook.MarkIcon*.5f*s.size+HudLook.MarkArrow*.5f+4+around);
+            var points=way*(HudLook.MarkIcon*.5f*s.size+HudLook.MarkArrow*.5f+4+around);
+            // Words have pushed it aside. An arrow would lie on them.
+            float half=HudLook.MarkArrow*.5f;
+            aims&=rims || !crowd.Says(place.x+points.x-half,place.y+points.y-half,place.x+points.x+half,place.y+points.y+half);
+            if(s.arrowIcon.enabled!=aims) s.arrowIcon.enabled=aims;
+            if(!aims) return;
+            s.arrow.anchoredPosition=points;
+            s.arrow.localScale=new Vector3(s.size,s.size,1);
             s.arrow.localRotation=Quaternion.Euler(0,0,Mathf.Atan2(way.y,way.x)*Mathf.Rad2Deg);
         }
 
@@ -352,6 +375,8 @@ namespace DebtHunt.World
                 crowd.Clear();
                 standing.Clear();
                 Reserve();
+                // The goal and the way home choose their places first.
+                any|=Guides(dt);
                 foreach(var m in marks)
                 {
                     // What the binoculars have found stays while one looks for it. The wolf walks on, and its sign would soon lie.
@@ -363,10 +388,15 @@ namespace DebtHunt.World
                 }
                 any|=Ways(dt);
                 any|=Packs(dt);
+                any|=Relics(dt);
+                any|=Asks(dt);
+                any|=Places(dt);
                 crowd.Settle(dt,size.x*.5f,size.y*.5f);
                 foreach(var s in standing) Stand(s);
                 any|=Friends(dt);
+                things.Set(Wares(dt) ? 1 : 0);
             }
+            else things.Set(0);
             signs.Set(any ? 1 : 0);
         }
 
@@ -386,9 +416,16 @@ namespace DebtHunt.World
             // Four corners: a ring with a number beside it, and the lines that belong to it.
             float ring=HudLook.Side+HudLook.Ring+HudLook.RingGap,under=HudLook.Top+HudLook.Ring;
             crowd.Keep(-x,y-under,-x+ring+Mathf.Max(HudLook.RingWords,sun.caps.preferredWidth),y);
+            if(goal.Shown>.02f)
+            {
+                float left=-x+ring;
+                crowd.Keep(-x,y-under-HudLook.GoalDrop-HudLook.GoalTall,left+goalWide,y-under);
+                if(goalTall>HudLook.GoalTall)
+                    crowd.Keep(-x,y-under-HudLook.GoalDrop-goalTall,left+Mathf.Max(goalMore.preferredWidth,goalNeed>1 ? HudLook.GoalBarWide+90 : 0),y-under-HudLook.GoalDrop-HudLook.GoalTall);
+            }
             if(note.Shown>.02f)
             {
-                float from=y-under-HudLook.NoteDrop,indent=HudLook.Side+HudLook.NoteIn+HudLook.NoteBar+HudLook.NoteIndent;
+                float from=y-under-HudLook.NoteDrop-goalRoom,indent=HudLook.Side+HudLook.NoteIn+HudLook.NoteBar+HudLook.NoteIndent;
                 crowd.Keep(-x,from-(moreShown>0 ? noteTall : 19),-x+indent+(moreShown>0 ? HudLook.NoteWide : noteTitle.preferredWidth),from);
             }
             foreach(var e in errands)
@@ -414,10 +451,12 @@ namespace DebtHunt.World
             // The middle and below it, and the two things that stand above it now and then.
             if(prompt.Shown>.02f)
             {
-                crowd.Keep(-askSize.x*.5f,-HudLook.PromptDrop-askSize.y*.5f,askSize.x*.5f,-HudLook.PromptDrop+askSize.y*.5f);
+                crowd.Keep(-askSize.x*.5f,askTop-askSize.y,askSize.x*.5f,askTop);
                 // What makes room for these words must not land on the point.
                 crowd.Keep(-HudLook.DotRoom,-HudLook.DotRoom,HudLook.DotRoom,HudLook.DotRoom);
             }
+            if(toil.Shown>.02f) crowd.Keep(-Mathf.Max(toilWide,HudLook.ToilRing)*.5f,-HudLook.ToilWords-HudLook.KeySize*.5f,Mathf.Max(toilWide,HudLook.ToilRing)*.5f,HudLook.ToilRing*.5f);
+            if(bench.Shown>.02f) crowd.Keep(-HudLook.BenchRing*.5f-8,-HudLook.BenchWords-HudLook.KeySize*.5f,HudLook.BenchRing*.5f+8,HudLook.BenchRing*.5f+8);
             if(snare.Shown>.02f) crowd.Keep(-snareWide*.5f,-HudLook.PromptDrop-HudLook.KeySize*.5f,snareWide*.5f,HudLook.SnareRing*.5f);
             float row=(HudLook.SlotWide+HudLook.SlotGap)*slot.Length*.5f;
             if(slots.Shown>.02f) crowd.Keep(-row,-y,row,-y+HudLook.SlotRise+HudLook.SlotTall);
@@ -470,7 +509,7 @@ namespace DebtHunt.World
                 if(s.until<=Time.time) s.bag=null;
                 // Far ones only whisper. With the cure in the hand the way is always shown.
                 float far=Vector3.Distance(s.at,player.transform.position);
-                float goal=s.bag ? Mathf.Lerp(1,.45f,Mathf.InverseLerp(30,160,far)) : 0;
+                float goal=s.bag && (saves || HudMarks.Level<HudMarks.None) ? Mathf.Lerp(1,.45f,Mathf.InverseLerp(30,160,far)) : 0;
                 any|=Show(s,s.at,goal,saves && !s.mine,dt);
             }
             return any;

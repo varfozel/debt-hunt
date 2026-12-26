@@ -8,7 +8,7 @@ namespace DebtHunt.World
     public sealed partial class CampaignState
     {
         internal const string Crate="find/crate",Pack="find/pack",Choke="base/choke";
-        const int Closed=1,Searched=2;
+        const int Closed=1,Emptied=2;
         static readonly string[] supplies={"Flare","Medkit","Canister","Trap","Flare","Axe"};
 
         // --- morning -----------------------------------------------------------------------------------
@@ -85,7 +85,7 @@ namespace DebtHunt.World
             }
             string supply=supplies[rng.Next(supplies.Length)];
             if(!prefabs.ContainsKey(supply)) supply="Flare";
-            SetLevel(id,Searched);
+            SetLevel(id,Emptied);
             if(id==Crate)
             {
                 Sound("crate",pose.position+Vector3.up*.5f,1,45);

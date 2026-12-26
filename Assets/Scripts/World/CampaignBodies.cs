@@ -1289,6 +1289,7 @@ namespace DebtHunt.World
                 var copy=part.gameObject.AddComponent<MeshRenderer>();
                 copy.sharedMaterials=source.sharedMaterials;
                 copy.shadowCastingMode=ShadowCastingMode.Off;
+                if(CampaignState.Is(item,CampaignState.Relics)) CampaignScenery.Shines(copy);
                 if(!axe) axe=part;
                 var mesh=filter.sharedMesh.bounds;
                 for(int i=0;i<8;i++)
@@ -1380,6 +1381,9 @@ namespace DebtHunt.World
             if(CampaignState.Is(item,"Loot_MilitaryCase")) return Hung(new Vector3(0,.108f,-.008f),90,.72f,.56f,142,1);
             if(CampaignState.Is(item,"Loot_OldTools")) return Hung(new Vector3(0,.085f,0),90,.8f,.6f,144,.8f);
             if(CampaignState.Is(item,"Loot_ScrapMetal")) return Hung(new Vector3(0,.11f,0),90,.85f,.66f,140,.9f);
+            // They have a bow on top to carry them by.
+            if(CampaignState.Is(item,"Loot_Lamp") || CampaignState.Is(item,"Loot_Kettle"))
+                return Hung(new Vector3(box.center.x,box.max.y-.01f,box.center.z),90,.85f,.66f,142,.5f);
             // Folded together: the shut jaws are an arch, and he carries it by the top of that.
             if(CampaignState.Is(item,"Trap")) return Hung(new Vector3(box.center.x,box.max.y-.01f,box.center.z),90,.9f,.62f,144,.8f);
             if(CampaignState.Is(item,"Loot_CopperCoil"))
@@ -1396,12 +1400,12 @@ namespace DebtHunt.World
                 gold.weight=.8f;
                 return gold;
             }
-            if(CampaignState.Is(item,"Loot_SwampArtifact"))
+            if(CampaignState.Is(item,CampaignState.Relics))
             {
-                // A disc. In front of the eye it lies flat on the hand, its face up.
-                var disc=Laid(new Vector3(0,box.min.y+.02f,0),Quaternion.Euler(0,90,0),.8f,.62f,0);
-                disc.seen=Quaternion.Euler(0,12,0)*Quaternion.Euler(-90,0,0);
-                disc.point=new Vector3(0,.045f,box.min.z+Skin/.62f);
+                // A disc that lies on its back, the top of the head ahead. The palm is under its lower half, so the face looks at him.
+                var disc=Laid(new Vector3(0,box.min.y+.02f,0),Quaternion.Euler(0,90,0),.8f,.62f,12);
+                disc.point=new Vector3(0,box.min.y+Skin/.62f,-.045f);
+                disc.weight=.35f;
                 return disc;
             }
             if(CampaignState.Is(item,"BerryCluster"))

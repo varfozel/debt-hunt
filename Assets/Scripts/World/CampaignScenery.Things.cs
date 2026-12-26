@@ -242,6 +242,11 @@ namespace DebtHunt.World
 
         bool ShowThing(string id,float value)
         {
+            if(id.StartsWith(CampaignState.SpotKey,StringComparison.Ordinal))
+            {
+                if(int.TryParse(id.Substring(CampaignState.SpotKey.Length),out int spot)) ShowSpot(spot,value>.5f);
+                return true;
+            }
             int trap=Array.IndexOf(CampaignState.TrapIds,id);
             if(trap>=0)
             {

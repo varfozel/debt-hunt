@@ -20,16 +20,16 @@ public class DayNightCycle : NetworkBehaviour
         }
     }
 
-    [Header("Schedule (6 Days, ~27 min total)")]
-    [SerializeField] private DayPhaseSchedule[] daySchedules =
+    [Header("Schedule (6 Days, see CampaignRules)")]
+    [SerializeField] private DayPhaseSchedule[] daySchedules = RuleSchedules();
+
+    private static DayPhaseSchedule[] RuleSchedules()
     {
-        new DayPhaseSchedule(210f, 60f),   // Day 1: 3:30 day / 1:00 night
-        new DayPhaseSchedule(180f, 90f),   // Day 2: 3:00 day / 1:30 night
-        new DayPhaseSchedule(150f, 120f),  // Day 3: 2:30 day / 2:00 night
-        new DayPhaseSchedule(120f, 150f),  // Day 4: 2:00 day / 2:30 night
-        new DayPhaseSchedule(90f, 180f),   // Day 5: 1:30 day / 3:00 night
-        new DayPhaseSchedule(75f, 195f)    // Day 6: 1:15 day / 3:15 night
-    };
+        var all = new DayPhaseSchedule[DebtHunt.World.CampaignRules.Nights];
+        for (int i = 0; i < all.Length; i++)
+            all[i] = new DayPhaseSchedule(DebtHunt.World.CampaignRules.DayLength(i + 1), DebtHunt.World.CampaignRules.NightLength(i + 1));
+        return all;
+    }
 
     [SerializeField] [Min(0.1f)] private float timeScaleMultiplier = 1f;
     [SerializeField] private bool loopAfterFinalDayIfEndless = true;
@@ -96,7 +96,7 @@ public class DayNightCycle : NetworkBehaviour
     private bool syncedIsPermanentNight;
 
     [SyncVar]
-    private float syncedPhaseTimeRemaining = 210f;
+    private float syncedPhaseTimeRemaining = 420f;
 
     [SyncVar]
     private float syncedPhaseProgress;
@@ -104,7 +104,7 @@ public class DayNightCycle : NetworkBehaviour
     private int currentDay = 1;
     private bool isNight = false;
     private float phaseElapsed = 0f;
-    private float currentPhaseDuration = 210f;
+    private float currentPhaseDuration = 420f;
     private bool isPaused = false;
     internal float Haste = 1f; // Hours that nobody is awake for run faster.
     private bool isCycleFinished = false;
@@ -128,7 +128,8 @@ public class DayNightCycle : NetworkBehaviour
     public bool IsPermanentNight => IsNetworkActive ? syncedIsPermanentNight : isPermanentNight;
     public bool IsPaused => isPaused;
     public bool IsCycleFinished => isCycleFinished;
-    public float CurrentPhaseDuration => currentPhaseDuration;
+    public float CurrentPhaseDuration => IsAuthoritative ? currentPhaseDuration :
+        CurrentDay > TotalDays ? currentPhaseDuration : IsNight ? GetScheduleForDay(CurrentDay).nightDurationSeconds : GetScheduleForDay(CurrentDay).dayDurationSeconds;
     public float PhaseTimeRemaining => IsNetworkActive ? Mathf.Max(0f, syncedPhaseTimeRemaining) : Mathf.Max(0f, currentPhaseDuration - phaseElapsed);
     public float PhaseProgress => IsNetworkActive ? syncedPhaseProgress : (currentPhaseDuration > 0.001f ? Mathf.Clamp01(phaseElapsed / currentPhaseDuration) : 1f);
 
@@ -741,14 +742,6 @@ public class DayNightCycle : NetworkBehaviour
         if (daySchedules != null && daySchedules.Length > 0)
             return;
 
-        daySchedules = new[]
-        {
-            new DayPhaseSchedule(210f, 60f),
-            new DayPhaseSchedule(180f, 90f),
-            new DayPhaseSchedule(150f, 120f),
-            new DayPhaseSchedule(120f, 150f),
-            new DayPhaseSchedule(90f, 180f),
-            new DayPhaseSchedule(75f, 195f)
-        };
+        daySchedules = RuleSchedules();
     }
 }

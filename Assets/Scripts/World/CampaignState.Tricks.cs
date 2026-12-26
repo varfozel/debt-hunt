@@ -131,7 +131,7 @@ namespace DebtHunt.World
         internal void TowerShakes(Vector3 at)
         {
             if(Time.time<alarm) return;
-            alarm=Time.time+35;
+            alarm=Time.time+CampaignRules.TowerHold+5;
             Near(at,11,"It's shaking the ladder. You will be thrown off in forty seconds.",6);
         }
 

@@ -25,6 +25,13 @@ public class LootItem : NetworkBehaviour, IInteractable
     [SyncVar(hook = nameof(OnSyncedInventoryChanged))]
     private bool syncedInInventory;
 
+    // Good blows at the workbench, each worth a fifth of the price. Below zero: it was tried, and nothing came of it.
+    [SyncVar]
+    internal int mended;
+
+    // Everything that exists on this machine, lying about or in somebody's pocket.
+    internal static readonly System.Collections.Generic.List<LootItem> All = new();
+
     // Ownership is private. The owner's SyncList resolves late spawns in PlayerInventory.
     private uint syncedOwnerNetId;
 
@@ -49,7 +56,7 @@ public class LootItem : NetworkBehaviour, IInteractable
     public int MaxStackSize => Mathf.Max(1, maxStackSize);
     public int StackCount => Mathf.Max(1, stackCount);
     public bool IsStackable => MaxStackSize > 1;
-    public int TotalValue => value * StackCount;
+    public int TotalValue => DebtHunt.World.CampaignRules.Mended(value, mended) * StackCount;
     public bool IsInInventory => IsNetworkActive ? syncedInInventory : localInInventory;
     public uint OwnerNetId => syncedOwnerNetId;
     public virtual bool CanBeSold => true;
@@ -64,6 +71,10 @@ public class LootItem : NetworkBehaviour, IInteractable
         originalLocalScale = transform.localScale;
         hasCachedOriginalScale = true;
     }
+
+    private void OnEnable() => All.Add(this);
+
+    private void OnDisable() => All.Remove(this);
 
     private void LateUpdate()
     {

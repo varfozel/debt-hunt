@@ -23,6 +23,7 @@ namespace DebtHunt.World
                 // The dusk draws what goes wrong tonight, and the file does not know it. It is drawn again: what would be over by now is over.
                 Evening();
                 TroubleAtDusk(clock.CurrentDay);
+                RelicsAtDusk(clock.CurrentDay);
                 float gone=clock.PhaseProgress*clock.CurrentPhaseDuration;
                 knock=knock>gone ? knock-gone : float.PositiveInfinity;
                 choke=choke>gone && !On(Choke) ? choke-gone : float.PositiveInfinity;
@@ -34,7 +35,8 @@ namespace DebtHunt.World
         void Dusk(int day)
         {
             // He does not stay for the night, and neither does his offer.
-            if(CollectorHere) Settle();
+            if(day==1) { if(Collector==Call.Waiting) EndMeeting(); }
+            else if(CollectorHere) Settle();
             if(game.CurrentRunState!=GameManager.RunState.Playing) return;
             bool fed=Feed(day);
             hunt.Night(day,false,fed);
@@ -46,6 +48,8 @@ namespace DebtHunt.World
             TroubleAtDusk(day);
             WorkAtDusk(day);
             FindsAtDusk();
+            RelicsAtDusk(day);
+            if(day<=2) Soon(fed ? 17 : 9,"Something glows between the trees. Relics come up at night, and by dawn they are dust.",8);
         }
 
         void NightIsOver(int day)
@@ -73,6 +77,7 @@ namespace DebtHunt.World
             Midnight();
             Wisp(dt);
             Relic(dt);
+            Pull(dt);
             Knock(dt*clock.Haste);
             CampaignVoice.Haunt(dt*clock.Haste);
             TickWork(dt);

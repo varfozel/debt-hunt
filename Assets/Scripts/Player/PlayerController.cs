@@ -1,4 +1,5 @@
 using System.Collections;
+using DebtHunt.World;
 using Mirror;
 using UnityEngine;
 
@@ -72,6 +73,7 @@ public class PlayerController : NetworkBehaviour
     private float currentStamina = 100f;
     private float staminaRegenDelayTimer;
     private float exhaustedTimer;
+    private bool spent; // Out of breath. The next run needs a quarter of it.
     private float tiredBreathCooldown;
 
     private bool movementEnabled = true;
@@ -134,15 +136,11 @@ public class PlayerController : NetworkBehaviour
             hasCachedCameraPos = true;
         }
 
-        if (GameBalanceConfig.Active != null)
-        {
-            maxStamina = GameBalanceConfig.Active.maxStamina;
-            sprintStaminaDrainPerSecond = GameBalanceConfig.Active.sprintStaminaDrainPerSecond;
-            staminaRegenPerSecond = GameBalanceConfig.Active.staminaRegenPerSecond;
-            staminaRegenDelay = GameBalanceConfig.Active.staminaRegenDelay;
-            exhaustedLockDuration = GameBalanceConfig.Active.exhaustedLockDuration;
-        }
-
+        maxStamina = CampaignRules.Stamina;
+        sprintStaminaDrainPerSecond = CampaignRules.StaminaDrain;
+        staminaRegenPerSecond = CampaignRules.StaminaGain;
+        staminaRegenDelay = CampaignRules.StaminaPause;
+        exhaustedLockDuration = CampaignRules.StaminaSpent;
         currentStamina = maxStamina;
 
         footstepAudioSource = gameObject.AddComponent<AudioSource>();
@@ -229,7 +227,8 @@ public class PlayerController : NetworkBehaviour
         Vector3 wish = Wish(stick, dt);
         if (Held)
             planar = Vector3.zero;
-        jumpAsked = !busy && !Held && Input.GetButtonDown("Jump") ? 0f : jumpAsked + dt;
+        // While somebody speaks, the same key asks for his next sentence.
+        jumpAsked = !busy && !Held && !CampaignTalk.On && Input.GetButtonDown("Jump") ? 0f : jumpAsked + dt;
         if (jumpAsked < 0.13f && (sinceGround < 0.1f || cliff) && sinceJump > 0.35f && !Burdened && stagger <= 0f)
         {
             jumpAsked = 9f;
@@ -528,8 +527,11 @@ public class PlayerController : NetworkBehaviour
             exhaustedTimer = Mathf.Max(0f, exhaustedTimer - Time.deltaTime);
 
         // Whoever runs goes on until nothing is left and then has to walk for a while. A new run needs a little breath.
-        bool canSprint = exhaustedTimer <= 0f && currentStamina > (isSprinting ? 0f : 5f);
+        // Whoever keeps the key down after the last breath would otherwise stumble on in steps of half a second.
+        bool canSprint = exhaustedTimer <= 0f && currentStamina > (isSprinting ? 0f : spent ? maxStamina * 0.25f : 5f);
         isSprinting = wantsSprint && canSprint;
+        if (isSprinting)
+            spent = false;
 
         if (isSprinting)
         {
@@ -543,6 +545,7 @@ public class PlayerController : NetworkBehaviour
                 currentStamina = 0f;
                 isSprinting = false;
                 exhaustedTimer = exhaustedLockDuration;
+                spent = true;
                 PlayTiredBreathAudio();
             }
         }

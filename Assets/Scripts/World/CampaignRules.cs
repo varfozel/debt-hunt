@@ -6,11 +6,21 @@ namespace DebtHunt.World
     public enum NightRule { First, Light, Pair, Hearing, Loner, Siege }
     public enum WorldCondition { Calm, FullMoon, Fog, Downpour, ShortFuel, Pack, Greedy }
     public enum Perk { None, QuietBoots, RedFilter, SpareCanister, Herbalist, FirstAid, WolfFur }
+    // Small places between the big ones. The order belongs to the saved games: add new ones at the end.
+    public enum SpotKind { Tent, Well, Grave, Trailer, Freight, Hollow, Hide, Table, Woodpile, Pole, Shrine, Fuel, Cart, Rock, Cabinet, Pack }
 
     // Numbers and decisions of a campaign. No engine types: a console test runs this file as it is.
     public static class CampaignRules
     {
         public const int Nights=6, LastMorning=Nights+1;
+        // Seconds. A day has room for three or four ways into the forest and back, a night for one or two.
+        static readonly float[] days={420,390,360,330,300,270},nights={120,150,180,210,210,240};
+        public static float DayLength(int day) => days[Math.Clamp(day,1,Nights)-1];
+        public static float NightLength(int day) => nights[Math.Clamp(day,1,Nights)-1];
+        // The clock of the first day waits until something has been sold, but not for ever.
+        public const float Grace=240;
+        // Eighteen seconds at a run, and five standing still to have them again.
+        public const float Stamina=100,StaminaDrain=5.5f,StaminaGain=20,StaminaPause=.5f,StaminaSpent=1.2f;
         public const int ReviveCost=150, GoldCredit=600, SawPay=180;
         public const int MushroomsPerBrew=3;
         public const float CollectorWait=75, DoorHold=20, TowerHold=40;
@@ -20,12 +30,12 @@ namespace DebtHunt.World
         public static float Wait(int day) => day>=LastMorning ? 120 : CollectorWait;
         // Hearts of the wolf in the last hunt, for every player.
         public const float LastHealth=240;
-        public const float TankSize=100, StartFuel=35, CanisterFuel=50, FuelPerSecond=.25f;
+        public const float TankSize=100, StartFuel=35, CanisterFuel=50, FuelPerSecond=.2f;
         // A wolf at the wire makes the generator work harder, and every touch costs a gulp at once.
         public const float FuelPerWolf=.4f, FuelPerTouch=1.5f;
 
         // The first debt is a small one. Whoever has won once is good for more: every win makes the next debt a quarter bigger, up to twice as big.
-        static readonly int[] first={1200,1700,2200,2600},debts={2200,3400,4700,5800};
+        static readonly int[] first={2800,4000,5200,6200},debts={4200,6200,8200,10000};
         public const int TopTier=5;
         // How often the owner of the campaign had won before. Belongs to the campaign and is set when it starts.
         public static int Tier=1;
@@ -155,6 +165,73 @@ namespace DebtHunt.World
             new() {id=Flood,name="Yard light",note="The wolf keeps farther away. The generator burns a quarter more",price=140},
             new() {id=Atlas,name="Ranger's map",note="Every morning the map shows where things lie",price=120}
         };
+
+        // --- small places in the forest --------------------------------------------------------------
+
+        struct Hoard { public string always; public string[] common,rare; }
+        static Hoard Of(string always,string common,string rare) =>
+            new Hoard {always=always,common=common.Split(' '),rare=rare.Split(' ')};
+        // Names of network items, "Loot_" left out where a name begins with a star.
+        static readonly Hoard[] hoards=
+        {
+            /* Tent     */ Of(null,"*Boots *Lamp *Radio Flare Medkit *Brandy *Kettle","*Camera *Watch"),
+            /* Well     */ Of(null,"*Coins *Kettle *Brandy *Coins","*Candlestick *GoldBar *Watch"),
+            /* Grave    */ Of(null,"*Watch *Boots *Coins","*MilitaryCase *Candlestick *GoldBar"),
+            /* Trailer  */ Of(null,"*ScrapMetal *OldTools *CopperCoil Canister *Lamp","*MilitaryCase *Samovar"),
+            /* Freight  */ Of(null,"*OldTools *Radio *Kettle *ScrapMetal *Lamp","*Samovar *MilitaryCase"),
+            /* Hollow   */ Of(null,"*Coins *Brandy *Antlers","*Watch *SwampArtifact"),
+            /* Hide     */ Of(null,"*Antlers *Glasses Flare Trap","HuntingWeapon *Glasses"),
+            /* Table    */ Of(null,"*Kettle *Brandy *Lamp","*Samovar *Camera"),
+            /* Woodpile */ Of(null,"Axe *OldTools *Antlers *ScrapMetal","*Watch *Coins"),
+            /* Pole     */ Of("*CopperCoil","*ScrapMetal *OldTools","*CopperCoil"),
+            /* Shrine   */ Of(null,"*Coins *Candlestick","*GoldBar *Candlestick"),
+            /* Fuel     */ Of("Canister","*ScrapMetal *OldTools","Canister"),
+            /* Cart     */ Of(null,"*Boots *Kettle *Antlers *Lamp","*Violin *Samovar"),
+            /* Rock     */ Of(null,"Medkit *Radio *Brandy *Boots","*Watch *Camera"),
+            /* Cabinet  */ Of(null,"*Kettle *Candlestick *Lamp","*Violin *Samovar"),
+            /* Pack     */ Of(null,"Medkit Flare *Glasses *Boots","*Camera *Watch")
+        };
+        public const int SpotFinds=3;
+
+        // One to three things. `far` is 0 at the cabin and 1 at the other end of the map: whoever goes farther finds better things.
+        public static List<string> Finds(SpotKind kind,Random rng,float far)
+        {
+            var h=hoards[(int)kind];
+            var list=new List<string>();
+            int roll=rng.Next(100),count=roll<25 ? 1 : roll<80 ? 2 : SpotFinds;
+            if(h.always!=null) list.Add(h.always);
+            while(list.Count<count)
+            {
+                bool rare=rng.NextDouble()<.07+.2*Math.Clamp(far,0f,1f);
+                var from=rare ? h.rare : h.common;
+                string one=from[rng.Next(from.Length)];
+                // Never the same thing twice, unless there is nothing else to be had.
+                if(list.Contains(one) && rng.Next(8)!=0) continue;
+                list.Add(one);
+            }
+            for(int i=0;i<list.Count;i++) if(list[i][0]=='*') list[i]="Loot_"+list[i].Substring(1);
+            return list;
+        }
+
+        // Worth the walk: these make another sound when they fall out.
+        public static bool Precious(string prefab) => prefab is "Loot_GoldBar" or "Loot_MilitaryCase" or "Loot_SwampArtifact" or "Loot_Violin" or
+            "Loot_Samovar" or "Loot_Candlestick" or "Loot_Camera" or "Loot_Watch" or "HuntingWeapon";
+
+        // What a find becomes in a build that has no model of it yet.
+        public static string Stand(string prefab) => prefab is "Loot_Violin" or "Loot_Samovar" or "Loot_Candlestick" or "Loot_Camera" or "Loot_Watch" ?
+            "Loot_CopperCoil" : prefab.StartsWith("Loot_",StringComparison.Ordinal) ? "Loot_ScrapMetal" : "Flare";
+
+        // --- the night outside and the night at the workbench ------------------------------------------
+
+        // Glowing relics, one more for every friend.
+        public static int Relics(int day,int players) => 2+Math.Clamp(players,1,4)+(day>=4 ? 1 : 0);
+        // How far from the cabin they lie. The first night is short and forgiving.
+        public static (float from,float to) RelicRing(int day) => day<=1 ? (60,150) : day==2 ? (75,220) : (90,320);
+        // Every good blow at the workbench adds a fifth of the price.
+        public const int Blows=3;
+        public static int Mended(int value,int good) => value+value*Math.Clamp(good,0,Blows)/5;
+        public static bool Mendable(string prefab) => prefab.StartsWith("Loot_",StringComparison.Ordinal) &&
+            prefab is not ("Loot_GoldBar" or "Loot_MilitaryCase" or "Loot_SwampArtifact");
 
         // --- work the radio offers ---------------------------------------------------------------
 

@@ -25,8 +25,8 @@ namespace DebtHunt.World
 
         struct Box { internal float left,bottom,right,top; }
 
-        readonly Box[] words=new Box[24],near=new Box[48];
-        readonly List<Spot> spots=new(16);
+        readonly Box[] words=new Box[32],near=new Box[64];
+        readonly List<Spot> spots=new(48);
         int count,nearCount;
 
         internal void Clear()
@@ -128,6 +128,55 @@ namespace DebtHunt.World
                 }
                 if(best<float.MaxValue) return;
             }
+        }
+
+        // Does anything lie there, words or a sign that has found its place? How high up it reaches.
+        internal bool Covers(float left,float bottom,float right,float top,out float over)
+        {
+            over=bottom;
+            bool any=false;
+            for(int i=0;i<count;i++)
+            {
+                var w=words[i];
+                if(w.right<=left || w.left>=right || w.top<=bottom || w.bottom>=top) continue;
+                any=true;
+                over=MathF.Max(over,w.top);
+            }
+            foreach(var s in spots)
+            {
+                float x=s.X,y=s.Y;
+                if(x+s.half<=left || x-s.half>=right || y+s.rise<=bottom || y-s.drop>=top) continue;
+                any=true;
+                over=MathF.Max(over,y+s.rise);
+            }
+            return any;
+        }
+
+        // Are there words?
+        internal bool Says(float left,float bottom,float right,float top)
+        {
+            for(int i=0;i<count;i++)
+            {
+                var w=words[i];
+                if(right>w.left && left<w.right && top>w.bottom && bottom<w.top) return true;
+            }
+            return false;
+        }
+
+        // What lies straight below a point: how high it reaches, or `foot` when the way down is free.
+        internal float Roof(float x,float y,float foot)
+        {
+            for(int i=0;i<count;i++)
+            {
+                var w=words[i];
+                if(x>w.left && x<w.right && w.top<=y && w.top>foot) foot=w.top;
+            }
+            foreach(var s in spots)
+            {
+                float at=s.X,top=s.Y+s.rise;
+                if(x>at-s.half && x<at+s.half && top<=y && top>foot) foot=top;
+            }
+            return foot;
         }
 
         static float Length(float x,float y) => MathF.Sqrt(x*x+y*y);

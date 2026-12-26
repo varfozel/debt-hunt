@@ -22,14 +22,14 @@ namespace DebtHunt.World
             internal bool clean;                // seen undone since the last dawn
             internal bool led;                  // the way is shown
             internal int day=-1,have=-1,told;
-            internal float wait,born=-9,fresh=-99,ended,glow,warm,cut,y=-1,wide,nextPlace;
+            internal float wait,born=-9,ended,glow,warm,cut,y=-1,wide,nextPlace;
             internal Vector2 stands;
             internal Vector3? place;
         }
 
         readonly Errand[] errands={new(),new() {night=true}};
-        float nextWork,nextWorkSound,workTop,workShade;
-        bool workSeen,workDark,mapped,asking;
+        float nextWork,nextWorkSound,workTop,workShade,soldAt=float.MaxValue;
+        bool workSeen,mapped,asking;
         // A line that is struck through is grey and pale.
         static readonly Color spent=new(.70f,.78f,.80f,.72f);
 
@@ -52,6 +52,8 @@ namespace DebtHunt.World
                 Picture(e.strike,null,Of(HudLook.Alarm,.9f));
                 e.sign=NewSign(picture,HudLook.Light);
                 e.sign.lift=HudLook.MarkLift;
+                // A job on the side. The goal is what counts.
+                e.sign.size=HudLook.WorkMark;
             }
         }
 
@@ -83,14 +85,15 @@ namespace DebtHunt.World
                 e.clean=over==0;
                 e.stage=first && over!=0 ? Stage.None : Stage.Waiting;
                 e.wait=Time.time+1.2f; // a guest is told about the day, the clock and the jobs one after another
-                e.fresh=-99;
                 e.block.Rest();
             }
             if(e.stage==Stage.Open) Count(e);
             if(e.stage!=Stage.Waiting) return;
             e.clean|=over==0;
             // The radio speaks up a while after the dawn. Whoever comes later knows it at once.
-            float since=Since(),dawn=e.day==1 ? HudLook.WorkFirst : CampaignRules.IsVisit(e.day) ? HudLook.WorkPayday : HudLook.WorkDawn;
+            // On the first day it waits until something has been sold.
+            float since=e.day==1 ? Time.time-soldAt : Since(),
+                dawn=e.day==1 ? HudLook.WorkFirst : CampaignRules.IsVisit(e.day) ? HudLook.WorkPayday : HudLook.WorkDawn;
             bool offered=clock.IsNight || since>=dawn;
             if(!e.clean || Time.time<e.wait || e.block.Shown>0 || (!offered && over==0)) return;
             if(e.night && Time.time<errands[0].born+.3f) return; // one after the other
@@ -124,13 +127,7 @@ namespace DebtHunt.World
             e.have=-1;
             Count(e);
             Tint(e);
-            Renew(e);
-        }
-
-        // New, or possible from now on: the line is bright and the way is shown.
-        void Renew(Errand e)
-        {
-            e.fresh=e.sign.born=Time.time;
+            e.sign.born=Time.time;
             e.nextPlace=0;
             e.block.Wake(HudLook.WorkFresh);
         }
@@ -189,12 +186,9 @@ namespace DebtHunt.World
             if(Time.time>=nextWork)
             {
                 nextWork=Time.time+.25f;
+                // Whoever comes later finds the first sale made long ago.
+                if(soldAt==float.MaxValue && state.On(CampaignState.FirstSale)) soldAt=Time.time-(errands[0].day<0 ? HudLook.WorkFirst+5 : 0);
                 foreach(var e in errands) Read(e);
-            }
-            if(night!=workDark)
-            {
-                workDark=night;
-                if(night && errands[1].stage==Stage.Open) Renew(errands[1]);
             }
             // A tap opens the journal. Whoever holds the key down sees everything that has gone to rest.
             bool tab=!wasCovered && Input.GetKey(KeyCode.Tab);
@@ -202,18 +196,20 @@ namespace DebtHunt.World
             if(tab) WakeAll(.3f);
 
             // Over the bunk the clock is larger.
-            float grown=(sun.block.rect.localScale.y-1)*(HudLook.Top+HudLook.Ring),room=HudLook.NoteDrop+Mathf.Max(Room(),grown),y=0,shade=0;
+            float grown=(sun.block.rect.localScale.y-1)*(HudLook.Top+HudLook.Ring),room=HudLook.NoteDrop+goalRoom+Mathf.Max(Room(),grown),y=0,shade=0;
             workTop=workSeen ? Near(workTop,room,dt) : room;
             workSeen=false;
             foreach(var e in errands)
             {
                 if(e.stage is Stage.Done or Stage.Failed && Time.time>e.ended+(e.stage==Stage.Done ? HudLook.WorkDone : HudLook.WorkFailed)) e.stage=Stage.None;
-                bool open=e.stage==Stage.Open && !last;
+                // In the dark nobody wants to read what was wanted by day.
+                bool open=e.stage==Stage.Open && !last && (e.night || !night);
                 if(open && asking) e.block.Wake(.3f);
-                if(last) e.block.Rest();
-                // It rests like the money. What is wanted after dark is a thought for the cabin until then.
-                bool rests=open && (atHome || (!night && !e.night));
-                e.block.Step(rests ? Quiet(HudLook.RestMoney) : 0,dt,.45f,.9f);
+                if(!open && e.stage==Stage.Open) e.block.Rest();
+                // What is wanted after dark is a thought for the cabin until then. The goal has the floor, a job on the side is said quietly.
+                bool rests=open && (atHome || night==e.night);
+                float quiet=goes==Goes.Nothing ? Quiet(HudLook.RestMoney) : night ? HudLook.WorkAsideNight : HudLook.WorkAside;
+                e.block.Step(rests && !lies ? quiet : 0,dt,.45f,.9f);
                 if(e.block.Shown<=0) { e.y=-1; continue; }
                 workSeen=true;
                 e.y=e.y<0 ? y : Near(e.y,y,dt);
@@ -228,7 +224,8 @@ namespace DebtHunt.World
                 shade=Mathf.Max(shade,e.block.Shown*(e.block.Woken ? 1 : HudLook.WorkShade));
             }
             workShade=Mathf.MoveTowards(workShade,shade,dt*1.4f);
-            noteShade.Set(Mathf.Max(note.Shown*moreShown,workShade));
+            // The goal is always there and must be readable against the sky.
+            noteShade.Set(Mathf.Max(goal.Shown*(night ? HudLook.GoalShadeNight : HudLook.GoalShade),Mathf.Max(note.Shown*moreShown,workShade)));
         }
 
         void Colour(Errand e,float dt)
@@ -270,12 +267,13 @@ namespace DebtHunt.World
 
         // --- the way there --------------------------------------------------------------------------
 
-        // Shown while the job is new, while Tab is held, and while the player looks at the map or through the binoculars.
+        // Shown for a moment when the radio has spoken, while Tab is held, and while the player looks at the map.
         bool Ways(float dt)
         {
             foreach(var e in errands)
             {
-                e.led=e.stage==Stage.Open && !last && (asking || peers || Time.time<e.fresh+HudLook.WorkFresh);
+                e.led=e.stage==Stage.Open && !last && (e.night || !night) && HudMarks.Level<HudMarks.None &&
+                    (asking || HudMarks.Level==HudMarks.All && Time.time<e.born+HudLook.WorkFresh);
                 if(!e.led || Time.time<e.nextPlace) continue;
                 e.nextPlace=Time.time+.5f; // a cart is on the move
                 e.place=state.WorkPlace(e.night);
@@ -291,7 +289,8 @@ namespace DebtHunt.World
                 if(e.led && e.place.HasValue)
                 {
                     e.sign.at=e.place.Value;
-                    goal=Mathf.InverseLerp(HudLook.WayNear,HudLook.WayClear,Vector3.Distance(e.sign.at,player.transform.position));
+                    goal=(asking ? 1 : HudLook.WorkTone)*
+                        Mathf.InverseLerp(HudLook.WayNear,HudLook.WayClear,Vector3.Distance(e.sign.at,player.transform.position));
                 }
                 any|=Show(e.sign,e.sign.at,goal,true,dt);
             }

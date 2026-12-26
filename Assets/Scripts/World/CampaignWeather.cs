@@ -123,7 +123,8 @@ namespace DebtHunt.World
         {
             int front=(state.Grid.seed+day*3+(night ? 2 : 0)+Min(3,(int)(p*4)))&3;
             var world=state.World;
-            bool clear=world==WorldCondition.FullMoon && night;
+            // The first day shows the forest from its best side, as long as the forest itself has nothing against it.
+            bool clear=world==WorldCondition.FullMoon && night || day==1 && !night && p<.72f;
             float storm=world==WorldCondition.Downpour || front==0 && !clear ? 1 : 0;
             float mist=world==WorldCondition.Fog || front==1 && !clear && world!=WorldCondition.Downpour ? 1 : 0;
             Storm=MoveTowards(Storm,storm,dt*.22f);

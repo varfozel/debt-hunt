@@ -57,6 +57,8 @@ MonoBehaviour:
     prefab: {fileID: 720877784596864999, guid: 6f50b46d2b5cef54bb442d1adcba549b, type: 3}
   - name: DH_SAFE_V01
     prefab: {fileID: 705495649676737514, guid: a35cdf06780cee88ff1e4b36a970ef41, type: 3}
+  - name: DH_SPADE_V01
+    prefab: {fileID: 92773680586749669, guid: b7ad962a839c627a0b521beccf9b0d51, type: 3}
   - name: DH_STORM_LAMP_V01
     prefab: {fileID: 5178688253997338524, guid: b5efba3b3d42a77418fb2513c5834507, type: 3}
   - name: DH_STREET_LAMP_POST_V01
@@ -79,6 +81,20 @@ MonoBehaviour:
     prefab: {fileID: 2512955678424014825, guid: 38f9f0dedc762244a9ccb2ebcbc0721b, type: 3}
   - name: Raven
     prefab: {fileID: 5005429869788371535, guid: c1dc69e7f611f1b4aa854c6a3e860a46, type: 3}
+  - name: Spot_Freight
+    prefab: {fileID: 6071848300968980760, guid: 80c9228d86922b340891938c5b1caba7, type: 3}
+  - name: Spot_Fuel
+    prefab: {fileID: 6806501426848941951, guid: 329467ae6c0f94d4f97351f00ad4d6f8, type: 3}
+  - name: Spot_Grave
+    prefab: {fileID: 1833596976391637751, guid: 551e55222e46d7347849721ffba5955f, type: 3}
+  - name: Spot_Table
+    prefab: {fileID: 832893214880584415, guid: 6e38a6374543f0c4e923854f5df15b5b, type: 3}
+  - name: Spot_Tent
+    prefab: {fileID: 2038215013607410990, guid: 8d6d7ec6d914f7c4d8055fec384bb708, type: 3}
+  - name: Spot_Well
+    prefab: {fileID: 6614578438136811168, guid: de7e9644626781f4291fc73f22dc500d, type: 3}
+  - name: Spot_Woodpile
+    prefab: {fileID: 1496158217067905484, guid: 4f119a4b63a272d4daa141a9ab453e8d, type: 3}
   sounds:
   - name: axe
     clips:

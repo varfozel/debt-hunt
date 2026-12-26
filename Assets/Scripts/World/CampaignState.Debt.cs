@@ -22,7 +22,9 @@ namespace DebtHunt.World
         internal float CallTime => (float)(Now-callSince);
         internal float CollectorWaits => CampaignRules.Wait(clock.CurrentDay);
         internal float CollectorLeft => Mathf.Max(0,CollectorWaits-CallTime);
-        internal bool CollectorHere => Collector is Call.Arriving or Call.Waiting;
+        // He is here for money. The talk of the first morning does not count.
+        internal bool CollectorHere => Visit is Call.Arriving or Call.Waiting;
+        internal Call Visit => Meeting ? Call.None : Collector;
         internal int VisitDay => CollectorHere ? clock.CurrentDay : CampaignRules.NextVisit(clock.CurrentDay);
         internal int DueNow => Mathf.Max(0,CampaignRules.Due(game.TargetDebt,VisitDay,World)-paidIn);
         internal int StillOwed => Mathf.Max(0,game.TargetDebt-paidIn);
@@ -95,6 +97,7 @@ namespace DebtHunt.World
         void TickDebt()
         {
             if(Collector==Call.None) return;
+            if(Meeting) { TickMeeting(); return; }
             float time=CallTime;
             if(Collector==Call.Arriving && time>=scenery.DriveTime)
             {

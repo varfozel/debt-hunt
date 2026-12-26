@@ -20,6 +20,7 @@ namespace DebtHunt.World
             Picture(shade,HudArt.Corner,Of(HudLook.Shadow,HudLook.NoteShade));
             sun=new Gauge(Make("Clock",living.transform),upperLeft,HudIcon.Sun,false);
             sun.block.rect.pivot=upperLeft; // it grows out of its corner
+            BuildGoal();
             BuildNote();
             BuildWork();
             cash=new Gauge(Make("Money",living.transform),upperRight,HudIcon.Coin,true);
@@ -44,6 +45,7 @@ namespace DebtHunt.World
         {
             Clock(dt);
             Title(dt);
+            Goal(dt);
             Note(dt);
             Money(dt);
             Machine(dt);
@@ -126,6 +128,8 @@ namespace DebtHunt.World
 
         void Title(float dt)
         {
+            // Nobody writes a title over somebody who speaks.
+            if(hush>0 && title.Shown<=0) titleSince=Time.time;
             float t=Time.time-titleSince-HudLook.StampWait;
             bool on=t>0 && t<HudLook.StampTime;
             if(!on && title.Shown<=0) return;
@@ -164,8 +168,9 @@ namespace DebtHunt.World
         {
             float age=Time.time-noteSince;
             if(topic==Topic.World && age>HudLook.WorldTime && wanted==Topic.World) Tell(night && !last ? Topic.Rule : Topic.None);
-            // The old words go out before the new ones come.
-            if(wanted!=topic && note.Shown<=0)
+            // The old words go out before the new ones come, and those do not say the same while the title still says it.
+            bool heralded=title.Shown>0 || Time.time<titleSince+HudLook.StampWait+HudLook.StampTime;
+            if(wanted!=topic && note.Shown<=0 && (wanted==Topic.None || !heralded))
             {
                 topic=wanted;
                 noteSince=Time.time;
@@ -179,8 +184,10 @@ namespace DebtHunt.World
             if(noteMore.alpha!=moreShown) noteMore.alpha=moreShown;
             float tall=Mathf.Lerp(19,noteTall,Ease(moreShown));
             if(!Mathf.Approximately(noteBar.sizeDelta.y,tall)) noteBar.sizeDelta=new Vector2(HudLook.NoteBar,tall);
+            // It stands below the goal, however tall that is.
+            if(note.rect.anchoredPosition.y!=-goalRoom) note.rect.anchoredPosition=new Vector2(0,-goalRoom);
             // The lines about the work stand in its place. They step aside first.
-            bool crowded=workSeen && workTop<HudLook.NoteDrop+Room()-5;
+            bool crowded=workSeen && workTop<HudLook.NoteDrop+goalRoom+Room()-5;
             note.Step(lies || wanted!=topic || topic==Topic.None || (crowded && note.Shown<=0) ? 0 : full ? 1 : Quiet(HudLook.RestClock),dt,.5f,.7f);
         }
 
@@ -250,7 +257,7 @@ namespace DebtHunt.World
                 cash.number.canvasRenderer.SetColor(Color.Lerp(Color.white,gained ? warmth : alarm,g));
             }
 
-            var call=state.Collector;
+            var call=state.Visit;
             bool clear=game.IsDebtPaid || (game.TargetDebt>0 && state.StillOwed<=0),late=state.Strikes>0;
             if(call!=collector || clear!=paid || state.DueNow!=due || state.StillOwed!=owed || state.VisitDay!=visit || late!=warned)
             {
@@ -299,7 +306,7 @@ namespace DebtHunt.World
         // --- generator ----------------------------------------------------------------------
 
         TextMeshProUGUI duty;
-        bool atHome,working,taken,scarce,dry;
+        bool atHome,working,taken,scarce,dry,warns;
         int tank=-1,minutes=-1;
 
         void BuildMachine()
@@ -324,12 +331,14 @@ namespace DebtHunt.World
                 // each, so near the border the answer waits for a clear difference.
                 bool low=night && !last && on && lasts+(scarce ? -6 : 6)<state.Clock.PhaseTimeRemaining,empty=!gone && now<=0;
                 int whole=on ? (int)(lasts/60) : -1;
-                if(now!=tank || on!=working || gone!=taken || low!=scarce || empty!=dry || whole!=minutes)
+                // By day a cold machine is nothing to be afraid of. What it means is said when the dark is near.
+                bool soon=night || last || timed && state.Clock.PhaseTimeRemaining<HudLook.TankWarns;
+                if(now!=tank || on!=working || gone!=taken || low!=scarce || empty!=dry || whole!=minutes || soon!=warns)
                 {
-                    if(tank>=0 && (on!=working || gone!=taken || now>tank || low!=scarce)) machine.block.Wake(HudLook.WakeLong);
-                    tank=now; working=on; taken=gone; scarce=low; dry=empty; minutes=whole;
+                    if(tank>=0 && (on!=working || gone!=taken || now>tank || low!=scarce || soon && !warns && !on)) machine.block.Wake(HudLook.WakeLong);
+                    tank=now; working=on; taken=gone; scarce=low; dry=empty; minutes=whole; warns=soon;
                     machine.number.SetText(HudWords.Percent,gone ? 0 : now);
-                    duty.text=HudWords.Generator(gone,on,now,low,whole);
+                    duty.text=soon || gone ? HudWords.Generator(gone,on,now,low,whole) : "";
                     bool danger=night && (!on || now<=HudLook.TankAlarm);
                     var tone=danger ? HudLook.Alarm : low || !on ? HudLook.Amber : HudLook.Muted;
                     duty.color=Of(tone);
@@ -431,7 +440,9 @@ namespace DebtHunt.World
             torch.Step(lit>0 || night ? Quiet(HudLook.RestLamp) : 0,dt);
 
             // What is not shown leaves no gap: the row closes up to the edge.
-            float hearted=Mathf.MoveTowards(heartRoom,hearts.Shown>.02f ? 1 : 0,dt*2.2f),lamped=Mathf.MoveTowards(lampRoom,torch.Shown>.02f ? 1 : 0,dt*2.2f);
+            // Room is made faster than anything can appear in it.
+            float hearted=hearts.Shown>.02f ? Mathf.Min(1,heartRoom+dt*8) : Mathf.Max(0,heartRoom-dt*2.2f),
+                lamped=torch.Shown>.02f ? Mathf.Min(1,lampRoom+dt*8) : Mathf.Max(0,lampRoom-dt*2.2f);
             if(!placed || hearted!=heartRoom || lamped!=lampRoom)
             {
                 placed=true;

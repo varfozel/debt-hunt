@@ -7,8 +7,8 @@ using UnityEngine.UI;
 namespace DebtHunt.World
 {
     // The screen of a player in the campaign. Built in code; reads the shared state every frame and writes a text only when its value
-    // changed, because in a session the values arrive on their own time. An empty screen is the normal state: a part wakes up when it
-    // matters and goes out again. Runs after the camera has moved, otherwise the signs in the world would swim.
+    // changed, because in a session the values arrive on their own time. One glance tells what to do next and where home is. Every other
+    // part wakes up when it matters and goes out again. Runs after the camera has moved, otherwise the signs in the world would swim.
     [DefaultExecutionOrder(400), DisallowMultipleComponent]
     internal sealed partial class CampaignHud : MonoBehaviour
     {
@@ -99,17 +99,20 @@ namespace DebtHunt.World
             // What lies out there is seen through the binoculars, too. What he has on him is not.
             afar=Group("Afar");
             living=Group("Living");
+            BuildThings();
             BuildSigns();
             BuildCorners();
             BuildHands();
             BuildMiddle();
             BuildWolf();
             BuildSay();
+            BuildSpeech();
             BuildRaven();
             BuildCurtain();
             WakeAll(HudLook.WakeStart);
             NoiseSystem.OnNoiseEmitted+=Heard;
             state.LevelChanged+=Told;
+            state.Reached+=Fulfilled;
             foreach(var e in early) if(Time.unscaledTime-e.at<30) Say(e.text,e.seconds);
             early.Clear();
         }
@@ -117,7 +120,7 @@ namespace DebtHunt.World
         void OnDestroy()
         {
             NoiseSystem.OnNoiseEmitted-=Heard;
-            if(state is not null) state.LevelChanged-=Told;
+            if(state is not null) { state.LevelChanged-=Told; state.Reached-=Fulfilled; }
             if(active!=this) return;
             active=null;
             log.Clear();
@@ -146,7 +149,7 @@ namespace DebtHunt.World
             life=Mathf.MoveTowards(life,dead ? 0 : 1,dt*1.4f);
             // A bright number costs the eyes their night.
             if(ready) glare=Mathf.MoveTowards(glare,state.Clock.IsNight ? HudLook.NightDim : 1,dt*.1f);
-            float seen=life*glare,near=seen*(1-glass.Shown),far=seen*(1-Mathf.Clamp01(shut));
+            float seen=life*glare*(1-HudLook.SpeechHush*Ease(hush)),near=seen*(1-glass.Shown),far=seen*(1-Mathf.Clamp01(shut));
             if(afar.alpha!=far) afar.alpha=far;
             if(living.alpha!=near) living.alpha=near;
             foreach(var b in blocks) b.Cover(shown<=0 || (b.living && (b.near ? near : far)<=0));
@@ -162,9 +165,11 @@ namespace DebtHunt.World
             Rim(dead,dt);
             Glass(dead,dt);
             Bunk(dead,dt);
+            Speech(dead,dt);
             Messages(dt);
             Raven(dead,dt);
-            if(life<=0) return;
+            // What the others do meanwhile he learns when he is back.
+            if(life<=0) { reached.Clear(); return; }
             Corners(dt);
             Hands(dt);
             Middle(dead,dt);
@@ -235,9 +240,11 @@ namespace DebtHunt.World
             lines.Add(l);
         }
 
-        // Not called behind the menu: a line waits there until somebody can read it.
+        // Not called behind the menu: a line waits there until somebody can read it. It waits, too, while somebody speaks.
         void Messages(float dt)
         {
+            if(hush>0) say.Set(Mathf.Min(say.Shown,1-Ease(hush)));
+            if(hush>.5f) return;
             float y=0,room=Mathf.Max(70,size.y*.5f-HudLook.SayRise-HudLook.PromptDrop-HudLook.KeySize);
             int age=0;
             for(int i=lines.Count-1;i>=0;i--)
@@ -260,7 +267,7 @@ namespace DebtHunt.World
                 y+=l.tall+HudLook.SayGap;
                 age++;
             }
-            say.Set(lines.Count>0 ? 1 : 0);
+            say.Set(lines.Count>0 ? 1-Ease(hush) : 0);
         }
 
         // --- raven ------------------------------------------------------------------------

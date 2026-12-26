@@ -33,7 +33,8 @@ namespace DebtHunt.World
         internal Vector3 CratePosition { get; private set; }
         internal Vector3 TruckStop { get; private set; }
         internal float DriveTime => 11;
-        internal float WalkTime => 4.2f; // From the collector's last nod to the door of the cab. The truck waits for him.
+        // From the collector's last nod to the door of the cab. The truck waits for him.
+        internal float WalkTime => state.Clock && state.Clock.CurrentDay==1 ? firstWalk : 4.2f;
         internal CampaignWeather Weather { get; private set; }
         internal CampaignSound Ears { get; private set; }
 
@@ -114,6 +115,7 @@ namespace DebtHunt.World
             Signs();
             Nests();
             Things();
+            Spots();
             Effects();
             Weather=gameObject.AddComponent<CampaignWeather>();
             Weather.Setup(state,this);

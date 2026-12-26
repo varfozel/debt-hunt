@@ -103,7 +103,7 @@ namespace DebtHunt.World
             properties=new MaterialPropertyBlock();
             properties.SetFloat("_CoverDistance",28);
             int size=grid.chunkSize;
-            var glade=new Glade(grid);
+            glade=new Glade(grid);
             foreach(var tile in grid.chunks)
             {
                 if(tile.generated==null && !tile.forest) throw new InvalidDataException(tile.Id);
@@ -127,7 +127,8 @@ namespace DebtHunt.World
                         var item=new Instance { model=reader.ReadByte(),
                             position=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle()),
                             scale=reader.ReadSingle(),yaw=reader.ReadSingle() };
-                        if(item.model<Trees && glade.Holds(item.position.x,item.position.z)) continue;
+                        // A rock or a log may stand at the edge of a small place, a tree with its branches may not.
+                        if(item.model<Trees ? glade.Holds(item.position.x,item.position.z) : glade.Yard(item.position.x,item.position.z,.3f)) continue;
                         cell.objects[kept++]=item;
                         var box=models[item.model].tiers[0].bounds;
                         var ext=box.extents;
@@ -228,11 +229,13 @@ namespace DebtHunt.World
                     var p=terrain.transform.position+new Vector3(u*size,data.GetInterpolatedHeight(u,v),v*size);
                     var rotation=Quaternion.FromToRotation(Vector3.up,data.GetInterpolatedNormal(u,v))*Quaternion.Euler(0,Rand()*360,0);
                     var plant=Matrix4x4.TRS(p,rotation,Vector3.one*(.58f+Rand()*.76f));
-                    if(bare.Count==0 || !Trampled(p.x,p.z)) (result[id]??=new()).Add(plant);
+                    if((bare.Count==0 || !Trampled(p.x,p.z)) && !glade.Yard(p.x,p.z,PerlinNoise(p.x*.6f+300,p.z*.6f+300)*2.6f-2.7f)) (result[id]??=new()).Add(plant);
                 }
             }
             return result;
         }
+
+        Glade glade;
 
         // A trap is fair only if a careful eye can find it. Where it lies the grass is trampled down, and stays so.
         readonly List<Vector3> bare=new();      // x, z and how far

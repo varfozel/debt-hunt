@@ -11,7 +11,8 @@ namespace DebtHunt.World
     {
         internal static class Settings
         {
-            static readonly string[] qualities={"Low","Medium","High"}, windows={"Borderless","Full screen","Window"};
+            static readonly string[] qualities={"Low","Medium","High"}, windows={"Borderless","Full screen","Window"},
+                marks={"All","Fewer","None"};
             static readonly List<Vector2Int> sizes=new();
             static string[] devices=Array.Empty<string>();
             static int size,window,device;
@@ -168,6 +169,7 @@ namespace DebtHunt.World
                 window=Pick(ref y,x,wide,54,"Display",windows[window],window,3);
                 size=Pick(ref y,x,wide,55,"Resolution",Shape(sizes[size]),size,sizes.Count);
                 CampaignProfile.Vsync=Switch(ref y,x,wide,56,"Vertical sync",CampaignProfile.Vsync);
+                HudMarks.Level=Pick(ref y,x,wide,58,"Marks on the screen",marks[HudMarks.Level],HudMarks.Level,3);
                 // Trying a size out would throw the window about at every step, so it waits for a yes.
                 if(sizes[size]==new Vector2Int(Screen.width,Screen.height) && window==CampaignProfile.Window) return;
                 if(Button(57,new Rect(x+wide*.44f,y+4,wide*.56f,48),"Apply",Look.Main,size:21))

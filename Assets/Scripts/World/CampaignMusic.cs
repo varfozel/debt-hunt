@@ -122,7 +122,7 @@ namespace DebtHunt.World
             bool night=state.Clock.IsNight,first=!known || age<3;
             int today=state.Clock.CurrentDay;
             var now=state.Game.CurrentRunState;
-            var visit=state.Collector;
+            var visit=state.Visit;
             if(first && !known) rest=Random.Range(18f,30f);
             known=true;
             if(now!=run || first)

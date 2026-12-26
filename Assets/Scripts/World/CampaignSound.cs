@@ -92,10 +92,12 @@ namespace DebtHunt.World
             if(clip) Active.Play(cue,clip,position,volume,range);
         }
 
+        static readonly string[] quiet={"Loot_SwampArtifact","Loot_Boots","Loot_Antlers","Loot_Violin","Loot_Glasses","Loot_Camera","Loot_Watch","Loot_Radio"};
+
         // A thing that comes down. Iron clanks, the rest only thumps.
         internal static void Thud(string what,Vector3 at,float loud)
         {
-            bool iron=(what.StartsWith("Loot_") && !what.StartsWith("Loot_SwampArtifact")) || what.StartsWith("Axe") || what.StartsWith("Canister");
+            bool iron=what.StartsWith("Loot_") ? !System.Array.Exists(quiet,q=>what.StartsWith(q)) : what.StartsWith("Axe") || what.StartsWith("Canister");
             if(iron) At("prop",at,loud>0 ? .9f : .2f,loud>0 ? 48 : 14);
             else At("step_dirt",at,.55f,14);
         }
@@ -119,10 +121,10 @@ namespace DebtHunt.World
             ["howl"]=4,["roar"]=4,["snarl"]=4,["wolf_death"]=4,["stun"]=4,["growl"]=3,["horn"]=3,["door_hit"]=3,["door_break"]=3,["zap"]=3,
             ["defib"]=3,["engine_start"]=3,["wolf_sniff"]=2,["thunder"]=2,["radio"]=2,["whisper"]=2,["container"]=2,["generator_start"]=2,
             ["generator_stop"]=2,["trap_snap"]=4,["bell"]=4,["stalk"]=3,["whistle"]=3,["tins"]=3,["scratch"]=3,["choke"]=3,["radio_voice"]=3,["listen"]=3,
-            ["trap_rattle"]=2,["safe_open"]=2,["saw_jam"]=2,["saw_free"]=2,["ravens_up"]=2,["bird"]=0,["branch"]=0,["distant"]=0,["crackle_short"]=0,["crackle"]=0
+            ["trap_rattle"]=2,["safe_open"]=2,["saw_jam"]=2,["saw_free"]=2,["ravens_up"]=2,["bench_miss"]=3,["relic_far"]=3,["relic_take"]=3,["relic_dust"]=2,["find_rare"]=2,["hare_thump"]=2,["bird"]=0,["branch"]=0,["distant"]=0,["crackle_short"]=0,["crackle"]=0
         };
         // The recordings of these carry the echo of the forest already.
-        static readonly HashSet<string> echoes=new() {"howl","horn","thunder","distant","bird","caw","crows","wolf_death","bell","whistle","tins","ravens_up"};
+        static readonly HashSet<string> echoes=new() {"howl","horn","thunder","distant","bird","caw","crows","wolf_death","bell","whistle","tins","ravens_up","relic_far"};
 
         sealed class Voice
         {

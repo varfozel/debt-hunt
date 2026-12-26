@@ -6,12 +6,17 @@ using UnityEngine;
 namespace DebtHunt.World
 {
     // Who builds a watch tower fells what stands in its view: a ring around the posts and a wedge the way the binoculars look, which is
-    // against the forward axis of the place. The hut hung among the crowns before, and the glass showed needles. The trees stay in the
-    // bytes of the world, so worlds and their fingerprints are the same as ever. They are only left out where the list is read.
+    // against the forward axis of the place. The hut hung among the crowns before, and the glass showed needles. Nor do trees stand in the
+    // small places. They stay in the bytes of the world, so worlds and their fingerprints are the same as ever, and are only left out
+    // where the list is read.
     internal readonly struct Glade
     {
+        const float Patch=8;
         readonly bool there;
-        readonly float x,z,aheadX,aheadZ;
+        readonly float x,z,aheadX,aheadZ,corner;
+        readonly Spot[] spots;
+        readonly short[] patches;       // which small place reaches into this square of eight metres, plus one. They lie far apart: never two.
+        readonly int side;
 
         internal Glade(WorldGrid grid)
         {
@@ -23,13 +28,37 @@ namespace DebtHunt.World
             z=at.z;
             aheadX=ahead.x;
             aheadZ=ahead.z;
+            spots=grid.Spots;
+            float half=corner=grid.size*.5f;
+            int last=side=Mathf.CeilToInt(grid.size/Patch);
+            patches=new short[side*side];
+            for(int i=0;i<spots.Length;i++)
+            {
+                float r=spots[i].radius+2;
+                int Square(float v) => Mathf.Clamp((int)((v+half)/Patch),0,last-1);
+                for(int row=Square(spots[i].at.z-r);row<=Square(spots[i].at.z+r);row++)
+                    for(int column=Square(spots[i].at.x-r);column<=Square(spots[i].at.x+r);column++) patches[row*side+column]=(short)(i+1);
+            }
         }
 
+        // No tree here.
         internal bool Holds(float px,float pz)
         {
+            if(Yard(px,pz,1.3f)) return true;
             if(!there) return false;
-            float dx=px-x,dz=pz-z,ahead=dx*aheadX+dz*aheadZ,side=dx*aheadZ-dz*aheadX;
-            return dx*dx+dz*dz<15*15 || ahead>0 && ahead<130 && Math.Abs(side)<9+ahead*.42f;
+            float dx=px-x,dz=pz-z,ahead=dx*aheadX+dz*aheadZ,off=dx*aheadZ-dz*aheadX;
+            return dx*dx+dz*dz<15*15 || ahead>0 && ahead<130 && Math.Abs(off)<9+ahead*.42f;
+        }
+
+        // Inside a small place, or so many metres around it.
+        internal bool Yard(float px,float pz,float more)
+        {
+            if(patches==null) return false;
+            int column=(int)((px+corner)/Patch),row=(int)((pz+corner)/Patch);
+            if(column<0 || row<0 || column>=side || row>=side || patches[row*side+column]==0) return false;
+            var s=spots[patches[row*side+column]-1];
+            float dx=px-s.at.x,dz=pz-s.at.z,r=s.radius+more;
+            return dx*dx+dz*dz<r*r;
         }
     }
 

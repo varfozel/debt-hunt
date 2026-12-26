@@ -54,7 +54,7 @@ namespace DebtHunt.World
                     if(sum<=0) return "Workbench. Sell what you find here";
                     if(all) return $"[E] Sell everything{(HasGold(inv) ? " but the gold" : "")}: ${sum}";
                     if(Is(held,Gold)) return $"[E] Sell the gold bar: ${sum}. The collector gives ${CampaignRules.GoldCredit}";
-                    return $"[E] Sell {Named(Clean(held))}: ${sum}{(Is(held,DoubleToday) ? ", double today" : "")}";
+                    return $"[E] Sell {Named(Clean(held))}: ${sum}{(Is(held,DoubleToday) ? ", double today" : "")}{DescribeMending(held,sum)}";
                 }
 
                 case UseType.Buyer:
@@ -76,6 +76,7 @@ namespace DebtHunt.World
 
                 case UseType.Safe: return DescribeSafe();
                 case UseType.Find: return DescribeFind(id);
+                case UseType.Spot: return DescribeSpot(device);
                 case UseType.Trap: return DescribeTrap(id);
                 case UseType.Bell: return On(id) ? "The bell is still swinging" : clock.IsNight ? "[E] Ring the bell. The wolf will come to it" : "[E] Ring the bell";
                 case UseType.Glass: return "[E] Look through the binoculars";
@@ -102,6 +103,7 @@ namespace DebtHunt.World
                 }
 
                 case UseType.Collector:
+                    if(Meeting) return "";
                     if(Collector!=Call.Waiting) return "";
                     if(Is(held,"Loot_GoldBar")) return $"[E] Hand over the gold bar. He credits ${CampaignRules.GoldCredit}";
                     if(DueNow<=0) return "The collector. You owe him nothing today";
@@ -186,8 +188,11 @@ namespace DebtHunt.World
             var t=scenery.Cart;
             if(!t || CargoCount==0 || Vector3.Distance(t.position,bench)>13) return 0;
             int sum=0;
-            foreach(string name in Word("cart").Split(';'))
-                if(name!=Gold && prefabs.TryGetValue(name,out var model) && model.CanBeSold) sum+=model.Value*(name==DoubleToday ? 2 : 1);
+            foreach(string word in Word("cart").Split(';'))
+            {
+                string name=Loaded(word,out int mended);
+                if(name!=Gold && prefabs.TryGetValue(name,out var model) && model.CanBeSold) sum+=CampaignRules.Mended(model.Value,mended)*(name==DoubleToday ? 2 : 1);
+            }
             return sum;
         }
 

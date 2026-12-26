@@ -14,7 +14,7 @@ namespace DebtHunt.World
         static Sprite[] icons;
         static readonly TMP_FontAsset[] fonts=new TMP_FontAsset[3];
         static readonly Material[] letters=new Material[3];
-        internal static Sprite Ring,Cap,CapLine,Soft,Corner,Glow,Edge,Wound,Slash;
+        internal static Sprite Ring,Band,Cap,CapLine,Soft,Corner,Glow,Edge,Wound,Slash;
 
         internal static Sprite Icon(HudIcon icon) => icons[(int)icon];
 
@@ -62,6 +62,7 @@ namespace DebtHunt.World
                 icons[i]=Cut(sheet,((HudIcon)i).ToString(),new Rect(i%HudShapes.Columns*HudShapes.Cell,
                     (HudShapes.Rows-1-i/HudShapes.Columns)*HudShapes.Cell,HudShapes.Cell,HudShapes.Cell),0);
             Ring=Whole("HUD ring",HudShapes.Ring(HudLook.RingShare),HudShapes.RingSize,HudShapes.RingSize,true);
+            Band=Whole("HUD band",HudShapes.Ring(HudLook.BenchShare),HudShapes.RingSize,HudShapes.RingSize,true);
             Cap=Whole("HUD cap",HudShapes.Cap(false),HudShapes.CapSize,HudShapes.CapSize,true,HudShapes.CapBorder);
             CapLine=Whole("HUD cap line",HudShapes.Cap(true),HudShapes.CapSize,HudShapes.CapSize,true,HudShapes.CapBorder);
             Soft=Whole("HUD cloud",HudShapes.Soft(),HudShapes.SoftSize,HudShapes.SoftSize,false,HudShapes.SoftBorder);

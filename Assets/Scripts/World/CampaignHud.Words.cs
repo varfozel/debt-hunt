@@ -11,6 +11,7 @@ namespace DebtHunt.World
         internal const string Paid="Debt paid",MyPack="Your backpack";
         internal const string Exposed="It can't see a thing. Strike now",Snare="The trap has your boot",Glass="E: put them down",
             Bunk="E: get up",Others="Waiting for the others. {0} of {1} lying down";
+        internal const string Sum="${0} of ${1}",Cabin="Cabin",Hold="Hold",Strike="Strike",Next="Next",Space="Space";
         internal const string RavenNight="You are a raven. Space: up. Shift: down. Left button: caw. Dawn in {0}:{1:00}.",
             RavenDay="You are a raven. Space: up. Shift: down. Left button: caw. You'll be back at dawn.",
             RavenLast="You are a raven. Space: up. Shift: down. Left button: caw. You're back in about a minute.";
@@ -54,7 +55,12 @@ namespace DebtHunt.World
             "Medkit" => "Medkit", "Flare" => "Flare", "HuntingWeapon" => "Spear",
             "Defibrillator" => "Defibrillator", "Canister" => "Fuel can", "Axe" => "Axe",
             "Loot_ScrapMetal" => "Scrap", "Loot_OldTools" => "Tools", "Loot_CopperCoil" => "Coil",
-            "Loot_SwampArtifact" => "Relic", "Loot_MilitaryCase" => "Case", "Loot_GoldBar" => "Gold", "Trap" => "Trap", _ => "Mushrooms"
+            "Loot_SwampArtifact" => "Relic", "Loot_MilitaryCase" => "Case", "Loot_GoldBar" => "Gold", "Trap" => "Trap",
+            "Loot_Boots" => "Boots", "Loot_Kettle" => "Kettle", "Loot_Brandy" => "Brandy", "Loot_Lamp" => "Storm lamp", "Loot_Antlers" => "Antlers",
+            "Loot_Radio" => "Radio", "Loot_Coins" => "Coins", "Loot_Glasses" => "Binoculars", "Loot_Watch" => "Watch", "Loot_Camera" => "Camera",
+            "Loot_Candlestick" => "Candlestick", "Loot_Samovar" => "Samovar", "Loot_Violin" => "Violin",
+            // Something new nobody has told the HUD about.
+            _ when prefab.StartsWith("Loot_",System.StringComparison.Ordinal) => prefab.Substring(5), _ => "Mushrooms"
         };
 
         internal static HudIcon Picture(string prefab) => prefab switch
@@ -63,7 +69,11 @@ namespace DebtHunt.World
             "Defibrillator" => HudIcon.Defibrillator, "Canister" => HudIcon.Can, "Axe" => HudIcon.Axe,
             "Loot_ScrapMetal" => HudIcon.Scrap, "Loot_OldTools" => HudIcon.Tools, "Loot_CopperCoil" => HudIcon.Coil,
             "Loot_SwampArtifact" => HudIcon.Artifact, "Loot_MilitaryCase" => HudIcon.Case, "Loot_GoldBar" => HudIcon.Gold,
-            "Trap" => HudIcon.Trap, _ => HudIcon.Mushroom
+            "Trap" => HudIcon.Trap, "Loot_Boots" => HudIcon.Boots, "Loot_Kettle" => HudIcon.Kettle, "Loot_Brandy" => HudIcon.Brandy,
+            "Loot_Lamp" => HudIcon.Lamp, "Loot_Antlers" => HudIcon.Antlers, "Loot_Radio" => HudIcon.Radio, "Loot_Coins" => HudIcon.Coins,
+            "Loot_Glasses" => HudIcon.Binoculars, "Loot_Watch" => HudIcon.Watch, "Loot_Camera" => HudIcon.Camera,
+            "Loot_Candlestick" => HudIcon.Candlestick, "Loot_Samovar" => HudIcon.Samovar, "Loot_Violin" => HudIcon.Violin,
+            _ when prefab.StartsWith("Loot_",System.StringComparison.Ordinal) => HudIcon.Pack, _ => HudIcon.Mushroom
         };
 
         // What the thing in the hand is for. True when the left mouse button does it, false when it is used on something with E.
@@ -85,6 +95,8 @@ namespace DebtHunt.World
                 "Loot_CopperCoil" => "Throw it to make a noise. Or fit it to the generator, the radio mast or the truck",
                 "Loot_GoldBar" => $"Throw it to make a noise. Or give it to the collector for ${CampaignRules.GoldCredit}. You can't run with it",
                 "Canister" => "For the generator, the sawmill or the truck",
+                "Loot_Boots" or "Loot_Antlers" or "Loot_Glasses" or "Loot_Coins" => "Throw them to make a noise. Or sell them at the workbench",
+                _ when prefab.StartsWith("Loot_",System.StringComparison.Ordinal) => "Throw it to make a noise. Or sell it at the workbench",
                 _ => $"For the stove in the cabin. A brew takes {brew}"
             };
             return prefab is "Medkit" or "Flare" or "HuntingWeapon" or "Defibrillator" or "Axe" or "Trap" ||

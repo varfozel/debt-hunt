@@ -543,6 +543,7 @@ namespace DebtHunt.World
             MoveTruck();
             MoveCart();
             MoveWisp();
+            MoveRelics();
             MoveCrows(view);
             MoveThings(view);
             if((slow-=Time.deltaTime)>0) return;
@@ -650,8 +651,47 @@ namespace DebtHunt.World
         bool comes,leaves,greeted,inside;
         int owed;
 
+        // In front of the one who opens his eyes in the yard, see WorldExplorer.Spawn. Nothing stands there that he would stand in.
+        Vector3 stand;
+        bool stood;
+        float firstWalk=12;
+        internal Vector3 MeetingStand
+        {
+            get
+            {
+                if(stood) return stand;
+                stood=true;
+                var site=state.Home;
+                var home=site.transform;
+                var entry=home.TransformPoint(site.entrances[0]);
+                var road=site.roadLinks.Length>0 ? home.TransformPoint(site.roadLinks[0]) : entry-home.forward*12;
+                var axis=Vector3.ProjectOnPlane(road-entry,Vector3.up).normalized;
+                float away=4.5f+(float)new System.Random(state.Grid.recipe.Stream(WorldRecipe.Domain.SoloSpawn,0)).NextDouble()*5+2.3f;
+                stand=Floor(entry+axis*away+Vector3.up*2);
+                for(int i=0;i<14;i++)
+                {
+                    var p=Floor(entry+axis*(away+(i%7)*.12f)+home.right*((i&1)==0 ? 1 : -1)*(.3f+i*.16f)+Vector3.up*2);
+                    if(Physics.CheckCapsule(p+Vector3.up*.55f,p+Vector3.up*1.6f,.34f,~0,QueryTriggerInteraction.Ignore)) continue;
+                    stand=p;
+                    break;
+                }
+                float edge=Truck.InverseTransformPoint(Gates[0].position).z<0 ? -1 : 1;
+                Vector3 a=stand,b=TruckAt(-2.35f,edge*1.75f),c=TruckAt(-.55f,edge*1.32f);
+                firstWalk=1.9f+(Vector3.Distance(a,b)+Vector3.Distance(b,c))/Pace;
+                return stand;
+            }
+        }
+        // Where the truck stops, whether it stands there or not.
+        Vector3 TruckAt(float x,float z)
+        {
+            Drive(0,out var p,out var r);
+            return p+r*Vector3.Scale(new Vector3(x,0,z),Truck.localScale);
+        }
+
+        int spoke=-1;
         void ShowCollector(bool here)
         {
+            bool first=state.Clock && state.Clock.CurrentDay==1;
             if(state.Collector!=CampaignState.Call.Leaving) inside=false;
             here&=!inside; // At the door he is gone, not walking on the spot until the truck starts.
             if(!collector && here && CampaignKit.Has("Collector"))
@@ -685,7 +725,8 @@ namespace DebtHunt.World
             }
             // He waits at the corner of the bumper that is next to the road, with one shoulder in the beam of the headlight.
             float side=Truck.InverseTransformPoint(Gates[0].position).z<0 ? -1 : 1,time=state.CallTime;
-            Vector3 at=Truck.TransformPoint(-2.95f,0,side*1.02f),corner=Truck.TransformPoint(-2.35f,0,side*1.75f),door=Truck.TransformPoint(-.55f,0,side*1.32f);
+            // On the first morning he has come up to the cabin to say what he has to say.
+            Vector3 at=first ? MeetingStand : Truck.TransformPoint(-2.95f,0,side*1.02f),corner=Truck.TransformPoint(-2.35f,0,side*1.75f),door=Truck.TransformPoint(-.55f,0,side*1.32f);
             if(state.Collector==CampaignState.Call.Leaving)
             {
                 GoBack(at,corner,door,time);
@@ -707,6 +748,13 @@ namespace DebtHunt.World
             var me=PlayerHealth.LocalPlayer;
             float far=me ? Vector3.Distance(me.transform.position,at) : 99;
             boots.Go(Floor(at+Vector3.up*3),far<14 ? me.transform.position-at : Gates[0].position-Truck.position);
+            // He underlines what he says.
+            if(first && CampaignTalk.On && CampaignTalk.Index!=spoke)
+            {
+                spoke=CampaignTalk.Index;
+                if(spoke>0) Act(NodAct);
+                greeted=true;
+            }
             if(!greeted && !boots.Turns && far<4.2f && time>Steps+.6f)
             {
                 greeted=true;
@@ -746,7 +794,7 @@ namespace DebtHunt.World
         float Along(float metres)
         {
             float u=0;
-            for(int i=0;i<60 && metres>0 && u<1;i++)
+            for(int i=0;i<400 && metres>0 && u<1;i++)
             {
                 float step=Mathf.Min(metres,.08f);
                 u=Mathf.Min(1,u+step/Mathf.Max(.2f,Way(u).magnitude));
@@ -800,7 +848,7 @@ namespace DebtHunt.World
                 me.SetSpeedMultiplier((mine ? OnRoad(me.transform.position) ? .82f : .58f : gold ? .9f : 1)*(mud ? .8f : 1));
             }
             // R takes the last thing off, while he pulls and while he only stands beside it.
-            if(me && Input.GetKeyDown(KeyCode.R) && !CampaignMenu.Open && (cart.position-me.transform.position).sqrMagnitude<16)
+            if(me && Input.GetKeyDown(KeyCode.R) && !CampaignMenu.Open && !state.AtBench && (cart.position-me.transform.position).sqrMagnitude<16)
                 state.Unload(me.gameObject);
             if(!who)
             {
@@ -874,9 +922,9 @@ namespace DebtHunt.World
             cargo.Clear();
             if(cartShown.Length==0) return;
             int i=0;
-            foreach(string name in cartShown.Split(';'))
+            foreach(string word in cartShown.Split(';'))
             {
-                var source=state.Look(name);
+                var source=state.Look(CampaignState.Loaded(word,out _));
                 if(!source) { i++; continue; }
                 var thing=Instantiate(source,Cart);
                 thing.name="Cargo";

@@ -56,15 +56,15 @@ namespace DebtHunt.World
             else if(Trap(here)) Hint("trap","A bear trap in the grass. It holds the wolf as well as it holds you. Pick it up with E, set it with the left button.",9);
             else if(night && Junk() && Near(here)) Hint("throw","It's close. Throw scrap or tools with the left button and it will go and look where they land.",8);
             else if(!night && Asleep(here)) Hint("asleep","It's asleep. Crouch and don't run.",7);
-            else if(day==1 && !night && left<45) Hint("dusk","The light is going. The wolf comes out at night. Get back to the cabin and shut the door.");
-            else if(day==1 && !night && !told.Contains("debt") && clock.PhaseProgress<.5f)
-                Hint("debt",$"You owe ${state.Game.TargetDebt}. The collector comes at dawn of day 3 for the first ${state.DueNow}.");
-            else if(day==1 && !night && clock.PhaseProgress<.6f)
-                Hint("loot","Bring what you find in the forest to the workbench. The map in the cabin shows where people used to live.");
+            else if(day==1 && !night && !clock.IsPaused && left<45) Hint("dusk","The light is going. The wolf comes out at night. Get back to the cabin and shut the door.");
+            else if(day==1 && !night && state.On(CampaignState.FirstSale) && clock.PhaseProgress is >.25f and <.7f)
+                Hint("tab","Hold Tab to see everything on the screen for a moment. Tap it for the journal and the map.");
+            else if(state.On(CampaignState.FirstSale) && Carries("Flare"))
+                Hint("flare","You have a flare. Take it in the hand and light it with the left button: the wolf sees nothing for a few seconds.",9);
             else if(night && torch && torch.IsOn && Vector3.Distance(here,state.Home.transform.position)>25)
                 Hint("light","Light carries far. The wolf sees yours, too.",7);
             else if(day==3 && !night && state.Collector!=CampaignState.Call.Arriving)
-                Hint("short","The days are getting shorter. From now on you won't be back before dark.");
+                Hint("short","The days are getting shorter, and the nights longer.");
             else if(day>1 && !night && state.On(CampaignState.Power) && clock.PhaseProgress>.08f)
                 Hint("fuel","It's light. Stop the generator and save the fuel for tonight.",7);
             else if(night && !state.Dozing && (here-state.Home.transform.position).sqrMagnitude<64 && state.Sleepy)
@@ -83,6 +83,13 @@ namespace DebtHunt.World
             var inv=PlayerInventory.LocalInventory;
             for(int i=0;inv && i<PlayerInventory.SlotCount;i++)
                 if(CampaignState.Is(inv.GetSlot(i),"Loot_ScrapMetal") || CampaignState.Is(inv.GetSlot(i),"Loot_OldTools")) return true;
+            return false;
+        }
+
+        static bool Carries(string prefab)
+        {
+            var inv=PlayerInventory.LocalInventory;
+            for(int i=0;inv && i<PlayerInventory.SlotCount;i++) if(CampaignState.Is(inv.GetSlot(i),prefab)) return true;
             return false;
         }
 

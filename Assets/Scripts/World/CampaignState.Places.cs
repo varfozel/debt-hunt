@@ -101,6 +101,7 @@ namespace DebtHunt.World
             Loose(scenery.LostCrate,Crate,UseType.Find);
             Loose(scenery.DeadPack,Pack,UseType.Find);
             for(int i=0;i<TrapIds.Length;i++) Loose(scenery.TrapBodies[i],TrapIds[i],UseType.Trap);
+            for(int i=0;i<Grid.Spots.Length;i++) Loose(scenery.SpotAt(i),SpotId(i),UseType.Spot);
             scenery.PutAway();
             PickScratching(devices.Values.Count(d=>d.action==UseType.Freight));
             if(cart) cartHome=new Vector4(cart.position.x,cart.position.y,cart.position.z,cart.eulerAngles.y);
@@ -135,7 +136,7 @@ namespace DebtHunt.World
             cartPose=data.cart!=Vector4.zero ? data.cart : cartHome;
             scenery.CartAt(cartPose);
             cargo.Clear();
-            foreach(var item in data.load) cargo.Add(item.prefab);
+            foreach(var item in data.load) cargo.Add(item.mended==0 ? item.prefab : item.prefab+"|"+item.mended);
             PublishCargo();
             if(data.news.Length>0) SetWord("radio",data.news);
             Forage(clock.CurrentDay);
@@ -204,6 +205,8 @@ namespace DebtHunt.World
                 case UseType.LadderDown: scenery.Climb(actor,false); return true;
                 case UseType.Safe when SafeOpen: CampaignMenu.Read(SafeNote); return true;
                 case UseType.Glass: return Peer(device,actor);
+                case UseType.Spot: return !Toiled(device,actor);
+                case UseType.Collector when Meeting: ListenOn(); return true;
                 default: return false;
             }
         }
@@ -226,6 +229,7 @@ namespace DebtHunt.World
                 case UseType.Buyer: if(!SwapWith(actor)) Sell(actor,true); break;
                 case UseType.Safe: UseSafe(device,actor); break;
                 case UseType.Find: UseFind(device,actor); break;
+                case UseType.Spot: UseSpot(device,actor); break;
                 case UseType.Trap: UseTrap(device,actor); break;
                 case UseType.Bell: Ring(device,actor); break;
                 case UseType.Glass: LookAround(actor); break;
@@ -357,7 +361,7 @@ namespace DebtHunt.World
         static string Goods(string prefab) => prefab switch
         {
             "Loot_ScrapMetal" => "scrap metal", "Loot_OldTools" => "old tools", "Loot_CopperCoil" => "copper coils",
-            "Loot_SwampArtifact" => "swamp relics", _ => "military cases"
+            "Loot_SwampArtifact" => "swamp relics", "Loot_MilitaryCase" => "military cases", _ => Name(prefab)
         };
 
         internal WorldPoi Nearest(Vector3 p) => Grid.locations.OrderBy(l=>(l.transform.position-p).sqrMagnitude).First();
@@ -449,7 +453,8 @@ namespace DebtHunt.World
             {
                 if(cargo.Count>=CartSize) { Tell(actor,"The cart is full."); return; }
                 if(item.StackCount>1) { Tell(actor,"Mushrooms are better off in your pocket."); return; }
-                cargo.Add(Clean(item));
+                if(OfTheNight(item)) { Tell(actor,"The relic won't lie still on the boards. You have to carry it."); return; }
+                cargo.Add(item.mended==0 ? Clean(item) : Clean(item)+"|"+item.mended);
                 inv.ServerConsume(inv.SelectedSlotIndex);
                 PublishCargo();
                 Sound("crate",cart.position+Vector3.up*.6f,.6f,14);
@@ -483,12 +488,23 @@ namespace DebtHunt.World
             var t=scenery.Cart;
             if(!ownsCampaign || !Live || !t || cargo.Count==0 || actor.GetComponent<PlayerHealth>().IsDead ||
                 Vector3.Distance(actor.transform.position,t.position)>4.5f) return;
-            string prefab=cargo[^1];
+            string prefab=Loaded(cargo[^1],out int mended);
             cargo.RemoveAt(cargo.Count-1);
             PublishCargo();
             var p=actor.transform.position+actor.transform.right*.55f+actor.transform.forward*.5f;
-            Give(prefab,Ground(p,out var floor) ? floor : p);
+            var thing=Give(prefab,Ground(p,out var floor) ? floor : p);
+            if(thing) thing.mended=mended;
             dirty=true;
+        }
+
+        // On the boards a thing is a word: its name, and how well it was fixed up.
+        internal static string Loaded(string word,out int mended)
+        {
+            int bar=word.IndexOf('|');
+            mended=0;
+            if(bar<0) return word;
+            int.TryParse(word.Substring(bar+1),out mended);
+            return word.Substring(0,bar);
         }
 
         int SellCart(Vector3 bench,List<(string what,int n)> sold=null)
@@ -498,9 +514,10 @@ namespace DebtHunt.World
             int sum=0;
             for(int i=cargo.Count-1;i>=0;i--)
             {
-                if(!prefabs.TryGetValue(cargo[i],out var model) || !model.CanBeSold || sold!=null && cargo[i]==Gold) continue;
-                sum+=model.Value*(cargo[i]==DoubleToday ? 2 : 1);
-                sold?.Add((cargo[i],1));
+                string prefab=Loaded(cargo[i],out int mended);
+                if(!prefabs.TryGetValue(prefab,out var model) || !model.CanBeSold || sold!=null && prefab==Gold) continue;
+                sum+=CampaignRules.Mended(model.Value,mended)*(prefab==DoubleToday ? 2 : 1);
+                sold?.Add((prefab,1));
                 cargo.RemoveAt(i);
             }
             PublishCargo();
@@ -510,7 +527,8 @@ namespace DebtHunt.World
         void SaveCargo()
         {
             data.load.Clear();
-            for(int i=0;i<cargo.Count;i++) data.load.Add(new WorldCampaign.Item {id="cart/"+data.made+"/"+i,prefab=cargo[i],count=1});
+            for(int i=0;i<cargo.Count;i++)
+                data.load.Add(new WorldCampaign.Item {id="cart/"+data.made+"/"+i,prefab=Loaded(cargo[i],out int mended),count=1,mended=mended});
         }
 
         void TickPlaces(float dt)
