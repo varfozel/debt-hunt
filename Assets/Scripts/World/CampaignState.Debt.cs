@@ -88,8 +88,9 @@ namespace DebtHunt.World
             callSince=Now;
             var at=scenery.TruckStop;
             if(next==Call.Arriving) Sound("horn",at,1,220);
-            if(next==Call.Leaving) Sound("horn",at,.6f,120);
+            farewell=next==Call.Leaving;
         }
+        bool farewell; // One more touch of the horn when the truck moves off.
 
         void TickDebt()
         {
@@ -102,7 +103,16 @@ namespace DebtHunt.World
                 if(clock.CurrentDay>=CampaignRules.LastMorning) clock.SetPaused(true);
             }
             else if(Collector==Call.Waiting && time>=CollectorWaits) Settle();
-            else if(Collector==Call.Leaving && time>=scenery.DriveTime) SetCall(Call.None);
+            else if(Collector==Call.Leaving)
+            {
+                // He walks back to his truck first.
+                if(farewell && time>=scenery.WalkTime+.5f)
+                {
+                    farewell=false;
+                    Sound("horn",scenery.TruckStop,.6f,120);
+                }
+                if(time>=scenery.WalkTime+scenery.DriveTime) SetCall(Call.None);
+            }
         }
 
         void Settle()

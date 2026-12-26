@@ -33,6 +33,7 @@ namespace DebtHunt.World
         internal Vector3 CratePosition { get; private set; }
         internal Vector3 TruckStop { get; private set; }
         internal float DriveTime => 11;
+        internal float WalkTime => 4.2f; // From the collector's last nod to the door of the cab. The truck waits for him.
         internal CampaignWeather Weather { get; private set; }
         internal CampaignSound Ears { get; private set; }
 
@@ -274,15 +275,15 @@ namespace DebtHunt.World
             float gone=0;
             if(here)
             {
-                float t=Mathf.Clamp01(state.CallTime/DriveTime);
+                float t=Mathf.Clamp01((state.CallTime-(call==CampaignState.Call.Leaving ? WalkTime : 0))/DriveTime);
                 gone=call==CampaignState.Call.Arriving ? (1-t)*(1-t) : call==CampaignState.Call.Leaving ? t*t : 0;
                 Drive(gone,out var p,out var r);
                 p.y+=Mathf.Sin(Time.time*21)*.006f;
                 Truck.SetPositionAndRotation(p,r*Quaternion.Euler(Mathf.Sin(Time.time*2.1f)*gone*1.2f,0,0));
-                truckBody.enabled=call==CampaignState.Call.Waiting;
+                truckBody.enabled=gone<=0;
             }
             Ears.Loop("collector","engine",Truck.position+Vector3.up,call==CampaignState.Call.Waiting ? .45f : .9f,call==CampaignState.Call.Waiting ? 45 : 150,here);
-            ShowCollector(call==CampaignState.Call.Waiting);
+            ShowCollector(call==CampaignState.Call.Waiting || (call==CampaignState.Call.Leaving && state.CallTime<WalkTime));
         }
 
         // --- tower ------------------------------------------------------------------------------

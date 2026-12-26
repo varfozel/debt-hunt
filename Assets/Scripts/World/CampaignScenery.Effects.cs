@@ -616,6 +616,15 @@ namespace DebtHunt.World
         // --- the collector himself -----------------------------------------------------------------------
 
         Transform collector;
+        Animator boss;
+        static readonly int TakeAct=Animator.StringToHash("Take"),NodAct=Animator.StringToHash("Nod"),LeaveAct=Animator.StringToHash("Leave"),
+            WalkAct=Animator.StringToHash("Walk"),PaceId=Animator.StringToHash("Speed");
+        const float Pace=1.3f,Steps=2.2f; // How fast he walks, and how long from the cab to the place where he waits.
+        Vector3 bowFrom,bowOver,bowTo;    // His way around the corner of the bumper.
+        float turnLeft;
+        bool comes,leaves,greeted;
+        int owed;
+
         void ShowCollector(bool here)
         {
             if(!collector && here && CampaignKit.Has("Collector"))
@@ -632,18 +641,105 @@ namespace DebtHunt.World
                 hand.action=WorldDevice.Action.Collector;
                 hand.site=state.Home;
                 hand.state=state;
+                boss=collector.GetComponentInChildren<Animator>();
             }
             if(!collector) return;
-            if(collector.gameObject.activeSelf!=here) collector.gameObject.SetActive(here);
-            if(!here) return;
-            var home=Vector3.ProjectOnPlane(Gates[0].position-Truck.position,Vector3.up).normalized;
-            var at=Truck.position+home*2.9f-Vector3.Cross(Vector3.up,home)*.2f;
+            if(collector.gameObject.activeSelf!=here)
+            {
+                if(!here && leaves) CampaignSound.At("cab_door",collector.position+Vector3.up*1.2f,.9f,45);
+                collector.gameObject.SetActive(here);
+            }
+            if(!here)
+            {
+                comes=leaves=greeted=false;
+                owed=0;
+                return;
+            }
+            // He waits at the corner of the bumper that is next to the road, with one shoulder in the beam of the headlight.
+            float side=Truck.InverseTransformPoint(Gates[0].position).z<0 ? -1 : 1,time=state.CallTime;
+            Vector3 at=Truck.TransformPoint(-2.95f,0,side*1.02f),corner=Truck.TransformPoint(-2.35f,0,side*1.75f),door=Truck.TransformPoint(-.55f,0,side*1.32f);
+            if(state.Collector==CampaignState.Call.Leaving)
+            {
+                GoBack(at,corner,door,time);
+                return;
+            }
+            if(time<Steps)
+            {
+                if(!comes)
+                {
+                    comes=true;
+                    (bowFrom,bowOver,bowTo)=(door,corner,at);
+                    if(time<.8f) CampaignSound.At("cab_door",door+Vector3.up*1.2f,.9f,45);
+                    if(boss) boss.SetFloat(PaceId,Pace);
+                    Act(WalkAct,0,0);
+                }
+                float u=Along(Pace*time);
+                collector.SetPositionAndRotation(Floor(Bow(u)+Vector3.up*3),Quaternion.LookRotation(Way(u)));
+                return;
+            }
+            if(comes)
+            {
+                comes=false;
+                if(boss) boss.SetFloat(PaceId,0);
+            }
             var me=PlayerHealth.LocalPlayer;
-            var look=me && Vector3.Distance(me.transform.position,at)<14 ? me.transform.position-at : home;
+            float far=me ? Vector3.Distance(me.transform.position,at) : 99;
+            var look=far<14 ? me.transform.position-at : Gates[0].position-Truck.position;
             look.y=0;
-            var facing=Quaternion.LookRotation(look);
             collector.SetPositionAndRotation(Floor(at+Vector3.up*3),
-                Quaternion.Slerp(collector.rotation,facing,1-Mathf.Exp(-3*Time.deltaTime)));
+                Quaternion.Slerp(collector.rotation,Quaternion.LookRotation(look),1-Mathf.Exp(-3*Time.deltaTime)));
+            if(!greeted && far<4.2f && time>Steps+.6f)
+            {
+                greeted=true;
+                Act(NodAct);
+            }
+            // Money changes hands: he weighs it, nods and puts it into his coat. Whoever pays at the cash box is too far away for that.
+            int due=state.DueNow;
+            if(due<owed && PlayerHealth.AllPlayers.Any(p=>p && !p.IsDead && (p.transform.position-at).sqrMagnitude<12)) Act(TakeAct);
+            owed=due;
+        }
+
+        void Act(int what,float from=0,float blend=.2f)
+        {
+            if(boss) boss.CrossFadeInFixedTime(what,blend,0,from);
+        }
+
+        // A curt nod, about turn over his left shoulder, around the bumper and into the cab. The clip only holds his pose: his way
+        // is made here, as fast as the boots walk.
+        void GoBack(Vector3 at,Vector3 corner,Vector3 door,float time)
+        {
+            if(!leaves)
+            {
+                leaves=true;
+                if((collector.position-at).sqrMagnitude>9) collector.SetPositionAndRotation(at,Quaternion.LookRotation(Vector3.ProjectOnPlane(-Truck.right,Vector3.up)));
+                // The turn takes him a step to his left.
+                (bowFrom,bowOver,bowTo)=(collector.position-collector.right*.29f,corner,door);
+                turnLeft=Mathf.Repeat(collector.eulerAngles.y-Quaternion.LookRotation(Way(0)).eulerAngles.y,360);
+                if(turnLeft>250) turnLeft-=360;
+                if(boss) boss.SetFloat(PaceId,Pace);
+                Act(LeaveAct,time);
+            }
+            float turned=Mathf.SmoothStep(0,1,(time-.42f)/1.62f),first=Mathf.Clamp01((time-1.573f)/.627f);
+            float u=Along(.408f*(2*first*first*first-first*first*first*first)+Pace*Mathf.Max(0,time-2.2f));
+            var old=Quaternion.LookRotation(Way(0))*Quaternion.Euler(0,turnLeft,0);
+            collector.SetPositionAndRotation(Floor(Bow(u)+old*Vector3.right*(.29f*(1-turned))+Vector3.up*3),
+                Quaternion.LookRotation(Way(u))*Quaternion.Euler(0,turnLeft*(1-turned),0));
+        }
+
+        Vector3 Bow(float u) => (1-u)*(1-u)*bowFrom+2*u*(1-u)*bowOver+u*u*bowTo;
+        Vector3 Way(float u) => Vector3.ProjectOnPlane(2*(1-u)*(bowOver-bowFrom)+2*u*(bowTo-bowOver),Vector3.up);
+
+        // How far around the corner so many metres take him.
+        float Along(float metres)
+        {
+            float u=0;
+            for(int i=0;i<60 && metres>0 && u<1;i++)
+            {
+                float step=Mathf.Min(metres,.08f);
+                u=Mathf.Min(1,u+step/Mathf.Max(.2f,Way(u).magnitude));
+                metres-=step;
+            }
+            return u;
         }
 
         // --- cart ------------------------------------------------------------------------------------------

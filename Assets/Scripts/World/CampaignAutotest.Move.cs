@@ -39,6 +39,7 @@ namespace DebtHunt.World
             yield return Do("the ladder",300,Ladder());
             yield return Do("the cart on a slope",600,CartOnSlope());
             yield return Do("mud",120,Muddy());
+            yield return Do("the keys of the pages",120,PageKeys());
             yield return Do("never over these",600,Never());
             yield return Do("summary",10,Summary());
         }
@@ -109,6 +110,40 @@ namespace DebtHunt.World
             CampaignKeys.Rest();
             yield return Wait(.5f);
             Need("W carries him forward",Flat(from,Feet)>.8f,Flat(from,Feet));
+        }
+
+        // A tap on Tab counts when the key comes up, because whoever holds it down wants the whole HUD and not the journal.
+        IEnumerator PageKeys()
+        {
+            var hud=FindFirstObjectByType<CampaignHud>();
+            var asks=typeof(CampaignHud).GetField("asking",BindingFlags.NonPublic|BindingFlags.Instance);
+            Need("the HUD can be asked",hud && asks!=null);
+            CampaignKeys.Rest();
+            CampaignKeys.On=true;
+            CampaignMenu.Close();
+            yield return Frames(3);
+            foreach(var (key,name) in new[]{(KeyCode.Tab,"Tab"),(KeyCode.Escape,"Esc")})
+            {
+                CampaignKeys.Strike(key);
+                yield return Frames(4);
+                Check($"a tap on {name} opens a page",CampaignMenu.Open);
+                CampaignKeys.Strike(key);
+                yield return Frames(4);
+                Check($"the next tap on {name} closes it",!CampaignMenu.Open);
+                Check($"{name}: time runs and he can walk",Time.timeScale>0 && Me.IsMovementEnabled,$"time {Time.timeScale}, may move {Me.IsMovementEnabled}");
+                CampaignMenu.Close();
+                yield return Frames(3);
+            }
+            CampaignKeys.Strike(KeyCode.Tab);
+            CampaignKeys.Hold(KeyCode.Tab);
+            for(float from=Time.unscaledTime;Time.unscaledTime<from+.5f;) yield return null;
+            Check("Tab held down opens nothing",!CampaignMenu.Open);
+            Check("the HUD shows all it has",(bool)asks.GetValue(hud));
+            CampaignKeys.Hold(KeyCode.Tab,false);
+            yield return Frames(4);
+            Check("letting go opens nothing either",!CampaignMenu.Open);
+            Check("and the HUD goes to rest again",!(bool)asks.GetValue(hud));
+            CampaignKeys.Rest();
         }
 
         IEnumerator At(int rate,IEnumerator body)

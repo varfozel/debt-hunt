@@ -39,8 +39,8 @@ namespace DebtHunt.World
             home=grid.locations[0].transform.position;
             ring=campaign.Scenery.Ring;
             var settings=NavMesh.GetSettingsByID(prefab.GetComponent<NavMeshAgent>().agentTypeID);
-            settings.overrideVoxelSize=true;
-            settings.voxelSize=.16f;
+            // The cells of the map stay a third of his radius, as the project has them. With .16 the radius takes a fourth cell,
+            // and the doorway of the cabin, 1.66 m wide, falls shut whenever it stands badly on the grid.
             mesh=NavMeshBuilder.BuildNavMeshData(settings,sources,bounds,Vector3.zero,Quaternion.identity);
             if(mesh) instance=NavMesh.AddNavMeshData(mesh);
             foreach(var gap in campaign.Scenery.Gates)

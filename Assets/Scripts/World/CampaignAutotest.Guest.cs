@@ -620,6 +620,9 @@ namespace DebtHunt.World
             State.Use(Bunk,Me.gameObject);
             yield return Rest(.3f);
             Check("the host gets up, too",!State.Lies(Me));
+            Flag("host-up");
+            yield return Meet("guest-rose",90);
+            Check("the bunk is empty again",!State.Lies(Friend) && !State.Dozing);
             Day.SetPaused(true);
             Flag("all-up");
             friendGuarded=guarded=false;
@@ -639,6 +642,19 @@ namespace DebtHunt.World
             Yard();
             yield return Soon("a step gets him up",10,()=>!State.Lies(Me) && !State.Dozing);
             Flag("one-up");
+            // Once more, now with E. From a guest that key takes a way of its own to the host.
+            yield return Meet("host-up",60);
+            yield return Approach(Device(Bunk));
+            yield return Soon("the guest lies down again",10,()=>State.Lies(Me),()=>said.Count>0 ? said[^1] : "nothing was said");
+            Check("alone he does not hurry the hours",!State.Dozing);
+            yield return Rest(.5f);
+            var door=Device(State.Home.Socket("door"));
+            bool open=door.opened;
+            State.Use(door.id,Me.gameObject);
+            yield return Soon("E gets the guest up, whatever he looks at",10,()=>!State.Lies(Me));
+            yield return Rest(1);
+            Check("and nothing else answers to it",door.opened==open && !State.Lies(Me));
+            Flag("guest-rose");
             yield return Meet("all-up",60);
         }
 

@@ -16,19 +16,32 @@ namespace DebtHunt.World
         internal static bool On;                                         // otherwise the real keyboard counts
         internal static Vector2 Stick,Mouse;
         static readonly HashSet<KeyCode> held=new();
-        static readonly Dictionary<KeyCode,int> struck=new();
+        // The frame in which a key goes down and the one in which it comes up, and who has asked for them last.
+        static readonly Dictionary<KeyCode,int> struck=new(),lifted=new(),asked=new(),awaited=new();
 
-        internal static void Hold(KeyCode key,bool down=true) { if(down) held.Add(key); else held.Remove(key); }
-        // Down for exactly one frame: this one, or the next one if somebody has already asked for the key. So everybody sees it once.
-        static readonly Dictionary<KeyCode,int> asked=new();
-        internal static void Strike(KeyCode key) => struck[key]=Time.frameCount+(asked.TryGetValue(key,out int frame) && frame==Time.frameCount ? 1 : 0);
-        internal static void Rest() { Stick=Mouse=Vector2.zero; held.Clear(); struck.Clear(); }
+        // This frame, or the next one if somebody has already asked for the key. So everybody sees it once.
+        static int Soonest(Dictionary<KeyCode,int> seen,KeyCode key) => Time.frameCount+(seen.TryGetValue(key,out int frame) && frame==Time.frameCount ? 1 : 0);
+        internal static void Hold(KeyCode key,bool down=true)
+        {
+            if(down) held.Add(key);
+            else if(held.Remove(key)) lifted[key]=Soonest(awaited,key);
+        }
+        // Down for exactly one frame, up in the one after it. With Hold behind it, it stays down.
+        internal static void Strike(KeyCode key) { struck[key]=Soonest(asked,key); lifted[key]=struck[key]+1; }
+        internal static void Rest() { Stick=Mouse=Vector2.zero; held.Clear(); struck.Clear(); lifted.Clear(); }
         internal static bool Struck(KeyCode key)
         {
             asked[key]=Time.frameCount;
             return struck.TryGetValue(key,out int frame) && frame==Time.frameCount;
         }
+        internal static bool Lifted(KeyCode key)
+        {
+            awaited[key]=Time.frameCount;
+            return !held.Contains(key) && lifted.TryGetValue(key,out int frame) && frame==Time.frameCount;
+        }
         internal static bool Held(KeyCode key) => held.Contains(key) || Struck(key);
+        internal static bool Any => held.Count>0 || AnyStruck;
+        internal static bool AnyStruck => struck.ContainsValue(Time.frameCount);
     }
 }
 
@@ -39,6 +52,7 @@ internal static class Input
     static bool On => DebtHunt.World.CampaignKeys.On;
     internal static bool GetKey(KeyCode key) => On ? DebtHunt.World.CampaignKeys.Held(key) : UnityEngine.Input.GetKey(key);
     internal static bool GetKeyDown(KeyCode key) => On ? DebtHunt.World.CampaignKeys.Struck(key) : UnityEngine.Input.GetKeyDown(key);
+    internal static bool GetKeyUp(KeyCode key) => On ? DebtHunt.World.CampaignKeys.Lifted(key) : UnityEngine.Input.GetKeyUp(key);
     internal static bool GetMouseButton(int button) => On ? DebtHunt.World.CampaignKeys.Held(KeyCode.Mouse0+button) : UnityEngine.Input.GetMouseButton(button);
     internal static bool GetMouseButtonDown(int button) => On ? DebtHunt.World.CampaignKeys.Struck(KeyCode.Mouse0+button) : UnityEngine.Input.GetMouseButtonDown(button);
     internal static bool GetButtonDown(string name) => On ? name=="Jump" && DebtHunt.World.CampaignKeys.Struck(KeyCode.Space) : UnityEngine.Input.GetButtonDown(name);
@@ -52,5 +66,14 @@ internal static class Input
         "Mouse Y" => DebtHunt.World.CampaignKeys.Mouse.y,
         _ => 0
     };
+    // Nothing in the game asks for these today. They are here so that a new line somewhere does not stop the tests from compiling.
+    internal static bool GetMouseButtonUp(int button) => On ? DebtHunt.World.CampaignKeys.Lifted(KeyCode.Mouse0+button) : UnityEngine.Input.GetMouseButtonUp(button);
+    internal static bool GetButton(string name) => On ? name=="Jump" && DebtHunt.World.CampaignKeys.Held(KeyCode.Space) : UnityEngine.Input.GetButton(name);
+    internal static bool GetButtonUp(string name) => On ? name=="Jump" && DebtHunt.World.CampaignKeys.Lifted(KeyCode.Space) : UnityEngine.Input.GetButtonUp(name);
+    internal static bool anyKey => On ? DebtHunt.World.CampaignKeys.Any : UnityEngine.Input.anyKey;
+    internal static bool anyKeyDown => On ? DebtHunt.World.CampaignKeys.AnyStruck : UnityEngine.Input.anyKeyDown;
+    internal static string inputString => On ? "" : UnityEngine.Input.inputString;
+    internal static Vector3 mousePosition => UnityEngine.Input.mousePosition;
+    internal static Vector2 mouseScrollDelta => On ? Vector2.zero : UnityEngine.Input.mouseScrollDelta;
 }
 #endif

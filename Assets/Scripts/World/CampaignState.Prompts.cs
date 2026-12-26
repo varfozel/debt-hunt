@@ -102,6 +102,7 @@ namespace DebtHunt.World
                 }
 
                 case UseType.Collector:
+                    if(Collector!=Call.Waiting) return "";
                     if(Is(held,"Loot_GoldBar")) return $"[E] Hand over the gold bar. He credits ${CampaignRules.GoldCredit}";
                     if(DueNow<=0) return "The collector. You owe him nothing today";
                     return PayAmount>0 ? $"[E] Pay ${PayAmount}. He is waiting for ${DueNow}" : $"He is waiting for ${DueNow}. The cash box is empty";
