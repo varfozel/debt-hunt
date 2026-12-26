@@ -28,7 +28,7 @@ namespace DebtHunt.World
             foreach(var id in levels.Keys.Where(k=>k.StartsWith(SpotKey,StringComparison.Ordinal) && !k.EndsWith(Refilled,StringComparison.Ordinal)).ToArray())
             {
                 levels.Remove(id);
-                levels[id+Refilled]=100+data.day;
+                levels[id+Refilled]=100*WorldSpots.Edition+data.day;
             }
             levels[SpotPlan]=WorldSpots.Edition;
         }

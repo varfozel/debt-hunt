@@ -27,6 +27,8 @@ namespace DebtHunt.World
         int shownCash;              // in the cash box when this goal came, or less if something was bought since
         int target=-1,stuffed;      // stuffed: how often he came home with full pockets
         bool crammed,loading;
+        int dusk;                   // the day on which it was too late at home to go out once more
+        LootItem glowing;           // the relic he was sent to last
         float cartSince=-1,cartWay;
         LootItem found,mending;     // what "gather" and "mend" are about
 
@@ -287,6 +289,9 @@ namespace DebtHunt.World
                 return new("gather","Take what you found",HudIcon.Pack,lost.transform.position+Vector3.up*.3f,debt);
             }
 
+            // At home it stays evening once it is. With the shafts in his hands every way takes longer, and the goal went to and fro with them.
+            if(home && dusk==day) return Evening(here,door);
+
             if(free>0 && Barrow(here,home,left) is Vector3 stands)
                 return new("cart","Take the handcart along. It carries six things",HudIcon.Pack,stands,"It is quick on the road and slow in the woods");
 
@@ -294,9 +299,13 @@ namespace DebtHunt.World
             if(spot>=0)
             {
                 var s=Spots[spot];
-                // Only if he can be there, search it and be back.
-                if(left<(Vector3.Distance(here,s.at)+Vector3.Distance(s.at,door))/(mine ? 2.6f : 4.6f)+30)
-                    return home ? Evening(here,door) : new("home",worth>0 ? $"Bring it home: ${worth}" : "Get back to the cabin before dark",HudIcon.House,door,"The wolf comes out at night");
+                // Only if he can be there, search it and be back. A loaded cart beside him comes along, and it is slow.
+                if(left<(Vector3.Distance(here,s.at)+Vector3.Distance(s.at,door))/(mine || beside && CargoCount>0 ? 2.6f : 4.6f)+30)
+                {
+                    if(!home) return new("home",worth>0 ? $"Bring it home: ${worth}" : "Get back to the cabin before dark",HudIcon.House,door,"The wolf comes out at night");
+                    dusk=day;
+                    return Evening(here,door);
+                }
                 return new("search/"+spot,"Search "+WorldSpots.The(s.kind),HudIcon.Search,s.at+Vector3.up*1.4f,debt);
             }
             return new("far","Look around the big places. The map in the cabin shows them",HudIcon.Mark,null,debt);
@@ -323,13 +332,28 @@ namespace DebtHunt.World
                 night ? "The radio is in the cabin. The can lies by the crate then" : "The radio is in the cabin. Without power the fence is dead",0,0,hurry);
         }
 
+        // The nearest relic that he can still bring home and sell before dawn. Whoever is on his way is not called back because of a detour.
+        LootItem Glow(Vector3 here,Vector3 door)
+        {
+            LootItem best=null;
+            float left=clock.PhaseTimeRemaining,near=400;
+            foreach(var item in LootItem.All)
+            {
+                if(!item || item.IsInInventory || !item.isActiveAndEnabled || !Is(item,Relics)) continue;
+                var at=item.transform.position;
+                float way=Vector3.Distance(here,at);
+                if(way<near && way+Vector3.Distance(at,door)<(item==glowing ? 5.2f*(left-2) : 4.6f*(left-10))) { near=way; best=item; }
+            }
+            return glowing=best;
+        }
+
         Goal Dark(PlayerHealth me,Vector3 here,bool home,int worth,int free,int cash,bool relic,bool fuelCan,Vector3 bench,Vector3 door,bool canPay,Vector3 table,int due)
         {
             if(relic && !home) return new("carry","Bring the relic home. The wolf can smell it",HudIcon.Artifact,door,"Does it come? Step aside, crouch (Ctrl), light off, and let it pass",0,0,true);
             if(relic) return new("sell/relic","Sell the relic before dawn",HudIcon.Artifact,bench,"By dawn it is dust",0,0,true);
             bool power=On(Power) || On(Hostage);
             if(home && !power && (Level(Fuel)>0 || fuelCan || On(Choke) || Can() || cash>=Price(canWare) && clock.PhaseTimeRemaining>40)) return Engine(fuelCan,free,cash,door,true);
-            var glow=clock.PhaseTimeRemaining>30 ? Nearest(here,400,true) : null;
+            var glow=Glow(here,door);
             if(home && worth>0)
             {
                 var hand=PlayerInventory.LocalInventory ? PlayerInventory.LocalInventory.SelectedItem : null;

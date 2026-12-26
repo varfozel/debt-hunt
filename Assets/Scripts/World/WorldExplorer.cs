@@ -341,6 +341,7 @@ namespace DebtHunt.World
         {
             DropPaths();
             Time.timeScale=1;
+            CampaignProfile.Hurry=false;
             CampaignOnline.Leave();
             CampaignProfile.Changed-=Settings;
             traversal?.Dispose();
@@ -348,6 +349,7 @@ namespace DebtHunt.World
 
         void Update()
         {
+            CampaignProfile.Hurry=busy && !playing && !failed && !leaving;
             if(!busy || leaving) return;
             if(!opening && !failed && manager && NetworkClient.localPlayer && State)
                 Play(NetworkClient.localPlayer.GetComponent<PlayerController>());

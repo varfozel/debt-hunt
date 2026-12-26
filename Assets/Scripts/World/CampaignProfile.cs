@@ -198,12 +198,24 @@ namespace DebtHunt.World
         internal static int Refresh => Mathf.Max(30,Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value));
         internal static int Beat => Mathf.Clamp((Refresh+1)/60,1,4);
 
+        // A world is made between the pictures of the loading screen, so they don't wait for the screen.
+        static bool hurry;
+        internal static bool Hurry
+        {
+            set
+            {
+                if(hurry==value) return;
+                hurry=value;
+                Pace();
+            }
+        }
+
         static void Pace()
         {
             // Nobody looks at a window that has been left. The world in it goes on, but it needs no beauty.
             bool seen=Application.isFocused || Application.isBatchMode || Application.isEditor || CampaignAutotest.Wanted;
-            QualitySettings.vSyncCount=!seen || frames==2 ? 0 : frames==1 || Application.isBatchMode ? 1 : Beat;
-            Application.targetFrameRate=seen ? -1 : 30;
+            QualitySettings.vSyncCount=!seen || hurry || frames==2 ? 0 : frames==1 || Application.isBatchMode ? 1 : Beat;
+            Application.targetFrameRate=hurry ? 200 : seen ? -1 : 30;
         }
 
         internal static int Quality
