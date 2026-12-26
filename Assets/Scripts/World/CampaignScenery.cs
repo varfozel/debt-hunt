@@ -95,6 +95,11 @@ namespace DebtHunt.World
             Shell=CampaignKit.Place("DH_CABIN_EXTERIOR_V01",at,at.position,at.rotation);
             Road(home);
             Tower();
+            // Where something of value lies on a table, the cup is out of the way.
+            foreach(var site in state.Grid.locations)
+                if(site && site.loot!=null)
+                    foreach(var cup in site.GetComponentsInChildren<Collider>())
+                        if(cup.name=="Cup" && site.loot.Any(l=>(site.transform.TransformPoint(l)-cup.bounds.center).sqrMagnitude<.16f)) cup.gameObject.SetActive(false);
             Notes();
             Signs();
             Nests();

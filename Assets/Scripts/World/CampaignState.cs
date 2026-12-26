@@ -445,6 +445,34 @@ namespace DebtHunt.World
             return box ? box.size.y*.5f-box.center.y+.015f : .195f;
         }
 
+        // Not half in a cup or in the leg of a chair: the nearest free spot beside it, on this side of the wall.
+        static readonly Collider[] crowd=new Collider[12];
+        internal static Vector3 Clear(Vector3 floor,LootItem thing)
+        {
+            var box=thing.GetComponent<BoxCollider>();
+            if(!box) return floor;
+            // Free whichever way round it comes to lie.
+            float wide=Mathf.Max(.02f,Mathf.Max(box.size.x,box.size.z)*.5f-.03f),high=box.size.y*.5f;
+            var half=new Vector3(wide,Mathf.Max(.02f,high-.03f),wide);
+            bool Free(Vector3 at)
+            {
+                int n=Physics.OverlapBoxNonAlloc(at+Vector3.up*(high+.015f),half,crowd,Quaternion.identity,~0,QueryTriggerInteraction.Ignore);
+                for(int i=0;i<n;i++)
+                    if(crowd[i] is not TerrainCollider && !crowd[i].GetComponentInParent<LootItem>() && !crowd[i].GetComponentInParent<PlayerHealth>()) return false;
+                return true;
+            }
+            if(Free(floor)) return floor;
+            for(int ring=1;ring<=5;ring++)
+                for(int k=0;k<8;k++)
+                {
+                    var to=floor+Quaternion.Euler(0,k*45+ring*22,0)*Vector3.forward*(ring*.15f);
+                    if(Physics.Linecast(floor+Vector3.up*.25f,to+Vector3.up*.25f,~0,QueryTriggerInteraction.Ignore)) continue;
+                    if(!Physics.Raycast(to+Vector3.up*.3f,Vector3.down,out var under,1.3f,~0,QueryTriggerInteraction.Ignore) || under.normal.y<.7f) continue;
+                    if(Free(under.point)) return under.point;
+                }
+            return floor;
+        }
+
         // The ground under a thing: how far it leans.
         internal static Quaternion Slope(Vector3 at) =>
             Physics.Raycast(at+Vector3.up*.25f,Vector3.down,out var under,1.2f,~0,QueryTriggerInteraction.Ignore) && under.normal.y>.75f

@@ -192,6 +192,7 @@ namespace DebtHunt.World
                 if(lies) break;
             }
             if(Physics.Raycast(p+Vector3.up*.3f,Vector3.down,out var ground,30,~0,QueryTriggerInteraction.Ignore)) p=ground.point;
+            p=Clear(p,thing);
             points.Add(p+Vector3.up*Rest(thing));
             if(knock==0) knock=(points.Count-1)*Beat*2;
             return p;

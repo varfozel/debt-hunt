@@ -998,7 +998,7 @@ public class PlayerInventory : NetworkBehaviour
         if (Physics.Raycast(chest, forward, out RaycastHit wall, reach + 0.25f, ~0, QueryTriggerInteraction.Ignore))
             reach = Mathf.Max(0f, wall.distance - 0.25f);
         if (Physics.Raycast(chest + forward * reach, Vector3.down, out RaycastHit hit, 4f, ~0, QueryTriggerInteraction.Ignore))
-            return hit.point + Vector3.up * rest;
+            return DebtHunt.World.CampaignState.Clear(hit.point, item) + Vector3.up * rest;
 
         return transform.position + forward * reach + Vector3.up * rest;
     }
