@@ -63,7 +63,7 @@ if __name__ == "__main__":
         id = have[name]; view = a.view or "near day"
         if a.install: install(name, id, a.keep); continue
         if any(not os.path.exists(f"{OUT}/masks/{m}.png") for m in NEEDS.get(name, ())): subprocess.run([sys.executable, f"{HERE}/masks.py"], check=True)
-        if a.canvas and name == "pack": in_blender("pack_sim", a.threads)
+        if name == "pack" and (a.canvas or not os.path.exists(HERE + "/pack_cloth.npz")): print("the canvas falls, some minutes"); in_blender("pack_sim", a.threads)
         px = a.px or (2048 if name in BIG else 1024)
         if a.shape: in_blender(name, a.threads, f"px={px}", "do=clay", "only=" + view, "size=960x660", "spp=8"); print(f"look at {OUT}/look/{id}_clay {view}.png"); continue
         in_blender(name, a.threads, f"px={px}", "do=bake,look", "only=" + view, "size=960x660", "spp=16")

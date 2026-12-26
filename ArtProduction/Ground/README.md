@@ -10,7 +10,7 @@ You need Python 3.12 and three packages: `pip install numpy==2.4.4 pillow==11.3.
 python make.py --list             every picture, the program that makes it, its folder
 python make.py Meadow             one picture, into out/
 python make.py Meadow --install   the same, and copies it into Assets
-python make.py --all              everything, @ALL@
+python make.py --all              everything, about six minutes
 ```
 
 Look at `out/` first. `--install` overwrites the picture in `Assets`. Its name and its `.meta` stay, so every material keeps it.
