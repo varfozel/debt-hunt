@@ -424,6 +424,19 @@ namespace DebtHunt.World
             if(!climbing) StartCoroutine(Climbs(actor,up));
         }
 
+        // Where the ladder ends. If the wolf stands there, then over its side, on the far one from him.
+        Vector3 Below()
+        {
+            foreach(var wolf in WerewolfAI.All)
+            {
+                if(!wolf || !wolf.IsActiveInWorld || (wolf.transform.position-towerFoot).sqrMagnitude>1.7f*1.7f) continue;
+                var away=Vector3.ProjectOnPlane(towerFoot-LadderFoot.position,Vector3.up).normalized;
+                float side=Vector3.Dot(wolf.transform.position-LadderFoot.position,LadderFoot.right)<0 ? 1.5f : -1.5f;
+                return Floor(LadderFoot.position+away*.5f+LadderFoot.right*side+Vector3.up);
+            }
+            return towerFoot;
+        }
+
         IEnumerator Climbs(GameObject actor,bool up)
         {
             climbing=true;
@@ -437,7 +450,7 @@ namespace DebtHunt.World
                 if(i==1)
                 {
                     capsule.enabled=false;
-                    var foot=up ? towerTop : towerFoot;
+                    var foot=up ? towerTop : Below();
                     actor.transform.SetPositionAndRotation(foot+Vector3.up*(capsule.height*.5f-capsule.center.y+.06f),
                         up ? towerFacing : towerFacing*Quaternion.Euler(0,180,0));
                     capsule.enabled=true;
