@@ -327,7 +327,7 @@ namespace DebtHunt.EditorTools
             var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
             var loot=prefab ? prefab.GetComponent<LootItem>() : null;
             if(!loot) { bad.Add(path+": no LootItem"); return; }
-            if(called!=null && (loot.ItemName!=called || loot.Value!=price)) bad.Add($"{path}: \"{loot.ItemName}\" for {loot.Value}");
+            if(called!=null && loot.ItemName!=called) bad.Add($"{path}: \"{loot.ItemName}\"");   // what it is worth stands in CampaignRules.Goods
             if(!loot.CanBeSold) bad.Add(path+": cannot be sold");
             if(prefab.GetComponents<NetworkIdentity>().Length!=1 || prefab.GetComponentsInChildren<NetworkIdentity>(true).Length!=1) bad.Add(path+": needs one NetworkIdentity");
             if(!File.ReadAllText(path).Contains("\n  sceneId: 0")) bad.Add(path+": carries the number of a scene");

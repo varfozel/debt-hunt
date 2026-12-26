@@ -95,7 +95,7 @@ namespace DebtHunt.World
 
         // Hands with a will of their own. They see late, and sometimes they look away. The one who mixes pushes on while it climbs slowly.
         readonly System.Random nerves=new(11);
-        bool sawHelper;
+        bool sawHelper,timeless;   // timeless: thirty pieces take longer than a day, so no wolf and no collector comes between
         float Reacts()
         {
             double normal=Math.Sqrt(-2*Math.Log(1-nerves.NextDouble()))*Math.Cos(2*Math.PI*nerves.NextDouble());
@@ -107,6 +107,7 @@ namespace DebtHunt.World
             float acts=-1,was=0,slope=1;
             for(float t=0;t<atMost;t+=Time.deltaTime)
             {
+                if(timeless) Day.SetPaused(true);
                 if(!Lies(out int done,out _,out _) || done>=CampaignRules.Whole) break;
                 sawHelper|=State.Helper!=0;
                 float now=CampaignToil.Tension;
@@ -294,7 +295,7 @@ namespace DebtHunt.World
 
         IEnumerator Earns(string hands)
         {
-            Day.SetPaused(true); // Thirty pieces take longer than a day.
+            timeless=true;
             foreach(var craft in new[]{Craft.Metal,Craft.Electric,Craft.Fine})
             {
                 string prefab=CampaignRules.Made(craft)[0];
@@ -307,7 +308,7 @@ namespace DebtHunt.World
                     yield return AtAnvil();
                     CampaignKeys.Strike(KeyCode.E);
                     float since=Time.time;
-                    yield return Mends(hands,400);
+                    yield return Mends(hands,240);
                     seconds+=Time.time-since;
                     bool left=Lies(out int done,out _,out int cracks);
                     if(!left) scrap++;

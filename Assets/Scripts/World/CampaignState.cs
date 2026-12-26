@@ -59,6 +59,10 @@ namespace DebtHunt.World
             if(Active==this) Active=null;
         }
 
+        // Not the first campaign of its owner: slips, the deck of nights, the pack of the last run. Decided once, saved and known to every guest.
+        const string SeasonedKey="seasoned";
+        internal bool Seasoned => On(SeasonedKey);
+
         internal float Level(string id) => levels.TryGetValue(id,out float v) ? v : 0;
         internal bool On(string id) => Level(id)>.5f;
 
@@ -120,6 +124,7 @@ namespace DebtHunt.World
         {
             data=Grid.Campaign;
             // A game from before this was counted keeps the ordinary debt.
+            if(data.tier==0 && data.debt==0 && CampaignProfile.Played>0) levels[SeasonedKey]=1;
             if(data.tier==0) data.tier=data.debt==0 ? 1+CampaignProfile.Wins : 2;
             CampaignRules.Tier=data.tier-1;
             foreach(var mark in data.marks) levels[mark.id]=mark.value;

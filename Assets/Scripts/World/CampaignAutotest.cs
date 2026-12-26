@@ -261,6 +261,7 @@ namespace DebtHunt.World
             "places" => Places(),
             "debt" => Debt(),
             "nights" => Nights(),
+            "raid" => Errands(),
             "world" => World(),
             "random" => Muddle(),
             "host" => Host(),
@@ -293,6 +294,7 @@ namespace DebtHunt.World
             "balance" => Balance(),
             "hunted" => Hunted(),
             "riches" => Riches(),
+            "chart" => Chart(),
             "retrace" => Retrace(),
             "goods" => Backbone(),
             _ => throw new ArgumentException("Unknown scenario "+scenario)

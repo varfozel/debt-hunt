@@ -8,13 +8,13 @@ namespace DebtHunt.World
     public sealed partial class CampaignScenery
     {
         // Meters of the cabin, x to the bench, z to the back wall. The bench is .7 deep, and whoever works at it looks along +x.
-        static readonly Vector3 benchTop=new(2.68f,.872f,-1.24f);
-        const float BenchRight=-1.92f,BenchLeft=-.62f;
+        static readonly Vector3 benchTop=new(2.68f,.868f,-1.11f);
         internal Vector3 BenchTop => state.Home.transform.TransformPoint(benchTop)+Vector3.up*.15f;
 
         readonly Transform[] machines=new Transform[4];
         readonly Transform[] bits=new Transform[10];
-        Transform piece;
+        readonly Transform[] tins=new Transform[3];
+        Transform piece,rubble;
         string pieceWord,pieceName="";
         Vector3 pieceAt;
         Quaternion pieceTurn;
@@ -23,25 +23,47 @@ namespace DebtHunt.World
         void Benches()
         {
             var home=state.Home.transform;
-            var turn=home.rotation*Quaternion.Euler(0,-90,0);
-            Transform Bolted(string loot,Vector3 at,params (string part,Vector3 middle,Vector3 size)[] plain)
+            var turn=home.rotation*Quaternion.Euler(0,90,0);
+            float top=benchTop.y;
+            // Plain boxes where the kit has no model yet. The front of every one looks to -z of its own.
+            Transform Bolted(string prop,float x,float y,float z,params (string part,Vector3 middle,Vector3 size)[] plain)
             {
-                var place=home.TransformPoint(at);
-                var look=state.Look(loot);
-                var t=look ? Copy(look,place,turn) : Piece(loot,place,turn,plain);
-                t.name="Bench "+loot;
+                var t=Piece(prop,home.TransformPoint(x,y,z),turn,plain);
                 t.gameObject.SetActive(false);
                 return t;
             }
-            float top=benchTop.y;
-            machines[(int)Craft.Metal]=Bolted("Loot_DrillPress",new Vector3(2.84f,top,BenchLeft),("Foot",new Vector3(0,.02f,0),new Vector3(.24f,.04f,.34f)),
-                ("Post",new Vector3(0,.32f,-.1f),new Vector3(.06f,.6f,.06f)),("Head",new Vector3(0,.58f,0),new Vector3(.18f,.17f,.32f)),
-                ("Drill",new Vector3(0,.43f,.1f),new Vector3(.025f,.16f,.025f)),("Table",new Vector3(0,.25f,.05f),new Vector3(.2f,.02f,.2f)));
-            machines[(int)Craft.Electric]=Bolted("Loot_SolderSet",new Vector3(2.88f,top,BenchRight),("Station",new Vector3(0,.06f,0),new Vector3(.18f,.12f,.14f)),
-                ("Iron",new Vector3(.14f,.05f,.04f),new Vector3(.02f,.02f,.2f)),("Spool",new Vector3(-.13f,.03f,.05f),new Vector3(.06f,.06f,.06f)));
-            machines[(int)Craft.Fine]=Bolted("Loot_JewelCase",new Vector3(2.5f,top,BenchLeft),("Case",new Vector3(0,.03f,0),new Vector3(.26f,.06f,.18f)),
-                ("Lid",new Vector3(0,.12f,-.09f),new Vector3(.26f,.17f,.02f)));
-            var tin=Piece("Bench tin",home.TransformPoint(new Vector3(2.46f,top,-1.74f)),turn,("Floor",new Vector3(0,.005f,0),new Vector3(.17f,.01f,.12f)),
+            machines[(int)Craft.Metal]=Bolted("DH_BENCH_PRESS",2.64f,top,-.55f,("Foot",new Vector3(0,.02f,0),new Vector3(.24f,.04f,.34f)),
+                ("Post",new Vector3(0,.32f,.1f),new Vector3(.06f,.6f,.06f)),("Head",new Vector3(0,.58f,0),new Vector3(.18f,.17f,.32f)),
+                ("Drill",new Vector3(0,.43f,-.1f),new Vector3(.025f,.16f,.025f)));
+            machines[(int)Craft.Electric]=Bolted("DH_BENCH_SOLDER",2.97f,top,-1.67f,("Station",new Vector3(0,.06f,0),new Vector3(.18f,.12f,.12f)),
+                ("Iron",new Vector3(.12f,.05f,0),new Vector3(.02f,.02f,.1f)));
+            machines[(int)Craft.Fine]=Bolted("DH_BENCH_JEWEL",2.93f,top,-1.985f,("Case",new Vector3(0,.03f,0),new Vector3(.26f,.06f,.18f)),
+                ("Lid",new Vector3(0,.12f,.09f),new Vector3(.26f,.17f,.02f)));
+            rubble=Bolted("DH_BENCH_WRECK",1.95f,.02f,benchTop.z,("Board",new Vector3(0,.03f,0),new Vector3(.9f,.04f,.2f)),("Leg",new Vector3(.2f,.06f,-.2f),new Vector3(.08f,.08f,.6f)));
+            // The middle of the bench belongs to the piece. The logbook moves aside, the lamp onto the wall.
+            var book=CampaignState.Find(state.Home,"Logbook");
+            if(book) book.position+=home.TransformPoint(2.5f,top,-1.95f)-home.TransformPoint(2.487f,top,-1.199f);
+            var glow=CampaignState.Find(state.Home,"Workbench light");
+            if(glow && CampaignKit.Has("DH_LAMP_HOOK"))
+            {
+                Transform lamp=null;
+                foreach(var t in CampaignState.FindAll(state.Home,"StormLamp"))
+                    if(!lamp || (t.position-glow.position).sqrMagnitude<(lamp.position-glow.position).sqrMagnitude) lamp=t;
+                CampaignKit.Place("DH_LAMP_HOOK",root,home.TransformPoint(3.1f,1.65f,-2.25f),turn);
+                if(lamp)
+                {
+                    var way=home.TransformPoint(2.95f,1.3f,-2.25f)-lamp.position;
+                    lamp.position+=way;
+                    if(!glow.IsChildOf(lamp)) glow.position+=way;
+                }
+            }
+            if(CampaignKit.Has("DH_PARTS_TIN_0"))
+            {
+                for(int i=0;i<tins.Length;i++) tins[i]=CampaignKit.Place("DH_PARTS_TIN_"+i,root,home.TransformPoint(2.5f,top,-1.65f),turn);
+                Tins(state.Parts);
+                return;
+            }
+            var tin=Piece("Bench tin",home.TransformPoint(2.5f,top,-1.65f),turn,("Floor",new Vector3(0,.005f,0),new Vector3(.17f,.01f,.12f)),
                 ("Front",new Vector3(0,.025f,.06f),new Vector3(.17f,.05f,.005f)),("Back",new Vector3(0,.025f,-.06f),new Vector3(.17f,.05f,.005f)),
                 ("Left",new Vector3(-.085f,.025f,0),new Vector3(.005f,.05f,.12f)),("Right",new Vector3(.085f,.025f,0),new Vector3(.005f,.05f,.12f)));
             for(int i=0;i<bits.Length;i++)
@@ -57,6 +79,13 @@ namespace DebtHunt.World
                 if(CampaignKit.Active.metal) bit.GetComponent<MeshRenderer>().sharedMaterial=CampaignKit.Active.metal;
                 bit.gameObject.SetActive(false);
             }
+        }
+
+        // Empty, a few, full.
+        void Tins(float parts)
+        {
+            int look=parts<1 ? 0 : parts<6 ? 1 : 2;
+            for(int i=0;i<tins.Length;i++) if(tins[i]) tins[i].gameObject.SetActive(i==look);
         }
 
         // Only what can be seen of a thing.
@@ -77,9 +106,11 @@ namespace DebtHunt.World
         {
             if(id==CampaignState.PartsTin)
             {
+                Tins(value);
                 for(int i=0;i<bits.Length;i++) if(bits[i]) bits[i].gameObject.SetActive(i<value);
                 return true;
             }
+            if(id==CampaignState.Wrecked) { if(rubble) rubble.gameObject.SetActive(value>.5f); return true; }
             if(!id.StartsWith("machine/",System.StringComparison.Ordinal)) return false;
             for(int i=1;i<machines.Length;i++)
                 if(id==CampaignState.MachineId((Craft)i) && machines[i]) machines[i].gameObject.SetActive(value>.5f);
@@ -103,7 +134,7 @@ namespace DebtHunt.World
             if(name.Length==0) return;
             var home=state.Home.transform;
             var at=home.TransformPoint(benchTop);
-            var turn=home.rotation*Quaternion.Euler(0,-90,0);
+            var turn=home.rotation*Quaternion.Euler(0,90,0);
             var look=state.Look(name);
             piece=look ? Copy(look,at,turn) : Piece(name,at,turn,("Body",new Vector3(0,.18f,0),new Vector3(.42f,.36f,.34f)));
             piece.name="On the bench";

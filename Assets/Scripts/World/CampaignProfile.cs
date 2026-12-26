@@ -18,7 +18,7 @@ namespace DebtHunt.World
 
         static string name,microphone;
         static Perk chosen;
-        static int perks,notes,quality,wins;
+        static int perks,notes,quality,wins,played;
         static float volume,music,voiceVolume,sensitivity,fov;
         static bool headBob,voice,repeats;
         static int frames;
@@ -31,6 +31,7 @@ namespace DebtHunt.World
             perks=PlayerPrefs.GetInt(Prefix+"Perks",0);
             notes=PlayerPrefs.GetInt(Prefix+"Notes",0);
             wins=Mathf.Max(0,PlayerPrefs.GetInt(Prefix+"Wins",0));
+            played=Mathf.Max(wins,PlayerPrefs.GetInt(Prefix+"Played",0));
             quality=Mathf.Clamp((int)Load("Quality",2,0,2),0,2);
             volume=Load("Volume",1,0,1);
             music=Load("Music",.8f,0,1);
@@ -141,6 +142,20 @@ namespace DebtHunt.World
                 if(wins==value) return;
                 wins=Mathf.Max(0,value);
                 PlayerPrefs.SetInt(Prefix+"Wins",wins);
+                PlayerPrefs.Save();
+                Changed?.Invoke();
+            }
+        }
+
+        // Campaigns seen to their end, won or lost. The first one teaches, the ones after it ask other questions: see CampaignState.Seasoned.
+        internal static int Played
+        {
+            get => Mathf.Max(played,wins);
+            set
+            {
+                if(played==value) return;
+                played=Mathf.Max(0,value);
+                PlayerPrefs.SetInt(Prefix+"Played",played);
                 PlayerPrefs.Save();
                 Changed?.Invoke();
             }

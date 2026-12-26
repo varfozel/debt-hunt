@@ -8,6 +8,7 @@ using Random = UnityEngine.Random;
 // calls, he does the rest. Whoever stands in his way, a trap, a flare or a wound end an errand; then Directed is false and he may be sent again.
 public partial class WerewolfAI
 {
+    [SyncVar] private Vector3 jawsFrom;    // where it lay. Set before the next line, so both arrive together.
     [SyncVar] private string jaws = "";   // what he carries: prefab|mended. Every machine hangs the picture of it into his mouth.
     [SyncVar] private Vector3 bed;        // where he sleeps by day, for the ravens and the glasses of every player
 
@@ -216,10 +217,10 @@ public partial class WerewolfAI
         float least = float.MaxValue;
         for (int i = 0; i < 24; i++)
         {
-            Vector3 p = thing + Quaternion.Euler(0f, i * 30f, 0f) * Vector3.forward * (i < 12 ? 1.15f : 1.8f);
+            Vector3 p = thing + Quaternion.Euler(0f, i * 30f, 0f) * Vector3.forward * (i < 12 ? 1f : 1.7f);
             if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 1.2f, NavMesh.AllAreas) || den.Housed(hit.position) != housed)
                 continue;
-            float far = Flat(hit.position - thing), cost = Mathf.Abs(far - 1.15f) * 3f + Vector3.Distance(hit.position, transform.position) * 0.1f;
+            float far = Flat(hit.position - thing), cost = Mathf.Abs(far - 1f) * 3f + Vector3.Distance(hit.position, transform.position) * 0.1f;
             if (cost >= least || Mathf.Abs(hit.position.y - thing.y) > 1.8f)
                 continue;
             least = cost;
@@ -272,6 +273,7 @@ public partial class WerewolfAI
         if (!seized && stateTimer < 0.7f)
         {
             seized = true;
+            jawsFrom = errand;
             if (den.Seized(this, errandWord))
                 jaws = errandWord;
         }
@@ -469,6 +471,7 @@ public partial class WerewolfAI
     private Transform held3D, jawBone, noseBone;
     private string heldWord = "";
     private Vector3 heldMiddle, heldSize;
+    private float heldSince;
 
     private void HoldInJaws()
     {
@@ -479,6 +482,7 @@ public partial class WerewolfAI
             if (held3D != null)
                 Destroy(held3D.gameObject);
             held3D = null;
+            heldSince = Time.time;
             if (word != "")
                 TakeUp(word);
         }
@@ -493,6 +497,10 @@ public partial class WerewolfAI
         // He has it by the upper edge.
         held3D.SetPositionAndRotation(teeth + turn * new Vector3(0f, -heldSize.y * 0.36f, deep * 0.8f), turn * heldTurn);
         held3D.position -= held3D.rotation * heldMiddle;
+        // He snatches it up. It does not appear between his teeth.
+        float up = Mathf.SmoothStep(0f, 1f, (Time.time - heldSince) / 0.35f);
+        if (up < 1f && (jawsFrom - held3D.position).sqrMagnitude < 9f)
+            held3D.position = Vector3.Lerp(jawsFrom, held3D.position, up);
     }
 
     private Quaternion heldTurn = Quaternion.identity;
