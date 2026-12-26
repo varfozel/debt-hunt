@@ -20,7 +20,7 @@
 | Птахи | `Assets/Audio/Field` | pauliuw | CC0 | Так, там само |
 | Шум лісу | `Assets/Audio/Field` | TinyWorlds | CC0 | Так, там само |
 | Скрип дерев, тріск вогню, вогнище | `Assets/Audio/Field` | Department64, AntumDeluge, pagdev | CC0 | Так, там само |
-| Записи всередині звуків кампанії: `step_grass`, `step_dirt`, `step_gravel`, `step_stone`, `step_wood`, `step_wolf`, `bird`, `canopy`, `fire`, `hearth` | `Assets/Audio/Campaign` | Ті самі CC0-записи з `Assets/Audio/Field` (Fantozzi і qubodup, Ali_6868, pauliuw, TinyWorlds, pagdev), змішані з власним синтезом | CC0 | Так |
+| Записи всередині звуків кампанії: `step_grass`, `step_dirt`, `step_gravel`, `step_stone`, `step_wood`, `step_wolf`, `bird`, `canopy`, `fire`, `hearth`, `dig` | `Assets/Audio/Campaign` | Ті самі CC0-записи з `Assets/Audio/Field` (Fantozzi і qubodup, Ali_6868, pauliuw, TinyWorlds, pagdev), змішані з власним синтезом | CC0 | Так |
 | Шрифти `DebtHunt-Text`, `DebtHunt-Strong`, `DebtHunt-Stamp` | `Assets/Campaign/Resources/Fonts` | Зроблені з [Inter](https://rsms.me/inter/), Rasmus Andersson | SIL OFL 1.1 | Так. Поруч має лежати `OFL.txt`, а назва шрифту не може бути «Inter» |
 | Мережа Mirror 83 | `Assets/Mirror` | [Mirror](https://github.com/MirrorNetworking/Mirror) | MIT | Так, з текстом ліцензії |
 | TextMesh Pro і шрифт Liberation Sans | `Assets/TextMesh Pro` | Unity, Red Hat | Unity Companion License, SIL OFL | Так |
@@ -41,7 +41,7 @@
 | Небо, туман, трава, полум'я, промені ліхтарів | `Assets/Campaign/Look`, `Assets/Campaign/Shaders`, `Assets/Art/VisualPrototype/Canopy` | Власні шейдери, картинки для них обчислені |
 | Дрібний реквізит | `Assets/Art/ProceduralProps` | Sculta, сценарії в `Tools/ArtPipeline/Sculta` |
 | Старі прості моделі | `Assets/Art/Models` | Зроблені для проєкту |
-| Музика й решта звуків кампанії | `Assets/Audio/Campaign` | Синтезовані для гри власними сценаріями на Python (`ArtProduction/Sounds`): голоси звірів і людей, струни, метал, дерево, мотори, вітер. Без готових семплів. Записи є лише в кроках, птахах, кронах і вогні, вони названі в таблиці вище |
+| Музика й решта звуків кампанії | `Assets/Audio/Campaign` | Синтезовані для гри власними сценаріями на Python (`ArtProduction/Sounds`): голоси звірів і людей, струни, метал, дерево, мотори, вітер. Без готових семплів. Записи є лише в кроках, птахах, кронах, вогні й копанні землі, вони названі в таблиці вище |
 | Музика `Music_*_Loop` і 18 звуків `SFX_*` зі старих сцен | `Assets/Audio/Music`, `Assets/Audio/SFX` | Синтезовані так само 26 грудня 2026. У `SFX_Step_Ground`, `SFX_Step_Wood` і `SFX_Werewolf_Step` є ті самі CC0-кроки. До того під цими назвами лежали файли невідомого автора з коміту `383a751`, вони лишилися тільки в історії git |
 | Вітер `Breeze`, кроки `Dirt0–5` і `Wood0–5` | `Assets/Audio/Field` | `Breeze` синтезований. Кроки по землі зроблені з CC0-кроків по піску й каменю, кроки по дошках синтезовані, з тихим CC0-каменем у підборі |
 | Земля, стежки, розстановка лісу | `Assets/Terrain`, код світу | Обчислюються з коду світу. Поверхні для землі змішує `ArtProduction/Ground` |

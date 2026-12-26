@@ -488,5 +488,99 @@
  "cab_door": [
   "Assets/Audio/Campaign/cab_door_1.wav",
   "Assets/Audio/Campaign/cab_door_2.wav"
+ ],
+ "search": [
+  "Assets/Audio/Campaign/search_1.wav",
+  "Assets/Audio/Campaign/search_2.wav",
+  "Assets/Audio/Campaign/search_3.wav",
+  "Assets/Audio/Campaign/search_4.wav"
+ ],
+ "dig": [
+  "Assets/Audio/Campaign/dig_1.wav",
+  "Assets/Audio/Campaign/dig_2.wav",
+  "Assets/Audio/Campaign/dig_3.wav",
+  "Assets/Audio/Campaign/dig_4.wav"
+ ],
+ "well_turn": [
+  "Assets/Audio/Campaign/well_turn_1.wav",
+  "Assets/Audio/Campaign/well_turn_2.wav",
+  "Assets/Audio/Campaign/well_turn_3.wav"
+ ],
+ "well_drip": [
+  "Assets/Audio/Campaign/well_drip.wav"
+ ],
+ "pry": [
+  "Assets/Audio/Campaign/pry_1.wav",
+  "Assets/Audio/Campaign/pry_2.wav",
+  "Assets/Audio/Campaign/pry_3.wav"
+ ],
+ "pry_open": [
+  "Assets/Audio/Campaign/pry_open.wav"
+ ],
+ "cans": [
+  "Assets/Audio/Campaign/cans_1.wav",
+  "Assets/Audio/Campaign/cans_2.wav",
+  "Assets/Audio/Campaign/cans_3.wav"
+ ],
+ "cable": [
+  "Assets/Audio/Campaign/cable_1.wav",
+  "Assets/Audio/Campaign/cable_2.wav",
+  "Assets/Audio/Campaign/cable_3.wav"
+ ],
+ "find": [
+  "Assets/Audio/Campaign/find_1.wav",
+  "Assets/Audio/Campaign/find_2.wav"
+ ],
+ "find_rare": [
+  "Assets/Audio/Campaign/find_rare.wav"
+ ],
+ "find_none": [
+  "Assets/Audio/Campaign/find_none.wav"
+ ],
+ "bench_hit": [
+  "Assets/Audio/Campaign/bench_hit_1.wav",
+  "Assets/Audio/Campaign/bench_hit_2.wav",
+  "Assets/Audio/Campaign/bench_hit_3.wav",
+  "Assets/Audio/Campaign/bench_hit_4.wav"
+ ],
+ "bench_miss": [
+  "Assets/Audio/Campaign/bench_miss_1.wav",
+  "Assets/Audio/Campaign/bench_miss_2.wav"
+ ],
+ "bench_done": [
+  "Assets/Audio/Campaign/bench_done.wav"
+ ],
+ "relic_hum": [
+  "Assets/Audio/Campaign/relic_hum.wav"
+ ],
+ "relic_take": [
+  "Assets/Audio/Campaign/relic_take.wav"
+ ],
+ "relic_dust": [
+  "Assets/Audio/Campaign/relic_dust.wav"
+ ],
+ "relic_far": [
+  "Assets/Audio/Campaign/relic_far.wav"
+ ],
+ "goal_new": [
+  "Assets/Audio/Campaign/goal_new.wav"
+ ],
+ "goal_done": [
+  "Assets/Audio/Campaign/goal_done.wav"
+ ],
+ "hare_thump": [
+  "Assets/Audio/Campaign/hare_thump_1.wav",
+  "Assets/Audio/Campaign/hare_thump_2.wav"
+ ],
+ "truck_idle": [
+  "Assets/Audio/Campaign/engine.wav"
+ ],
+ "boss_step_near": [
+  "Assets/Audio/Campaign/step_dirt_1.wav",
+  "Assets/Audio/Campaign/step_dirt_2.wav",
+  "Assets/Audio/Campaign/step_dirt_3.wav",
+  "Assets/Audio/Campaign/step_dirt_4.wav",
+  "Assets/Audio/Campaign/step_dirt_5.wav",
+  "Assets/Audio/Campaign/step_dirt_6.wav"
  ]
 }

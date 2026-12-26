@@ -1,6 +1,6 @@
 # The sounds of Debt Hunt
 
-The programs in this folder make every sound and all the music of the campaign. They compute them from formulas and chance. Only the steps, the birds, the fire and one forest bed also contain CC0 recordings, listed below.
+The programs in this folder make every sound and all the music of the campaign. They compute them from formulas and chance. Only the steps, the digging, the birds, the fire and one forest bed also contain CC0 recordings, listed below.
 
 ## Run it
 
@@ -28,6 +28,7 @@ New clips go to `out/`, so you can listen first. Only `--install` touches the pr
 | `foley.py` | doors, the door of the collector's truck, ladder, crates, coins, axe, paper, picking things up, repairs |
 | `mechanics.py` | traps, safe, bell, tins on a wire, whistle, jammed saw, choking generator, radio voice, jobs, the circling wolf |
 | `nature.py` | fire, rain, thunder, wind, forest beds, branches, birds, distant calls, heartbeat, the player's steps |
+| `places.py` | what hands do at the small places in the forest (search, dig, winch, crowbar, cans, cable), what falls out, the workbench at night, relics, the slip of goals, the hare |
 | `music.py` | menu, dread, chase, siege, last hunt, stingers, endings, quiet pieces |
 | `ui.py` | clicks and pages of the interface |
 | `archive.py` | the files with old names in `Assets/Audio/Music`, `SFX` and `Field`, for the scenes in `Scenes/Archive` and for `Prefabs/Werewolf.prefab` |
@@ -57,4 +58,5 @@ The code asks for a cue by name, `CampaignKit.Clip("bell")`, and gets one of its
 ## Good to know
 
 - About half of the clips come out byte for byte as they are in the game. The others differ by 1 step of 32768, a few by up to 64 (`door_2`). They were saved before a last change in how `dsp.py` centres a short clip: a slow offset, not another sound.
+- A cue may use the clips of another one. `truck_idle` is `engine`, and `boss_step_near` are the clips of `step_dirt`. They stand only in `cues.json`.
 - The sounds were judged by measurements and pictures, not by ear. Trust your ears more than the numbers.
