@@ -205,7 +205,8 @@ namespace DebtHunt.World
             var job=RepairOf(what);
             string cost=job.parts==1 ? "1 part" : job.parts+" parts";
             string name=what switch { DoLine => "Mend the fuel line", DoBench => "Set the bench right", _ => what.StartsWith(DoDoor) ? "Mend the door" : "Mend the gate" };
-            return Parts<job.parts ? $"{name}: takes {cost}, you have {Parts}" : $"[E] Hold: {char.ToLowerInvariant(name[0])+name.Substring(1)}, {cost}";
+            string sale=what==DoBench && Word(OnBench) is {Length: >0} piece && !inv.SelectedItem ? SellsFor(piece) : "";
+            return (Parts<job.parts ? $"{name}: takes {cost}, you have {Parts}" : $"[E] Hold: {char.ToLowerInvariant(name[0])+name.Substring(1)}, {cost}")+sale;
         }
     }
 }

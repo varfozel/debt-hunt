@@ -134,11 +134,13 @@ namespace DebtHunt.World
 
         void Lie(string word)
         {
+            bool fresh=pieceWord==null;
+            string old=pieceName;
             pieceWord=word;
             string name=word.Length>0 ? CampaignState.Loaded(word,out _) : "";
             if(name==pieceName) return;
             pieceName=name;
-            if(piece) Destroy(piece.gameObject);
+            if(piece) { piece.SetPositionAndRotation(pieceAt,pieceTurn); Goes(piece,old); }
             piece=null;
             pieceHigh=0;
             if(name.Length==0) return;
@@ -150,6 +152,7 @@ namespace DebtHunt.World
             piece.name="On the bench";
             pieceAt=piece.position;
             pieceTurn=piece.rotation;
+            if(!fresh) Comes(piece,name);
             foreach(var r in piece.GetComponentsInChildren<Renderer>()) pieceHigh=Mathf.Max(pieceHigh,r.bounds.max.y-at.y);
         }
 

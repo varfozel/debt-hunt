@@ -65,7 +65,7 @@ namespace DebtHunt.World
             if(Word(OnBench) is {Length: >0} bench) Count(Loaded(bench,out int state),state);
             string van=VanRoom<=0 ? "" : $"The buyer's van takes {VanRoom} heavy {(VanRoom==1 ? "piece" : "pieces")} today";
             rows.Add(new(HudIcon.House,mended+broken==0 ? "Nothing to sell at home" : mended==0 ? $"At home: {broken} to mend" : broken==0 ? $"At home: {mended} mended, ready to sell" :
-                $"At home: {mended} mended, {broken} to mend",mended+broken==0 ? "What pays is heavy. Fetch it with the cart" : van));
+                $"At home: {mended} mended, {broken} to mend",mended+broken==0 ? LastHour ? "Search what is near. He won't wait long" : "What pays is heavy. Fetch it with the cart" : van));
 
             int cash=game.CurrentMoney,missing=Mathf.Max(0,DueNow-cash);
             if(game.IsDebtPaid) rows.Add(new(HudIcon.Coin,"The debt is paid","What you earn is your own"));

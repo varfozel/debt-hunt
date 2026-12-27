@@ -438,6 +438,8 @@ namespace DebtHunt.World
             friendGuarded=guarded=true;
             Day.SetPaused(false);
             EmptyPockets();
+            // Nobody lies down in the first twenty seconds of a day.
+            yield return Soon("the day is no longer new",40,()=>Day.CurrentPhaseDuration-Day.PhaseTimeRemaining>21,()=>Day.PhaseTimeRemaining);
             yield return Approach(Device(Bunk));
             yield return Rest(.3f);
             Need("the host lies down",State.Lies(Me),said.Count>0 ? said[^1] : "nothing was said");
@@ -508,6 +510,8 @@ namespace DebtHunt.World
             for(int i=0;i<3 && Bank.CurrentRunState==End.Playing;i++) { yield return Rest(.7f); State.Use(pay,Me.gameObject); }
             yield return Rest(.5f);
             Need("the debt is paid",Bank.CurrentRunState==End.DebtPaidDecision,Bank.CurrentRunState);
+            // A spear an earlier chapter has dropped in the yard may lie nearer than the two by the crate.
+            foreach(var old in LootItem.All.Where(i=>i && !i.IsInInventory && i.Prefab=="HuntingWeapon").ToArray()) { Note($"a spear of an earlier chapter goes: {old.transform.position}"); Mirror.NetworkServer.Destroy(old.gameObject); }
             Flag("free");
             yield return Meet("tried",60);
             Same("a guest does not answer for everyone",Bank.CurrentRunState,End.DebtPaidDecision);
@@ -540,6 +544,8 @@ namespace DebtHunt.World
             yield return Soon("the rangers carry him back",95,()=>!Friend.IsDead);
             Around("after a bit more than a minute",Real-since,75,5);
             Same("with one heart",Friend.CurrentHearts,1);
+            // The guard fills his hearts again: only after he has counted them himself.
+            yield return Meet("one-heart",20);
             friendGuarded=true;
             yield return Meet("back-again",60);
             Same("the hunt goes on",Bank.CurrentRunState,End.EndlessHunt);
@@ -574,7 +580,7 @@ namespace DebtHunt.World
             yield return Soon("he is as strong as there",10,()=>Mathf.Abs(wolf.MaxHealth-float.Parse(text.Split(' ')[1]))<1,()=>wolf.MaxHealth);
             yield return Soon("two spears lie at the crate",10,()=>Loot(State.Scenery.CratePosition,5).Split('\n').Count(l=>l.StartsWith("HuntingWeapon"))==2,
                 ()=>Loot(State.Scenery.CratePosition,5).Replace('\n',';'));
-            yield return Soon("the goal of the guest leads him to the spears",10,()=>State.Aim.id=="arm" && State.Aim.at is Vector3 spears && Flat(spears,State.Scenery.CratePosition)<5,()=>State.Aim.id+" "+State.Aim.text);
+            yield return Soon("the goal of the guest leads him to the spears",10,()=>State.Aim.id=="arm" && State.Aim.at is Vector3 spears && Flat(spears,State.Scenery.CratePosition)<5,()=>$"{State.Aim.id} {State.Aim.text} at {State.Aim.at}, the crate {State.Scenery.CratePosition}, spears: {string.Join(" ",LootItem.All.Where(i=>i && !i.IsInInventory && i.Prefab=="HuntingWeapon").Select(i=>i.transform.position))}");
             yield return PickUp(Lying("HuntingWeapon",State.Scenery.CratePosition),"HuntingWeapon");
             yield return Soon("with a spear he is sent for a flare",10,()=>State.Aim.id=="arm/flare",()=>State.Aim.id+" "+State.Aim.text);
             // Seven metres of free view, whichever way that is.
@@ -610,6 +616,7 @@ namespace DebtHunt.World
             yield return Meet("he-is-dead",60);
             yield return Soon("nobody is left behind",100,()=>!Body.IsDead);
             yield return Soon("one heart",1,()=>Body.CurrentHearts==1,()=>Body.CurrentHearts);
+            Flag("one-heart");
             yield return Rest(1.5f);
             Check("he can walk",Me.IsMovementEnabled && Hull.enabled);
             Check("he stands on the ground",Standing(out var why),why);

@@ -15,11 +15,31 @@ namespace DebtHunt.World
         readonly List<(string id,string prefab)> todo=new();
         readonly HashSet<string> lacking=new();
 
+        bool looks;
         void TickStock(float dt)
         {
-            if(dealt>=data.crew || (dealAgain-=dt)>0) return;
+            if(dealt>=data.crew || looks || (dealAgain-=dt)>0) return;
             dealAgain=4;
+            StartCoroutine(DealAgain());
+        }
+
+        // The others are playing already, so the places are looked for in small slices.
+        System.Collections.IEnumerator DealAgain()
+        {
+            looks=true;
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            for(int rank=1;rank<=BigSites;rank++)
+            {
+                int site=SiteOfRank(rank);
+                if(site==0 || Watched(Grid.locations[site])) continue;
+                Wanted(rank,site,Mathf.Clamp(data.crew,1,4));
+                if(todo.Count==0) continue;
+                watch.Restart();
+                foreach(var _ in Survey(site))
+                    if(watch.Elapsed.TotalMilliseconds>2.5) { yield return null; watch.Restart(); }
+            }
             Deal();
+            looks=false;
         }
 
         // Also when a friend joins: his pieces come to the first ones, but not before anybody's eyes.
@@ -27,26 +47,11 @@ namespace DebtHunt.World
         {
             int crew=Mathf.Clamp(data.crew,1,4);
             bool all=true;
-            void Want(string id,string prefab)
-            {
-                if(prefab==null || data.collected.Contains(id) || spawned.ContainsKey(id)) return;
-                if(prefabs.ContainsKey(prefab)) todo.Add((id,prefab));
-                else lacking.Add(prefab);
-            }
             for(int rank=1;rank<=BigSites+1;rank++)
             {
                 int site=rank<=BigSites ? SiteOfRank(rank) : (int)WorldGrid.Site.DeepForest;
                 if(site==0) continue;
-                string key=StockKey+site+"/";
-                todo.Clear();
-                if(rank>BigSites) Want(key+"box",CampaignRules.Strongbox);
-                else
-                {
-                    Want(key+"machine",CampaignRules.MachineAt(rank));
-                    Want(key+"also",CampaignRules.AlsoAt(rank));
-                    foreach(var craft in crafts)
-                        for(int n=0;n<CampaignRules.Pieces(rank,craft,crew);n++) Want(key+craft+"/"+n,PieceOf(craft,site,n));
-                }
+                Wanted(rank,site,crew);
                 if(todo.Count>0)
                 {
                     if(Watched(Grid.locations[site])) all=false;
@@ -54,12 +59,30 @@ namespace DebtHunt.World
                 }
                 if(rank!=1) continue;
                 todo.Clear();
-                Want(StockKey+"road",PieceOf(CampaignRules.Craft.Metal,site,7));
+                Owes(StockKey+"road",PieceOf(CampaignRules.Craft.Metal,site,7));
                 if(todo.Count>0) LayBesideRoad(site);
             }
             if(lacking.Count>0) Debug.Log("This build has no model yet of "+string.Join(", ",lacking));
             lacking.Clear();
+            surveyed.Clear();
             if(all) dealt=crew;
+        }
+        void Owes(string id,string prefab)
+        {
+            if(prefab==null || data.collected.Contains(id) || spawned.ContainsKey(id)) return;
+            if(prefabs.ContainsKey(prefab)) todo.Add((id,prefab));
+            else lacking.Add(prefab);
+        }
+        // What this site still owes them.
+        void Wanted(int rank,int site,int crew)
+        {
+            string key=StockKey+site+"/";
+            todo.Clear();
+            if(rank>BigSites) { Owes(key+"box",CampaignRules.Strongbox); return; }
+            Owes(key+"machine",CampaignRules.MachineAt(rank));
+            Owes(key+"also",CampaignRules.AlsoAt(rank));
+            foreach(var craft in crafts)
+                for(int n=0;n<CampaignRules.Pieces(rank,craft,crew);n++) Owes(key+craft+"/"+n,PieceOf(craft,site,n));
         }
         static readonly CampaignRules.Craft[] crafts={CampaignRules.Craft.Metal,CampaignRules.Craft.Electric,CampaignRules.Craft.Fine};
 
@@ -107,7 +130,7 @@ namespace DebtHunt.World
             var taken=new List<Vector3>();
             // Pieces of the first deal keep their distance from the new ones, too.
             foreach(var item in LootItem.All) if(item && !item.IsInInventory && item.Heavy) taken.Add(item.transform.position);
-            int short_=0;
+            var missed=new List<(string id,string prefab)>();
             foreach(var (id,prefab) in todo)
             {
                 bool heavy=CampaignRules.Heavy(prefab);
@@ -118,11 +141,21 @@ namespace DebtHunt.World
                     if(Place(id,prefab,mark)) { data.Take(id); continue; }
                 }
                 int pick=berths.FindIndex(b=>!taken.Exists(t=>Far(t,b.at)<1.35f));
-                if(pick<0) { short_++; continue; }
+                if(pick<0) { missed.Add((id,prefab)); continue; }
                 taken.Add(berths[pick].at);
                 Stand(id,prefab,berths[pick].at,berths[pick].yaw);
             }
-            if(short_>0) Debug.LogWarning($"No room for {short_} heavy pieces at {site.Id}");
+            if(missed.Count==0) return;
+            // A site without its goods is worse than a long picture. All of it is looked at anew, nothing remembered.
+            Debug.LogWarning($"No room for {missed.Count} heavy pieces at {site.Id}, once more");
+            berths=Berths(number,rng);
+            foreach(var (id,prefab) in missed)
+            {
+                int pick=berths.FindIndex(b=>!taken.Exists(t=>Far(t,b.at)<1.35f));
+                if(pick<0) { Debug.LogWarning($"No room for {id}"); continue; }
+                taken.Add(berths[pick].at);
+                Stand(id,prefab,berths[pick].at,berths[pick].yaw);
+            }
         }
 
         static float Far(Vector3 a,Vector3 b) => new Vector2(a.x-b.x,a.z-b.z).magnitude;
@@ -144,21 +177,111 @@ namespace DebtHunt.World
             return true;
         }
 
-        // All good places of a site, the best first. The cart is sent over the ground from the road, square by square. Whatever stands an arm's
-        // length from where it gets to, with nothing between, can be loaded.
+        // Where something could stand, before chance and the wolf have their say.
+        struct Stall { internal Vector3 at; internal float yaw; internal int steps; internal bool wall,roof; }
+        // The ground around a site by the metre: how many steps from the road, and the stalls found from there. What the rays have said is
+        // remembered: when a mushroom lies there later, only the squares around it are asked again.
+        sealed class Plot
+        {
+            internal Vector3 middle;
+            internal int reach,side,reached,road;
+            internal int[] steps;
+            internal Vector3[] floors;
+            internal readonly List<Stall> stalls=new();
+            internal Dictionary<Collider,Bounds> stood;
+            internal readonly Dictionary<int,Vector3?> ways=new();                     // square and side: the ground there, or no way
+            internal readonly Dictionary<int,(bool seen,Stall? stall)> looks=new();    // square and one of the 25 around it
+        }
+        readonly Dictionary<int,Plot> surveyed=new();
+
+        // All big sites of a new campaign, while the wolf still learns. One that has been laid out once needs nothing more.
+        IEnumerable<object> SurveyAll()
+        {
+            foreach(string id in Grid.Campaign.collected) if(id.StartsWith(StockKey,StringComparison.Ordinal)) yield break;
+            for(int rank=1;rank<=BigSites+1;rank++)
+            {
+                int site=rank<=BigSites ? SiteOfRank(rank) : (int)WorldGrid.Site.DeepForest;
+                if(site!=0) foreach(var step in Survey(site)) yield return step;
+            }
+        }
+
+        // All good places of a site, the best first.
         List<Berth> Berths(int number,System.Random rng)
+        {
+            surveyed.Remove(number,out var plot);
+            int before=plot!=null ? plot.stalls.Count : -1;
+            foreach(var _ in Survey(number,plot)) { }
+            surveyed.Remove(number,out plot);
+            Debug.Log($"Room at {Grid.locations[number].Id}: {plot.stalls.Count} stalls, {before} before the small things lay there, {plot.reached} squares from {plot.road} on the road");
+            var site=Grid.locations[number];
+            var middle=site.transform.position;
+            var doors=new List<Vector3>();
+            foreach(var d in devices.Values) if(d.action==WorldDevice.Action.Door && d.site==site) doors.Add(d.ClosedAt);
+            var traps=new List<Vector3>();
+            for(int i=0;i<TrapIds.Length;i++) if(On(TrapIds[i])) traps.Add(TrapAt(i));
+            var lair=hunt.Lair;
+            var list=new List<Berth>();
+            foreach(var r in plot.stalls)
+            {
+                var at=r.at;
+                if(traps.Exists(t=>(t-at).sqrMagnitude<4) || Far(at,lair)<3.5f || doors.Exists(d=>Far(d,at)<1.5f)) continue;
+                float score=(float)rng.NextDouble()*1.2f+(r.wall ? 2 : 0)-r.steps*.02f;
+                if(doors.Exists(d=>Far(d,at)<5)) score+=.8f;
+                if(r.roof) score+=.4f;
+                float beyond=Far(at,middle)-site.radius-2;
+                if(beyond>0) score-=4+beyond*.2f; // only when the site itself is full
+                list.Add(new Berth {at=at,yaw=r.yaw,score=score});
+            }
+            list.Sort((a,b)=>b.score!=a.score ? b.score.CompareTo(a.score) : a.at.x!=b.at.x ? a.at.x.CompareTo(b.at.x) : a.at.z.CompareTo(b.at.z));
+            return list;
+        }
+
+        // What stands on this ground and where.
+        static Dictionary<Collider,Bounds> Solids(Plot plot)
+        {
+            Physics.SyncTransforms();
+            var all=new Dictionary<Collider,Bounds>();
+            foreach(var body in Physics.OverlapBox(plot.middle,new Vector3(plot.reach+5,200,plot.reach+5),Quaternion.identity,~0,QueryTriggerInteraction.Ignore)) all[body]=body.bounds;
+            return all;
+        }
+
+        // Between the survey and the deal small things were laid out, a mushroom here, a trap there. These squares are near one.
+        HashSet<int> Changed(Plot plot)
+        {
+            var near=new HashSet<int>();
+            var now=Solids(plot);
+            void Around(Bounds b)
+            {
+                int Row(float at,float from) => Mathf.Clamp(Mathf.RoundToInt(at-from)+plot.reach,0,plot.side-1);
+                for(int z=Row(b.min.z-3,plot.middle.z);z<=Row(b.max.z+3,plot.middle.z);z++)
+                    for(int x=Row(b.min.x-3,plot.middle.x);x<=Row(b.max.x+3,plot.middle.x);x++) near.Add(z*plot.side+x);
+            }
+            foreach(var (body,b) in now) if(!plot.stood.TryGetValue(body,out var was)) Around(b); else if(was!=b) { Around(was); Around(b); }
+            foreach(var (body,b) in plot.stood) if(!now.ContainsKey(body)) Around(b);
+            return near;
+        }
+
+        // The cart is sent over the ground from the road, square by square. Whatever stands an arm's length from where it gets to, with nothing
+        // between, can be loaded. Tens of thousands of rays, so in slices.
+        IEnumerable<object> Survey(int number,Plot known=null)
         {
             var site=Grid.locations[number];
             var middle=site.transform.position;
             int reach=Mathf.CeilToInt(site.radius+26),side=reach*2+1;
             var steps=new int[side*side]; // 0: not reached
             var floors=new Vector3[side*side];
+            var plot=new Plot {middle=middle,reach=reach,side=side,steps=steps,floors=floors};
+            var near=known!=null ? Changed(known) : null;
+            if(near is {Count: 0}) { surveyed[number]=known; yield break; }
+            plot.stood=Solids(plot);
             var queue=new Queue<int>();
             int Cell(Vector3 p)
             {
                 int x=Mathf.RoundToInt(p.x-middle.x)+reach,z=Mathf.RoundToInt(p.z-middle.z)+reach;
                 return x<0 || z<0 || x>=side || z>=side ? -1 : z*side+x;
             }
+            // True: what was found out from this square about that one still holds.
+            bool Holds(int from,int about) => known!=null && !near.Contains(about) && known.steps[from]!=0 && known.floors[from]==floors[from];
             foreach(var road in Grid.routes)
                 for(int i=1;i<road.points.Length;i++)
                 {
@@ -171,6 +294,7 @@ namespace DebtHunt.World
                         int c=Cell(p);
                         if(c<0 || steps[c]>0 || !Ground(p,out var floor)) continue;
                         steps[c]=1;
+                        plot.road++;
                         floors[c]=floor;
                         queue.Enqueue(c);
                     }
@@ -180,6 +304,7 @@ namespace DebtHunt.World
             {
                 int c=queue.Dequeue();
                 reached.Add(c);
+                if(reached.Count%32==0) yield return null;
                 if(steps[c]>45) continue;
                 for(int k=0;k<4;k++)
                 {
@@ -187,41 +312,49 @@ namespace DebtHunt.World
                     if(x<0 || z<0 || x>=side || z>=side) continue;
                     int next=z*side+x;
                     if(steps[next]!=0) continue;
-                    var to=new Vector3(middle.x+x-reach,floors[c].y,middle.z+z-reach);
-                    if(!Tread(to,.45f,out var floor) || !Passes(floor)) continue; // perhaps from another side
+                    if(!Holds(c,next) || !known.ways.TryGetValue(c*4+k,out var way))
+                    {
+                        var to=new Vector3(middle.x+x-reach,floors[c].y,middle.z+z-reach);
+                        way=Tread(to,.45f,out var floor) && Passes(floor) ? floor : null;
+                    }
+                    plot.ways[c*4+k]=way;
+                    if(way is not Vector3 there) continue; // perhaps from another side
                     steps[next]=steps[c]+1;
-                    floors[next]=floor;
+                    floors[next]=there;
                     queue.Enqueue(next);
                 }
             }
 
-            var doors=new List<Vector3>();
-            foreach(var d in devices.Values) if(d.action==WorldDevice.Action.Door && d.site==site) doors.Add(d.ClosedAt);
-            var lair=hunt.Lair;
-            var list=new List<Berth>();
             var tried=new bool[side*side];
-            foreach(int c in reached)
-                for(int dz=-2;dz<=2;dz++)
-                    for(int dx=-2;dx<=2;dx++)
-                    {
-                        int x=c%side+dx,z=c/side+dz;
-                        if(x<0 || z<0 || x>=side || z>=side || tried[z*side+x]) continue;
-                        var at=new Vector3(middle.x+x-reach,floors[c].y,middle.z+z-reach);
-                        // On the road itself nothing stands in the way of the wheels.
-                        if(steps[z*side+x]==1 || !Tread(at,.7f,out at)) continue;
-                        if(Physics.Linecast(floors[c]+Vector3.up,at+Vector3.up*.7f,~0,QueryTriggerInteraction.Ignore)) continue;
-                        tried[z*side+x]=true;
-                        if(!Berthed(ref at,out float yaw,out bool wall) || scenery.OnRoad(at) || TrapNear(at,2) ||
-                            Far(at,lair)<3.5f || doors.Exists(d=>Far(d,at)<1.5f)) continue;
-                        float score=(float)rng.NextDouble()*1.2f+(wall ? 2 : 0)-steps[c]*.02f;
-                        if(doors.Exists(d=>Far(d,at)<5)) score+=.8f;
-                        if(Physics.Raycast(at+Vector3.up,Vector3.up,7,~0,QueryTriggerInteraction.Ignore)) score+=.4f;
-                        float beyond=Far(at,middle)-site.radius-2;
-                        if(beyond>0) score-=4+beyond*.2f; // only when the site itself is full
-                        list.Add(new Berth {at=at,yaw=yaw,score=score});
-                    }
-            list.Sort((a,b)=>b.score!=a.score ? b.score.CompareTo(a.score) : a.at.x!=b.at.x ? a.at.x.CompareTo(b.at.x) : a.at.z.CompareTo(b.at.z));
-            return list;
+            for(int n=0;n<reached.Count;n++)
+            {
+                if(n%16==15) yield return null;
+                int c=reached[n];
+                for(int k=0;k<25;k++)
+                {
+                    int x=c%side+k%5-2,z=c/side+k/5-2,cell=z*side+x;
+                    // On the road itself nothing stands in the way of the wheels.
+                    if(x<0 || z<0 || x>=side || z>=side || tried[cell] || steps[cell]==1) continue;
+                    if(!Holds(c,cell) || !known.looks.TryGetValue(c*25+k,out var look)) look=Look(floors[c],new Vector3(middle.x+x-reach,floors[c].y,middle.z+z-reach));
+                    plot.looks[c*25+k]=look;
+                    if(!look.seen) continue;
+                    tried[cell]=true;
+                    if(look.stall is not Stall stall) continue;
+                    stall.steps=steps[c];
+                    plot.stalls.Add(stall);
+                }
+            }
+            plot.reached=reached.Count;
+            surveyed[number]=plot;
+        }
+
+        // Seen: an arm's length from the cart and nothing between. Then a thing stands there or it does not, from the next square it is no better.
+        (bool seen,Stall? stall) Look(Vector3 cart,Vector3 at)
+        {
+            if(!Tread(at,.7f,out at)) return default;
+            if(Physics.Linecast(cart+Vector3.up,at+Vector3.up*.7f,~0,QueryTriggerInteraction.Ignore)) return default;
+            if(!Berthed(ref at,out float yaw,out bool wall) || scenery.OnRoad(at)) return (true,null);
+            return (true,new Stall {at=at,yaw=yaw,wall=wall,roof=Physics.Raycast(at+Vector3.up,Vector3.up,7,~0,QueryTriggerInteraction.Ignore)});
         }
 
         // With its back to a wall when there is one, else as the ground lies.

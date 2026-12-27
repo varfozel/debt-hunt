@@ -95,9 +95,18 @@ namespace DebtHunt.World
         }
 
         // Nobody can read it from where he stands, but it has as many lines and words as the real text.
+        const int w=256,h=362;
         static Texture2D Handwriting(int note)
         {
-            const int w=256,h=362;
+            var sheet=new Texture2D(w,h,TextureFormat.RGBA32,true) {name="Note "+note,wrapMode=TextureWrapMode.Clamp,anisoLevel=4};
+            sheet.SetPixels32(CampaignDrafts.Take("Note "+note,()=>Written(note)));
+            sheet.Apply(true,true);
+            return sheet;
+        }
+
+        // Runs on any thread.
+        internal static Color32[] Written(int note)
+        {
             var rng=new System.Random(4211+note*97);
             float R(float a,float b) => a+(float)rng.NextDouble()*(b-a);
             var light=new float[w*h];
@@ -154,10 +163,7 @@ namespace DebtHunt.World
                 float s=Mathf.Clamp01(light[i]),k=ink[i]*.9f;
                 px32[i]=new Color32((byte)(255*Mathf.Lerp(s*.93f,.13f,k)),(byte)(255*Mathf.Lerp(s*.88f,.13f,k)),(byte)(255*Mathf.Lerp(s*.74f,.19f,k)),255);
             }
-            var t2=new Texture2D(w,h,TextureFormat.RGBA32,true) {name="Note "+note,wrapMode=TextureWrapMode.Clamp,anisoLevel=4};
-            t2.SetPixels32(px32);
-            t2.Apply(true,true);
-            return t2;
+            return px32;
         }
     }
 }

@@ -297,41 +297,50 @@ public class PlayerFlashlight : NetworkBehaviour
         get
         {
             if (lens) return lens;
-            const int n = 256;
+            const int n = Points;
             lens = new Texture2D(n, n, TextureFormat.RGBA32, false, true) { name = "Lens", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
-            var random = new System.Random(41);
-            var dust = new Vector4[26];
-            for (int i = 0; i < dust.Length; i++)
-                dust[i] = new Vector4((float)random.NextDouble() * 1.7f - .85f, (float)random.NextDouble() * 1.7f - .85f,
-                    .012f + .03f * (float)random.NextDouble(), .05f + .13f * (float)random.NextDouble());
-            var pixels = new Color32[n * n];
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float u = (x + .5f) / n * 2f - 1f, v = (y + .5f) / n * 2f - 1f;
-                    float r = Mathf.Sqrt(u * u + v * v), a = Mathf.Atan2(v, u);
-                    float wobble = r * (1f + .02f * Mathf.Sin(a * 3f + .7f) + .012f * Mathf.Sin(a * 7f + 2f));
-                    float hot = Mathf.Exp(-Mathf.Pow(wobble / .235f, 2.6f));
-                    float corona = .34f * Mathf.Exp(-wobble * wobble / .16f);
-                    float rings = .035f * Mathf.Sin(wobble * 46f) * Mathf.Clamp01((wobble - .2f) * 8f) * Mathf.Clamp01((.72f - wobble) * 5f);
-                    float glow = .125f + .035f * Mathf.Clamp01(1f - Mathf.Abs(wobble - .84f) / .06f);
-                    float light = Mathf.Max(0f, hot * .8f + corona + rings + glow * (.92f + .16f * Mathf.PerlinNoise(u * 2.6f + 9f, v * 2.6f + 4f)));
-                    light *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.87f, .93f, wobble));
-                    foreach (Vector4 d in dust)
-                    {
-                        float q = ((u - d.x) * (u - d.x) + (v - d.y) * (v - d.y)) / (d.z * d.z);
-                        if (q < 6f) light *= 1f - d.w * Mathf.Exp(-q);
-                    }
-                    light = Mathf.Clamp01(light);
-                    float warm = Mathf.Clamp01(hot + corona);
-                    pixels[y * n + x] = new Color(light * Mathf.Lerp(.9f, 1f, warm), light * Mathf.Lerp(.95f, .985f, warm), light * Mathf.Lerp(1f, .93f, warm), light);
-                }
-            for (int i = 0; i < n; i++)
-                pixels[i] = pixels[(n - 1) * n + i] = pixels[i * n] = pixels[i * n + n - 1] = new Color32(0, 0, 0, 0);
-            lens.SetPixels32(pixels);
+            lens.SetPixels32(DebtHunt.World.CampaignDrafts.Take("Lens", Glass));
             lens.Apply(false, true);
             return lens;
         }
+    }
+
+    private const int Points = 256;
+
+    // Runs on any thread.
+    internal static Color32[] Glass()
+    {
+        const int n = Points;
+        var random = new System.Random(41);
+        var dust = new Vector4[26];
+        for (int i = 0; i < dust.Length; i++)
+            dust[i] = new Vector4((float)random.NextDouble() * 1.7f - .85f, (float)random.NextDouble() * 1.7f - .85f,
+                .012f + .03f * (float)random.NextDouble(), .05f + .13f * (float)random.NextDouble());
+        var pixels = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + .5f) / n * 2f - 1f, v = (y + .5f) / n * 2f - 1f;
+                float r = Mathf.Sqrt(u * u + v * v), a = Mathf.Atan2(v, u);
+                float wobble = r * (1f + .02f * Mathf.Sin(a * 3f + .7f) + .012f * Mathf.Sin(a * 7f + 2f));
+                float hot = Mathf.Exp(-Mathf.Pow(wobble / .235f, 2.6f));
+                float corona = .34f * Mathf.Exp(-wobble * wobble / .16f);
+                float rings = .035f * Mathf.Sin(wobble * 46f) * Mathf.Clamp01((wobble - .2f) * 8f) * Mathf.Clamp01((.72f - wobble) * 5f);
+                float glow = .125f + .035f * Mathf.Clamp01(1f - Mathf.Abs(wobble - .84f) / .06f);
+                float light = Mathf.Max(0f, hot * .8f + corona + rings + glow * (.92f + .16f * Mathf.PerlinNoise(u * 2.6f + 9f, v * 2.6f + 4f)));
+                light *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.87f, .93f, wobble));
+                foreach (Vector4 d in dust)
+                {
+                    float q = ((u - d.x) * (u - d.x) + (v - d.y) * (v - d.y)) / (d.z * d.z);
+                    if (q < 6f) light *= 1f - d.w * Mathf.Exp(-q);
+                }
+                light = Mathf.Clamp01(light);
+                float warm = Mathf.Clamp01(hot + corona);
+                pixels[y * n + x] = new Color(light * Mathf.Lerp(.9f, 1f, warm), light * Mathf.Lerp(.95f, .985f, warm), light * Mathf.Lerp(1f, .93f, warm), light);
+            }
+        for (int i = 0; i < n; i++)
+            pixels[i] = pixels[(n - 1) * n + i] = pixels[i * n] = pixels[i * n + n - 1] = new Color32(0, 0, 0, 0);
+        return pixels;
     }
 
     private void ApplyServerFlashlightState(bool state, bool emitNoiseAndLog)

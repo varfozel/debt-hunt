@@ -30,6 +30,7 @@ namespace DebtHunt.World
                 // The goal is chosen four times in a second of the real clock, however fast the night of the test runs.
                 float dt=Time.unscaledDeltaTime;
                 if(!test.Day.IsNight || test.Body.IsDead) return;
+                Quiet_();
                 var aim=state.Aim;
                 string goal=(aim.text ?? "")+". "+(aim.more ?? "");
                 bool torn=(aim.text ?? "").Contains("gate is torn");
@@ -58,9 +59,29 @@ namespace DebtHunt.World
                 }
                 else robbed=wrong=0;
             }
-            float wrong;
+            float wrong,came=-1;
+            int quiet,quietAt;
+            readonly List<string> holds=new(),early=new();
+            // From the arrival of the quiet one at a gate to its fall: at every gate as long as at an undisturbed first one.
+            void Quiet_()
+            {
+                var state=test.State;
+                int step=(int)state.Level(CampaignState.Act2),gate=(int)state.Level(CampaignState.Act2Gate);
+                if(step==2 && (quiet!=2 || gate!=quietAt)) came=Time.time;
+                if(!state.Powered) came=-1;     // nothing holds it then
+                if(step==3 && quiet==2 && came>=0)
+                {
+                    float held=Time.time-came;
+                    string line=FormattableString.Invariant($"{state.GateName(gate)} {held:0.0} s");
+                    holds.Add(line);
+                    if(held<CampaignRules.QuietTouch-CampaignRules.TouchFirst+CampaignRules.TearAfter-1.5f) early.Add(line);
+                }
+                quiet=step;
+                quietAt=gate;
+            }
             internal void Tell(int night)
             {
+                test.Check($"night {night}: no gate falls to the quiet one before its time",early.Count==0,string.Join(", ",holds));
                 test.Check($"night {night}: no sentence against the goal",against.Count==0,string.Join(" / ",against.Take(3)));
                 test.Check($"night {night}: every torn gate was named before",unnamed.Count==0,string.Join(" / ",unnamed.Take(3)));
                 test.Check($"night {night}: what a wolf had goes with it",late.Count==0,string.Join(" / ",late.Take(3)));

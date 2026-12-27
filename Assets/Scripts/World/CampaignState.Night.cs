@@ -55,7 +55,7 @@ namespace DebtHunt.World
             TroubleAtDusk(day);
             FindsAtDusk();
             RelicsAtDusk(day);
-            if(day<=2) Soon(fed ? 17 : 9,"Something glows between the trees: a relic. It sells for $"+CampaignRules.Raw("Loot_SwampArtifact")+", and at dawn it is dust.",8);
+            if(day==2) Soon(fed ? 17 : 9,"Something glows between the trees: a relic. It sells for $"+CampaignRules.Raw("Loot_SwampArtifact")+", and at dawn it is dust.",8);
         }
 
         void TickNight(float dt)

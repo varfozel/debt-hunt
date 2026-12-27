@@ -2,7 +2,6 @@ using System;
 using DebtHunt.Art;
 using Mirror;
 using UnityEngine;
-using UnityEngine.AI;
 using UnityEngine.Rendering.Universal;
 
 namespace DebtHunt.World
@@ -29,8 +28,6 @@ namespace DebtHunt.World
         CampaignTraversal traversal;
         CampaignBounds bounds;
         WorldNetworkManager manager;
-        NavMeshData paths; // The wolf's, until the hunt takes them.
-        AsyncOperation learning;
 
         void Awake()
         {
@@ -56,7 +53,12 @@ namespace DebtHunt.World
             if(busy || leaving) return;
             seed=worldSeed;
             busy=true;
+            way=mode;
+            stood=blinked=0;
+            loading.Restart();
             message="Preparing the world…";
+            CampaignDrafts.Begin();
+            CampaignKit.Ask();
             invite=0;
             CampaignOnline.StopSearch();
             if(mode=="join" && !CampaignOnline.Read(ip,udp,out ip,out udp,out invite))
@@ -88,19 +90,22 @@ namespace DebtHunt.World
                 message="The wolf is learning every path. This takes a few seconds.";
                 yield return null;
                 if(leaving) yield break;
-                // Nothing of the game is there yet: no day, no player, no save. So whoever turns back now leaves nothing behind.
-                try { learning=CampaignHunt.Learn(Grid,out paths); }
-                catch(Exception e) { Debug.LogException(e); } // Then the hunt learns everything by itself.
-                while(!leaving && Learning) yield return null;
-                if(leaving) yield break;
+                if(mode=="solo")
+                {
+                    try { solo=Spawn(); }
+                    catch(Exception e) { Fail(e.Message); Debug.LogException(e); yield break; }
+                }
+                yield return Prepare(true);
+                if(leaving || failed) yield break;
                 message="Synchronizing…";
+                yield return null;
+                if(leaving) yield break;
             }
             try
             {
                 if(mode=="solo")
                 {
-                    var pose=Spawn();
-                    player.transform.SetPositionAndRotation(pose.position,pose.rotation);
+                    player.transform.SetPositionAndRotation(solo.position,solo.rotation);
                     player.gameObject.SetActive(true);
                     player.GetComponent<CharacterController>().Move(Vector3.down*.2f);
                     CreateState();
@@ -109,7 +114,7 @@ namespace DebtHunt.World
                     if(back) player.transform.SetPositionAndRotation(stood.position,stood.rotation);
                     StepOut(back);
                     State.Enter("owner",player,CampaignProfile.Chosen,CampaignProfile.Name);
-                    Play(player);
+                    StartCoroutine(Play(player));
                     yield break;
                 }
                 var go=new GameObject("Campaign KCP");
@@ -153,10 +158,16 @@ namespace DebtHunt.World
             }
         }
 
+        System.Collections.Generic.IEnumerable<string> Made(WorldCampaign campaign)
+        {
+            foreach(string stage in Grid.Generate(campaign)) yield return stage;
+            foreach(string stage in WorldNetworkManager.Fingerprint(Grid,digest=>Digest=digest)) yield return stage;
+        }
+
         internal System.Collections.IEnumerator Generate(WorldCampaign campaign)
         {
             var sw=System.Diagnostics.Stopwatch.StartNew();
-            using var steps=Grid.Generate(campaign).GetEnumerator();
+            using var steps=Made(campaign).GetEnumerator();
             while(!leaving && !failed)
             {
                 long start=sw.ElapsedMilliseconds;
@@ -166,7 +177,6 @@ namespace DebtHunt.World
                     {
                         if(!steps.MoveNext())
                         {
-                            Digest=WorldNetworkManager.Fingerprint(Grid);
                             Debug.Log($"World seed {Grid.seed} ready in {sw.ElapsedMilliseconds} ms, digest {Digest}");
                             message="Synchronizing…";
                             yield break;
@@ -179,37 +189,87 @@ namespace DebtHunt.World
             }
         }
 
-        internal bool Learning => learning is {isDone: false};
-        internal float Learned => learning==null ? 0 : learning.isDone ? 1 : learning.progress;
-        internal NavMeshData TakePaths()
+        // Everything that is set up before the game begins: the fence, the things, the wolf's paths. Nothing of the game runs yet: no day,
+        // no player, no save. So whoever turns back now leaves nothing behind.
+        internal System.Collections.IEnumerator Prepare(bool owner)
         {
-            var taken=paths;
-            paths=null;
-            return taken;
+            while(!leaving && !(CampaignDrafts.Ready && CampaignKit.Ready)) yield return null;
+            if(leaving) yield break;
+            Learning=true;
+            // Rays ask for what stands there while it is still being set up. A physics step between two slices would change what they hit, and
+            // host and guest would lay out two different yards. So nothing moves on by itself: only the calls in the code count.
+            Physics.simulationMode=SimulationMode.Script;
+            yield return Sliced(Prepared(owner));
+            Physics.simulationMode=SimulationMode.FixedUpdate;
+            Learning=false;
+        }
+        System.Collections.Generic.IEnumerable<object> Prepared(bool owner)
+        {
+            foreach(var step in HudArt.Draw()) yield return step;
+            _=CampaignFonts.Text;
+            yield return null;
+            _=CampaignFonts.Strong;
+            yield return null;
+            _=CampaignFonts.Stamp;
+            yield return null;
+            MakeState();
+            yield return null;
+            foreach(var step in State.Prepare(owner)) yield return step;
         }
 
-        // Before the forest goes. The other threads still read it.
-        void DropPaths()
+        // Behind the loading screen twenty pictures a second are plenty: the bar has to move, nothing else.
+        const long Slice=40;
+        System.Collections.IEnumerator Sliced(System.Collections.Generic.IEnumerable<object> work)
         {
-            if(!paths) return;
-            NavMeshBuilder.Cancel(paths);
-            Destroy(paths);
-            paths=null;
+            using var steps=work.GetEnumerator();
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            while(!leaving && !failed)
+            {
+                watch.Restart();
+                try
+                {
+                    do if(!steps.MoveNext()) yield break;
+                    while(steps.Current!=CampaignState.Pause && watch.ElapsedMilliseconds<CampaignAutotest.Slices(Slice));
+                }
+                catch(Exception e)
+                {
+                    Fail("The world did not start. The reason is in the game log.");
+                    Debug.LogException(e);
+                    yield break;
+                }
+                yield return null;
+            }
         }
+
+        Pose solo;
+        internal bool Learning { get; private set; }
+        internal float Learned => State ? State.Prepared : 0;
+
+        // Before the forest goes. The other threads still read it.
+        void DropPaths() { if(State) State.Forget(); }
 
         void OnApplicationQuit() => DropPaths();
 
+        // What Prepare has made. The clock and the bank wake up only now.
         public GameObject CreateState()
+        {
+            if(!State) MakeState();
+            State.GetComponent<DayNightCycle>().enabled=State.GetComponent<GameManager>().enabled=true;
+            return State.gameObject;
+        }
+
+        void MakeState()
         {
             var go=new GameObject("Campaign");
             go.SetActive(false);
             go.AddComponent<NetworkIdentity>();
-            go.AddComponent<DayNightCycle>().CaptureSceneDay(RenderSettings.sun);
-            go.AddComponent<GameManager>();
+            var clock=go.AddComponent<DayNightCycle>();
+            clock.CaptureSceneDay(RenderSettings.sun);
+            clock.enabled=go.AddComponent<GameManager>().enabled=false;
             State=go.AddComponent<CampaignState>();
             State.session=this;
+            State.enabled=false;
             go.SetActive(true);
-            return go;
         }
 
         // The fence, the cart and all the other things came after the place was chosen. Nobody begins inside one of them:
@@ -231,7 +291,7 @@ namespace DebtHunt.World
             body.enabled=true;
         }
 
-        void Play(PlayerController local)
+        System.Collections.IEnumerator Play(PlayerController local)
         {
             opening=true;
             traversal=new CampaignTraversal(Grid);
@@ -251,10 +311,19 @@ namespace DebtHunt.World
                 try { part(); }
                 catch(Exception e) { Debug.LogException(e); }
             }
-            Dress(()=>CampaignHud.Build(transform,player,State));
+            yield return null;
+            foreach(var _ in CampaignHud.Build(transform,player,State))
+            {
+                yield return null;
+                if(leaving || !player) yield break;
+            }
             Dress(()=>CampaignMenu.Build(this,State,player));
+            yield return null;
+            if(leaving || !player) yield break;
             Dress(()=>CampaignBodies.Attach(State,player));
             Dress(()=>CampaignGhost.Attach(State,player));
+            yield return null;
+            if(leaving || !player) yield break;
             Dress(()=>CampaignVoice.Attach(State,player));
             Dress(()=>CampaignGuide.Attach(State));
             CampaignProfile.Changed+=Settings;
@@ -277,6 +346,7 @@ namespace DebtHunt.World
                 yield return null;
             }
             warm.Dispose();
+            for(float end=Time.realtimeSinceStartup+15;!leaving && State.Scenery.Weather && !State.Scenery.Weather.Settled && Time.realtimeSinceStartup<end;) yield return null;
             // The ground is new, too. He starts when it bears him.
             for(float end=Time.realtimeSinceStartup+8;!leaving && player && Time.realtimeSinceStartup<end;)
             {
@@ -292,6 +362,9 @@ namespace DebtHunt.World
                 if(to.sqrMagnitude>.2f) player.transform.rotation=Quaternion.LookRotation(to);
             }
             playing=true;
+            Blink();
+            loading.Stop();
+            Debug.Log(FormattableString.Invariant($"Loading of {Grid.seed} ({way}): {blinked:0.0} s from the click to the first step, longest standstill {stood:0.00} s"));
             lobby=null;
             CampaignHud.Fade(1,.01f);
             yield return null;
@@ -356,6 +429,7 @@ namespace DebtHunt.World
         void OnDestroy()
         {
             DropPaths();
+            Physics.simulationMode=SimulationMode.FixedUpdate;     // whoever turns back while it is being set up
             Time.timeScale=1;
             CampaignProfile.Hurry=false;
             CampaignOnline.Leave();
@@ -363,12 +437,24 @@ namespace DebtHunt.World
             traversal?.Dispose();
         }
 
+        // From the click to the first step, and the longest picture on the way. One line in the log of every loading.
+        readonly System.Diagnostics.Stopwatch loading=new();
+        double blinked,stood;
+        string way;
+        void Blink()
+        {
+            double now=loading.Elapsed.TotalSeconds;
+            stood=Math.Max(stood,now-blinked);
+            blinked=now;
+        }
+
         void Update()
         {
+            if(loading.IsRunning) Blink();
             CampaignProfile.Hurry=busy && !playing && !failed && !leaving;
             if(!busy || leaving) return;
             if(!opening && !failed && manager && NetworkClient.localPlayer && State)
-                Play(NetworkClient.localPlayer.GetComponent<PlayerController>());
+                StartCoroutine(Play(NetworkClient.localPlayer.GetComponent<PlayerController>()));
             if(playing && player && !CampaignMenu.Open && Cursor.lockState!=CursorLockMode.Locked && Input.GetMouseButtonDown(0))
                 player.SetCursorLocked(true);
             if(playing && player)

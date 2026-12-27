@@ -903,6 +903,8 @@ namespace DebtHunt.World
             void Embrace(float dt)
             {
                 bool leaves=loads && setup.Leaves;
+                var places=all.state ? all.state.Scenery : null;
+                if(!leaves && passing!=null) { if(places) places.Arrive(passing); passing=null; }
                 if(!loads || armL==null || armR==null)
                 {
                     embrace=Mathf.MoveTowards(embrace,0,dt*4);
@@ -923,8 +925,9 @@ namespace DebtHunt.World
                 if(begins || fresh && !leaves)
                 {
                     hoist=fresh ? 1 : 0;
+                    carried=setup.Shown ? CampaignState.Clean(setup.Shown) : "";
                     // On the other machines it still lies where he took it from.
-                    if(!pose.Lay(setup.Shown,Root,out layAt,out layTurn))
+                    if(!(places && places.Take(carried,Root,pose,out layAt,out layTurn)) && !pose.Lay(setup.Shown,Root,out layAt,out layTurn))
                     {
                         layAt=Root+way*new Vector3(0,half.y,.34f+half.z);
                         layTurn=way;
@@ -937,6 +940,11 @@ namespace DebtHunt.World
                     layTurn=real && !real.IsInInventory ? real.transform.rotation*Quaternion.Inverse(pose.turn) : way;
                     layAt=real && !real.IsInInventory ? real.transform.position+layTurn*(pose.turn*pose.box.center)
                         : Root+way*new Vector3(0,.95f+half.y,.55f+half.z);
+                    if((!real || real.IsInInventory) && places)
+                    {
+                        passing??=places.Claim(carried,Root);
+                        if(places.Where(passing,pose,out var there,out var that)) (layAt,layTurn)=(there,that);
+                    }
                     hoist=1-setup.SetDown;
                 }
                 else if(embrace>=1 || hoist>0) hoist=Mathf.MoveTowards(hoist,1,dt/.6f); // first the hands go to it
@@ -951,6 +959,9 @@ namespace DebtHunt.World
                 Hug(holds);
             }
             float Waist => (setup ? setup.Person : 1) switch { 1 => .24f, 3 => .19f, 4 => .17f, _ => .15f }; // from the shoulders to the coat before the belly
+
+            string carried="";
+            CampaignScenery.Passing passing;
 
             HeldPose hugged;
             void Hug(float weight)

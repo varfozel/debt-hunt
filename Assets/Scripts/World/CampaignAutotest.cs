@@ -260,6 +260,7 @@ namespace DebtHunt.World
             "first" => First(),
             "smoke" => Smoke(),
             "learn" => Lesson(),
+            "slices" => Extremes(),
             "places" => Places(),
             "debt" => Debt(),
             "nights" => Nights(),

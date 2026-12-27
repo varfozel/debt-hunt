@@ -63,6 +63,7 @@ namespace DebtHunt.World
             }
             today.seconds+=dt;
             string id=Body.IsDead ? "dead" : page==null || page.id=="" ? "talk" : page.id.StartsWith("search/",StringComparison.Ordinal) ? "search" : page.id.StartsWith("site/",StringComparison.Ordinal) ? "site" : page.id;
+            Trips_(id);
             today.time[id]=(today.time.TryGetValue(id,out float n) ? n : 0)+dt;
             if(!Body.IsDead && id is "wait" or "sleep" or "evening" or "hide" or "quiet" or "broken" or "dry/poor" or "short") today.idle+=dt;
             int earned=State.TestData.earned-ledgerEarned,paid=State.PaidIn-ledgerPaid,cash=Bank.CurrentMoney;
@@ -94,6 +95,19 @@ namespace DebtHunt.World
             }
             ledgerHearts=Body.CurrentHearts;
             today.partsLeft=State.Parts; today.fuelLeft=State.TestFuel;
+        }
+
+        // What the big places offered when he set out, or when he was sent on foot instead.
+        string tripTold="";
+        void Trips_(string id)
+        {
+            if(Day.IsNight || id is not ("site" or "search")) return;
+            string key=$"{Day.CurrentDay} {(id=="site" ? page.id : id)} {today.hauled.Count}";
+            if(key==tripTold) return;
+            tripTold=key;
+            string line=FormattableString.Invariant($"TRIP day {Day.CurrentDay}, {Day.PhaseTimeRemaining:0} s of light, sent to {page.id}, {(State.CartHome ? "cart at home" : "cart out there")}: ")+State.TestTrips(Feet);
+            Write(line);
+            File.AppendAllText(Path.Combine(folder,"ledger.txt"),line+"\n");
         }
 
         static string Sort_(string goal) => goal.Split('/')[0] switch
@@ -151,6 +165,12 @@ namespace DebtHunt.World
             string money=FormattableString.Invariant($"MONEY {code}: earned per day {string.Join(" ",ledger.GroupBy(s=>s.day).Select(g=>g.Sum(s=>s.earned)))}; fuel {Bought(p=>p is >=60 and <100)}, medkits {Bought(p=>p==100)}, other {Bought(p=>p is <60 or >100)}; pieces: home {broughtHome}, mended {Sum(s=>s.mended.Count)}, sold {ledger.SelectMany(s=>s.sold).Count(x=>!x.StartsWith("small"))}, to the collector {given}, stolen {stolen}, unsold {left}");
             Write(money);
             File.AppendAllText(Path.Combine(folder,"ledger.txt"),money+"\n");
+            // What was bought and never used.
+            var eve=ledger.LastOrDefault(l=>l.day==CampaignRules.Nights && l.night);
+            int Unused(string prefab) => LootItem.All.Count(i=>Named(i,prefab));
+            string waste=FormattableString.Invariant($"WASTE {code}: fuel in the tank at the last dawn {(eve!=null ? eve.fuelLeft : -1):0}, at the dawns before {string.Join(" ",ledger.Where(l=>l.night && l.day<CampaignRules.Nights).Select(l=>l.fuelLeft.ToString("0",CultureInfo.InvariantCulture)))}; cans never opened {Unused("Canister")}, medkits never used {Unused("Medkit")}");
+            Write(waste);
+            File.AppendAllText(Path.Combine(folder,"ledger.txt"),waste+"\n");
             // Where the seconds of each day went.
             string hours="";
             foreach(var g in ledger.Where(s=>!s.night))
@@ -162,6 +182,23 @@ namespace DebtHunt.World
             Note(hours);
             File.AppendAllText(Path.Combine(folder,"ledger.txt"),hours);
             foreach(var s in ledger) Note(Line_(s));
+        }
+    }
+
+    public sealed partial class CampaignState
+    {
+        internal string TestTrips(Vector3 here)
+        {
+            var all=new StringBuilder();
+            float light=clock.PhaseTimeRemaining;
+            int room=CartBoards-CargoBoards;
+            for(int i=1;i<=Den && i<Grid.locations.Length;i++)
+            {
+                int left=PiecesLeft(i),n=Mathf.Min(left,room);
+                while(n>0 && light<Takes(here,i,n)+Margin) n--;
+                all.Append(FormattableString.Invariant($"{i} {SiteName(i)} {Road(i):0} m, {left} left, {n} possible{(n>0 ? FormattableString.Invariant($" in {Takes(here,i,n):0} s worth {Load(i,n):0}") : "")}{(i==SleepsAt ? ", the wolf sleeps there" : "")}; "));
+            }
+            return all.ToString();
         }
     }
 }

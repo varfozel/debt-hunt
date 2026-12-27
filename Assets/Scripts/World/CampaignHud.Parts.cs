@@ -20,7 +20,7 @@ namespace DebtHunt.World
 
         internal static void Load()
         {
-            if(!Slash) Draw();
+            if(!Slash) foreach(var _ in Draw()) { }
             for(int i=0;i<fonts.Length;i++)
             {
                 if(fonts[i] && letters[i]) continue;
@@ -54,41 +54,68 @@ namespace DebtHunt.World
             if(letters[(int)face]) t.fontSharedMaterial=letters[(int)face];
         }
 
-        static void Draw()
+        static readonly Dictionary<string,System.Func<byte[]>> shapes=new()
         {
-            var sheet=Paint("HUD icons",HudShapes.Sheet(),HudShapes.SheetWidth,HudShapes.SheetHeight,true);
+            {"HUD icons",HudShapes.Sheet}, {"HUD ring",()=>HudShapes.Ring(HudLook.RingShare)}, {"HUD band",()=>HudShapes.Ring(HudLook.BenchShare)},
+            {"HUD cap",()=>HudShapes.Cap(false)}, {"HUD cap line",()=>HudShapes.Cap(true)}, {"HUD cloud",HudShapes.Soft}, {"HUD corner",HudShapes.Corner},
+            {"HUD glow",HudShapes.Glow}, {"HUD edge",HudShapes.Edge}, {"HUD wound",HudShapes.Wound}, {"HUD slash",HudShapes.Slash}
+        };
+        internal static IEnumerable<string> Names => shapes.Keys;
+
+        // Runs on any thread.
+        internal static Color32[] Painted(string name)
+        {
+            var alpha=shapes[name]();
+            var px=new Color32[alpha.Length];
+            for(int i=0;i<px.Length;i++) px[i]=new Color32(255,255,255,alpha[i]);
+            return px;
+        }
+
+        // One picture at a time, for the loading screen.
+        internal static IEnumerable<object> Draw()
+        {
+            if(Slash) yield break;
+            var sheet=Paint("HUD icons",HudShapes.SheetWidth,HudShapes.SheetHeight,true);
             icons=new Sprite[(int)HudIcon.Dot+1];
             for(int i=0;i<icons.Length;i++)
                 icons[i]=Cut(sheet,((HudIcon)i).ToString(),new Rect(i%HudShapes.Columns*HudShapes.Cell,
                     (HudShapes.Rows-1-i/HudShapes.Columns)*HudShapes.Cell,HudShapes.Cell,HudShapes.Cell),0);
-            Ring=Whole("HUD ring",HudShapes.Ring(HudLook.RingShare),HudShapes.RingSize,HudShapes.RingSize,true);
-            Band=Whole("HUD band",HudShapes.Ring(HudLook.BenchShare),HudShapes.RingSize,HudShapes.RingSize,true);
-            Cap=Whole("HUD cap",HudShapes.Cap(false),HudShapes.CapSize,HudShapes.CapSize,true,HudShapes.CapBorder);
-            CapLine=Whole("HUD cap line",HudShapes.Cap(true),HudShapes.CapSize,HudShapes.CapSize,true,HudShapes.CapBorder);
-            Soft=Whole("HUD cloud",HudShapes.Soft(),HudShapes.SoftSize,HudShapes.SoftSize,false,HudShapes.SoftBorder);
-            Corner=Whole("HUD corner",HudShapes.Corner(),HudShapes.SoftSize,HudShapes.SoftSize,false);
-            Glow=Whole("HUD glow",HudShapes.Glow(),HudShapes.SoftSize,HudShapes.SoftSize,false);
-            Edge=Whole("HUD edge",HudShapes.Edge(),HudShapes.EdgeWidth,HudShapes.EdgeHeight,false);
-            Wound=Whole("HUD wound",HudShapes.Wound(),HudShapes.EdgeWidth,HudShapes.EdgeHeight,false);
-            Slash=Whole("HUD slash",HudShapes.Slash(),HudShapes.SlashSize,HudShapes.SlashSize,true);
+            yield return null;
+            Ring=Whole("HUD ring",HudShapes.RingSize,HudShapes.RingSize,true);
+            yield return null;
+            Band=Whole("HUD band",HudShapes.RingSize,HudShapes.RingSize,true);
+            yield return null;
+            Cap=Whole("HUD cap",HudShapes.CapSize,HudShapes.CapSize,true,HudShapes.CapBorder);
+            yield return null;
+            CapLine=Whole("HUD cap line",HudShapes.CapSize,HudShapes.CapSize,true,HudShapes.CapBorder);
+            yield return null;
+            Soft=Whole("HUD cloud",HudShapes.SoftSize,HudShapes.SoftSize,false,HudShapes.SoftBorder);
+            yield return null;
+            Corner=Whole("HUD corner",HudShapes.SoftSize,HudShapes.SoftSize,false);
+            yield return null;
+            Glow=Whole("HUD glow",HudShapes.SoftSize,HudShapes.SoftSize,false);
+            yield return null;
+            Edge=Whole("HUD edge",HudShapes.EdgeWidth,HudShapes.EdgeHeight,false);
+            yield return null;
+            Wound=Whole("HUD wound",HudShapes.EdgeWidth,HudShapes.EdgeHeight,false);
+            yield return null;
+            Slash=Whole("HUD slash",HudShapes.SlashSize,HudShapes.SlashSize,true);
         }
 
         // Small pictures are shown at a third of their size, so they need mip levels. Clouds are stretched and do not.
-        static Texture2D Paint(string name,byte[] alpha,int width,int height,bool small)
+        static Texture2D Paint(string name,int width,int height,bool small)
         {
             var t=new Texture2D(width,height,TextureFormat.RGBA32,small)
             {
                 name=name,wrapMode=TextureWrapMode.Clamp,filterMode=small ? FilterMode.Trilinear : FilterMode.Bilinear,mipMapBias=small ? -.4f : 0
             };
-            var px=new Color32[alpha.Length];
-            for(int i=0;i<px.Length;i++) px[i]=new Color32(255,255,255,alpha[i]);
-            t.SetPixels32(px);
+            t.SetPixels32(CampaignDrafts.Take(name,()=>Painted(name)));
             t.Apply(small,true);
             return t;
         }
 
-        static Sprite Whole(string name,byte[] alpha,int width,int height,bool small,float border=0) =>
-            Cut(Paint(name,alpha,width,height,small),name,new Rect(0,0,width,height),border);
+        static Sprite Whole(string name,int width,int height,bool small,float border=0) =>
+            Cut(Paint(name,width,height,small),name,new Rect(0,0,width,height),border);
 
         static Sprite Cut(Texture2D from,string name,Rect rect,float border)
         {

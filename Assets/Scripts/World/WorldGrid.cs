@@ -93,7 +93,9 @@ namespace DebtHunt.World
                 }
                 yield return "Places";
                 Connect();
+                yield return "Places";
                 WorldPoi.Place(this,field);
+                yield return "Places";
                 stream.distance=settings.streaming;
                 stream.vegetation=settings.vegetation;
                 stream.lodScale=settings.lod;

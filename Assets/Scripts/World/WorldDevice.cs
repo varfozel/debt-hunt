@@ -53,6 +53,15 @@ namespace DebtHunt.World
             }
         }
 
+        // The six seconds count from the moment the game begins, however long it took to set it up. Until then a leaf stands as it was hung.
+        internal void Begin()
+        {
+            if(action!=Action.Door) return;
+            settled=Time.time+6;
+            enabled=true;
+            if(pair) pair.Begin();
+        }
+
         public void Apply(bool used)
         {
             if(action==Action.Door)
@@ -106,7 +115,7 @@ namespace DebtHunt.World
         void Update()
         {
             float dt=Mathf.Min(Time.deltaTime,.05f);
-            if(action!=Action.Door) { enabled=false; return; }
+            if(action!=Action.Door || !state.Begun) { enabled=false; return; }
             if(down)
             {
                 topple=Time.time<settled ? 1 : Mathf.Min(1,topple+Mathf.Max(.25f,topple*5.2f)*dt);

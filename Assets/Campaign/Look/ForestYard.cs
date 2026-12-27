@@ -71,14 +71,19 @@ namespace DebtHunt.World
         // Whatever is not ready when a picture opens grows before the eyes of the player, on a busy machine twenty seconds after the
         // start. So behind the loading screen, and when the eye jumps to another place, which happens in the dark, what he will see there
         // is waited for. Nobody sees a long frame then.
+        // Behind the loading screen it is done in slices, too, and the screen stays until Settled.
+        internal bool Settled { get; private set; }
+        const long Slice=40;
         internal void Tick(Camera camera,bool ground,bool behind)
         {
             eye=camera;
+            Settled=false;
+            since.Restart();
             while(asked<grid.locations.Length)
             {
                 if(grid.locations[asked]) later.Add(Ask(asked));
                 asked++;
-                if(!behind) return;
+                if(!behind || since.ElapsedMilliseconds>=Slice) return;
             }
             found=null;
             if(!eye) return;
@@ -88,12 +93,14 @@ namespace DebtHunt.World
             while(work!=null || later.Count>0)
             {
                 if(work==null) Next(at);
+                if(behind && !work.IsCompleted) return;
                 if(opens && (Reaches(now,at) || Waits(at))) ((IAsyncResult)work).AsyncWaitHandle.WaitOne(20000);
                 if(!ground || !work.IsCompleted) break;
                 Take();
+                if(behind && since.ElapsedMilliseconds>=Slice) return;
                 if(!opens || !Waits(at)) break;
             }
-            if(!stream || stream.vegetation<=0) { Show(at); return; }
+            if(!stream || stream.vegetation<=0) { Show(at); Settled=ground; return; }
             Show(at);
             // At the start there is much to do and nothing to see yet, later a few squares per frame are enough for a runner.
             int before=fresh;
@@ -103,8 +110,9 @@ namespace DebtHunt.World
                 var p=places[i];
                 if(!Reaches(p,at)) continue;
                 foreach(var s in p.squares)
-                    if(!s.planted && Away(s,at)<View+4) { Plant(s); fresh--; if(--budget==0) break; }
+                    if(!s.planted && Away(s,at)<View+4) { Plant(s); fresh--; if(--budget==0) break; if(behind && since.ElapsedMilliseconds>=Slice) return; }
             }
+            Settled=ground && !(work!=null && Reaches(now,at)) && !Waits(at);
             if(opens && before>fresh) Debug.Log($"{before-fresh} squares of grass at once within {since.ElapsedMilliseconds} ms");
         }
 

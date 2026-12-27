@@ -57,7 +57,9 @@ namespace DebtHunt.Art
         bool vaults, charged, throws, free, struck;
 
         // A heavy thing in both arms: how much of it is there, how far up it is, how long it still goes down.
-        float load, hoist, leave;
+        float load, hoist, leave, sought;
+        string heldName = "";
+        CampaignScenery.Passing passing; // where what he lays down will stand
         Vector3 loadRest, layAt;
         Quaternion layTurn = Quaternion.identity;
         // Work with both hands. Put: what he had in the right hand is out of the way.
@@ -241,6 +243,11 @@ namespace DebtHunt.Art
         {
             Uncover();
             leave = 0;
+            var places = CampaignState.Active ? CampaignState.Active.Scenery : null;
+            // It has come to its place: from here on that one is seen.
+            if (places && heldName.Length > 0) places.Arrive(passing ?? places.Claim(heldName, motor.transform.position));
+            passing = null;
+            heldName = "";
             if (thing)
             {
                 thing.gameObject.SetActive(false);
@@ -253,6 +260,7 @@ namespace DebtHunt.Art
             struck = false;
             if (!item) return;
             held = item;
+            heldName = CampaignState.Clean(item);
             stack = item.StackCount;
             thing = HeldPose.Copy(item, space, originals, out pose);
             foreach (var source in originals) source.forceRenderingOff = true;
@@ -260,6 +268,7 @@ namespace DebtHunt.Art
             charged = item is HuntingWeaponItem spear && spear.Ready;
             Grasp();
             if (Loaded) { Lifts(); return; }
+            if (places) places.Take(heldName, motor.transform.position, pose, out _, out _);
             right.at = pose.fist;
             right.axis = pose.axis;
             right.elbow = grasp;
@@ -401,6 +410,7 @@ namespace DebtHunt.Art
         }
         // For the tests: is a finger of this hand inside the picture?
         internal bool Shows(int side) => (side < 0 ? left.arm : right.arm).Seen(view ? view : GetComponent<Camera>());
+        internal bool Draws => thing && thing.gameObject.activeInHierarchy;
         internal string Doing => $"load {load:0.00} hoist {hoist:0.00} leave {leave:0.00} task {task:0.00} {work} reach {reach:0.00} toss {toss:0.00} use {use:0.00} chop {chop:0.00} run {run:0.00} air {air:0.00} lean {leaning:0.00} lit {lit:0.00} stow {stow:0.00} thing {(held ? held.name : "-")}";
 
         void Clicks()
@@ -712,10 +722,16 @@ namespace DebtHunt.Art
             hoist = 0;
             load = 0;
             var body = motor.transform;
-            if (pose.Lay(held, body.position, out layAt, out layTurn)) return;
+            sought = 0;
+            if (Found() || pose.Lay(held, body.position, out layAt, out layTurn)) return;
+            sought = .3f;
             layAt = body.position + body.forward * (.42f + pose.Half.z) + Vector3.up * pose.Half.y;
             layTurn = body.rotation;
         }
+
+        // Off the bench or off the cart: it stands there until the hands have it.
+        bool Found() => CampaignState.Active && CampaignState.Active.Scenery &&
+            CampaignState.Active.Scenery.Take(heldName, motor.transform.position, pose, out layAt, out layTurn);
 
         // It comes up from the ground, sways with every step like something that weighs forty kilos, and goes down to where it then stands.
         void Bear(float dt)
@@ -730,13 +746,23 @@ namespace DebtHunt.Art
             at.y -= .0035f * Mathf.Clamp(looks, -12, 45);
             var turn = Quaternion.Euler(-5 + 7 * landing + sway.y * .012f - 90 * drag.z, -sway.x * .012f + 70 * drag.x,
                 1.5f * Mathf.Cos(cycle) * step + sway.x * .016f - 90 * drag.x);
+            // As a guest he may hear of it a moment before the bench or the cart does.
+            if (sought > 0 && leave <= 0)
+            {
+                var (wasAt, wasTurn) = (layAt, layTurn);
+                if (Found()) { sought = 0; hoist = 0; load = Mathf.Min(load, .2f); }
+                else { sought -= dt; (layAt, layTurn) = (wasAt, wasTurn); }
+            }
             if (leave > 0)
             {
                 bool stands = held && !held.IsInInventory;
                 var body = motor.transform;
+                var places = CampaignState.Active ? CampaignState.Active.Scenery : null;
+                if (!stands && places) passing ??= places.Claim(heldName, body.position);
                 layTurn = stands ? held.transform.rotation * Quaternion.Inverse(pose.turn) : body.rotation;
                 layAt = stands ? held.transform.position + layTurn * (pose.turn * pose.box.center) :
                     body.position + body.forward * (.75f + pose.Half.z) + Vector3.up * (.85f + pose.Half.y);
+                if (!stands && places && places.Where(passing, pose, out var there, out var that)) (layAt, layTurn) = (there, that);
                 hoist = leave;
             }
             else if (load >= 1 || hoist > 0) hoist = Mathf.MoveTowards(hoist, 1, dt / .6f);

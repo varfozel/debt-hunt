@@ -96,11 +96,11 @@ namespace DebtHunt.World
             tread=at;
             page.have=Mathf.Max(page.have,now.have);
             // On the way with the cart the mark runs along the road before him, and with a piece in his arms the same line means the cart:
-            // he sees a jump only when the same words suddenly mean another place.
+            // he sees a jump only when the same words suddenly mean another place. The mark on a wolf goes where the wolf goes.
             if(now.via==null && now.at is Vector3 a && page.mark is Vector3 b && Vector3.Distance(a,b)>3)
             {
                 bool full=Loaded_;
-                if(now.text==page.text && full==wasFull) { jumps++; Write($"mark  of {page.id} is somewhere else now, {Vector3.Distance(a,b):0} m away"); }
+                if(now.text==page.text && full==wasFull && now.id is not ("wire" or "thief" or "last")) { jumps++; Write($"mark  of {page.id} is somewhere else now, {Vector3.Distance(a,b):0} m away"); }
                 wasFull=full;
                 page.mark=a;
             }

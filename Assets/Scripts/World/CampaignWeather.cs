@@ -85,6 +85,9 @@ namespace DebtHunt.World
                 Shader.SetGlobalVector(id,Vector4.zero);
         }
 
+        // The ground around the viewer is painted and the grass stands. The loading screen waits for that.
+        internal bool Settled => yards==null || yards.Settled;
+
         void LateUpdate()
         {
             if(!state || !state.Clock || eyes==null) return;
@@ -97,7 +100,7 @@ namespace DebtHunt.World
 
             Fronts(night,day,p,dt);
             if(scenery.Ears) scenery.Ears.Storm=Storm;
-            bool behind=state.session && !state.session.Playing,ground=map.Ready(behind && eye);
+            bool behind=state.session && !state.session.Playing,ground=map.Ready(false);
 
             float dark=Darkness(night,endless,day,p);
             var hour=Clear(night,endless,day,p);

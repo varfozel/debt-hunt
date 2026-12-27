@@ -209,6 +209,7 @@ namespace DebtHunt.World
             Flag("arms-pulls");
             yield return Meet("arms-gift",60);
             Same("one is left on the boards",State.CargoCount,1);
+            yield return Rest(.6f);                                     // the cart does not answer twice within Patience
             State.Use(Barrow.id,Me.gameObject);
             yield return Soon("let go",10,()=>!State.CartTaken);
             yield return Meet("arms-down",60);
@@ -629,6 +630,7 @@ namespace DebtHunt.World
                 Day.SetPaused(false);
                 while(Day.CurrentDay<3) { Day.ForceStartNextDay(); yield return Rest(.5f); }
                 Bare();
+                Repaired_();
                 Money(State.DueNow-Short);
                 State.TestVan(Mathf.Max(0,State.VanRoom-CampaignRules.VanPlaces(CampaignRules.Strongbox)));
                 State.TestBench(tv);
@@ -645,6 +647,17 @@ namespace DebtHunt.World
             Need("the bench can be reached",Reach(Device(table),out var spot)>0);
             Warp(spot.foot);
             yield return Rest(1);
+            // A wrecked bench still sells, so it has to say the same.
+            if(host) { State.TestLevel(CampaignState.PartsTin,9); State.TestLevel(CampaignState.Wrecked,1); }
+            Flag("wrecked");
+            yield return Meet("wrecked",30);
+            yield return Soon("the bench is wrecked here, too",5,()=>State.On(CampaignState.Wrecked));
+            string prompt=State.Prompt(Device(table));
+            Check("a wrecked bench offers the repair and the sale, with the warning",prompt.Contains("set the bench right") && SellLine_().Contains(Warns_),prompt);
+            Flag("wrecked-read");
+            yield return Meet("wrecked-read",30);
+            if(host) State.TestLevel(CampaignState.Wrecked,0);
+            yield return Soon("and whole again",5,()=>!State.On(CampaignState.Wrecked));
             string line=SellLine_(),covers=State.TestCovers(Short)+" / "+State.TestCovers(400);
             Check("selling this one would shut out the strongbox, he is warned",line.Contains(Warns_),line);
             Flag("sell-line",line);
@@ -655,6 +668,8 @@ namespace DebtHunt.World
             Same("the same pieces cover the same sum",covers,his);
             Check("the television first, the strongbox last",State.TestCovers(Short)==tv,covers);
             int since=said.Count,paid=State.PaidIn,due=State.DueNow;
+            // The price of today: once he is paid in time, the buyer gives more.
+            int gives=CampaignRules.Pledged(State.Price("Loot_Television",CampaignRules.Pack(CampaignRules.Whole,0,0)));
             if(host)
             {
                 Yard(4);
@@ -687,12 +702,22 @@ namespace DebtHunt.World
             Same("he took the television",State.TestGave,tv);
             Same("the strongbox stays",AtHome_(),box);
             Same("nothing in the box, no strike",$"{Bank.CurrentMoney} {State.Strikes}","0 0");
-            int gives=CampaignRules.Pledged(State.Price("Loot_Television",CampaignRules.Pack(CampaignRules.Whole,0,0)));
             Note($"due was {due}, paid in {paid} to {State.PaidIn}, the television counts ${gives} today");
             Check("what is over counts for the fifth day",gives<=Short || told.Contains($"${gives-Short} of it counts for day 5"),told);
             Flag("goods-end");
             yield return Meet("goods-end",30);
             if(host) { Bare(); Day.SetPaused(true); friendGuarded=guarded=false; }
+        }
+
+        // What the wolves of an earlier chapter have torn. A night both of them were dead in is played out in the dark, and nothing is said of it.
+        void Repaired_()
+        {
+            var torn=new[]{CampaignState.Line,CampaignState.Wrecked,CampaignState.Hostage,State.Home.Socket("door")+"/broken"}
+                .Concat(Enumerable.Range(0,State.Scenery.Gates.Count).Select(CampaignState.GateId)).Where(State.On).ToArray();
+            if(torn.Length>0) Note("left by an earlier chapter, now whole: "+string.Join(", ",torn));
+            State.TestRepose();
+            foreach(string id in torn) State.TestLevel(id,0);
+            Hunt.Fence();
         }
 
         // --- bitten in the cabin once tonight: the next blow costs the thing in his arms ---------------------------------
@@ -710,6 +735,7 @@ namespace DebtHunt.World
                 friendGuarded=guarded=false;
                 State.TestQuiet();
                 Bare();
+                Roused();                                               // the chapter before has sent it to its lair
                 State.TestTier(1);
                 State.TestBench("");
                 State.TestLevel(CampaignState.Power,0);
@@ -783,12 +809,15 @@ namespace DebtHunt.World
                 while(Day.CurrentDay<3) { Day.ForceStartNextDay(); yield return Rest(.5f); }
                 if(!Day.IsNight) { Day.ForceStartNight(); yield return Rest(2); }
                 Day.SetPaused(true);
+                Repaired_();                                            // a gate already torn is walked through, and nobody is at the wire
                 Bare();
                 Same("the third night has two wolves",WerewolfAI.All.Count(w=>w),2);
                 State.TestQuiet();
                 State.TestTank(100);
                 HaveCurrent();
                 State.TestLoad("Loot_Television","Loot_Register","Loot_Stove");
+                // As long as the surge is there, the goal sends one of them to it instead of naming a gate.
+                State.TestLevel(CampaignState.Surged,1);
                 State.TestBench("Loot_Clock"+whole);
                 if(!State.Put("Loot_Register"+whole,Inside_())) Check("a mended register in the cabin",false);
             }

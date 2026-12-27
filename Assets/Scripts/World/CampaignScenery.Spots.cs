@@ -27,7 +27,7 @@ namespace DebtHunt.World
             return Physics.Raycast(p+Vector3.up*.4f,Vector3.down,out var under,3,~0,QueryTriggerInteraction.Ignore) ? under.point : Floor(p);
         }
 
-        void Spots()
+        IEnumerable<object> Spots()
         {
             var forest=new GameObject("Small places").transform;
             forest.SetParent(root,false);
@@ -56,6 +56,7 @@ namespace DebtHunt.World
                 if(b.after) b.after.gameObject.SetActive(false);
                 small.Add(b);
                 Press(whole,pressed);
+                yield return null;
             }
             var meadows=state.Grid.GetComponent<WorldStreamingController>();
             if(meadows) meadows.Press(pressed);

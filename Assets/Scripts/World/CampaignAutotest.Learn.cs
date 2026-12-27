@@ -23,6 +23,66 @@ namespace DebtHunt.World
         (int corners,int maps) emptyMap;                                // of the menu
         readonly Dictionary<int,string> printed=new();
 
+        // The world is set up in slices, and where a slice ends is a matter of luck. It must not matter: "each" ends one after every step,
+        // "none" never. -dhslices each|none sets one of them for any other scenario.
+        static string sliced=Argument("-dhslices");
+        internal static long Slices(long usual) => !Wanted || sliced==null ? usual : sliced=="each" ? 0 : sliced=="none" ? long.MaxValue : usual;
+
+        readonly Dictionary<string,string[]> laidOut=new();
+
+        // Host and guest set up their world each for himself, so both extremes have to give the same one.
+        IEnumerable<Step> Extremes()
+        {
+            var codes=Argument("-dhcodes",Home+",777,24489,1234,103").Split(',').Select(int.Parse).ToArray();
+            yield return Must("menu",60,MenuIsThere());
+            foreach(int code in codes)
+            {
+                foreach(string mode in code==codes[0] ? new[]{"solo","host"} : new[]{"solo"})
+                    foreach(string way in new[]{"each","none"})
+                    {
+                        yield return Must($"{code} {mode}, {way}",900,Spread(code,mode,way,true));
+                        yield return Do("leave",120,LeaveIfInside());
+                    }
+                if(code!=codes[0]) continue;
+                foreach(string way in new[]{"each","none"})
+                {
+                    yield return Must($"{code} loaded, {way}",900,Spread(code,"solo",way,false));
+                    yield return Do("leave",120,LeaveIfInside());
+                }
+            }
+        }
+
+        IEnumerator Spread(int code,string mode,string way,bool fresh)
+        {
+            sliced=way;
+            yield return Enter(code,fresh,mode);
+            sliced=Argument("-dhslices");
+            yield return Frames(3);
+            string V(Vector3 p) => FormattableString.Invariant($"{p.x:R} {p.y:R} {p.z:R}");
+            var rows=new List<string>();
+            // The second loaded game was saved once more than the first, and every save turns what lies askew by about a hundredth of a degree.
+            string Turn(Vector3 p) => fresh ? V(p) : FormattableString.Invariant($"{p.x:0.0} {p.y:0.0} {p.z:0.0}");
+            foreach(var p in State.TestItems.Where(p=>p.Value)) rows.Add($"thing {p.Key} {p.Value.name} {V(p.Value.transform.position)} / {Turn(p.Value.transform.eulerAngles)}");
+            // The collector breathes.
+            foreach(var d in FindObjectsByType<WorldDevice>(FindObjectsInactive.Include,FindObjectsSortMode.None))
+                if(d.action!=WorldDevice.Action.Collector) rows.Add($"device {d.id} {d.action} {d.opened} {V(d.transform.position)} / {V(d.transform.eulerAngles)}");
+            foreach(Transform t in Hunt.transform) if(t.name.EndsWith(" patrol")) rows.Add($"{t.name} {V(t.position)}");
+            // The birth is thrown anew for every game. What the test itself has set while going in (first/) stands here only after the next save.
+            foreach(var m in State.TestData.marks) if(m.id!="legacy/birth" && !m.id.StartsWith("first/",StringComparison.Ordinal)) rows.Add($"mark {m.id} {m.value:R}");
+            var net=NavMesh.CalculateTriangulation();
+            rows.Add($"net {net.vertices.Length} {net.indices.Length}");
+            rows.Sort(StringComparer.Ordinal);
+            string key=$"{code}_{(fresh ? mode : "loaded")}";
+            File.WriteAllLines(Path.Combine(folder,$"world_{key}_{way}.txt"),rows);
+            Check("there is a world to compare",rows.Count>100,rows.Count);
+            if(way=="each") { laidOut[key]=rows.ToArray(); yield break; }
+            var other=laidOut[key];
+            var odd=rows.Except(other).Concat(other.Except(rows)).ToArray();
+            Check($"{key}: the same world, wherever the slices end",odd.Length==0 && rows.Count==other.Length,odd.Length==0 ? $"{rows.Count} lines" : string.Join(" | ",odd.Take(4)));
+            if(fresh && mode=="host" && laidOut.TryGetValue($"{code}_solo",out var alone)) Same("host and lonely one have the same slips",
+                string.Join(";",rows.Where(r=>r.StartsWith("device slip/"))),string.Join(";",alone.Where(r=>r.StartsWith("device slip/"))));
+        }
+
         IEnumerable<Step> Lesson()
         {
             int seed=report.seed;
@@ -84,7 +144,7 @@ namespace DebtHunt.World
                     lives=Math.Max(lives,gap);
                     if(now-since>pace.Count+1) pace.Add(Learned.ToString("0.00"));
                     same&=session.Message==line;
-                    early??=session.State ? "the campaign" : session.Playing ? "the first step" : session.player && session.player.gameObject.activeSelf ? "the player" :
+                    early??=session.State && session.State.Owner ? "the campaign" : session.Playing ? "the first step" : session.player && session.player.gameObject.activeSelf ? "the player" :
                         PlayerHealth.AllPlayers.Count>0 ? "somebody" : WerewolfAI.All.Count>0 ? "a wolf" : File.Exists(session.SavePath) ? "a saved game" :
                         Cursor.lockState!=CursorLockMode.None ? "a locked mouse" : null;
                 }
@@ -99,6 +159,7 @@ namespace DebtHunt.World
             routes=null;
             Measure("longest pause while the forest grows",grows*1000,"ms");
             Measure("longest pause after it",ends*1000,"ms");
+            Check("the screen lives after it, too",ends<.6,FormattableString.Invariant($"{ends*1000:0} ms"));
             if(learns==null) { Note("This build learns everything in one go."); yield break; }
             learned=until-since;
             Measure("he learns for",learned,"s");
@@ -125,7 +186,7 @@ namespace DebtHunt.World
                 Need("no failure on the way in",!session.Failed && !session.Playing,session.Message);
                 double since=Real;
                 while(Learning && Learned<part) yield return null;
-                bool begun=session.State;
+                bool begun=session.State && session.State.Owner;
                 Note(FormattableString.Invariant($"back after {Real-since:0.0} s at {Learned:0.00}, {(begun ? "the game has begun" : Learning ? "he is still learning" : "he is done")}"));
                 yield return Leave();
                 Check("nothing of it is left in the menu",!session.State && WerewolfAI.All.Count==0 && !NetworkServer.active && !NetworkClient.active,

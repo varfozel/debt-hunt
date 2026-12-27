@@ -237,6 +237,8 @@ namespace DebtHunt.World
             }
             float t=Ease(turn),wide=Mathf.Clamp(W*.3125f,540,640);
             Side(session,t);
+            // Which build this is, for two who want to play together. Only here, never in the forest.
+            Write(new Rect(W-324,H-46,300,30),Application.version,Face.Text,18,Fade(Muted,.7f),TextAnchor.MiddleRight);
             if(page==Page.Front) return;
             // The page comes from the right, where the list of the menu has just pointed.
             float ease=Ease(came);

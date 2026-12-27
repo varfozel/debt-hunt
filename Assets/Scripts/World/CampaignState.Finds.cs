@@ -167,6 +167,8 @@ namespace DebtHunt.World
             var set=scenery.Radio ? scenery.Radio.position : Home.transform.position;
             var wolf=hunt.Out.FirstOrDefault();
             if(!wolf || !Voiced && Vector3.Distance(wolf.transform.position,set)<70) return;
+            // It is gone and somebody sleeps: that is not worth waking him.
+            if(!Voiced && lying.Count>0 && On(GoneTonight)) return;
             string text=null;
             foreach(var p in players.Values)
             {

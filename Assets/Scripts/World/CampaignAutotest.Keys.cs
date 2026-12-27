@@ -6,7 +6,7 @@ namespace DebtHunt.World
     // The fingers of the test on keyboard and mouse, for the parts of the game that are felt rather than counted.
     internal static class CampaignKeys
     {
-        // Only code made with DHTEST (tools/swap.sh) listens to them. The game that people play has no such door.
+        // Only code made with DHTEST (a first line in this file, tools/swap.sh does not add it) listens to them. The game that people play has no such door.
         internal const bool Listened=
 #if DHTEST
             true;

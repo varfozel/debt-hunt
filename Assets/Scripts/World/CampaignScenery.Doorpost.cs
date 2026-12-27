@@ -14,8 +14,6 @@ namespace DebtHunt.World
 
         void Doorposts()
         {
-            string cut=state.Carved;
-            if(cut.Length==0) return;
             var leaf=state.Home.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="CabinDoor");
             if(!leaf) return;
             // Where it stands when it is shut, as CampaignState.Bind shuts it. The house has its middle behind it.
@@ -27,32 +25,41 @@ namespace DebtHunt.World
                 foreach(int s in new[]{1,-1})
                 {
                     if(!Wall(door+side*(s*off)+Vector3.up*1.5f,outward,side,out var at)) continue;
-                    Doorpost=new GameObject("Doorpost").transform;
-                    Doorpost.SetParent(root,false);
-                    Doorpost.SetPositionAndRotation(at+outward*.02f,Quaternion.LookRotation(-outward));
-                    var board=new GameObject("Boards");
-                    board.transform.SetParent(Doorpost,false);
-                    board.AddComponent<MeshFilter>().sharedMesh=PostMesh();
-                    // The same timber as the ladder of the tower. It is laid out by the metre, the furniture is not.
-                    var tower=state.SiteOf(WorldPoi.Kind.Lookout);
-                    var wood=tower ? tower.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="KitTimber")?.GetComponentInChildren<MeshRenderer>() : null;
-                    board.AddComponent<MeshRenderer>().sharedMaterial=wood ? wood.sharedMaterial : CampaignKit.Active.metal;
-                    var box=Doorpost.gameObject.AddComponent<BoxCollider>();
-                    box.isTrigger=true;
-                    box.size=new Vector3(BoardWide,BoardTall,.1f);
-                    var lines=cut.Split('\n');
-                    float step=(BoardTall-.06f)/CampaignProfile.Kept;
-                    for(int i=0;i<lines.Length;i++)
-                    {
-                        var t=Letter(Doorpost,new Vector3(0,BoardTall*.5f-.03f-step*(i+.5f),-.0195f),(i*37%5-2)*.35f,lines[i]);
-                        t.rectTransform.sizeDelta=new Vector2(BoardWide-.05f,step*.86f);
-                        t.fontSizeMin=.1f;
-                        t.textWrappingMode=TextWrappingModes.NoWrap;
-                        t.alignment=TextAlignmentOptions.Left;
-                    }
+                    doorpost=(at+outward*.02f,Quaternion.LookRotation(-outward));
                     return;
                 }
-            Debug.LogWarning("No wall for the doorpost.");
+        }
+        (Vector3 at,Quaternion turn)? doorpost;
+
+        // What is cut into it is known only when the campaign has been read.
+        internal void Carve()
+        {
+            string cut=state.Carved;
+            if(cut.Length==0) return;
+            if(doorpost is not var (at,turn)) { Debug.LogWarning("No wall for the doorpost."); return; }
+            Doorpost=new GameObject("Doorpost").transform;
+            Doorpost.SetParent(root,false);
+            Doorpost.SetPositionAndRotation(at,turn);
+            var board=new GameObject("Boards");
+            board.transform.SetParent(Doorpost,false);
+            board.AddComponent<MeshFilter>().sharedMesh=PostMesh();
+            // The same timber as the ladder of the tower. It is laid out by the metre, the furniture is not.
+            var tower=state.SiteOf(WorldPoi.Kind.Lookout);
+            var wood=tower ? tower.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="KitTimber")?.GetComponentInChildren<MeshRenderer>() : null;
+            board.AddComponent<MeshRenderer>().sharedMaterial=wood ? wood.sharedMaterial : CampaignKit.Active.metal;
+            var box=Doorpost.gameObject.AddComponent<BoxCollider>();
+            box.isTrigger=true;
+            box.size=new Vector3(BoardWide,BoardTall,.1f);
+            var lines=cut.Split('\n');
+            float step=(BoardTall-.06f)/CampaignProfile.Kept;
+            for(int i=0;i<lines.Length;i++)
+            {
+                var t=Letter(Doorpost,new Vector3(0,BoardTall*.5f-.03f-step*(i+.5f),-.0195f),(i*37%5-2)*.35f,lines[i]);
+                t.rectTransform.sizeDelta=new Vector2(BoardWide-.05f,step*.86f);
+                t.fontSizeMin=.1f;
+                t.textWrappingMode=TextWrappingModes.NoWrap;
+                t.alignment=TextAlignmentOptions.Left;
+            }
         }
 
         // Three upright boards, not quite of one length.

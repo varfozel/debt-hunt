@@ -51,7 +51,7 @@ namespace DebtHunt.World
                 {
                     if(Fulfilled(aim.id,me)) Reached?.Invoke(aim.text);
                     // Long enough to be read, unless something presses, or the wolf it speaks of is no longer there.
-                    else if(!next.hurry && aim.id!="thief" && !(ActNow==0 && aim.id is "sign" or "wire" or "lean") && Time.unscaledTime-shownAt<2.4f) return;
+                    else if(!next.hurry && aim.id!="thief" && !(aim.id=="sleep" && !clock.IsNight) && !(ActNow==0 && aim.id is "sign" or "wire" or "lean") && Time.unscaledTime-shownAt<2.4f) return;
                 }
                 shownAt=Time.unscaledTime;
                 shownCash=game.CurrentMoney;
@@ -61,12 +61,28 @@ namespace DebtHunt.World
             if(next.id!=aim.id || next.text!=aim.text) Track(next);
             aim=next;
             if(me) Stuck(me.transform.position);
+            Journal(me);
+            Drinks_();
+            if(aim.id=="power/off") offDay_=clock.CurrentDay;
             if(aim.id=="") return;
             Names_(aim.text);
             Names_(aim.more);
             if(!clock.IsNight) return;
             OtherOne_(me.transform.position);
             Robber_();
+        }
+
+        // His work at the bench has brought the tank under what the fence needs. Said while he stands there: the first time at any hour, then once in a night.
+        int drankNight_=-1;
+        void Drinks_()
+        {
+            if(!Working || !CampaignToil.On || !CampaignToil.Bench || !On(Power) || drankNight_>=0 && (!clock.IsNight || drankNight_==clock.CurrentDay)) return;
+            int day=clock.CurrentDay,tank=Mathf.CeilToInt(Level(Fuel)),needs=TonightNeeds;
+            bool next=clock.IsNight && tank>=needs && day<CampaignRules.Nights;
+            if(next) needs=CampaignRules.NightFuel(day+1,Signed);
+            if(tank>=needs) return;
+            drankNight_=clock.IsNight ? day : 0;
+            CampaignHud.Say($"The bench burns fuel, too. {(next ? "The next night needs" : clock.IsNight ? "Until dawn the fence needs" : "Tonight the fence needs")} {needs}, the tank holds {tank}.",8,()=>Working);
         }
 
         // Whether the last goal was done, or only something else has become more important.
@@ -117,6 +133,7 @@ namespace DebtHunt.World
                 "line" => !On(Line),
                 "fix" => !Broken,
                 "wound" => id=="wound" && !Bleeding(me),
+                "surge" => On(Surged),
                 "arm" => OnMe(id=="arm" ? SpearName : FlareName),
                 _ => false
             };
@@ -240,6 +257,25 @@ namespace DebtHunt.World
         float canAsked;
         static readonly int kitWare=Array.FindIndex(CampaignRules.Shop,w=>w.prefab=="Medkit");
         static readonly int canWare=Array.FindIndex(CampaignRules.Shop,w=>w.prefab=="Canister");
+
+        // Both of them at it: one lamp is not enough, the surge is. Only one goes there, and nobody past a wolf that is already in the yard.
+        bool both_;
+        Goal? Both_(Vector3 here)
+        {
+            int one=Mathf.RoundToInt(Level(Act)),two=Mathf.RoundToInt(Level(Act2)),first=Mathf.RoundToInt(Level(ActGate)),second=Mathf.RoundToInt(Level(Act2Gate));
+            bool was=both_;
+            both_=false;
+            if(!SurgeReady || one is <1 or >8 || two is <1 or >8 || Mathf.Max(one,two)<2) return null;
+            int late=one<two ? first : second;
+            if(Mathf.Min(one,two)<2 && (late<0 || late>=named_.Length || !named_[late])) return null;
+            float near=was ? 12 : 15;
+            foreach(var wolf in WerewolfAI.All)
+                if(wolf && wolf.IsActiveInWorld && !wolf.Beaten && Fenced(wolf.transform.position) && (wolf.transform.position-here).sqrMagnitude<near*near) return null;
+            if(Theirs(scenery.GeneratorPosition,here)) return null;
+            both_=true;
+            return new("surge","Hold E at the generator: the surge throws both off",HudIcon.Can,scenery.GeneratorPosition,
+                first==second ? $"Both are at the {GateName(first)}. Once a night" : $"One is at the {GateName(first)}, the other at the {GateName(second)}. Once a night",0,0,true);
+        }
 
         // The last hunt. First what lies by the crate, then the wolf. Everybody goes by his own pockets, so it is the same at a guest.
         const string SpearName="HuntingWeapon",FlareName="Flare";

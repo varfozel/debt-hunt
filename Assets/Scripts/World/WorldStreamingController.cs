@@ -49,7 +49,15 @@ namespace DebtHunt.World
             public Matrix4x4[] transforms;
             public List<Matrix4x4>[] grass;
             public Undergrowth.Thing[] low;
+            // What is in sight of the eye from where it was asked last: seen, only its shadow seen, and the shadows of small things in both cases.
+            public readonly List<Pick> seen=new(),unseen=new(),shadows=new();
+            public Vector3 eye;
+            public Vector3 setting; // lod, distance, whether there are shadows
+            public bool picked;
         }
+
+        // One mesh of a square, ready to be copied.
+        struct Pick { public int group,count; public Matrix4x4[] at; }
 
         sealed class Region
         {
@@ -64,8 +72,8 @@ namespace DebtHunt.World
 
         readonly List<Region> regions=new();
         readonly Plane[] planes=new Plane[6];
-        readonly Matrix4x4[] batch=new Matrix4x4[500];
-        readonly Dictionary<int,List<Matrix4x4>> visible=new();
+        const int Batch=500;
+        readonly Dictionary<int,Heap> visible=new();
         MaterialPropertyBlock properties;
         Ferns ferns;        // painted plants that stand in for some entries of cover
         Vector3 rays;
@@ -147,8 +155,9 @@ namespace DebtHunt.World
                 }
                 if(reader.BaseStream.Position!=reader.BaseStream.Length) throw new InvalidDataException(tile.Id);
                 regions.Add(r);
+                yield return "Undergrowth";
             }
-            Overgrow(grid);
+            foreach(var _ in Overgrow(grid)) yield return "Undergrowth";
             int ready=0;
             foreach(var r in regions)
             {
@@ -169,15 +178,16 @@ namespace DebtHunt.World
         Undergrowth forest;
         int[] alike;    // for every kind and distance the first kind that wears the same mesh
 
-        void Overgrow(WorldGrid grid)
+        IEnumerable<object> Overgrow(WorldGrid grid)
         {
             forest=Undergrowth.Active;
-            if(!forest || forest.kinds==null || forest.kinds.Length==0 || !Application.IsPlaying(gameObject)) return;
+            if(!forest || forest.kinds==null || forest.kinds.Length==0 || !Application.IsPlaying(gameObject)) yield break;
             var watch=System.Diagnostics.Stopwatch.StartNew();
             int all=0;
             alike=new int[forest.kinds.Length*3];
             for(int i=0;i<alike.Length;i++) alike[i]=Array.FindIndex(forest.kinds,k => k.tiers[i%3].mesh==forest.kinds[i/3].tiers[i%3].mesh);
             var planner=new Undergrowth.Planner(grid,glade,forest);
+            yield return null;
             foreach(var r in regions)
                 foreach(var c in r.cells)
                     foreach(var item in c.objects) planner.Stands(item.position,item.model<Trees,item.model<Trees ? 0 : models[item.model].tiers[0].bounds.extents.x*item.scale);
@@ -208,6 +218,7 @@ namespace DebtHunt.World
                     c.low=things.ToArray();
                     all+=things.Count;
                     foreach(var thing in c.low) c.bounds.Encapsulate(new Bounds(thing.middle,Vector3.one*(thing.size*2+.5f)));
+                    if(i%4==3) yield return null;
                 }
             }
             Debug.Log($"Undergrowth of {all} things within {watch.ElapsedMilliseconds} ms");
@@ -288,7 +299,7 @@ namespace DebtHunt.World
 
         List<Matrix4x4>[] Cover(Region region,Cell cell)
         {
-            var result=new List<Matrix4x4>[cover.Length];
+            var result=fallow.Count>0 ? fallow.Pop() : new List<Matrix4x4>[cover.Length];
             var rng=new System.Random(cell.seed);
             float Rand() => (float)rng.NextDouble();
             var terrain=region.tile.surface;
@@ -337,7 +348,7 @@ namespace DebtHunt.World
                     var p=terrain.transform.position+new Vector3(u*size,data.GetInterpolatedHeight(u,v),v*size);
                     var rotation=Quaternion.FromToRotation(Vector3.up,data.GetInterpolatedNormal(u,v))*Quaternion.Euler(0,Rand()*360,0);
                     var plant=Matrix4x4.TRS(p,rotation,Vector3.one*(.58f+Rand()*.76f));
-                    if((near.Count==0 || !Under(near,p.x,p.z)) && !glade.Yard(p.x,p.z,PerlinNoise(p.x*.6f+300,p.z*.6f+300)*2.6f-2.7f)) (result[id]??=new()).Add(plant);
+                    if((near.Count==0 || !Under(near,p.x,p.z)) && !glade.Yard(p.x,p.z,PerlinNoise(p.x*.6f+300,p.z*.6f+300)*2.6f-2.7f)) (result[id]??=spare.Count>0 ? spare.Pop() : new()).Add(plant);
                 }
             }
             return result;
@@ -363,7 +374,7 @@ namespace DebtHunt.World
             pressed.AddRange(places);
             foreach(var r in regions)
                 foreach(var c in r.cells)
-                    if(c.grass!=null && places.Exists(p => c.bounds.SqrDistance(new Vector3(p.x,c.bounds.center.y,p.y))<p.z*p.z)) c.grass=null;
+                    if(c.grass!=null && places.Exists(p => c.bounds.SqrDistance(new Vector3(p.x,c.bounds.center.y,p.y))<p.z*p.z)) Reap(c);
         }
 
         internal void Mow(Vector3 at,float radius)
@@ -374,14 +385,17 @@ namespace DebtHunt.World
             foreach(var r in regions)
                 foreach(var c in r.cells)
                     if(c.low!=null && c.bounds.SqrDistance(at)<1)
+                    {
                         c.low=Array.FindAll(c.low,t => t.solid || (t.middle.x-at.x)*(t.middle.x-at.x)+(t.middle.z-at.z)*(t.middle.z-at.z)>(radius+1)*(radius+1));
+                        c.picked=false;
+                    }
             foreach(var r in regions)
                 if(r.active)
-                    foreach(var c in r.cells) if(c.grass!=null && c.bounds.SqrDistance(at)<1) c.grass=null;
+                    foreach(var c in r.cells) if(c.grass!=null && c.bounds.SqrDistance(at)<1) Reap(c);
             Mown?.Invoke(at);
         }
 
-        List<Matrix4x4> Group(int key)
+        Heap Group(int key)
         {
             if(!visible.TryGetValue(key,out var list)) visible.Add(key,list=new());
             return list;
@@ -407,9 +421,36 @@ namespace DebtHunt.World
         }
 #endif
 
+        // Whoever walks leaves a square of grass behind for every new one. The lists are used again.
+        readonly Stack<List<Matrix4x4>> spare=new();
+        readonly Stack<List<Matrix4x4>[]> fallow=new();
+        void Reap(Cell c)
+        {
+            if(c.grass==null) return;
+            for(int i=0;i<c.grass.Length;i++)
+            {
+                if(c.grass[i]==null) continue;
+                c.grass[i].Clear();
+                spare.Push(c.grass[i]);
+                c.grass[i]=null;
+            }
+            fallow.Push(c.grass);
+            c.grass=null;
+        }
+
+        static void Forget(Cell c)
+        {
+            c.transforms=null;
+            c.picked=false;
+            c.seen.Clear();
+            c.unseen.Clear();
+            c.shadows.Clear();
+        }
+
         void Collect(Vector3 eye,bool evict)
         {
-            foreach(var list in visible.Values) list.Clear();
+            foreach(var list in visible.Values) list.count=0;
+            bool sown=false;
             foreach(var r in regions)
             {
                 float range=distance+(r.active?75:40);
@@ -417,7 +458,7 @@ namespace DebtHunt.World
                 {
                     if(evict && r.active)
                     {
-                        foreach(var c in r.cells) { c.transforms=null; c.grass=null; }
+                        foreach(var c in r.cells) { Forget(c); Reap(c); }
                         r.active=false;
                     }
                     continue;
@@ -426,10 +467,10 @@ namespace DebtHunt.World
                 foreach(var c in r.cells)
                 {
                     float d=c.bounds.SqrDistance(eye);
-                    if(evict && d>52*52) c.grass=null;
+                    if(evict && d>52*52) Reap(c);
                     if(d>(distance+30)*(distance+30))
                     {
-                        if(evict && d>(distance+55)*(distance+55)) c.transforms=null;
+                        if(evict && d>(distance+55)*(distance+55) && c.transforms!=null) Forget(c);
                         continue;
                     }
                     if(c.transforms==null)
@@ -437,41 +478,126 @@ namespace DebtHunt.World
                         c.transforms=new Matrix4x4[c.objects.Length];
                         for(int i=0;i<c.objects.Length;i++) c.transforms[i]=c.objects[i].Matrix;
                     }
-                    if(d<36*36 && vegetation>0) c.grass??=Cover(r,c);
+                    // One square of grass in a picture is enough, it is needed only at 28 metres.
+                    if(d<36*36 && vegetation>0 && c.grass==null && (!sown || d<29*29)) { c.grass=Cover(r,c); sown=true; }
                     if(d>distance*distance) continue;
                     bool seen=GeometryUtility.TestPlanesAABB(planes,c.bounds);
                     if(!seen && !Shades(c.bounds,eye)) continue;
                     if(seen && d<28*28 && c.grass!=null)
-                        for(int i=0;i<c.grass.Length;i++) if(c.grass[i]!=null) Group(~i).AddRange(c.grass[i]);
-                    for(int i=0;i<c.objects.Length;i++)
+                        for(int i=0;i<c.grass.Length;i++) if(c.grass[i]!=null)
+                        {
+                            var to=Group(~i);
+                            to.Room(c.grass[i].Count);
+                            c.grass[i].CopyTo(to.items,to.count);
+                            to.count+=c.grass[i].Count;
+                        }
+                    // A tree changes its shape or goes at some distance, half a step more or less nobody can see. So a square is sorted
+                    // again when the eye has moved, not in every picture.
+                    var setting=new Vector3(lodScale,distance,shadows>0 ? 1 : 0);
+                    float slack=.2f+Sqrt(d)*.01f;
+                    if(!c.picked || c.setting!=setting || (c.eye-eye).sqrMagnitude>slack*slack)
                     {
-                        var item=c.objects[i];
-                        float metres=Vector3.Distance(eye,item.position);
-                        float limit=item.model>=Trees ? Min(distance,135*lodScale) : distance;
-                        if(metres>limit*(.82f+.18f*item.yaw/360)) continue;
-                        float lod=metres/(lodScale*item.scale);
-                        int tier=item.model>=Trees || lod<18 ? 0 : lod<57 ? 1 : 2;
-                        if(seen) Group(item.model*3+tier).Add(c.transforms[i]);
-                        else if(tier<2) Group(Shade+item.model*3+tier).Add(c.transforms[i]);
+                        c.picked=true;
+                        c.setting=setting;
+                        c.eye=eye;
+                        Sort(c,eye,d);
                     }
-                    if(c.low==null || d>LowLimit*lodScale*LowLimit*lodScale || !seen && d>LowShadows*LowShadows) continue;
+                    Show(seen ? c.seen : c.unseen);
+                    if(seen || d<=LowShadows*LowShadows) Show(c.shadows);
+                }
+            }
+        }
+
+        void Show(List<Pick> picks)
+        {
+            for(int i=0;i<picks.Count;i++)
+            {
+                var pick=picks[i];
+                if(pick.count==0) continue;
+                var to=Group(pick.group);
+                to.Room(pick.count);
+                Array.Copy(pick.at,0,to.items,to.count,pick.count);
+                to.count+=pick.count;
+            }
+        }
+
+        // Pictures of one frame, kept by the group. The list of the system copies through an extra layer.
+        sealed class Heap
+        {
+            public Matrix4x4[] items=new Matrix4x4[64];
+            public int count;
+            public void Room(int more) { if(count+more>items.Length) Array.Resize(ref items,Max(items.Length*2,count+more)); }
+        }
+
+        readonly Dictionary<int,Heap> sorting=new();
+        readonly List<Heap> used=new();
+        readonly List<int> usedAs=new();
+
+        void Put(int group,in Matrix4x4 at)
+        {
+            if(!sorting.TryGetValue(group,out var heap)) sorting.Add(group,heap=new());
+            if(heap.count==0) { used.Add(heap); usedAs.Add(group); }
+            heap.Room(1);
+            heap.items[heap.count++]=at;
+        }
+
+        void Sorted(List<Pick> picks)
+        {
+            int n=0;
+            for(;n<used.Count;n++)
+            {
+                var heap=used[n];
+                var pick=n<picks.Count ? picks[n] : default;
+                pick.group=usedAs[n];
+                pick.count=heap.count;
+                if(pick.at==null || pick.at.Length<heap.count) pick.at=new Matrix4x4[heap.count+heap.count/4+2];
+                Array.Copy(heap.items,pick.at,heap.count);
+                heap.count=0;
+                if(n<picks.Count) picks[n]=pick; else picks.Add(pick);
+            }
+            for(;n<picks.Count;n++) { var pick=picks[n]; pick.count=0; picks[n]=pick; }
+            used.Clear();
+            usedAs.Clear();
+        }
+
+        void Sort(Cell c,Vector3 eye,float d)
+        {
+            for(int pass=0;pass<2;pass++)
+            {
+                for(int i=0;i<c.objects.Length;i++)
+                {
+                    ref var item=ref c.objects[i];
+                    float metres=Vector3.Distance(eye,item.position);
+                    float limit=item.model>=Trees ? Min(distance,135*lodScale) : distance;
+                    if(metres>limit*(.82f+.18f*item.yaw/360)) continue;
+                    float lod=metres/(lodScale*item.scale);
+                    int tier=item.model>=Trees || lod<18 ? 0 : lod<57 ? 1 : 2;
+                    if(pass==0) Put(item.model*3+tier,c.transforms[i]);
+                    else if(tier<2) Put(Shade+item.model*3+tier,c.transforms[i]);
+                }
+                if(pass==0 && c.low!=null)
                     for(int i=0;i<c.low.Length;i++)
                     {
                         ref var thing=ref c.low[i];
                         float far=(thing.middle-eye).sqrMagnitude/(lodScale*lodScale);
                         if(far>thing.limit) continue;
-                        bool near=far<LowShadows*LowShadows;
-                        if(!seen && !near) continue;
                         var reach=forest.kinds[thing.kind].reach;
                         int tier=far<reach.x*reach.x ? 0 : far<reach.y*reach.y ? 1 : 2;
                         // Every group is a call more for the processor, in every pass and every step of the shadows. So shadows come from the
                         // middle shapes, and the young trees of a sort share theirs, and look alike from far.
-                        if(seen) Group(Low+alike[thing.kind*3+tier]*4+tier).Add(thing.at);
-                        int shadow=forest.kinds[thing.kind].shadow;
-                        if(near && shadow>=0 && shadows>0) Group(Low+shadow*4+3).Add(thing.at);
+                        Put(Low+alike[thing.kind*3+tier]*4+tier,thing.at);
                     }
-                }
+                Sorted(pass==0 ? c.seen : c.unseen);
             }
+            if(c.low!=null && shadows>0)
+                for(int i=0;i<c.low.Length;i++)
+                {
+                    ref var thing=ref c.low[i];
+                    float far=(thing.middle-eye).sqrMagnitude/(lodScale*lodScale);
+                    int shadow=forest.kinds[thing.kind].shadow;
+                    if(far<=thing.limit && far<LowShadows*LowShadows && shadow>=0) Put(Low+shadow*4+3,thing.at);
+                }
+            Sorted(c.shadows);
         }
 
         // Low light throws the shadow of a tree behind the viewer far into the picture. Without this
@@ -507,7 +633,7 @@ namespace DebtHunt.World
             Collect(eye,!Application.isPlaying || !main || cam==main);
             foreach(var pair in visible)
             {
-                if(pair.Value.Count==0) continue;
+                if(pair.Value.count==0) continue;
                 int key=pair.Key;
                 if(key>=Low && key<Shade) { DrawLow(cam,key-Low,pair.Value); continue; }
                 bool ground=key<0, unseen=key>=Shade;
@@ -522,17 +648,16 @@ namespace DebtHunt.World
                         matProps=ground ? properties : null,
                         shadowCastingMode=ground || key%3==2 ? ShadowCastingMode.Off :
                             unseen ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On };
-                    for(int i=0;i<pair.Value.Count;i+=batch.Length)
+                    for(int i=0;i<pair.Value.count;i+=Batch)
                     {
-                        int count=Min(batch.Length,pair.Value.Count-i);
-                        pair.Value.CopyTo(i,batch,0,count);
-                        Graphics.RenderMeshInstanced(rp,mesh,sub,batch,count);
+                        int count=Min(Batch,pair.Value.count-i);
+                        Graphics.RenderMeshInstanced(rp,mesh,sub,pair.Value.items,count,i);
                     }
                 }
             }
         }
 
-        void DrawLow(Camera cam,int key,List<Matrix4x4> list)
+        void DrawLow(Camera cam,int key,Heap list)
         {
             bool shadow=(key&3)==3;
             var tier=forest.kinds[key/4].tiers[shadow ? 1 : key&3];
@@ -541,11 +666,10 @@ namespace DebtHunt.World
             {
                 var rp=new RenderParams(tier.materials[sub]) {camera=cam,layer=gameObject.layer,receiveShadows=true,lightProbeUsage=LightProbeUsage.Off,
                     shadowCastingMode=shadow ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off};
-                for(int i=0;i<list.Count;i+=batch.Length)
+                for(int i=0;i<list.count;i+=Batch)
                 {
-                    int count=Min(batch.Length,list.Count-i);
-                    list.CopyTo(i,batch,0,count);
-                    Graphics.RenderMeshInstanced(rp,tier.mesh,sub,batch,count);
+                    int count=Min(Batch,list.count-i);
+                    Graphics.RenderMeshInstanced(rp,tier.mesh,sub,list.items,count,i);
                 }
             }
         }

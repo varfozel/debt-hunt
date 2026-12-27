@@ -110,6 +110,14 @@ namespace DebtHunt.World
         // Hash generated content, including order-independent tile payloads, not Unity instance IDs.
         public static string Fingerprint(WorldGrid grid)
         {
+            string digest=null;
+            foreach(var _ in Fingerprint(grid,made=>digest=made)) { }
+            return digest;
+        }
+
+        // Tile by tile, the screen is alive meanwhile.
+        internal static IEnumerable<string> Fingerprint(WorldGrid grid,Action<string> done)
+        {
             using var buffer=new MemoryStream();
             using var w=new BinaryWriter(buffer);
             void Point(Vector3 p)
@@ -138,9 +146,10 @@ namespace DebtHunt.World
                 int n=grid.resolution;
                 foreach(float h in tile.surface.terrainData.GetHeights(0,0,n,n))
                     w.Write((ushort)Mathf.RoundToInt(h*32767));
+                yield return "Fingerprint";
             }
             using var hash=SHA256.Create();
-            return Convert.ToBase64String(hash.ComputeHash(buffer.GetBuffer(),0,(int)buffer.Length));
+            done(Convert.ToBase64String(hash.ComputeHash(buffer.GetBuffer(),0,(int)buffer.Length)));
         }
 
         public override void OnStartServer()
@@ -205,6 +214,9 @@ namespace DebtHunt.World
                 yield return session.Generate(campaign);
                 if(!NetworkClient.isConnected) yield break;
                 if(session.Digest==null) { StopClient(); yield break; }
+                yield return session.Prepare(false);
+                if(!NetworkClient.isConnected) yield break;
+                if(session.Failed) { StopClient(); yield break; }
             }
             try
             {

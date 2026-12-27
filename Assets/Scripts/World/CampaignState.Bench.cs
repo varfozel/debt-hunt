@@ -150,15 +150,22 @@ namespace DebtHunt.World
             return worker!=0 && worker!=Number(who) || Refusal(prefab,done).Length==0 && (done<CampaignRules.Whole || polish<CampaignRules.PolishFor(prefab));
         }
 
+        // What R does with the piece on the bench. It does so on a wrecked bench as well.
+        string SellsFor(string word)
+        {
+            string prefab=Loaded(word,out int mended),wants=SlipWants(prefab,mended) ? ". The collector wants this one" : "";
+            int now=Price(prefab,mended);
+            return !VanFits(prefab) ? "\n"+VanWhy(prefab).TrimEnd('.') : CampaignRules.VanPlaces(prefab) is >1 and var places ? $"\n[R] Sell {Named(prefab)}, ${now}. It fills {Few(places)} places of the van{wants}" :
+                ShutsOut(prefab) ? $"\n[R] Sell {Named(prefab)}, ${now}. Then the van has no room for the strongbox today{wants}" :
+                $"\n[R] Sell it: ${now}. The van takes {VanRoom} more today{wants}";
+        }
+
         string DescribePiece(string word)
         {
             string prefab=Loaded(word,out int mended);
             CampaignRules.Unpack(mended,out int done,out int polish,out int cracks);
             int now=Price(prefab,mended),then=Price(prefab,CampaignRules.Pack(CampaignRules.Whole,polish,cracks));
-            string crack=cracks>0 ? ", cracked" : "",wants=SlipWants(prefab,mended) ? ". The collector wants this one" : "",
-                sell=!VanFits(prefab) ? "\n"+VanWhy(prefab).TrimEnd('.') : CampaignRules.VanPlaces(prefab) is >1 and var places ? $"\n[R] Sell {Named(prefab)}, ${now}. It fills {Few(places)} places of the van{wants}" :
-                ShutsOut(prefab) ? $"\n[R] Sell {Named(prefab)}, ${now}. Then the van has no room for the strongbox today{wants}" :
-                $"\n[R] Sell it: ${now}. The van takes {VanRoom} more today{wants}",why=Refusal(prefab,done);
+            string crack=cracks>0 ? ", cracked" : "",sell=SellsFor(word),why=Refusal(prefab,done);
             bool box=prefab==CampaignRules.Strongbox;
             string whole=box ? "open" : "mended";
             string head=done>=CampaignRules.Whole ? $"{Title(prefab)}{crack}. {(box ? "Open" : "Mended")}, ${now}" :

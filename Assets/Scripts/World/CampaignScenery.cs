@@ -73,7 +73,8 @@ namespace DebtHunt.World
             return box;
         }
 
-        internal void Build(CampaignState campaign)
+        // In slices: after every yield the loading screen may get its picture.
+        internal IEnumerable<object> Build(CampaignState campaign)
         {
             state=campaign;
             root=new GameObject("Campaign scenery").transform;
@@ -83,8 +84,10 @@ namespace DebtHunt.World
             var crate=at.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="WoodenCrate" && t.localPosition.magnitude>5);
             CratePosition=crate ? crate.position : at.TransformPoint(-7.4f,0,-1.8f);
             Fence(home);
+            yield return null;
             Generator=CampaignKit.Place("DH_BASE_GENERATOR_V01",root,Floor(at.TransformPoint(5.9f,0,-5.6f)),at.rotation*Quaternion.Euler(0,24,0));
             Solid(Generator);
+            yield return null;
             // The old one in the woodshed is only a prop. Two of them would puzzle everybody.
             var prop=CampaignState.Find(home,"FieldGenerator");
             if(prop) prop.gameObject.SetActive(false);
@@ -92,8 +95,11 @@ namespace DebtHunt.World
             // Everything that Stepan Huk left behind. Same origin as the cabin and a part of it, so its lamp counts for the light of the room.
             Interior=CampaignKit.Place("DH_CABIN_INTERIOR_V01",at,at.position,at.rotation);
             CabinDaylight.Attach(Interior);
+            yield return null;
             // Weathered boards, windows and a foot of stones in front of the bare walls.
+            yield return null;
             Shell=CampaignKit.Place("DH_CABIN_EXTERIOR_V01",at,at.position,at.rotation);
+            yield return null;
             // Eight laths of the old front below the windows would stick out between the new boards.
             foreach(var lath in CampaignState.FindAll(home,"Timber"))
             {
@@ -106,32 +112,53 @@ namespace DebtHunt.World
             if(flue) flue.gameObject.SetActive(false);
             Road(home);
             Tower();
+            yield return null;
             // Where something of value lies on a table, the cup is out of the way.
             foreach(var site in state.Grid.locations)
                 if(site && site.loot!=null)
                     foreach(var cup in site.GetComponentsInChildren<Collider>())
                         if(cup.name=="Cup" && site.loot.Any(l=>(site.transform.TransformPoint(l)-cup.bounds.center).sqrMagnitude<.16f)) cup.gameObject.SetActive(false);
-            Notes();
-            Signs();
+            foreach(var _ in Notes()) yield return null;
+            yield return null;
+            foreach(var _ in Signs()) yield return null;
+            yield return null;
             Doorposts();
+            yield return null;
             Nests();
+            yield return null;
             Waysides();
+            yield return null;
             Hares=new CampaignHares(state,root);
+            yield return null;
             Things();
+            yield return null;
             Siege();
+            yield return null;
             Benches();
+            yield return null;
             MakeRoom();
-            Spots();
+            yield return null;
+            foreach(var _ in Spots()) yield return null;
+            yield return null;
             Slips();
+            yield return null;
             Shut();
+            yield return null;
             Effects();
+            yield return null;
             Weather=gameObject.AddComponent<CampaignWeather>();
+            Weather.enabled=false;
             Weather.Setup(state,this);
+            yield return null;
             Ears=gameObject.AddComponent<CampaignSound>();
+            Ears.enabled=false;
             Ears.Setup(state);
             state.LevelChanged+=Changed;
             Physics.SyncTransforms();
         }
+
+        // While it is being built nothing of it moves.
+        internal void Wake() => enabled=Weather.enabled=Ears.enabled=true;
 
         void OnDestroy()
         {
@@ -494,7 +521,7 @@ namespace DebtHunt.World
         // --- notes and signposts ---------------------------------------------------------------------
 
         // One lies in every place, the last one in a second house of the settlement.
-        void Notes()
+        IEnumerable<object> Notes()
         {
             var paper=PaperMesh();
             var sites=state.Grid.locations.OrderBy(l=>(int)l.kind).ToList();
@@ -525,6 +552,7 @@ namespace DebtHunt.World
                 box.center=new Vector3(.03f,.05f+sunk*.5f,0);
                 box.size=new Vector3(.5f,.12f+sunk,.34f);
                 Books.Add(book);
+                yield return null;
             }
         }
 
@@ -600,7 +628,7 @@ namespace DebtHunt.World
         }
 
         // Where a road begins, a post says where it leads and how far that is.
-        void Signs()
+        IEnumerable<object> Signs()
         {
             var routes=state.Grid.routes;
             float Length(WorldGrid.Route r)
@@ -667,6 +695,7 @@ namespace DebtHunt.World
                         var below=Letter(post,new Vector3(.225f,1.813f,-.109f),3,Line(1));
                         above.fontSizeMax=below.fontSizeMax=Mathf.Min(Size(above),Size(below));
                     }
+                    yield return null;
                 }
         }
 

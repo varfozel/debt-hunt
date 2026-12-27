@@ -81,7 +81,7 @@ namespace DebtHunt.World
                         return takes<CampaignRules.CanisterFuel-5 ? $"[E] Pour the can. The tank takes {takes} of {CampaignRules.CanisterFuel:0}" : $"[E] Pour in the fuel can. Tank at {tank}%";
                     }
                     if(On(Power)) return $"[E] Stop the generator. Tank at {tank}%";
-                    return tank<=0 ? "The tank is empty. You need a fuel can" : $"[E] Start the generator. Tank at {tank}%, tonight needs {TonightNeeds}";
+                    return tank<=0 ? "The tank is empty. You need a fuel can" : $"[E] Start the generator. Tank at {tank}%"+(TonightNeeds>0 ? $", tonight needs {TonightNeeds}" : "");
 
                 case UseType.Shop: return "[E] Radio: order supplies";
                 case UseType.Map: return "[E] Look at the map";

@@ -69,7 +69,8 @@ namespace DebtHunt.World
         {
             get
             {
-                if(!clock || NoFenceTonight) return 0;
+                // The last morning has no evening. Who stays for the wolf gets a night that no tank is measured for.
+                if(!clock || NoFenceTonight || clock.CurrentDay>=Rules.LastMorning && !clock.IsNight) return 0;
                 int all=Rules.NightFuel(clock.CurrentDay,Signed);
                 return clock.IsNight ? Mathf.CeilToInt(all*(1-clock.PhaseProgress)) : all;
             }
@@ -414,6 +415,7 @@ namespace DebtHunt.World
             hunt.Tell(wolf,who.transform.position,0);
         }
 
+        internal void TestQuietOne() => Attack(raids[1],hunt.Upright(null),-1);
         void Attack(Raid raid,WerewolfAI wolf,int taken)
         {
             Reset(raid,wolf);
@@ -597,7 +599,10 @@ namespace DebtHunt.World
             raid.clock=raid.shy=raid.waits=raid.aside=raid.paces=0;
             raid.runs=true;
             raid.signed=false;
-            raid.touchAt=Rules.TouchFirst;
+            // The one touch of the quiet one counts for its gate only, and he has as long as at the first. Otherwise this one fell the moment
+            // it got there.
+            if(!raid.loud) raid.touches=0;
+            raid.touchAt=raid.loud ? Rules.TouchFirst : Rules.QuietTouch;
             Phase(raid,Sign);
             if(raid.loud) Signal(next);
         }

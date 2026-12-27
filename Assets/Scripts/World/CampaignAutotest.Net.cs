@@ -42,6 +42,7 @@ namespace DebtHunt.World
             yield return Pair("arms",400,HostArms());
             yield return Pair("anvil",400,HostAnvil());
             yield return Pair("goals",200,HostTwoGoals());
+            yield return Pair("mate",600,Mate(true));
             if(Argument("-dhonly") is string named && named.Contains("aims")) yield return Pair("aims",900,BothAimed(true));
             yield return Pair("slips",300,HostSlips());
             yield return Pair("road",240,HostRoad());
@@ -103,6 +104,7 @@ namespace DebtHunt.World
             yield return Pair("arms",400,GuestArms());
             yield return Pair("anvil",400,GuestAnvil());
             yield return Pair("goals",200,GuestTwoGoals());
+            yield return Pair("mate",600,Mate(false));
             if(Argument("-dhonly") is string named && named.Contains("aims")) yield return Pair("aims",900,BothAimed(false));
             yield return Pair("slips",300,GuestSlips());
             yield return Pair("road",240,GuestRoad());
@@ -270,9 +272,11 @@ namespace DebtHunt.World
 
         IEnumerator Opens()
         {
+            Need("the code listens to the keys of the test",CampaignKeys.Listened,"put #define DHTEST before the first line of CampaignAutotest.Keys.cs");
             SignForTwo();
             yield return Enter(report.seed,true,"host");
             Check("this side owns the campaign",State.Owner && State.isServer && NetworkServer.active);
+            Same("bodies move by themselves again",Physics.simulationMode,SimulationMode.FixedUpdate);
             State.TestStill=true;
             Day.SetPaused(true);                                         // the first day is shorter than what two people try out on it
             Same("alone at first",PlayerHealth.AllPlayers.Count,1);
@@ -312,6 +316,7 @@ namespace DebtHunt.World
 
         IEnumerator ComesIn(bool first)
         {
+            Need("the code listens to the keys of the test",CampaignKeys.Listened,"put #define DHTEST before the first line of CampaignAutotest.Keys.cs");
             visit=first ? 1 : 2;
             string digest="";
             yield return Meet("open"+visit,900,t=>digest=t);
@@ -319,6 +324,7 @@ namespace DebtHunt.World
             Same("the same forest on both sides",session.Digest,digest);
             Check("this side is a guest",!State.Owner && !NetworkServer.active && NetworkClient.active);
             yield return Rest(1);
+            Same("bodies move by themselves again",Physics.simulationMode,SimulationMode.FixedUpdate);
             Same("two people",PlayerHealth.AllPlayers.Count,2);
             Check("stands on the ground",Standing(out var why),why);
             Check("inside the fence",Flat(Feet,State.Home.transform.position)<State.Scenery.Ring);

@@ -252,6 +252,40 @@ namespace DebtHunt.World
             Lamp(false);
         }
 
+        // Driven off by the lamp it goes to another gate, and that one gets its touch and its seconds, too.
+        IEnumerator QuietRunsRound()
+        {
+            HaveCurrent();
+            State.TestQuietOne();
+            int Step()=>(int)State.Level(CampaignState.Act2);
+            int At()=>(int)State.Level(CampaignState.Act2Gate);
+            yield return Until("the quiet one is at the wire",90,()=>Step()==2,()=>State.TestRaid);
+            int first=At();
+            var g=State.Scenery.Gates[first];
+            Warp(g.position-g.rotation*Vector3.forward*4);
+            // It has touched the wire once before the light drives it away.
+            float fuel=State.TestFuel,t=0;
+            while(t<14 && Step()==2 && State.TestFuel>fuel-2) { t+=Time.deltaTime; yield return null; }
+            Note(FormattableString.Invariant($"touched after {t:0.0} s, fuel {fuel-State.TestFuel:0.0}"));
+            Lamp(true);
+            for(t=0;t<60 && At()==first && Step() is 1 or 2;t+=Time.deltaTime) { Aim(Hunt.Upright(null)); yield return null; }
+            Lamp(false);
+            Check("it runs round to a second gate",At()!=first && Step() is 1 or 2,$"after {t:0} s, {State.TestRaid}");
+            for(t=0;t<60 && Step()==1;t+=Time.deltaTime) yield return null;
+            fuel=State.TestFuel;
+            float came=Time.time;
+            yield return new WaitForSecondsRealtime(.6f);
+            Check("he is told of the second gate",CampaignState.Speaks_(State.Aim.text+" "+State.Aim.more+" "+string.Join(" ",CampaignHud.TestLines),State.GateName(At())),State.Aim.text);
+            while(Time.time-came<60 && Step()==2) yield return null;
+            t=Time.time-came;
+            Check("the second gate holds as long as a first one",t>=CampaignRules.QuietTouch-CampaignRules.TouchFirst+CampaignRules.TearAfter-1.5f && Step()==3,FormattableString.Invariant($"{t:0.0} s from the wire to the gate, fuel {fuel-State.TestFuel:0.0}, {State.TestRaid}"));
+            State.TestQuiet();
+            for(int i=0;i<State.Scenery.Gates.Count;i++) State.TestLevel(CampaignState.GateId(i),0);
+            Hunt.Fence();
+            foreach(var w in Hunt.Out.ToArray()) w.Release();
+            yield return Frames(3);
+        }
+
         IEnumerator Press(WorldDevice thing,float seconds)
         {
             Need("he gets to it",Reach(thing,out var spot)>0,thing.id);

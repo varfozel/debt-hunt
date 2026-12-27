@@ -44,21 +44,29 @@ namespace DebtHunt.World
         CanvasGroup everything,living,afar;
         Vector2 size;
 
-        internal static void Build(Transform owner,PlayerController player,CampaignState state)
+        // In slices, the loading screen still stands. It answers when all of it is there.
+        internal static IEnumerable<object> Build(Transform owner,PlayerController player,CampaignState state)
         {
-            if(!player || !state) return;
+            if(!player || !state) yield break;
             if(active) Destroy(active.gameObject);
             log.Clear();
             var go=new GameObject("Campaign HUD");
             go.transform.SetParent(owner,false);
-            active=go.AddComponent<CampaignHud>();
-            try { active.Setup(player,state); }
-            catch(Exception e)
+            var made=go.AddComponent<CampaignHud>();
+            made.enabled=false;
+            using var steps=made.Setup(player,state).GetEnumerator();
+            for(;;)
             {
-                // The menu is built right after this. The walk may go on without a screen, never without a way out.
-                Debug.LogException(e);
-                Destroy(go);
-                active=null;
+                try { if(!steps.MoveNext()) break; }
+                catch(Exception e)
+                {
+                    // The menu is built right after this. The walk may go on without a screen, never without a way out.
+                    Debug.LogException(e);
+                    Destroy(go);
+                    yield break;
+                }
+                yield return null;
+                if(!made) yield break;
             }
         }
 
@@ -92,7 +100,7 @@ namespace DebtHunt.World
             active.curtainHeld=0;
         }
 
-        void Setup(PlayerController me,CampaignState campaign)
+        IEnumerable<object> Setup(PlayerController me,CampaignState campaign)
         {
             player=me;
             state=campaign;
@@ -101,6 +109,7 @@ namespace DebtHunt.World
             lamp=me.GetComponent<PlayerFlashlight>();
             own=me.GetComponentInChildren<Camera>(true);
             HudArt.Load();
+            yield return null;
             root=Surface(transform,"Screen",100);
             screen=root.GetComponent<Canvas>();
             everything=root.gameObject.AddComponent<CanvasGroup>();
@@ -109,20 +118,27 @@ namespace DebtHunt.World
             BuildRim();
             BuildGlass();
             BuildLids();
+            yield return null;
             // What lies out there is seen through the binoculars, too. What he has on him is not.
             afar=Group("Afar");
             living=Group("Living");
             BuildThings();
+            yield return null;
             BuildSigns();
+            yield return null;
             BuildCorners();
             BuildHands();
+            yield return null;
             BuildMiddle();
             BuildWolf();
+            yield return null;
             BuildSay();
             BuildSpeech();
             BuildRaven();
             BuildCurtain();
             WakeAll(HudLook.WakeStart);
+            active=this;
+            enabled=true;
             NoiseSystem.OnNoiseEmitted+=Heard;
             state.LevelChanged+=Told;
             state.Reached+=Fulfilled;
@@ -355,8 +371,8 @@ namespace DebtHunt.World
                 if(age>=HudLook.SayAge.Length || (age>0 && y+l.tall>room)) l.left=Mathf.Min(l.left,0);
                 // Three rows at the crosshair reach down to it. It waits until he has looked away and is read then.
                 bool under=age>0 && promptOn && y+l.tall>size.y*.5f-HudLook.SayRise+askTop-askSize.y-HudLook.SayPadY;
-                // Above a heavy piece there is room for one of them as long as the title of the day stands there.
-                under|=age>0 && arms>0 && title.Shown>0;
+                // Above a heavy piece there is room for one of them, and only for a short one, as long as the title of the day stands there.
+                under|=arms>0 && title.Shown>0 && (age>0 || SayRise+l.tall-HudLook.SayPadY>size.y*.5f+HudLook.StampRise-HudLook.StampWordDrop-HudLook.StampWord);
                 if(under) { l.left+=dt; l.read+=dt; }
                 float goal=l.left>0 && !under ? HudLook.SayAge[Mathf.Min(age,HudLook.SayAge.Length-1)] : 0;
                 l.alpha=Mathf.MoveTowards(l.alpha,goal,dt/(goal>l.alpha ? .3f : age>0 ? HudLook.SayPush : .8f));

@@ -89,7 +89,6 @@ namespace DebtHunt.World
             int note=0;
             foreach(var book in scenery.Books) Offer(book.gameObject,home,"note/"+note++,UseType.Note);
             Put(scenery.Safe,home,"safe",UseType.Safe);
-            if(scenery.Doorpost) Put(scenery.Doorpost,home,"doorpost",UseType.Doorpost);
             if(village && scenery.Bell) Put(scenery.Bell,village,"bell",UseType.Bell);
             if(tower) Put(scenery.Binoculars,tower,"glass",UseType.Glass);
             // These two and the traps have the names of their levels, not of a place.

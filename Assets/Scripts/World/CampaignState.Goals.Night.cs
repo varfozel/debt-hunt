@@ -66,7 +66,7 @@ namespace DebtHunt.World
             if(one==0 && two==0)
             {
                 OtherLeads=false;
-                tornAt=-1;
+                tornAt=otherAt=-1;
                 Array.Clear(named_,0,named_.Length);
                 return;
             }
@@ -77,7 +77,7 @@ namespace DebtHunt.World
 
         // Gates that a goal or a sentence has named since this act began. None is torn before he has heard of it.
         readonly bool[] named_=new bool[12];
-        int tornAt=-1;
+        int tornAt=-1,otherAt=-1;  // otherAt: the gate at which he has been told of the other one
         bool tornKnown;
         void Names_(string text)
         {
@@ -102,10 +102,12 @@ namespace DebtHunt.World
         {
             string act=OtherLeads ? Act : Act2;
             int step=Mathf.RoundToInt(Level(act)),gate=Mathf.RoundToInt(Level(OtherLeads ? ActGate : Act2Gate));
-            if(ActNow==0 || step>=9 || step<(OtherLeads ? 1 : 2) || gate<0 || gate>=named_.Length || named_[gate] || Silent && step<2 || !Fenced(here)) return;
+            if(ActNow==0 || step>=9 || step<(OtherLeads ? 1 : 2) || gate<0 || gate>=named_.Length || (step<3 ? otherAt==gate || gate==GateNow : named_[gate]) || Silent && step<2 || !Fenced(here)) return;
             string text=step<3 ? $"The other one is at the {GateName(gate)}." : $"The other one came through the {GateName(gate)}.";
             named_[gate]=true;
-            CampaignHud.Say(text,5,()=>Mathf.RoundToInt(Level(act)) is >0 and <9);
+            otherAt=gate;
+            // The goal of the surge names both gates itself.
+            CampaignHud.Say(text,5,()=>aim.id!="surge" && Mathf.RoundToInt(Level(act)) is >0 and <9 && (step>=3 || Mathf.RoundToInt(Level(OtherLeads ? ActGate : Act2Gate))==gate));
         }
 
         // Which of them has something of ours between its teeth.
@@ -169,6 +171,7 @@ namespace DebtHunt.World
             bool meek=(act==1 && !Silent || act==2) && (!Powered || !Bold(me));
             if(meek && !Indoors(here) && !(arms && act==1)) return new("inside",$"Something is at the {GateName(GateNow)}. Get inside",HudIcon.House,Inner,Powered ? "One more bite kills you" : "The fence is dead. Nothing stops it out there",0,0,true);
             if(meek && Ajar && !arms) return new("door","Shut the door",HudIcon.House,door,Powered ? "It is at the fence" : "The fence is dead. Nothing stops it out there",0,0,true);
+            if(!meek && Both_(here) is {id: not null} both) return both;
             if(act>1 && !meek && Visit_(me,here,door,act) is {id: not null} threat) return threat;
             if(arms) return Arms(here,true);
             if(act==1 && !Silent && !meek)
@@ -221,7 +224,7 @@ namespace DebtHunt.World
             if(Ajar) return new("door",Indoors(here) ? "Shut the door" : "Go in and shut the door",HudIcon.House,door,Until());
             if(!Indoors(here)) return new("inside","Go inside",HudIcon.House,Inner,Until());
             // Nothing is left to do: the rest of the night may be slept away. Not beside somebody who still works.
-            if(On(GoneTonight) && Restless()==null && !(BenchTaken(here) && Working)) return new("sleep","Lie down until dawn",HudIcon.Moon,Device("bunk",.6f),"Then the hours run. Whatever happens wakes you");
+            if(On(GoneTonight) && clock.PhaseTimeRemaining>20 && Restless()==null && !(BenchTaken(here) && Working)) return new("sleep","Lie down until dawn",HudIcon.Moon,Device("bunk",.6f),"Then the hours run. Whatever happens wakes you");
             if(On(GoneTonight)) return new("wait","It is gone for tonight",HudIcon.Moon,null,CallsIt);
             if(clock.PhaseTimeRemaining<30) return new("wait","Stay inside until dawn",HudIcon.Moon,null,"It is nearly over");
             if(Powered && waits>0 && Thirsty(false)) return new("wait","The fuel is for the fence. Watch the gates",HudIcon.Moon,null,"Every touch you turn away saves fuel");

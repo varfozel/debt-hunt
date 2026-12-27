@@ -361,6 +361,7 @@ namespace DebtHunt.World
         IEnumerator HostRests()
         {
             friendGuarded=guarded=true;
+            Repaired_();
             Day.SetPaused(false);
             if(Day.CurrentDay==1)
             {

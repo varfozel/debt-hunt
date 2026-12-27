@@ -41,23 +41,17 @@ namespace DebtHunt.World
         }
         static Bounds Land(WorldGrid grid) => new(Vector3.up*48,new Vector3(grid.size,112,grid.size));
 
-        // The whole map, on other threads, while the loading screen goes on living. Nothing of the campaign stands there yet.
-        // Setup adds it, and then only the squares with something new in them are made again.
-        internal static AsyncOperation Learn(WorldGrid grid,out NavMeshData paths)
-        {
-            var feet=Feet;
-            var land=Land(grid);
-            paths=new NavMeshData(feet.agentTypeID);
-            return NavMeshBuilder.UpdateNavMeshDataAsync(paths,feet,PrototypeSurvival.CollectObstacles(land),land);
-        }
+        AsyncOperation learning;
+        System.Diagnostics.Stopwatch timer;
+        internal float Learned => learning==null || learning.isDone ? 1 : Mathf.Min(.99f,learning.progress);
 
-        public void Setup(CampaignState campaign)
+        // The whole map, on other threads, while the loading screen goes on living. Everything that stands in his way stands there already.
+        internal void Learn(CampaignState campaign)
         {
             path=new NavMeshPath();
             state=campaign;
+            timer=System.Diagnostics.Stopwatch.StartNew();
             var grid=campaign.Grid;
-            var timer=System.Diagnostics.Stopwatch.StartNew();
-            var prefab=Beast;
             var bounds=Land(grid);
             var sources=PrototypeSurvival.CollectObstacles(bounds);
             sources.RemoveAll(s=>s.component && s.component.GetComponent<WorldDevice>() is WorldDevice d &&
@@ -74,10 +68,27 @@ namespace DebtHunt.World
                     transform=Matrix4x4.TRS(house.TransformPoint(middle),house.rotation,Vector3.one)});
             }
             ring=campaign.Scenery.Ring;
-            // Whoever comes without them learns everything here, and the picture stands still for it.
-            mesh=campaign.session.TakePaths();
-            if(!mesh) mesh=new NavMeshData(Feet.agentTypeID);
-            if(NavMeshBuilder.UpdateNavMeshData(mesh,Feet,sources,bounds)) instance=NavMesh.AddNavMeshData(mesh);
+            var feet=Feet;
+            mesh=new NavMeshData(feet.agentTypeID);
+            learning=NavMeshBuilder.UpdateNavMeshDataAsync(mesh,feet,sources,bounds);
+        }
+
+        // Whoever turns back while he learns: the other threads still read the forest.
+        internal void Forget()
+        {
+            if(!mesh || learning==null || learning.isDone) return;
+            NavMeshBuilder.Cancel(mesh);
+        }
+
+        Transform[] marks;
+        HuntRoutes[] minds;
+
+        // Where he can go, in slices. The wolves themselves come with Release.
+        internal IEnumerable<object> Explore()
+        {
+            var campaign=state;
+            var grid=campaign.Grid;
+            instance=NavMesh.AddNavMeshData(mesh);
             foreach(var gap in campaign.Scenery.Gates)
             {
                 var gate=new GameObject("Fence gate").AddComponent<NavMeshObstacle>();
@@ -90,6 +101,7 @@ namespace DebtHunt.World
                 gate.enabled=false;
                 gates.Add(gate);
             }
+            yield return null;
             bool Reachable(Vector3 start,Vector3 end) =>
                 NavMesh.CalculatePath(start,end,NavMesh.AllAreas,path) && path.status==NavMeshPathStatus.PathComplete;
             bool Sample(Vector3 p,out NavMeshHit hit) => NavMesh.SamplePosition(p,out hit,2,NavMesh.AllAreas) &&
@@ -99,7 +111,7 @@ namespace DebtHunt.World
                 Vector3.Distance(origin.position,home)<80)
             {
                 Debug.LogWarning("Hunt disabled: no safe lair.");
-                return;
+                yield break;
             }
             lair=origin.position;
             var routes=new HuntRoutes(grid);
@@ -125,9 +137,10 @@ namespace DebtHunt.World
                     mark.SetParent(transform,false);
                     mark.position=hit.position;
                     route.Add(mark);
+                    yield return null;
                 }
                 foreach(var t in site.GetComponentsInChildren<Transform>())
-                    if(t.name=="KitPortal") Doorway(t.position,t.forward);
+                    if(t.name=="KitPortal") { Doorway(t.position,t.forward); yield return null; }
             }
             var cabin=grid.locations[0].transform;
             bool homeOpen=Sample(cabin.TransformPoint(0,.1f,-.6f),out var hearth) && routes.Plan(lair,hearth.position,legs);
@@ -136,15 +149,24 @@ namespace DebtHunt.World
             if(route.Count<2 || !route.Exists(t=>Vector3.Distance(t.position,lair)>40))
             {
                 Debug.LogWarning("Hunt disabled: no connected route.");
-                return;
+                yield break;
             }
+            yield return null;
+            minds=new[]{routes,new HuntRoutes(grid)};
+            marks=route.ToArray();
+        }
+
+        internal void Release()
+        {
+            if(marks==null) return;
+            var prefab=Beast;
             // Two animals, two navigators. The second one stays away until the campaign calls him.
             for(int i=0;i<2;i++)
             {
                 var beast=Instantiate(prefab,lair,Quaternion.identity);
                 beast.name=i==0 ? "Werewolf" : "Werewolf (pack)";
                 var wolf=beast.GetComponent<WerewolfAI>();
-                wolf.ConfigurePatrol(lair,route.ToArray(),i==0 ? routes : new HuntRoutes(grid));
+                wolf.ConfigurePatrol(lair,marks,minds[i]);
                 if(NetworkServer.active) NetworkServer.Spawn(beast);
                 wolf.Join(this,1);
                 wolf.OnWerewolfKilled+=state.WolfDied;
@@ -612,6 +634,7 @@ namespace DebtHunt.World
 
         void OnDestroy()
         {
+            Forget();
             if(instance.valid) instance.Remove();
             if(mesh) Destroy(mesh);
         }

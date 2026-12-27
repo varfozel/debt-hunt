@@ -36,6 +36,7 @@ namespace DebtHunt.World
         NavMeshObstacle fireRing;
         string cartShown="";
         readonly List<GameObject> cargo=new();
+        readonly List<string> cargoNames=new();
 
         Mesh Quad
         {
@@ -535,9 +536,10 @@ namespace DebtHunt.World
             MoveThings(view);
             MoveBench();
             MoveStore();
+            ShowCargo();
+            MovePassing();
             if((slow-=Time.deltaTime)>0) return;
             slow=.4f;
-            ShowCargo();
         }
 
         // Light does not like him. Lamps and torches begin to stutter when he is near, seen or not.
@@ -917,22 +919,44 @@ namespace DebtHunt.World
         void ShowCargo()
         {
             if(!Cart || cartShown==state.Word("cart")) return;
+            bool fresh=cartShown==null;
+            string before=cartShown;
             cartShown=state.Word("cart");
-            foreach(var old in cargo) if(old) Destroy(old);
+            // What stays is the same thing as before, only the new and the missing one pass through somebody's arms.
+            var was=string.IsNullOrEmpty(before) ? System.Array.Empty<string>() : before.Split(';');
+            var words=cartShown.Length==0 ? System.Array.Empty<string>() : cartShown.Split(';');
+            var kept=new GameObject[words.Length];
+            for(int pass=0;pass<2;pass++)
+                for(int i=0;i<words.Length;i++)
+                    for(int j=0;j<was.Length && j<cargo.Count && !kept[i];j++)
+                        if(cargo[j] && (pass==0 ? was[j]==words[i] : cargoNames[j]==CampaignState.Loaded(words[i],out _)))
+                        {
+                            kept[i]=cargo[j];
+                            cargo[j]=null;
+                        }
+            for(int j=0;j<cargo.Count;j++) if(cargo[j]) Goes(cargo[j].transform,cargoNames[j]);
             cargo.Clear();
-            if(cartShown.Length==0) return;
+            cargoNames.Clear();
+            if(words.Length==0) return;
             Bare();
             var sizes=new List<Bounds>();
-            var words=cartShown.Split(';');
-            foreach(string word in words)
+            var came=new List<int>();
+            for(int n=0;n<words.Length;n++)
             {
-                var source=state.Look(CampaignState.Loaded(word,out _));
+                string word=words[n],named=CampaignState.Loaded(word,out _);
+                cargoNames.Add(named);
+                var source=state.Look(named);
                 // An empty place in the list, so that the numbers stay those of the words.
                 if(!source) { cargo.Add(null); sizes.Add(default); continue; }
-                var thing=Instantiate(source,Cart);
-                thing.name="Cargo";
-                foreach(var c in thing.GetComponentsInChildren<Collider>()) Destroy(c);
-                foreach(var r in thing.GetComponentsInChildren<Renderer>(true)) { r.enabled=true; r.forceRenderingOff=false; }
+                var thing=kept[n];
+                if(!thing)
+                {
+                    thing=Instantiate(source,Cart);
+                    thing.name="Cargo";
+                    foreach(var c in thing.GetComponentsInChildren<Collider>()) Destroy(c);
+                    foreach(var r in thing.GetComponentsInChildren<Renderer>(true)) { r.enabled=true; r.forceRenderingOff=false; }
+                    came.Add(n);
+                }
                 thing.transform.localRotation=Quaternion.identity;
                 thing.transform.localPosition=Vector3.zero;
                 var b=LocalBounds(thing.transform);
@@ -976,6 +1000,7 @@ namespace DebtHunt.World
                 thing.transform.localRotation=turn;
                 thing.transform.localPosition=middle-turn*b.center;
             }
+            if(!fresh && came.Count==1) Comes(cargo[came[0]].transform,cargoNames[came[0]]);
         }
 
         // The share of the middle of his picture that is covered, for an eye at the shafts that looks along the cart. Lower heaps win when it is the same.

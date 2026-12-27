@@ -80,7 +80,7 @@ namespace DebtHunt.World
         void Track(in Goal next)
         {
             // What the wolf does is no circle, and at night he is meant to wait between its visits.
-            if(next.id.Length==0 || clock.IsNight && ActNow>0 || next.id is "wait" or "sleep" or "evening" or "hide" or "quiet" or "sign" or "wire" or "thief" or "inside" or "door") return;
+            if(next.id.Length==0 || clock.IsNight && ActNow>0 || next.id is "wait" or "sleep" or "evening" or "hide" or "quiet" or "sign" or "wire" or "surge" or "thief" or "inside" or "door") return;
             int now=WorldNow(next.id,next.text);
             if(now==lastTrack) return;
             lastTrack=now;

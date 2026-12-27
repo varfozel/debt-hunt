@@ -26,6 +26,11 @@ namespace DebtHunt.World
                 foreach(int n in WhichNights) yield return Do($"{code}: night {n}, he defends the cabin",900,Guarded(n));
                 yield return Do($"{code}: leave",90,Leave());
             }
+            // Without the clock and without the loud one: what the lamp does to the quiet one.
+            yield return Must("again from the start",900,Enter(WhichForests.First()));
+            yield return Must("night 3 for the quiet one",300,NightFor(3));
+            yield return Do("the quiet one at its second gate",200,QuietRunsRound());
+            yield return Do("away again",90,Leave());
             yield return Do("what it cost him",10,Counted());
         }
         IEnumerator Counted()

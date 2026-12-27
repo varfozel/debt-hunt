@@ -93,7 +93,7 @@ namespace DebtHunt.World
             var tools=Lying("Loot_OldTools",State.Home.transform.position,16);
             Need("something worth money lies by the cabin",tools);
             yield return PickUp(tools,"Loot_OldTools");
-            yield return Soon("he is told where to sell it",8,()=>State.Aim.id is "sell" or "parts",()=>State.Aim.id);
+            yield return Soon("he is told where to sell it",8,()=>State.Aim.id is "sell" or "sell/first" or "parts",()=>State.Aim.id);
             int worth=State.Worth(Bag.SelectedItem);
             yield return Approach(Device(State.Home.Socket("sale")));
             yield return Soon("sold",10,()=>State.On(CampaignState.FirstSale) && Count("Loot_OldTools")==0);
@@ -265,6 +265,9 @@ namespace DebtHunt.World
             Hunt.Calm();
             yield return Meet("carries",90);
             Roused();
+            // An act is still to come: once it is gone for tonight it hears no scent any more.
+            State.TestStray(true);
+            State.TestLevel(CampaignState.GoneTonight,0);
             yield return Soon("the howl is over",20,()=>Wolf && Wolf.CurrentState!=WerewolfState.Howling);
             var wolf=Wolf;
             Check("he carries one of the night",Tonight().Any(p=>p.Value.IsInInventory));

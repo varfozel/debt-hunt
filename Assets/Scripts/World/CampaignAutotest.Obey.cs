@@ -28,6 +28,7 @@ namespace DebtHunt.World
                 "sell/bench" => Presses(goal,KeyCode.R,true),
                 "parts" => Presses(goal,KeyCode.R,false),
                 "sign" or "wire" => Shines(goal),
+                "surge" => Surges_(),
                 "lean" => Leans_(),
                 "hide" or "quiet" => Indoors(Feet) ? Ducks_(goal) : null,
                 _ => null
@@ -76,6 +77,14 @@ namespace DebtHunt.World
             CampaignKeys.Hold(KeyCode.LeftControl);
             for(float t=0;t<20 && State.Aim.id==goal.id && !Body.IsDead;t+=Time.deltaTime) yield return null;
             CampaignKeys.Rest();
+        }
+
+        IEnumerator Surges_()
+        {
+            doing="goes for the surge";
+            page.pressed+="holds E at the generator; ";
+            float began=told;
+            yield return Touch(Device(State.Home.Socket("generator")),null,KeyCode.E,()=>State.Aim.id!="surge" || told>began+12,12);
         }
 
         IEnumerator Leans_()

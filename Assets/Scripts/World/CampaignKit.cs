@@ -20,6 +20,11 @@ namespace DebtHunt.World
         static readonly Dictionary<string,AudioClip[]> byCue=new();
         static readonly HashSet<string> missing=new();
 
+        // The disk reads while the forest grows.
+        static ResourceRequest asked;
+        internal static void Ask() { if(!active) asked??=Resources.LoadAsync<CampaignKit>("CampaignKit"); }
+        internal static bool Ready => active || asked is not {isDone: false};
+
         public static CampaignKit Active
         {
             get

@@ -56,6 +56,7 @@ namespace DebtHunt.World
         void OnDestroy()
         {
             NoiseSystem.OnNoiseEmitted-=Overheard;
+            CloseJournal();
             if(Active==this) Active=null;
         }
 
@@ -106,7 +107,7 @@ namespace DebtHunt.World
         {
             if(isServer) return;
             foreach(var level in shared) levels[level.Key]=level.Value;
-            Bind();
+            Wake();
             ApplyClauses();
             foreach(var change in changes)
                 if(devices.TryGetValue(change.Key,out var device)) device.Apply(change.Value);
@@ -128,15 +129,14 @@ namespace DebtHunt.World
             BringLegacy();
             ChooseDeck();
             if(isServer) foreach(var level in levels) shared[level.Key]=level.Value;
-            Bind();
+            Wake();
             ApplyClauses();
             game.RestoreCampaign(data);
             clock.lastMorning=true;
             clock.RestoreCampaign(data);
             foreach(var id in data.open)
                 if(devices.TryGetValue(id,out var device)) Set(device,true);
-            hunt=gameObject.AddComponent<CampaignHunt>();
-            hunt.Setup(this);
+            hunt.Release();
             clock.OnDayStarted+=Dawn;
             clock.OnNightStarted+=Dusk;
             foreach(var site in Grid.locations)
@@ -297,18 +297,84 @@ namespace DebtHunt.World
             scenery.ShakeTower(position,clip=="door_break");
         }
 
-        void Bind()
+        // --- before it begins ------------------------------------------------------------------------------------------
+
+        // What takes long is done in slices while the loading screen lives, and nothing of the game runs yet: no day, no player, no network,
+        // nothing that could be saved. The host and the lonely one go on with Initialize, a guest with OnStartClient.
+        internal static readonly object Pause=new();        // nothing to do in this picture any more
+        internal float Prepared { get; private set; }       // 0 to 1, for the bar
+        internal IEnumerable<object> Prepare(bool owner)
+        {
+            Physics.SyncTransforms();
+            foreach(var step in Bind())
+            {
+                Prepared+=((owner ? .3f : 1)-Prepared)*.03f;
+                yield return step;
+            }
+            if(!owner) yield break;
+            hunt=gameObject.AddComponent<CampaignHunt>();
+            float from=Prepared;
+            foreach(var step in Settling()) yield return step;
+            hunt.Learn(this);
+            yield return Pause;
+            foreach(var step in SurveyAll()) { Prepared=Mathf.Lerp(from,.9f,hunt.Learned); yield return step; }
+            while(hunt.Learned<1) { Prepared=Mathf.Lerp(from,.9f,hunt.Learned); yield return Pause; }
+            foreach(var step in hunt.Explore()) { Prepared+=(1-Prepared)*.03f; yield return step; }
+            Prepared=1;
+        }
+
+        // Goods and the wolf's paths go by rays. Before the first of them every body that was put up has to be known to the physics.
+        IEnumerable<object> Settling()
+        {
+            for(int turn=0;;turn++)
+            {
+                Physics.SyncTransforms();
+                var there=new HashSet<Collider>(Physics.OverlapBox(Vector3.zero,new Vector3(Grid.size,2000,Grid.size),Quaternion.identity,~0,QueryTriggerInteraction.Collide));
+                int placed=0,missing=0;
+                string first="";
+                foreach(var body in Grid.GetComponentsInChildren<Collider>())
+                {
+                    if(!body.enabled) continue;
+                    placed++;
+                    if(there.Contains(body)) continue;
+                    if(missing++==0) first=body.name;
+                }
+                if(missing==0) { if(turn>0) Debug.LogWarning($"All {placed} bodies stand after {turn} pictures"); yield break; }
+                if(turn==0) Debug.LogWarning($"{missing} of {placed} bodies are not there yet, first {first}");
+                if(turn==200) { Debug.LogError($"{missing} of {placed} bodies never came, first {first}"); yield break; }
+                yield return Pause;
+            }
+        }
+
+        // Before the forest goes. The other threads still read it.
+        internal void Forget() { if(hunt) hunt.Forget(); }
+
+        void Wake()
+        {
+            if(!bound) foreach(var _ in Bind()) { }
+            enabled=Begun=true;
+            foreach(var device in devices.Values) device.Begin();
+            scenery.Wake();
+            BindDeck();
+            scenery.Carve();
+            if(scenery.Doorpost) Offer(scenery.Doorpost.gameObject,Home,"doorpost",UseType.Doorpost);
+        }
+
+        internal bool Begun { get; private set; }
+        bool bound;
+        IEnumerable<object> Bind()
         {
             game=GetComponent<GameManager>();
             game.fixedDebt=true;
             clock=GetComponent<DayNightCycle>();
             World=CampaignRules.Condition(Grid.recipe.Stream(WorldRecipe.Domain.Condition));
-            BindDeck();
             foreach(var entry in CoopCatalogue.Load().identities)
                 if(entry.prefab.TryGetComponent<LootItem>(out var loot)) prefabs[entry.prefab.name]=loot;
             if(CampaignAutotest.Wanted) CampaignAutotest.StandIn(prefabs);
             scenery=gameObject.AddComponent<CampaignScenery>();
-            scenery.Build(this);
+            scenery.enabled=false;
+            yield return null;
+            foreach(var step in scenery.Build(this)) yield return step;
             foreach(var site in Grid.locations)
             {
                 int chest=0,door=0;
@@ -348,10 +414,13 @@ namespace DebtHunt.World
                     right.Door(t.localPosition+Vector3.right*.49f,t.localRotation);
                     left.Apply(false);
                 }
+                yield return null;
             }
             BindPlaces();
+            yield return null;
             BindSiege();
             BindSlips();
+            bound=true;
         }
 
         // One more thing to use. Its id depends on the place alone, so every machine agrees on it.

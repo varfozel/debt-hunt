@@ -63,7 +63,7 @@ namespace DebtHunt.World
         {
             Need("he can be set on somebody",alarm!=null && stroll!=null);
             strides=new StreamWriter(Path.Combine(folder,"chase.csv"),false,new UTF8Encoding(false)) {AutoFlush=true};
-            strides.WriteLine("run,time,state,x,y,z,speed,gap,over,facing,going,paw");
+            strides.WriteLine("run,time,state,x,y,z,speed,gap,over,facing,going,paw,his x,his z,his way");
             yield break;
         }
 
@@ -218,7 +218,14 @@ namespace DebtHunt.World
                 t.above=Mathf.Max(t.above,paw);
                 t.soles+=paw;
                 t.steps++;
-                if(paw is <-.15f or >.45f) t.off++;
+                if(paw is <-.15f or >.45f && t.off++%10==0)
+                {
+                    var low=paws.OrderBy(b=>b.position.y-Under(b.position)).First();
+                    float floor=Under(low.position);
+                    int n=Physics.OverlapSphereNonAlloc(new Vector3(low.position.x,floor,low.position.z),.05f,around,~0,QueryTriggerInteraction.Ignore);
+                    Note($"{t.name}: {low.name} is {paw:0.00} m over what is there at {Spot3(low.position)}: "+string.Join(", ",Enumerable.Range(0,n).Select(i=>around[i])
+                        .Where(c=>!Mine(c) && !c.GetComponentInParent<WerewolfAI>()).Select(Whole).Distinct()));
+                }
             }
             t.brake=Mathf.Max(t.brake,(t.speed-speed)/dt);
             t.kick=Mathf.Max(t.kick,(speed-t.speed)/dt);
@@ -229,8 +236,8 @@ namespace DebtHunt.World
                 Note($"{t.name}: his feet are {over:0.00} m over the ground at {Spot3(p)}, beside him "+string.Join(", ",Enumerable.Range(0,n).Select(i=>around[i])
                     .Where(c=>!Mine(c) && !c.GetComponentInParent<WerewolfAI>()).Select(c=>FormattableString.Invariant($"{Whole(c)} up to {c.bounds.max.y:0.00}")).Distinct()));
             }
-            strides?.WriteLine(string.Format(CultureInfo.InvariantCulture,"{0},{1:0.000},{2},{3:0.000},{4:0.000},{5:0.000},{6:0.00},{7:0.00},{8:0.000},{9:0.0},{10:0.0},{11:0.000}",
-                t.name,t.time,t.wolf.CurrentState,p.x,p.y,p.z,speed,gap,over,body.eulerAngles.y,step.sqrMagnitude>1e-6f ? Quaternion.LookRotation(step).eulerAngles.y : float.NaN,paw));
+            strides?.WriteLine(string.Format(CultureInfo.InvariantCulture,"{0},{1:0.000},{2},{3:0.000},{4:0.000},{5:0.000},{6:0.00},{7:0.00},{8:0.000},{9:0.0},{10:0.0},{11:0.000},{12:0.000},{13:0.000},{14:0.00}",
+                t.name,t.time,t.wolf.CurrentState,p.x,p.y,p.z,speed,gap,over,body.eulerAngles.y,step.sqrMagnitude>1e-6f ? Quaternion.LookRotation(step).eulerAngles.y : float.NaN,paw,Feet.x,Feet.z,legs));
             t.last=p;
             t.way=step;
             t.speed=speed;
@@ -299,8 +306,10 @@ namespace DebtHunt.World
             Check(n+": he gets him",caught,$"{t.time:0.0} s, {How(t.wolf)}, {Navigation(t.wolf)}",false);
             Check(n+": he does not stand still on the way",t.stood<=.7f,$"{t.stood:0.00} s at {Spot3(t.stoodAt)}",false);
             Check(n+": no corner makes him crawl",t.slowest<=.7f,$"{t.slowest:0.00} s under 2.5 m/s at {Spot3(t.slowAt)}",false);
+            // Round the cabin the way between them grows and shrinks with every side of it. His curve at full speed is as wide as the yard, a lap takes him 7.3 s:
+            // after one lap he has to be nearer.
             // Among trees he may take the wrong side of one. He is faster, and after some seconds he is there again.
-            Check(n+": he gets nearer all the time",t.lags<(n=="round trees" ? 6.5f : 4),$"{t.lags:0.0} s without it at {Spot3(t.lagsAt)}",false);
+            Check(n+": he gets nearer all the time",t.lags<(n=="round the cabin" ? 7.5f : n=="round trees" ? 6.5f : 4),$"{t.lags:0.0} s without it at {Spot3(t.lagsAt)}",false);
             Check(n+": his feet are on the ground",t.low>-.3f && t.high<.45f,$"{t.low:0.00} to {t.high:0.00} m",false);
         }
 

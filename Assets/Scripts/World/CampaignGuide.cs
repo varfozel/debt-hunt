@@ -39,7 +39,7 @@ namespace DebtHunt.World
                 "heart" => me.CurrentHearts==1, "stalk" => Stalked(here), "chase" => Hunted(here), "asleep" => !night && Asleep(here),
                 "trap" => Trap(here), "throw" => night && Junk() && !Hides, "answer" => night && Answers, "light" => night && torch && torch.IsOn,
                 "arms" => Heavy(), "bench" => !Heavy() && Benched(here), "van" => !night && Benched(here),
-                "flare" => Carries("Flare"), "fuel" => !night && state.On(CampaignState.Power), "safe" => !state.SafeOpen,
+                "flare" => Carries("Flare"), "fuel" => !night && state.On(CampaignState.Power) && Leaves, "safe" => !state.SafeOpen,
                 "smell" or "bed" or "bed/dealt" or "dusk" or "short" or "tab" => !night,
                 "truck" => truck && (truck.position-here).sqrMagnitude<15*15,
                 _ => true
@@ -48,6 +48,8 @@ namespace DebtHunt.World
         // Never two orders at the same time: who is sent inside is not told to throw things at it.
         bool Hides => state.Aim.id is "inside" or "door" or "hide" or "quiet" or "lean";
         bool Answers => state.Aim.id is "sign" or "wire";
+        // Who still works at the bench needs the current.
+        bool Leaves => state.Aim.id is "cart" or "power/off" || state.Aim.id.StartsWith("site/",System.StringComparison.Ordinal);
         static bool Heavy() => PlayerInventory.LocalInventory is {} bag && bag && bag.SelectedItem is LootItem load && load && CampaignRules.Heavy(load.Prefab);
         bool Benched(Vector3 here) => state.AtBench || state.Bench && (state.Bench.transform.position-here).sqrMagnitude<4*4;
 
@@ -81,15 +83,16 @@ namespace DebtHunt.World
             else if(!night && Asleep(here)) Hint("asleep","It's asleep. Crouch and don't run.",7);
             // Everything below has time until nobody speaks and no sentence stands there.
             else if(CampaignHud.Speaks) return;
+            // The first evening has one sentence, "dusk". What nobody needs before the next morning waits until then.
             else if(PlayerInventory.LocalInventory is {} bag && bag && bag.SelectedItem is LootItem load && load && CampaignRules.Heavy(load.Prefab))
                 Hint("arms","Both arms are full: no running, no flashlight. G puts it down.",7);
             else if(state.AtBench && state.Powered && state.Word(CampaignState.OnBench).Length>0)
                 Hint("bench","Hold E and the tension climbs. High up the work goes twice as fast, and the forest hears it. At the top the piece cracks. Let go in time.",10);
-            else if(!night && state.On(CampaignState.FirstMend) && state.AtBench)
+            else if(day>1 && day<CampaignRules.LastMorning && !night && state.On(CampaignState.FirstMend) && state.AtBench)
                 Hint("van","The buyer's van comes by day and holds only a few heavy pieces. What it can't take has to wait here.",9);
             else if(night && day>1 && state.ActNow==1 && state.Powered && Answers)
                 Hint("answer","Go out and stop it, with your lamp, the surge or the door. If nobody answers, it comes back at once.",8);
-            else if(!night && !clock.IsPaused && left<75 && (here-state.Home.transform.position).sqrMagnitude<400 && state.Best(out _,out _,out _))
+            else if(day>1 && day<CampaignRules.LastMorning && !night && !clock.IsPaused && (left<75 || clock.PhaseProgress is >.03f and <.15f) && (here-state.Home.transform.position).sqrMagnitude<400 && state.Best(out _,out _,out _))
                 Hint("smell","It smells what you keep. The more waits at home, the more often it comes.",8);
             else if(!night && day<3 && state.SleepsAt>0) Hint("bed/dealt",$"The ravens circle over the {state.SiteName(state.SleepsAt)}. It sleeps there today, and its den stands empty.",9);
             else if(!night && day<CampaignRules.LastMorning && state.SleepsAt>0) Hint("bed",$"It no longer sleeps in its den. The ravens circle over the {state.SiteName(state.SleepsAt)}: that is where it lies today.",9);
@@ -102,9 +105,9 @@ namespace DebtHunt.World
                 Hint("light","Light carries far. The wolf sees yours, too.",7);
             else if(day==3 && !night && state.Collector!=CampaignState.Call.Arriving)
                 Hint("short","The days are getting shorter, and the nights longer.");
-            else if(day>1 && !night && state.On(CampaignState.Power) && clock.PhaseProgress>.08f)
+            else if(day>1 && !night && state.On(CampaignState.Power) && clock.PhaseProgress>.08f && Leaves)
                 Hint("fuel","It's light. Stop the generator and save the fuel for tonight.",7);
-            else if(day>1 && !state.SafeOpen && state.NearSafe(here))
+            else if(day>1 && day<CampaignRules.LastMorning && !night && !state.SafeOpen && state.NearSafe(here))
                 Hint("safe","Stepan kept a safe here. Its numbers are written down in the four quiet places: Lookout, Camp, Shelter, Woodshed.",10);
             else if(CampaignState.Networked && Alone(here))
                 Hint("whistle","Q is a whistle. Friends hear it from far away, and so does the wolf.",7);
@@ -158,8 +161,9 @@ namespace DebtHunt.World
             return false;
         }
 
-        static bool Hunted(Vector3 here)
+        bool Hunted(Vector3 here)
         {
+            if(state.Indoors(here)) return false; // No log and no rock in the cabin: there the goal says what to do.
             foreach(var wolf in WerewolfAI.All)
                 if(wolf && wolf.IsChasingPlayer && (wolf.transform.position-here).sqrMagnitude<35*35) return true;
             return false;

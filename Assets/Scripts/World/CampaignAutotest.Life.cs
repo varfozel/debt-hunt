@@ -734,6 +734,7 @@ namespace DebtHunt.World
             if(halted!="") yield break;
             yield return Wait(.6f);
             if(!Check("the radio opens the shop",CampaignMenu.Open,halted)) yield break;
+            money=Bank.CurrentMoney; // The friend may have sold something on the way here.
             CampaignKeys.Strike(ware<9 ? KeyCode.Alpha1+ware : KeyCode.Alpha0);
             yield return Wait(.8f);
             Check($"{name}: ordered with the key {ware+1}",Bank.CurrentMoney<money,$"${money} before, ${Bank.CurrentMoney} now");

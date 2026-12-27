@@ -13,7 +13,10 @@ namespace DebtHunt.World
         readonly Vector3[] cut=new Vector3[24];
         int posed,opened,turned,fetched;
         string motion="",worst="",head="";
-        readonly Dictionary<string,int> openIn=new(),turnedIn=new();
+        readonly Dictionary<string,int> openIn=new(),turnedIn=new(),wrongIn=new();
+        LootItem followed;
+        int counted,wrong;
+        string counts="";
 
         void Sleeve(PrototypeHands hands)
         {
@@ -34,6 +37,7 @@ namespace DebtHunt.World
                 var was=palms.TryGetValue(key,out var w) ? w : (0,0f,0f,0f,0f,true);
                 palms[key]=(was.Item1+1,Mathf.Max(was.Item2,off),Mathf.Min(was.Item3,off),Mathf.Max(was.Item4,along),Mathf.Max(was.Item5,turned),was.Item6 && known);
             }
+            One(hands);
             float tall=Mathf.Tan(eye.fieldOfView*.5f*Mathf.Deg2Rad),wide=tall*16/9;
             bool In(Vector3 world,out Vector2 at)
             {
@@ -68,6 +72,24 @@ namespace DebtHunt.World
         readonly SortedDictionary<string,(int,float,float,float,float,bool)> palms=new();
         // Frames he looks straight ahead, and those without a finger in the picture.
         readonly SortedDictionary<string,(int,int)> fingers=new();
+        // While it goes from one place to the other there is one of it to be seen: in his hands, on the ground, on the bench or on the cart.
+        void One(PrototypeHands hands)
+        {
+            if(Bag.Carried) followed=Bag.Carried;
+            string thing=passes;
+            if(thing.Length==0) return;
+            if(followed && CampaignState.Clean(followed)!=thing) { strays++; return; } // he has picked up another one
+            int own=hands.Draws ? 1 : 0,real=0,placed=State.Scenery.Drawn(thing);
+            if(followed && CampaignState.Clean(followed)==thing && followed.gameObject.activeInHierarchy &&
+                followed.GetComponentsInChildren<Renderer>().Any(r=>r.enabled && !r.forceRenderingOff)) real=1;
+            counted++;
+            if(own+real+placed==1) return;
+            wrong++;
+            wrongIn[motion]=wrongIn.TryGetValue(motion,out int n) ? n+1 : 1;
+            if(counts.Length<1500) counts+=$"\n      {own} in the hands, {real} on the ground, {placed} on bench or cart: {motion}, {(followed ? $"it is {followed.name}, active {followed.gameObject.activeInHierarchy}, carried {followed.IsInInventory}, {Flat(followed.transform.position,Feet):0.0} m away, {followed.transform.position.y-Feet.y:0.0} m high, drawn {string.Join("/",followed.GetComponentsInChildren<Renderer>(true).Select(r=>$"{r.enabled}{!r.forceRenderingOff}").Distinct())}" : "it is gone")}, {hands.Doing}";
+        }
+        string passes="";
+        int strays;
 
         IEnumerator Sleeves()
         {
@@ -76,9 +98,10 @@ namespace DebtHunt.World
             State.TestLoad();
             EmptyPockets();
             float view=CampaignProfile.Fov;
-            posed=opened=turned=fetched=0;
             palms.Clear();
             fingers.Clear();
+            posed=opened=turned=fetched=counted=wrong=0;
+            wrongIn.Clear(); strays=0; counts=passes=""; followed=null;
             openIn.Clear(); turnedIn.Clear(); worst=head="";
             var home=State.Home.transform;
             Vector3 yard=home.TransformPoint(1.5f,0,-6.5f);
@@ -115,6 +138,7 @@ namespace DebtHunt.World
                     {
                         Warp(yard);
                         Look(yard+home.forward*-4+Vector3.up*.6f);
+                        foreach(var item in LootItem.All.Where(i=>i && !i.IsInInventory && CampaignRules.Heavy(i.Prefab) && Flat(i.transform.position,yard)<12).ToArray()) item.OnSold();
                         motion="given "+prefab;
                         State.TestHand(Me,prefab);
                         yield return Wait(1);
@@ -128,6 +152,7 @@ namespace DebtHunt.World
                         motion="crouches with "+prefab;
                         CampaignKeys.Hold(KeyCode.C); yield return Wait(.4f); CampaignKeys.Hold(KeyCode.C,false); yield return Wait(.3f);
                         if(prefab==heavy[0]) { motion="is bitten with "+prefab; Body.TakeDamage(1); yield return Wait(.6f); Body.RestoreHearts(Body.MaxHearts); if(!Bag.Carried) { State.TestHand(Me,prefab); yield return Wait(.9f); } }
+                        passes=prefab;
                         foreach(float down in new[]{5f,45f,-30f})
                         {
                             motion=$"sets down {prefab} looking {down:0}";
@@ -188,6 +213,8 @@ namespace DebtHunt.World
                         if(CampaignRules.MachineFor(prefab)!=CampaignRules.Craft.None) State.TestLevel(CampaignState.MachineId(CampaignRules.MachineFor(prefab)),0);
                         yield return AtAnvil();
                         yield return Wait(.9f);
+                        // A machine becomes part of the bench.
+                        if(CampaignRules.MachineFor(prefab)!=CampaignRules.Craft.None) passes="";
                         motion="onto the bench "+prefab;
                         State.TestLevel(CampaignState.Power,0);
                         CampaignKeys.Strike(KeyCode.E); CampaignKeys.Hold(KeyCode.E);
@@ -197,6 +224,7 @@ namespace DebtHunt.World
                         yield return Rest(.15f);
                         CampaignKeys.Strike(KeyCode.E);
                         yield return Wait(.9f);
+                        passes="";
                         State.TestLevel(CampaignState.Power,1);
                         State.TestLay(""); State.TestLoad();
                         if(Bag.Carried) Bag.ServerConsume(PlayerInventory.Arms);
@@ -250,7 +278,7 @@ namespace DebtHunt.World
             finally
             {
                 PrototypeHands.Posed-=Sleeve;
-                motion="";
+                motion=passes="";
                 CampaignProfile.Fov=view;
                 CampaignKeys.Rest();
             }
@@ -263,6 +291,7 @@ namespace DebtHunt.World
                 $"{palms.Count} of {2*heavy.Length} hands, wrong: "+string.Join(", ",palms.Where(p=>!p.Value.Item6 || p.Value.Item2>=.02f || p.Value.Item3<=-.01f || p.Value.Item4>=.03f).Select(p=>p.Key)));
             Check("straight ahead he sees the fingers of both hands",fingers.Count==2*heavy.Length && fingers.All(f=>f.Value.Item2==0),
                 $"{fingers.Count} of {2*heavy.Length} hands, {fingers.Sum(f=>f.Value.Item1)} frames, without: "+string.Join(", ",fingers.Where(f=>f.Value.Item2>0).Select(f=>$"{f.Key} {f.Value.Item2} of {f.Value.Item1}")));
+            Check("one of it is seen, never two and never none",counted>1000 && wrong==0 && strays<counted/50,$"{wrong} times in {counted} frames, {strays} with another thing: {Most(wrongIn)}{counts}");
             Check("no arm stands on its head",turned==0,$"{turned} times: {Most(turnedIn)}{head}");
             Day.SetPaused(false);
             Lamp(false);

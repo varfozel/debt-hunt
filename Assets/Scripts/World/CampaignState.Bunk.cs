@@ -51,11 +51,15 @@ namespace DebtHunt.World
             stir=what;
         }
 
+        // Whoever lies down for the last of the night must not find himself asleep through the day that has just begun.
+        string Twilight() => clock.IsNight ? clock.PhaseTimeRemaining<20 ? "It is nearly dawn." : null :
+            clock.CurrentPhaseDuration-clock.PhaseTimeRemaining<20 ? "The day has just begun." : null;
+
         void LieDown(GameObject actor)
         {
             var me=actor.GetComponent<PlayerController>();
             if(lying.ContainsKey(me)) { GetUp(me); return; }
-            if(Restless() is string why) { Tell(actor,why,5); return; }
+            if((Restless() ?? Twilight()) is string why) { Tell(actor,why,5); return; }
             if(lying.Count==0) lain=(clock.CurrentDay,clock.IsNight);
             lying[me]=me.transform.position;
             if(isServer && !me.GetComponent<NetworkIdentity>().isLocalPlayer) settles[me]=Time.time+Settles;
@@ -127,7 +131,7 @@ namespace DebtHunt.World
         string DescribeBunk()
         {
             if(Lies(PlayerHealth.LocalPlayer)) return "[E] Get up";
-            return Restless() ?? (clock.IsNight ? "[E] Lie down until dawn" : "[E] Lie down until dusk");
+            return Restless() ?? Twilight() ?? (clock.IsNight ? "[E] Lie down until dawn" : "[E] Lie down until dusk");
         }
     }
 }

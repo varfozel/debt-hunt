@@ -52,6 +52,11 @@ namespace DebtHunt.World
             if(taken) return "The collector has it. No fence and no bench tonight";
             if(bitten) return "The fuel line is bitten through. The fence is dead";
             if(night && !on) return tank<=0 ? can ? "The fence is dead. Pour the can into the generator" : "The tank is empty. The fence is dead" : "Switched off. The fence is dead";
+            if(needs<=0) return "";
+            // Some nights want more than a full tank: then the can has to wait until it fits.
+            bool fits=tank<=CampaignRules.TankSize-(night ? 55 : 25);
+            if(low && !fits && (can || !night && needs>CampaignRules.TankSize))
+                return night ? $"Until dawn it needs {needs}. The tank holds {tank}: keep the can at hand" : $"Tonight needs {needs}. The tank holds {tank}: keep a can at hand";
             if(low && can) return night ? $"Pour the can. Until dawn it needs {needs}, the tank holds {tank}" : $"Pour the can. Tonight needs {needs}, the tank holds {tank}";
             if(low) return night ? $"Until dawn it needs {needs}. The tank holds {tank}" : $"Tonight needs {needs}. The tank holds {tank}";
             return night ? "Enough until dawn" : $"Enough for tonight: {needs}";
