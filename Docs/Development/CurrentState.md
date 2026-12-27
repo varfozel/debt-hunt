@@ -1,217 +1,310 @@
-# Debt Hunt — Campaign 0.3
+# Debt Hunt, version 0.4.1
 
-## Campaign 0.3 — work for every day and night, a stalking wolf (2026-12-26)
+State of 27 December 2026. New here? Read [HANDOVER.md](../HANDOVER.md) first (Ukrainian). A prototype: A co-op horror game for one to four players, Unity 6000.0.85f2, URP, Mirror 83 over KCP. All texts in the game are English. The scene is `Assets/Scenes/DebtHuntWorld.unity`.
 
-Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. All text in the game is English. Sections further down describe earlier passes. Where they disagree with this one, this one is right.
+The rules were rebuilt on 26 December. Descriptions of earlier passes are gone from this file; they remain in the history of Git. Every number below was read from the code. When a number here and one in the code differ, the code is right: correct this file.
 
-### How a campaign runs
+## How a campaign runs
 
-- **Debt.** The first campaign of a player asks $1,200, $1,700, $2,200 or $2,600 for one to four players. After the first win it is $2,200, $3,400, $4,700 or $5,800, and every further win adds a quarter, up to twice as much. The wins of whoever owns the campaign count, and a saved world keeps its debt. Whoever joins later adds only the share of the days that are left. The collector comes at dawn of days 3, 5 and 7, waits 75 seconds, on the last morning 120, and wants 15%, 50% and 100% of the debt paid in by then. He climbs out of his truck, stands beside it, takes the money by hand and walks back before he leaves. The first time money is missing he takes the generator for one night. The second time, or on day 7, the run is lost. He credits $600 for a gold bar.
-- **Nights.** Six, each with its own rule, announced at dusk. Introductions: the wolf keeps close to its den. Light: it sees a flashlight from twice as far. Two of them: two wolves. Hearing: blind to light, hears twice as far. The straggler: it follows whoever is farthest from the cabin. Siege: they come to the cabin.
-- **Forest.** The world code also sets one condition: ordinary forest, full moon, fog, downpour, fuel shortage, the pack or greedy collector. The land ends in a high bank all round, nobody meets an invisible wall.
-- **Cabin.** The generator starts with 35 of 100 units of fuel and burns .25 a second, a fuel can adds 50, a copper coil halves the consumption. While it runs, the fence keeps the wolf out, and every wolf at the wire costs extra fuel. The workbench sells, the table pays, the radio orders supplies, the map shows the places. The stove turns three forest mushrooms into a brew that heals a wound and a bite. Scrap metal wedges a door. When everybody lies down on the bunk, the hours run nine times as fast, and fuel with them. At night that works only after midnight, which is half of it. Nobody sleeps while the fence is dead, something touches the wire or knocks, the collector waits, or in the night of the siege.
-- **Places.** Each gives something and asks a price.
-  - Sawmill: turns a fuel can into $180 once a day, in three parts of $60. The saw jams once and dies if nobody frees it. The whole forest hears it.
-  - Radio mast: a copper coil repairs it for a day. It tells what pays double tomorrow and where the wolf is, and it carries radio voice.
-  - Village: one ration a day for a wounded player, a handcart for six things, and a bell.
-  - Depot: sealed containers. Opening one costs old tools or an axe. In one of them something scratches.
-  - Den: artifacts and gold. The wolf sleeps there by day.
-  - Lookout: a ladder, a lamp that can be seen from everywhere, and binoculars that show where things lie and where the wolf is. No place for a whole night: after seventy seconds the wolf smells whoever sits up there, takes hold of the ladder, and forty seconds later throws him off.
-  - Camp: a fire for 100 seconds that keeps the wolf away, once a day. Two mushrooms roasted on it heal a heart.
-  - Shelter: the trader buys everything at half price and swaps one kind of thing a day.
-  - Truck: needs a copper coil, old tools and a fuel can. After 18 seconds of warming up everybody close to it escapes.
-  - Woodshed: a new axe every morning.
-- **Work.** Every morning the radio offers a job for the day and, from day 2, one for the dark: sell three pieces of scrap, bring four things on the cart, read a note, light the lamp on the tower, stay close to the wolf for a while, ring the bell and so on. Pay is between $90 and $260. Nobody has to do them, and both end at the next dawn. The jobs come from the world code.
-- **The safe.** It stands in the cabin and takes four digits. Each is pencilled on the note of a quiet place: Lookout, Camp, Shelter, Woodshed. Inside are a gold bar, a shock spear, two flares and the thirteenth note.
-- **Finds.** On day 2 a crate from the collector's truck lies beside a road until dusk, on day 3 a dead man's backpack lies where the crows circle. Days 4 and 5 bring one of each.
-- **Bear traps.** Five rusty ones lie near the Den and the Village, more can be bought for $60. A trap holds the wolf for 4.5 seconds and a player for 3. Whoever sees it can jump over it.
-- **For the cabin.** The radio also sells braces for the door ($100), tin cans on the fence ($50), yard lights that keep the wolf farther away and cost fuel ($140), and an atlas that counts what still lies at every place ($120).
-- **At night.** At midnight the wolf howls once from where it is, unless somebody is within 50 metres. The generator chokes once a night from the third night on, somebody has to clear it. The radio sometimes says where the wolf is, and one time in four it lies. The mast can be used to listen for 20 seconds, then everybody sees the wolf for a minute and a half. The bell of the village draws it there, once in four minutes. A whistle (`Q`) is heard by friends, and by the wolf.
-- **The Den** can be fed: two relics that somebody carried and left near the lair before dusk keep the wolf close to home that night. In the night of the siege only one wolf comes then.
-- **The wolf** no longer attacks on sight. It circles at the edge of the light, backs away from a lamp, and comes when somebody runs, turns his back or its patience ends. Lamps and torches stutter when it is within 18 metres.
-- **Voices.** `V` carries as far as a voice does, `B` over the radio while the mast works. From the second night on the forest may say a few words of a friend to somebody who is alone outside, from where a wolf stands. The pieces live in memory only, each is used once, and *The forest may repeat voices* in the settings switches it off for both sides.
-- **Bites and death.** A bite lets the player feel where the wolf is, and makes him growl until the brew heals it. The dead come back at dawn for $150 each, taken from the cash box or added to the debt. A defibrillator brings a friend back at once. When all are dead the night ends early.
-- **Endings.** Pay and go home (`Extracted`). Pay, stay for the last hunt and kill the wolf (`CompleteVictory`). Escape in the truck (`Escaped`). Miss the payments or die in the last hunt (`Defeated`).
-- **Friends.** Up to four players over UDP 7777. Games in the same network are found through UDP 47771. Friends elsewhere type a code. The host has to allow that, and his router has to support UPnP. The network protocol is 6: name and perk travel with the join request, older builds cannot join.
-- **Saves.** Still one `world-v2-<seed>.json` per world, format 1.
+A world code makes the forest: 1000 x 1000 m, the same for the same code. The players owe one shared debt and have six days and six nights. The seventh morning is the last visit of the collector.
 
-### Where the code is
+### Day and night
 
-- `CampaignRules.cs` holds the numbers and decisions without engine types, so a console test can run it alone. `CampaignState*.cs` is the authority of the host, split into Debt, Night, Base, Places, Items, Crew, Prompts, Tricks, Jobs, Stash, Finds, Fittings, Traps, Listen and Bunk. `CampaignHunt.cs` leads the wolves.
-- `CampaignScenery*.cs` adds light, fire, smoke and moving things on every machine alike. `CampaignScenery.Things.cs` places the safe, the bell, the binoculars, traps and finds, with plain boxes where the kit has no model yet. `CampaignBodies.cs` moves the people, `PrototypeHands.cs` the first person arms, `CampaignVoice.*.cs` carries voices and their echo. `CampaignFx.cs` has the flare and the lightning of the spear. `CampaignSound.cs` plays named cues. `CampaignHud*.cs`, `CampaignMenu*.cs` and `CampaignLobby.cs` are the screens. `CampaignOnline.cs` finds games, `CampaignVoice.cs` carries voices, `CampaignNotes.cs` has the notes in the forest. `CampaignWarm.cs` draws every surface once behind the loading screen, so that nothing stands still when the wolf turns up for the first time. `CampaignBounds.cs` puts whoever falls through the ground back on it.
-- `Assets/Campaign/Resources/CampaignKit.asset` lists every prop, sound and material that is placed or played at run time. A new name in the code needs a line there, otherwise it is missing in a build.
-- `Assets/Campaign/Shaders` has `DebtHunt/Glow` for fire, lamps and sparks, `DebtHunt/Smoke` and `DebtHunt/Rain`. They work without material keywords, in Forward+ and with fog.
-- `BorealCoop.asset` lists all 17 things that Mirror may spawn, the bear trap is the newest. New ones: `Canister.prefab`, `Axe.prefab`, plus the shock spear and the defibrillator that were missing.
-- `DebtHuntWorld.unity` is the only scene in the build. The four older scenes are in `Assets/Scenes/Archive`. Keep `SceneForCodex.unity`: **Build POIs** copies the cabin and the camp from it.
+| | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Day, seconds | 480 | 480 | 480 | 480 | 450 | 420 |
+| Night, seconds | 150 | 210 | 210 | 240 | 240 | 300 |
+| Fuel the fence burns in the night | 52 | 89 | 95 | 101 | 101 | 102 |
+| Acts of the wolf | 1 | 2 | 2 | 2 | 2 | 3 |
+| Pieces the buyer's van takes, alone | 2 | 2 | 3 | 3 | 3 | 3 |
 
-### How things move
+- On day 1 the clock stands while everybody is inside the fence, for 240 seconds at most.
+- A full run lasts 18 seconds (100 stamina, 5.5 a second) and comes back in 5 (20 a second, after a pause of 0.5).
 
-- **Arms of the player.** `PrototypeHands.cs` takes every thing by its handle. `HeldPose` in `CampaignBodies.cs` says where the fist is, which way the thing points and how heavy it is. The arms follow the view like weights on a spring. Steps, breath, a landing and a run come from the movement of the player, blows and throws follow a short path of keys. The spear and the blow of the axe take both hands.
-- **People.** The Animator plays a clip, then `CampaignSteps.cs` corrects the pose. A boot that carries stays where it came down, who turns or stops takes real steps, the body leans into every change of speed and gives in the knees. `CampaignArms.cs` moves the arms, `CampaignEyes.cs` the eyes, `CollectorBody.cs` gives the collector the same steps.
-- **Wolf.** `WolfMotion.cs` does the same for the wolf: paws stay on the ground and follow the slope, the stride fits the speed, the body leans into a curve and goes back on its haunches when it stops. `WerewolfAI.cs` decides where it goes and how fast it may turn.
-- **Ravens.** `CampaignRaven.cs` flies all of them: the flocks beside the roads, three over the Den by day and the bird a dead player turns into. They take off against the way of whoever comes, circle, come back and land.
-- **Things.** `CampaignScenery.Sway.cs` swings the lamps on their hooks, in the wind and when a door is rammed. It also shakes the generator and turns the saw blade. Doors swing and shudder in `WorldDevice.cs`.
-- All of it is worked out on every machine from positions and states that are sent anyway, so nothing here needs the network.
-- Every one of these must stand a frame that takes no time. The pause menu of a solo game stops the clock, and one division by zero never leaves a spring again.
+### The debt
 
-### Changed settings
+| Players | First campaign | After the first win |
+| --- | --- | --- |
+| 1 | $2,400 | $3,200 |
+| 2 | $3,840 | $5,120 |
+| 3 | $4,800 | $6,400 |
+| 4 | $5,280 | $7,040 |
 
-- The company name is now `varfozel` instead of `DefaultCompany`. Unity keeps saves and settings in a folder with that name, so this version does not find the worlds of older builds. To keep them, copy `%USERPROFILE%/AppData/LocalLow/DefaultCompany/Debt Hunt` to `%USERPROFILE%/AppData/LocalLow/varfozel/Debt Hunt`. Options of older builds (Unity keeps them in the registry under the company name) start from their defaults again.
-- Version 0.3.0. The window can be resized. The game keeps running in the background, so a host who switches to another window no longer stops the game for his friends.
-- `com.coplaydev.unity-mcp` is gone from the packages. Nothing in Assets used it, and it needed git and a network connection. `com.unity.nuget.newtonsoft-json` is now named directly, because four editor scripts use it.
+- The collector comes on the mornings of days 3, 5 and 7 and wants 15 %, 50 % and all of the debt. From the visit on day 5 on, the whole debt may be paid.
+- He waits 75 seconds, 120 on the last morning, and leaves 10 seconds after nothing is missing any more.
+- The first missed payment costs the generator for one night: no fence and no bench. The second one, or the last visit, loses the campaign.
+- When cash is short he takes mended pieces from the yard at 80 % of the price of the day: the cheapest set that covers the sum, the strongbox only when it does not go without. What is over counts for the next payment, it is not paid out.
+- Somebody who joins later adds only the share of the days that are left.
+- After the last payment the host decides: go home, or stay. Who stays keeps what is earned from then on, and is asked again on day 7: home, or the last hunt.
 
-### Checked outside the Editor
+### Where the money is
 
-- Player and editor scripts compile with the compiler of 6000.0.85f2.
-- 36,951 GUID references in 3,642 text assets were followed. None is broken in the game itself. Dead ones remain inside the vegetation pack `Assets/ZNS3D`, in `PC_Renderer.asset`, `DefaultVolumeProfile.asset`, the two `DefaultNetworkPrefabs.asset` and the icon of `Readme.cs`; they were there before this pass. 360 references could not be judged, and 23 assets are saved in binary.
-- The three shaders compile in all 126 variants for shader models 4 and 5. Fire, lamps, smoke, rain, sparks, flare and lightning were rendered at 1080p in a small Direct3D program, not in Unity.
+Four big sites are ranked by the length of the road from the cabin, 1 is the nearest. The heavy pieces are dealt once. Nothing comes back.
 
-### Not verified yet
+| Rank | Heavy pieces | Also there |
+| --- | --- | --- |
+| 1 | 4 metal | drill press, fuel can |
+| 2 | 4 electric, 2 metal | soldering set, fuel can |
+| 3 | 3 fine, 4 electric | jeweler's case, fuel can |
+| 4 | 6 fine, 2 electric | medkit |
+| Den | strongbox | the bed of the wolf, unless it sleeps elsewhere |
+| Road to rank 1 | 1 metal, 90 to 160 m from the cabin | |
 
-- Windows builds run since 25 December. The self-test plays them, a person has only tried the first one for a short time. Nobody has played a campaign from the first day to an ending by hand.
-- Look and cost of the effects inside Unity, and the frame rate on an RTX 2060.
-- Two to four PCs: join by code through a real router, voice, handcart, leaving and coming back.
-- Continuing a world that was saved by an older build.
+| Class | Pieces | Raw | Mended | Parts | Bench, seconds | Machine |
+| --- | --- | --- | --- | --- | --- | --- |
+| Metal | generator, tool chest, pump | $20 | $130 | 1 | 20 | drill press |
+| Electric | television, stove, projector | $25 | $180 | 1 | 30 | soldering set |
+| Fine | register, clock, bust | $30 | $240 | 2 | 40 | jeweler's case |
+| Strongbox | 1 in the forest | $60 | $600 | 1 | 40 | drill press |
 
-### Next checks
+- Polishing adds up to 25 %, not on the strongbox. One crack leaves 70 % of the price, a second one destroys the piece.
+- The buyer pays more after payments made in time: x1 at the start, x1.15 after the visit on day 3, x1.3 when the visit on day 5 was paid in time as well. A missed payment raises nothing.
+- The van takes 2, 3, 4 or 5 heavy pieces a day (1 to 4 players), from day 3 on 3, 4, 6 or 7, none at night. A broken piece sold from the bench needs a place like a mended one, the strongbox needs three.
+- With friends every heavy piece exists more often: x1, 1.5, 2, 2.4.
+- The bench warns when a sale would shut an opened strongbox out of today's van.
+- Until the first win a new campaign grows one of 200 measured forests, where rank 2 is at most 450 m and rank 3 at most 600 m away by road. A code that somebody types is always taken as it is. The list is `FirstWoods`, made with the scenario `forests`. Another landscape needs another list.
 
-Go through [the release checklist](ReleaseChecklist.md).
+Small things lie in small places of 16 kinds. Within 180 m of the cabin these hold scrap for the most part. 30 % hold two things.
 
-## Engine update to 6000.0.85f2
+| Thing | Price | Parts | Thing | Price | Parts |
+| --- | --- | --- | --- | --- | --- |
+| Scrap metal | $10 | 2 | Binoculars | $45 | 1 |
+| Boots | $10 | 1 | Candlestick | $50 | 1 |
+| Old tools, kettle, brandy | $15 | 2, 1, 1 | Watch, samovar | $60 | 1 |
+| Copper coil | $20 | 2 | Camera | $70 | 1 |
+| Antlers | $20 | 1 | Violin | $80 | 1 |
+| Lamp, radio | $25 | 1 | Military case, closed | $90 | 0 |
+| Coins | $40 | 1 | Gold bar | $300 | 0 |
 
-- Reason: [CVE-2025-59489](https://unity.com/en/security/sept-2025-01) affects every player built with a 6000.0 release before 6000.0.58f2. 6000.0.85f2 is the newest 6000.0 release that Unity Hub offers without an extended support plan.
-- Changed: ProjectVersion.txt and the version named in README, AGENTS and TECHNICAL_STANDARDS. Since 2026-12-25 the project has been opened, imported, built for Windows and tested with it.
-- `Packages/manifest.json` and `packages-lock.json` now name the versions that this Editor carries (URP 17.0.4, AI Navigation 2.0.15 and others), and the first import on 2026-12-25 left both files as they were. Review any ProjectSettings diff after an import and commit it to the same branch.
-- Check before merging: no compile errors, **Validate Open World**, a new solo seed with save and reload, a host and client on two PCs, one Windows build. Compare an F8 capture with the old version. 6000.0.85f2 lists a [known issue](https://issuetracker.unity.com/api/v1.0/redirects/guid/UUM-156125) where a player can hang after repeated SceneManager.LoadSceneAsync calls. The campaign calls LoadScene instead, but still leave to the menu with F10 and start again several times.
-- Players built with 6000.0.34f1 stay vulnerable. Rebuild them or stop sharing them.
-- Test results below were recorded on 6000.0.34f1.
+### Cart and arms
 
-## Campaign menu (earlier pass)
+- The cart holds 6, 8, 10 or 12 boards. A heavy piece takes one, the strongbox three, saw blade and iron stove three, the bell four, a drill press two. The soldering set and the jeweler's case go into a pocket.
+- On a road it rolls at 5 m/s and loses 0.25 for every board, so 3.5 with six. In the forest it makes 2 m/s. A friend who pushes at the tailboard adds 0.8.
+- One heavy piece can be carried in the arms at 2 m/s, with no hand free.
+- Pieces at home get set places along the walls of the cabin and on the porch: 13 places. What stands on the porch or outside the fence within 80 m can be taken by the wolf.
 
-The Ukrainian labels, LAN protocol 1 and the menu described here are replaced by Campaign 0.2 above.
+### The bench
 
-The Pass 9.5 follow-up runs on the Pass 10.1 world. Open `Assets/Scenes/DebtHuntWorld.unity` and press **Play**. No scene regeneration is needed. Both peers need the updated scripts.
+- The campaign starts with 7 parts. Small things are taken apart at the bench. A heavy piece gives 2.
+- Holding `E` works on the piece. Tension climbs from 0 to 100 in about 3.8 seconds, faster and slower by turns. Below 40 the work goes at half pace, from 40 at full pace, from 75 at double. At 85 it creaks, at 100 there is a crack.
+- A crack also makes the hands numb for 2 seconds. A friend at the bench makes the tension climb a third slower.
+- The work can be heard 12 m away when slow, 45 when hot; a crack 60.
+- Without its machine a piece cannot be mended. A machine is found at the site in the table or ordered for $350. It is bolted on with 2 parts in 4 seconds and stays. The strongbox is drilled open, and that is always loud.
+- At night the bench runs on the generator and drinks 0.2 fuel a second.
 
-- **Соло** and **Створити сервер** share the owner's local save list, sorted by modification time. Select a world code to see the day, balance and debt. Use **Оновити** after an external save change. An unused code starts a new campaign. Invalid slots stay on disk with launch disabled. **Приєднатися** uses the host address and UDP port independently of local saves. F10 returns to the menu.
-- World generator v2 and save format 1 remain unchanged. Saved and received recipes must fit the scene grid and supported generation ranges. LAN protocol 1 additionally compares spawnable names and GUIDs, ordered POI markers and collider metadata before client generation. The existing terrain and placement digest still gates Ready and AddPlayer. This detects content mismatches, not every code or mesh change. It does not authenticate players. Older builds cannot join this protocol.
-- **Debt Hunt → Scene Builders → World Settings** shows grid and seam counts, checks settings before generation and uses the edited recipe for **Build POIs**. Partial rebuilds require a matching open world. The menu command outside the window still reads the saved layout. **Validate World Seeds** skips duplicate seed values.
-- **F8** starts or ends a local traversal capture during play. Frame rate and p50/p95 frame times cover the latest 600 frames. Draw and SetPass show the latest available counters. A dash means unavailable. Memory is Unity allocated memory. Sector visits and crossings accumulate until capture stops. POI visits use proximity to authored centres sampled about once a second. Ending capture writes the summary to the Unity log. These counts do not establish room accessibility.
-- Unity 6000.0.34f1 Roslyn compiled both assemblies using the project's response files without compiler diagnostics. The Editor was already open. Play Mode, live LAN admission, Mirror weaving, manual traversal and target hardware performance remain unverified for this change.
+### Radio and shop
 
-### Next checks
+| Thing | Price | |
+| --- | --- | --- |
+| Fuel can | $70 | holds 75; one a day, two for 3 or 4 players |
+| Medkit | $100 | gives a heart back |
+| Flare | $70 | blinds the wolf |
+| Shock spear | $150 | |
+| Defibrillator | $200 | with friends only |
+| Bear trap | $60 | holds the wolf 4.5 s, a player 3 s |
+| Cans on a wire | $50 | rattle when the wolf comes near the fence |
+| Any of the three machines | $350 | comes next dawn, not from day 6 on |
 
-Use an unused seed, verify the slot preview after F10, then join a matching host and compare the seed and inventory after a reconnect. Verify a mismatched peer gets a clear rejection. With F8 active, walk from the cabin through a tile boundary into a building, open and close its doors and return beyond the streaming radius. Compare separate forest, settlement and night captures. Use the Unity Profiler for GPU timings and memory peaks on the target hardware.
+The trader in the forest pays half the price and sells one fuel can for $60. Every day the radio offers one small job; it pays with parts or a can, never with money.
 
-### Repository hygiene
+### The night in acts
 
-Keep art sources, queue scripts, validation reports and Unity assets with their metadata in Git. Python caches, pipeline logs, Blender backup files and local Windows player output are ignored.
+The fence runs on the generator: tank 100, 50 at the start, 0.2 a second. An empty tank opens the fence.
 
-## Pass 10.1 production integration
+1. A sign: crows over one of the gates. The first one of the night comes 40, 25, 20, 20, 20 and 15 seconds after dusk. The other acts are spread over the night.
+2. Three touches of the wire, at 15, 28 and 41 seconds. Each one costs 4 fuel. A lamp held on its eyes for 1.5 seconds from less than 20 m sends it to another gate. The third time ends the act. Holding `E` at the generator for 3 seconds gives a surge for 10 fuel, once a night.
+3. At 52 seconds the gate tears.
+4. It goes for the door: 20 seconds, 32 when somebody leans on it.
+5. Inside it takes the best mended piece. If there is none, a fuel can; if there is none, it wrecks the bench. The thief carries the piece to its bed, where it lies in the morning.
 
-The campaign scene is `Assets/Scenes/DebtHuntWorld.unity`. See [asset integration and validation](Pass101Integration.md), the [variant inventory](ProductionAssets.md) and the [source hash ledger](ProductionImport.json). ArtProduction remains the source delivery. Use **Debt Hunt → Art Tools** for incremental imports and **Debt Hunt → Scene Builders → Build Full World** for the campaign. Play in the Editor and choose solo or LAN. The visual prototype and FullSceneGenerator remain separate.
+- Less than $250 of goods at home at dusk means one act less, but at least one. More than $1,200 means one more.
+- An act nobody answers brings an extra visit 12 seconds later, at most three a night when alone. Not in night 1 of a first campaign.
+- With friends an unanswered act costs one more stolen piece and one more crack for each friend.
+- After the last act the wolves go more than 60 m away and the screen says that it is gone for tonight. Only something loud calls them back for one visit: hot work, a shot, an engine, the bell, the saw, a flare, breaking wood, or somebody who leaves the fence (not in the first night of a first campaign). Less than 45 seconds before dawn nothing does. Not on the nights of Hunger and Voices.
+- In a first campaign the cabin costs a player one bite a night. The next blow takes the piece out of his arms and no heart.
+- Outside the fence nobody is safe by waiting: after 45 seconds in one place it comes to look, first 20 to 40 m wrong, each time half as far.
+- Repairs in the morning: gate 6 seconds and 1 part, fuel line 6 and 1, door 8 and 1, bench 20 and 3.
 
-Unity validated 156 imported variants across 104 IDs, 58 directly updated prefabs and 16 POI templates. Seed 8651 passed one full generation with 13 clear portals, 30 loot sockets, 16 streamed tiles and a single FPS rig. The player body remains pending artist review. Check the updated visuals, interactions, proxies, multiplayer and frame time manually.
+**Two wolves** come in night 3 and night 6 of a first campaign. The loud one does all of the above. The quiet one gives a single call of a crow, touches the wire once at 30 seconds and goes for the goods. It bites only who stands in its way. Before a bite in the yard the loud one stands in the gap and growls for 2.5 seconds.
 
-## Pass 9.4.1 navigation baseline
+| Card of the night | What it changes |
+| --- | --- |
+| Introductions | one act at the fence |
+| Light | sees a flashlight from twice as far |
+| Two of them | two wolves, the second one quiet |
+| Hearing | blind to light, hears twice as far; generator off and nobody moving, and it leaves |
+| On your heels | follows whoever is farthest from the cabin; dealt only with friends |
+| Siege | sees and hears 1.2 times as far, three acts |
+| Silence | no sound at all, lamps stutter within 27 m |
+| Hunger | twice the relics, their scent carries 1.5 times as far |
+| Dead wire | every repair of the line needs one part more |
+| Voices | two or three knocks at the door, not all of them are friends |
 
-Latest work on `feature/stylized-realism` follows 1cbb6d3. See [Pass 9.4 integration report](Pass94Integration.md) for exact menus, validation evidence, measurements and open checks. The prototype and earlier pass notes below are historical. [Working rules](../../AGENTS.md).
+First campaign: Introductions, Light, Two of them, Hearing, On your heels, Siege. From the second campaign on the nights are dealt from the world code. Two wolves never come in night 2, and night 6 is always the Siege. The radio names two cards for tonight, the mast tells which one it is.
 
-## Playable slice
+### Wounds, death, rescues
 
-- Passes 1–3, local FPS, deterministic [scene builder](../Art/PlayableVisualPrototype.md) and Sculta pipeline are in place. Last [recorded layout](../Art/GraphicsOverhaulProgress.md) in SceneForCodex uses 100 m, 435 main trees, 168 distant trees and 23,977 ground placements.
-- Pass 4 shipped in `06cdb38`. EnvironmentAudioBuilder binds five step profiles, forest beds and pooled calls, a blended cabin zone with filtering and reverb, generator, stove and fire ring. [Mixer, switches and licenses](../Art/EnvironmentalAudio.md). The generator uses a local switch until bound to BaseGenerator. The fire ring starts silent. The door is static and has no opening sound.
-- Fullscene remains separate. SceneForCodex now offers solo and Mirror LAN sessions. Multiplayer play testing is pending.
+- A player has two hearts. The first hit also bites. Whoever is bitten growls once a minute, later more often. The wolf hears it, and he feels where the wolf is. A brew of three mushrooms cures it.
+- Bleeding leaves a trail of 60 m, a drop every 5 seconds.
+- Who dies leaves a backpack and becomes a raven until he is brought home. Every return puts $150 on the next payment.
+- The team has as many rescues as players plus one, and one more in the first campaign. Rangers bring the dead home at dawn and at dusk, with one heart. Who plays alone and dies wakes at noon of the next day, and what the wolf did meanwhile has happened. With no rescue left death is final.
+- When everybody is dead and no rescue is left, the campaign is lost.
 
-## Handoff checks and next work
+### Relics and other work in the forest
 
-- Confirmed local Unity 6000.0.34f1, Git 2.50.1, Node 22.16.0, npm 11.4.1 and Sculta CLI 0.4.7. Unity MCP is declared in Packages. Neither Unity nor Sculta MCP is connected to this session. CLI and editor builders suffice.
-- Unity batch compilation on 2026-12-17 exited 0 with no C# errors or warnings. Unity Version Control separately reported malformed local `client.conf`. Git works. No global configuration changes.
-- Manual checks pending for footstep surfaces, doorway transitions, emitter switches, motion and 1080p performance after dressing and audio.
-- Pass 5 adds procedural FieldGlove meshes and PrototypeHands through PrototypeLocalSession. Check grip, clipping and motion manually. Fingers have a fixed pose.
-- Pass 6 replaces the starter kit with 12 pickups on the main road and cabin fork. Build Visual Prototype and Setup Player serialize the layout. PrototypeExpedition creates it on offline Play. Eight valuables total $1,915 against the default $1,000 debt. E interacts, 1–4 or wheel select, G drops. The cabin repair bench sells all eligible items through LootDropZone. The dining table uses BaseTerminal to pay GameManager once. GameHUD and InteractionUI show progress. Each Play starts fresh. No shop or endgame UI in this slice.
-- Unity Roslyn compiled both assemblies with project response files. Editor was open. Rebuild and Play Mode remain untested. Check pickup, stacking, full inventory, drop, resale prevention, insufficient funds and payment. A coil, case, artifact and gold bar should leave $60 after payment.
-- Pass 7 uses DayNightCycle's six-day schedule with the builder's daylight, seeded fog/rain, stronger wind and quieter birds. PrototypeSurvival builds navigation from physics colliders once at Play start before loot, excludes the cabin and filters patrol points by path completeness. Existing WerewolfAI hunts at night. Solo deaths leave a backpack and respawn at the road on the next dawn. Payment ends the hunt. Unpaid debt after night six ends the run.
-- Both assemblies passed Unity Roslyn compilation. The open editor was left untouched. Manual checks pending for Build Visual Prototype and Play, startup bake cost, connected patrol, cabin protection, weather transitions, death/recovery and end conditions. N forces night, M advances day, F toggles flashlight. Avoid skipping the final night when testing the deadline.
-- Pass 7 navigation fix. The Editor log showed 66 read-access warnings across seven mesh names. Runtime baking now substitutes oriented non-walkable boxes for unreadable meshes only. Both assemblies compiled. Check clearance around rocks and logs in Play and Player.
-## Pass 8 — LAN co-op
+- Relics glow at night, $70 each, one in nights 1 and 2, two from night 3 on, one more for each friend. They turn to dust at dawn and the wolf follows whoever carries one.
+- The sawmill pays $180 in three parts for 60 seconds, only after dark, for one fuel can. The saw jams once and is heard at 420 m.
+- The mast needs a copper coil, or a mended electric piece for good. Radios then work everywhere, and 20 seconds of listening mark the wolf for 90.
+- The camp fire keeps the wolf away for 100 seconds, the lamp of the tower burns 90. The bell of the village calls the wolf, once in 240 seconds.
+- The safe in the cabin holds a gold bar, a shock spear and two flares. Its four digits are on four of the notes.
+- The truck needs something electric and heavy, old tools and a fuel can. From the night of day 5 on it can leave after 60 seconds of engine noise. Everybody must stand within 13 m.
+- The bunk makes the hours run nine times as fast when everybody lies down: by day, and for the rest of a night in which it is gone for tonight. Not in the last 20 seconds of a night or the first 20 of a day, not in the last night. Whatever happens at the cabin gets everybody up.
 
-- Play with player generation enabled. Choose solo, host or join by host IP and UDP port (7777 by default). F10 returns to the menu and ends the session for everyone if the host leaves. No relay, host migration or persistence.
-- PrototypeNetworkManager extends DebtHuntNetworkManager. PrototypeTrade validates the sender at the cabin. Host owns clock, weather seed, debt, loot, navigation, wolf and dawn revival. A departing teammate drops inventory. Extra cases and bars cover the four-player debt. Keep the same builder settings and build on all peers.
-- Pass 8 two-player manual checks confirmed connection, separate inventories, sales and shared balance. Initial remote flashlight and held item visuals were missing.
-- Test with **Debt Hunt → Scene Builders → Build Co-op Windows Player** into a separate output folder. Host in Editor and join from Player at 127.0.0.1 or LAN IP. Check 2–4 players, fifth rejection, one listener per client, concurrent pickup, sale, items, night, death, backpack, dawn, late join, disconnect and payment. Verify before Pass 9 scaling.
+### Slips: what he would rather have
 
-## Pass 8.1 — remote equipment
+He leaves two slips on the table at each visit. One may be promised. It takes a part off the whole debt; a broken promise adds 5 %.
 
-- Use the same updated build on every peer. PlayerInventory sends slots only to the owner. NetworkPlayerSetup publishes the server-selected item ID and copies render geometry to Visual/ThirdPersonItemSocket. PlayerFlashlight reuses body yaw, sends quantized pitch at up to 12 Hz over the unreliable channel and interpolates a shadowless remote spot. No separate flashlight mesh was available.
-- Windows x64 Mono build succeeded with 0 errors and one Terrain detail shader warning. Verified Mirror-generated pitch and slot commands, SyncVar serializers, unchanged prefab root and one NetworkIdentity.
-- Two-player manual testing of Pass 8 and 8.1 passed.
+| By the visit on day | Slip and share of the debt |
+| --- | --- |
+| 3 | television 11 %, register 14 %, saw blade 13 %, iron stove 11 % |
+| 5 | bell 15 %, strongbox unopened 20 %, bust 14 %, a photograph of the wolf 13 % |
+| 7 | what the wolf sleeps on 17 %, gold bar 15 %, the generator for the last night 18 % |
 
-## Pass 9.1 — world terrain and roads
+### Clauses, perks, trust
 
-- **Debt Hunt → Scene Builders → Build Full World** creates or updates Assets/Scenes/DebtHuntWorld.unity. World Settings defaults to seed 8651 and a 1000 m square with 16 linked 250 m chunks. Seeded routes connect six reserved sites and a junction. SceneForCodex remains separate.
-- Two Unity runs passed all 24 height and paint seam checks. Scene, layout and GUIDs matched across runs. Binary TerrainData hashes differed. Visual and performance checks remain manual.
+After the first win clauses may be signed in the lobby before a new campaign. They make it harder and give points of trust.
 
-## Pass 9.2 — biomes and streaming
+| Clause | Points | What it does |
+| --- | --- | --- |
+| The pack | 2 | two wolves every night |
+| Short fuel | 1 | empty tank at the start, a can costs $90 |
+| Greedy | 1 | 20 % and 60 % at the first two visits |
+| Fuel only | 1 | the shop sells nothing but fuel |
+| No forecast | 1 | nobody names the night |
+| Long nights | 2 | 60 seconds more |
+| No second chance | 2 | the first missed payment loses |
+| No rangers | 3 | nobody is brought back |
 
-- Build Full World, Build Vegetation and selected chunk rebuilds bake per-tile habitat masks and placements. Seed 8651 gives 22,805 conifers and 3,428 rocks after the 9.3 roadside clearings across pine forest, dense forest, rocky hills, meadow, wetlands and industrial clearings.
-- World Settings controls densities, streaming distance (350 m) and LOD scale. Terrain, compact placement data and static collisions stay resident for all players. The viewing camera streams instanced detail in 16 m cells with prefetch and hysteresis. Ground cover fades by 28 m.
-- Unity batch validation passed 24 seams, 16 obstacle meshes and near/far cache loading and eviction. Visual quality, frame rate and multiplayer remain manual checks.
+Trust opens: 3 points, a second site out of order; 8, a second card on night 6; 15, the collector knows your name.
 
-## Pass 9.2 — procedural campaign worlds (generator v2)
+Perks: Quiet boots (pay and go home), Red filter (read six notes), Spare can (leave by truck), Herbalist (cure a bite with a brew, then two mushrooms are enough), Own medkit (lose to the collector), Wolf fur (kill the wolf).
 
-- World Settings accepts a seed or Randomize Seed. Build Full World saves Layout.json. WorldRecipe drives shared Editor and runtime terrain, marsh, biome, site, road and vegetation generation. Fixed pad sizes reserve space for prefab entrances. The planner rejects blocked or steep connections and retries bounded layouts.
-- WorldCampaign.Create(template, optionalSeed), Save/Load (JSON) and WorldGrid.Begin support one campaign per scene with a compatible grid. Collected socket IDs live outside streamed geometry. The caller owns storage and campaign startup. Generation is synchronous.
-- Validate World Seeds checked eight seeds for repeatable layouts after JSON reload, independence from grass density and consumed spawn persistence. Seed 8651 passed seam and cache checks. Verify traversal and runtime performance in play.
+Each forest has a condition: ordinary, full moon, fog or downpour. Four endings: paid, paid and the wolf killed, escaped by truck, taken by the collector. From the second campaign on the backpack in the forest is your own from the last one, and the doorpost carries a line for every earlier run.
 
-## Pass 9.3 — modular locations
+### On the roads
 
-- **Build Full World** places saved prefabs. **Build POIs** reimports the 19 Kit GLBs (14 construction modules and 5 equipment/vehicle models), refreshes the 16 prefabs in Assets/Art/WorldLocations and rebuilds the saved world. Sculta sources use metres, 3 m bays and base-centred pivots. The base copies static cabin and camp geometry from SceneForCodex.
-- One fixed base, two layouts each for sawmill, radio, settlement, storage and deep forest, plus five roadside sites. WorldPoi stores local road links, entrances, decor bounds, interaction, audio, loot and AI anchors. Use its stable Socket key for campaign state. Rendering follows camera range and LOD, colliders stay resident.
-- Unity batch checks on seeds 8651 and 8976 found 11 sites each, 13 and 14 clear modular doorways respectively, and no duplicates on repeat placement. Manual first-person traversal, base access, visual review and FPS remain pending.
+By day something small happens on the way: a hare, ravens, a branch that snaps, prints, a gift, a killed hare, a motor far away, a gust. One comes after 22 to 30 seconds of walking with nothing, at least 40 seconds apart, at most eight a day. At night only the branch. None of them costs anything.
 
-## Pass 9.3.1 — solo world exploration
+### Friends
 
-- Build Full World places one PlayerNetworked scene instance facing the cabin. Press Play directly for offline FPS controls. WorldExplorer checks terrain slope, capsule clearance and access to the entrance and road, including after WorldGrid.Begin changes the seed.
-- Look down in front of the spawn for one offline tools pickup. Use E to collect it, 1–4 to select a slot and G to drop it. Hands, HUD and interaction prompts reuse the prototype code. No campaign trade or network startup here.
-- Two rebuilds placed the same rig. Headless Play Mode verified the FPS camera, listener, hands, HUD, grounding, controller displacement, pickup ray, inventory and relocation from seed 8651 to 8976. Keyboard and mouse feel and Space jump remain manual checks.
+- One player hosts and has the save. A guest asks the host for every action, and the host checks it.
+- Joining: list of games in the same network, address, or a code over the internet. The code needs a router that allows UPnP. Game 7777 UDP, search 47771 UDP.
+- Network protocol 9. Another protocol or other content is refused with a sentence that says why.
+- Voice is heard nearby, and by the wolf. The mast switches the radios on.
+- Campaigns saved by older versions are shown, but cannot go on (edition 3).
 
-## Pass 9.4 — playable procedural campaigns (2026-12-18)
+## Where it is in the code
 
-- Build Full World → Play now opens Solo / Host / Join. Pick a seed or randomize. Existing seeds resume automatically. Join uses the host IP and UDP port (7777 by default). F10 leaves. **Build World Windows Player** packages DebtHuntWorld alone. Keep the separate SceneForCodex build for the prototype.
-- E picks up items, toggles cabin and residential doors, searches wooden crates once, sells carried valuables at the cabin repair bench or pays at the dining table. The first tools are outside the cabin. The existing team debt scales with party size.
-- WorldNetworkManager reuses the prototype KCP catalogue and authority guards. Before Ready/AddPlayer, the host sends the v2 recipe and checks a SHA-256 digest over recipe, heights, vegetation payloads, routes, sites, variants and sockets. Matching builds are required. Static decor has no NetworkIdentity. CampaignState replicates sparse device changes on the shared clock/economy identity. Only the host rolls weighted POI loot and owns saves. Inventory remains owner-only.
-- One JSON per seed in Application.persistentDataPath/world-v2-<seed>.json. Snapshot on changes, periodically and on leave. Saves include phase, debt, money, consumed IDs, door/crate states, dropped loot and private slots, hearts and light. Reconnect at base via a per-install PlayerPrefs token (trusted LAN only, no account authentication). Death backpack contents restore as loose items. NPC positions and combat progress are not persisted.
-- Host/solo builds physics navigation and starts the existing wolf only on a connected route away from home. Moving doors carve obstacles. The hunt follows the shared clock. Unpaid dead players revive at dawn.
+Without another folder a file lies in `Assets/Scripts/World`. `CampaignRules*.cs` need no engine; a console test checks them.
 
-### Checks and limits
+| What | File | Its numbers |
+| --- | --- | --- |
+| Length of days, debt, visits, shop, small things, relics, perks | `CampaignState.Debt.cs`, `.Van.cs`, `.Fittings.cs`, `.Jobs.cs`, `.Relics.cs` | `CampaignRules.cs` |
+| Heavy pieces, classes, sites, boards, pace | `CampaignState.Heavy.cs`, `.Stock.cs`, `.Store.cs`, `CampaignLabor.cs` | `CampaignRules.Goods.cs` |
+| Bench: tension, cracks, machines, parts | `CampaignState.Bench.cs`, `CampaignToil.cs`, `CampaignHud.Toil.cs` | `CampaignRules.Bench.cs` |
+| Acts of the night, repairs | `CampaignState.Siege.cs`, `.Hold.cs`, `.Base.cs` | `CampaignRules.Siege.cs` |
+| Which forests a first campaign gets | `CampaignLobby*.cs` | `CampaignRules.Woods.cs` |
+| Gone for tonight, the bunk | `CampaignState.Gone.cs`, `CampaignState.Bunk.cs` | there |
+| Cards of the nights, beds, site out of order | `CampaignState.Deck.cs`, `.Night.cs` | `CampaignRules.Nights.cs` |
+| Rescues, wounds, noon | `CampaignState.Life.cs` | `CampaignRules.Life.cs` |
+| Slips | `CampaignState.Orders.cs`, `CampaignScenery.Orders.cs` | `CampaignRules.Orders.cs` |
+| Clauses, trust, earlier runs | `CampaignState.Clauses.cs`, `CampaignProfile.Past.cs`, `CampaignMenu.Doorpost.cs` | `CampaignRules.Clauses.cs` |
+| Log of the campaign, end card | `CampaignState.Deeds.cs` | `CampaignRules.Tales.cs` |
+| The next goal on the screen | `CampaignState.Goals*.cs` | there |
+| Events on the roads | `CampaignState.Road.cs`, `CampaignScenery.Wayside.cs` | there |
+| Mast, bell, tower, truck, sawmill, cart | `CampaignState.Places.cs`, `.Listen.cs` | there |
+| Wolf: senses, ways, bite, thief | `Assets/Scripts/AI/WerewolfAI.cs`, `WerewolfAI.Raid.cs`, `CampaignHunt.cs`, `HuntRoutes.cs` | `CampaignRules.cs`, `WerewolfAI.cs` |
+| Movement of the wolf | `Assets/Scripts/AI/WolfMotion.cs` | there |
+| Movement of people, hands, sleeves | `CampaignBodies.cs`, `CampaignSteps.cs`, `CampaignArms.cs`, `Assets/Art/VisualPrototype/PrototypeHands.cs` | there |
+| Screen, menus, journal | `CampaignHud*.cs`, `CampaignMenu*.cs`, `CampaignLobby*.cs` | there |
+| Sound and voice | `CampaignSound*.cs`, `CampaignMusic.cs`, `CampaignVoice*.cs` | cues in the kit asset |
+| World code, places, forest | `WorldRecipe.cs`, `WorldGrid.cs`, `WorldSpots.cs`, `WorldStreamingController.cs` | there |
+| Network admission, internet code | `WorldNetworkManager.cs`, `CampaignOnline.cs` | protocol in the first one |
+| Look of the picture | `Assets/Campaign/Look` | there |
 
-- Repeated full generation passed 24 seams and a single FPS rig. One Windows Mono x64 diagnostic build succeeded in 20 s with one URP terrain detail warning. Subsequent fixes used script-only compilation. No changes to vendor code. A temporary headless driver exercised live processes via game APIs, including moving test avatars to stations. Test code and saves were removed from the project and active campaigns.
-- Seeds 8651 (solo), 8976 (host/client) and 42 (solo and host/client). Two local Windows processes matched world digests on 8976 and 42. Both had one camera and listener. Contested pickup produced a single owner, remote held mesh and light state replicated, both sales matched shared cash, cabin door toggled and a second crate search gave no reward. Reconnect restored inventory and device state. Restart restored solo inventory/night and host balance, collected IDs and device state.
-- Headless measurements with 40 FPS test cap, no rendering. Baked seed 8651 preparation 66 ms. Fresh generation with hash 6.75–7.72 s, host navigation 1.60–1.74 s. Client launch request to local avatar 7.0–7.4 s. Four-second idle sample on 8976 measured host/client CPU 7.4%/3.1% of one logical core, working set 362/260 MiB. Not a GPU or FPS benchmark. Synchronous generation temporarily stalls the joining client.
-- Unverified manually: real input, visuals, separate PCs, 3–4 players, full debt payoff, death/revival and extended combat. Unity Version Control still reports a malformed local client.conf. Standalone script compilation also reports legacy Mirror Rigidbody2D warnings.
+How the state works:
 
-### Pass 9.4 follow-up — world integration and performance
+- `CampaignState` is one networked object in many files. It keeps **levels** (a number under a name), **words** (a text under a name) and **timers**. All three go to every player and into the save by themselves. A new thing in the world is usually a name and a level, and needs no message of its own.
+- A new action is a `WorldDevice` with a kind and an id. The host decides, everybody shows the result.
+- What a mended piece is worth is one number (work done, polish, cracks), see `CampaignRules.Pack` and `Unpack`.
+- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 9) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
+- Everything that swings or steps is worked out on each machine and is not sent. It must stand a frame that takes no time, because the pause of a solo game stops the clock.
 
-- Playable startup now divides terrain, biome, vegetation and collision preparation into frame slices. The lobby waits for the chosen recipe before cooking static obstacles. Joining clients finish local generation before sending proof. The v2 layout, spawn IDs, recipe and save format are unchanged.
-- Build Full World validates POI entrances before saving. Use Debt Hunt → Scene Builders → Validate Open World for current-scene statistics, route connectivity, seam and rig checks. Keep roads on. Saved inventory and drops reserve consumed sockets even on incomplete old snapshots. Conflicting ownership fails load.
-- Final Unity batch checks passed on eight recipes, two full tile layouts, 16 collision tiles, cache eviction, drop and carried-item regression and 36 compiled player assemblies. Local KCP late join on 42 reproduced the closed door, $85 balance and 26 remaining items. Solo 42 and 8976 restored after restart. No new EXE build.
-- 1080p offscreen camera samples on RTX 3080, 1,139–1,319 draw calls. No valid separate GPU timing or target RTX 2060 certification. Pass 9 remains open for manual traversal and multiplayer hardware verification. See the report before repeating tests.
+## How to test
 
-### Pass 9.4.1 — procedural wolf navigation
+In Unity: **Debt Hunt > Campaign > Check the project**. The game tests itself without a window and without sound:
 
-- CampaignHunt builds one HuntRoutes planner for the authoritative wolf on the existing physics NavMesh. First attempt a complete path. When a long query fails, use A* between sampled road points about 48 m apart, including both ends of each road. Test candidate links up to 110 m on the current mesh and recalculate each leg from the actual agent position. Only final arrival starts a patrol or investigation pause. No new scene objects, network messages, recipe changes or save migration.
-- Patrol markers keep their verified positions. Campaign pursuit refreshes moving targets at most five times a second during ordinary tracking and remembers the last known position after sight loss. The old 148 m retreat clamp remains only for non-campaign hunts. Repeated lack of progress switches to search or another patrol rather than treating every partial route as an electric fence.
-- WorldDevice gives authority-side door obstacles a minimum carving depth of .48 m. CampaignState records the frame when a door changes. The agent discards stale steering, waits for carving and replans, including during a blocked search. Sealed rooms use the reachable approach. Attacks also require line of sight. No door opening by AI.
-- Headless Windows Mono diagnostics on 8651 / 8976 / 42. Each had 20 patrol markers and all 380 directed pairs of different markers connected. Complete lair-to-interior routes increased from 3/13, 2/14 and 7/15 direct to 13/13, 14/14 and 15/15 with segments. The wolf physically reached within 2.5 m of three targets at straight-line ranges 694.5 / 693.5 / 594.0 m via 9 / 11 / 10 legs. This used investigation movement at normal configured speed with accelerated simulation time and permanent night. Earlier 60-second night trials ended at dawn as designed.
-- For one two-door house per seed the open route measured about 3.6 m, the alternative 22.4–22.6 m and the fully closed room had no complete path. Reopening the rear restored the detour. A chase initiated within melee range behind the shut front door left both hearts intact at 0.6 s and resulted in a hit and retreat after the detour. The harness used the existing Windows shell with script-only compilation, automated positioning and state triggers.
-- Host + Client on localhost, seed 1217, reached 13/13 interior route checks vs 6/13 direct. During pursuit of a moving remote player both doors shut at 4.47 m range. The wolf stayed outside with no damage, then circled through the reopened rear entrance. Both processes reported one heart remaining and RetreatAfterHit. The client agent stayed disabled. Final Unity validation on 8651 found 11 stable locations and 13 clear doorways. Windows Mono script compilation returned 36 assemblies and exit code 0. No fresh EXE build, manual input test, separate machines or 3–4 player run.
+```
+DebtHunt.exe -batchmode -nographics -dhtest smoke -dhout C:\out
+```
 
-### Pass 9.5 follow-up
-- The builder, campaign menu, compatibility gates and opt-in profiling are covered at the top of this file. Runtime checks remain open.
+`-dhout` gets `log.txt`, `summary.txt`, `result.json` and `player.log`. Exit code 0: passed, 1: something failed, 3: the game never began.
 
-### Original 9.4 changed files (4e0d6ef)
+| Option | Meaning |
+| --- | --- |
+| `-dhseed n` | world code, 8651 is the standard one |
+| `-dhlimit s` | stop after so many seconds |
+| `-dhonly names` | only these steps |
+| `-dhwho strong,careful` | the characters that play `campaign` |
+| `-dhport n`, `-dhshared folder` | for two and more games on one computer |
+| `-dhsaves name`, `-dhprofile name` | saves and profile of its own |
 
-- Assets/Scripts/World: CampaignHunt.cs, CampaignState.cs, WorldDevice.cs, WorldNetworkManager.cs and their meta files, WorldExplorer.cs, WorldGrid.cs, WorldRecipe.cs, WorldStreamingController.cs, GameManager.cs, DayNightCycle.cs.
-- Assets/Scripts: Inventory/LootItem.cs, Inventory/PlayerInventory.cs, Player/PlayerFlashlight.cs, Player/PlayerHealth.cs, UI/GameHUD.cs.
-- Assets/Art/VisualPrototype: PrototypeExpedition.cs, PrototypeNetworkManager.cs, PrototypeSurvival.cs.
-- Assets/Editor/ArtTools: WorldExplorerBuilder.cs, WorldPlayerBuild.cs and its meta file. Assets/Scenes/DebtHuntWorld.unity and Docs/Development/CurrentState.md.
+How to build and run everything together: [Tools/Campaign/README.md](../../Tools/Campaign/README.md).
+
+| Scenario | What it goes through |
+| --- | --- |
+| `smoke`, `first` | start, one short day, memory |
+| `debt`, `income`, `riches` | visits, prices, what lies in the forest |
+| `goods`, `store`, `bench` | arms, cart, places in the cabin, tension, machines |
+| `acts`, `hands`, `guard`, `sitting`, `rest` | the night and the bunk: acts, lamp and door, nobody's bite without a sound, waiting outside |
+| `nights`, `deck`, `raid`, `hunted`, `chase`, `stalk`, `brawl` | cards, the wolf |
+| `orders`, `legacy`, `finds`, `relics`, `safe` | slips, clauses and earlier runs, finds |
+| `places`, `spots`, `tower`, `work`, `things`, `road` | sites, small places, events on the roads |
+| `walk`, `walkdays`, `onward`, `forests`, `slices`, `move`, `edge`, `woods`, `world`, `chart`, `retrace` | ways, movement, border, map |
+| `saves`, `resume`, `life`, `week`, `random`, `cheat` | saves, wounds, a week in fast time, nonsense, tricks |
+| `newcomer`, `campaign`, `balance` | plays by the goals, plays whole campaigns, counts them |
+| `host` with `join`, `party`, `duo` | two to four games |
+| `perf`, `look`, `shots`, `still`, `learn` | need a graphics card or serve the others |
+
+Scenarios that press keys need a build of the scripts with `#define DHTEST` (`CampaignAutotest.Keys.cs`). A build for players must not have it.
+
+## Known limits
+
+What people found:
+
+- One person has played, for about two hours, version 0.4.0, a first campaign. The verdict: a raw concept that holds for about half an hour. The bench is still "press E", there is little reason to go out at night, nothing grows, there are too few activities. Version 0.4.1 cures none of that. What may come next: [Ideas](../Ideas/README.md).
+- Nobody has played a second campaign to its end, and no two people have played together.
+
+What bots found:
+
+- 24 campaigns in eight near forests, on a version shortly before 0.4.0: the strong player won 8 of 8, the attentive one 6 of 8, the average one 6 of 8. Nobody had the whole debt before dawn 5. A newcomer who only follows the goals won 3 of 10. These rules have changed a little since, and the debt of the second campaign ($3,200) was not measured.
+
+Open faults:
+
+- `resume`: 5 of 180 checks fail. After loading, the goal sometimes names another step than before.
+- `chase` in forest 777: 1 of 101, `places` 2 of 1771, `spots` 1 of 390, `chart` 1 of 328. `work`, `woods`, `nights`, `hunted` and `balance` last ended with failures too; part of their checks describe older rules. One long `campaign` run had 2 failures of 245, a player stuck on his way.
+- Goals change too fast in places (sleep, wait, sleep), and an order can be too far for the light that is left.
+- Names of real makers can be read on the generator and the tool chest ("EN2500", "TITCH BANKS").
+- The smoke of a flare hides the wolf in the last hunt. Hares, prints and ravens on the road are hard to see at dawn. The slips on the table are hard to tell from the letter.
+- The planks of the porch have no collider, so feet stand 0.1 m too low. The third place at the left wall stands in the kindling basket.
+- The front paws of the wolf go through the floor of the cart. The hands of a friend stop short of a generator on the cart. Forearms look too long when one looks steeply down.
+- A guest never sees the clock as paused: his menu shows a running time while the clock of the host stands.
+- The far trips with the cart are dull: 96 to 186 seconds, and the second player walks about 230 seconds alone with a piece.
+- The very first start loads the world in 6.7 seconds. While loading, the picture can stand still for 0.2 to 0.8 seconds.
+- `smoke` twice saw memory grow from 192 to 300 MB. The cause is not known. Later runs passed.
+- `BerryBush` and `ResourceSpawner` are used by no scene.
+- The vegetation pack in `Assets/ZNS3D` must not be given away as files, see [AssetSources.md](AssetSources.md).
+
+Never tried: two real computers over the internet, a real router, an RTX 2060. Three and four players were bots on one computer. The 57 new sounds were not judged by ear.
+
+Next: [ReleaseChecklist.md](ReleaseChecklist.md).

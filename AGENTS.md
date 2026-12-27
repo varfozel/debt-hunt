@@ -2,6 +2,18 @@
 
 Cooperative first-person survival horror. Leave the base, gather loot, survive, sell the haul and repay a shared debt. Target 2–4 players plus solo testing. Keep the cold forest and warm cabin palette.
 
+## The campaign: start here
+
+- Read [Docs/HANDOVER.md](Docs/HANDOVER.md) first (Ukrainian): state, what is weak, which file changes what. Work goes on in the branch `feature/playable-campaign`. The rest of this file describes the older prototype scenes, now in `Assets/Scenes/Archive`.
+- The game is `Assets/Scenes/DebtHuntWorld.unity`, the only scene in the build. Its code is `Assets/Scripts/World`, the wolf is `Assets/Scripts/AI`. All numbers are in `CampaignRules*.cs`, which need no engine. State that everybody shares lives in `CampaignState*.cs` as levels, words and timers; they are synced and saved by themselves.
+- Everything a player reads is English.
+- A place that was emptied never refills.
+- Both players need the same build. Raise `WorldNetworkManager.Protocol` when the network changes, `CampaignRules.Edition` when old saves can no longer go on.
+- Whatever is random and shared comes from the world code, never from `Random` during play. Otherwise guests and saves disagree with the host.
+- A new mechanic brings its goal, prompt, save and guest side at once.
+- [Docs/Ideas](Docs/Ideas/README.md) is material to choose from, not a task list. Do not build from it unasked.
+- Self-test, no window and no sound: `DebtHunt.exe -batchmode -nographics -dhtest smoke -dhout <folder>`. Exit code 0 is passed; read `summary.txt` in the folder. Run `smoke`, then the scenario of what you changed, and `host` with `join` for anything shared. See [CurrentState](Docs/Development/CurrentState.md) and [Tools/Campaign](Tools/Campaign/README.md).
+
 ## Two scene workflows
 
 - Open one saved scene in Edit Mode outside Prefab Mode. **Debt Hunt → Scene Builders → Build Visual Prototype** opens, rebuilds, validates and saves `Assets/Scenes/Archive/SceneForCodex.unity`. **Visual Prototype Settings** provides partial rebuilds and validation. **Build Co-op Windows Player** packages this scene alone. Keep player generation enabled for Solo/Host/Join.
