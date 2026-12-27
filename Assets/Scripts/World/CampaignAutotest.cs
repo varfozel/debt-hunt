@@ -288,6 +288,7 @@ namespace DebtHunt.World
             "look" => Look(),
             "still" => Postcard(),
             "saves" => Saves(),
+            "onward" => Onward(),
             "life" => Wounds(),
             "week" => Life(),
             "income" => Income(),

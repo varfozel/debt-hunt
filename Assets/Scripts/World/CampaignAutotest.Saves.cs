@@ -494,6 +494,46 @@ namespace DebtHunt.World
             Same("it still does",Ahead(),"knock, voice");
         }
 
+        // --- a campaign of an older build ------------------------------------------------------------------------------------------
+
+        // -dhold FILE: the file that another build has written goes on here. What it says must stand in the game as well. The line
+        // "he goes on" is for comparing two builds with each other: day, money, goods and what he is told next.
+        IEnumerable<Step> Onward()
+        {
+            string file=Argument("-dhold");
+            yield return Must("menu",60,MenuIsThere());
+            yield return Must("the old file goes on",600,GoesOn(file));
+            yield return Do("and once more",600,GoesOn(null));
+            yield return Do("leave",120,LeaveIfInside());
+        }
+
+        IEnumerator GoesOn(string file)
+        {
+            if(file!=null)
+            {
+                Need("there is a file",File.Exists(file),file);
+                Slot(report.seed);
+                Wipe(report.seed);
+                File.Copy(file,WorldCampaign.PathFor(report.seed),true);
+            }
+            else yield return Leave();
+            var before=Read(report.seed);
+            Same("the file is of this code",before.recipe.seed,report.seed);
+            yield return Enter(report.seed,false,welcome:true);
+            var after=Snapshot();
+            var changed=Differences(before,after);
+            Check("it goes on as it was left",changed.Count==0,string.Join("; ",changed));
+            Same("the piece on the bench",after.bench,before.bench);
+            Same("the same bench in the game",State.Word(CampaignState.OnBench),before.bench);
+            Same("pieces on the cart",State.CargoCount,before.load.Count);
+            Same("day",(Day.CurrentDay,Day.IsNight),(before.day,before.night));
+            Same("cash",Bank.CurrentMoney,before.balance);
+            Check("he stands",Standing(out string why),why);
+            aimShown?.SetValue(State,-9f);
+            yield return Until("he is told what to do",12,()=>State.Aim.id!="");
+            Note($"he goes on: day {Day.CurrentDay}{(Day.IsNight ? " night" : "")}, ${Bank.CurrentMoney}, ${State.DueNow} due, bench {after.bench}, cart {string.Join(" ",after.load.Select(i=>i.prefab+"|"+i.mended))}, goal {State.Aim.id} '{State.Aim.text}'");
+        }
+
         // --- a world of an older build --------------------------------------------------------------------------------------------
 
         // Since it was saved the small places of its forest have been put elsewhere. One is made here: what this build writes, without the
