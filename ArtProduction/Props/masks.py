@@ -121,6 +121,26 @@ def sign():
     s.save("bell_sign", (0, 0, .5))
 
 
+def torch():
+    """the flashlight: what belts, bags and falls left on tube and lamp, and the letters of its plate"""
+    r = random.Random(23)
+    def worn(name, x0, y0, w, h, hair, deep, dpm=7000):
+        s = Sheet(x0, y0, w, h, dpm)
+        for i in range(hair): s.scratch(r, x0 + r.random() * w, y0 + r.random() * h, .002 + abs(r.gauss(0, .007)), r.choice((.00010, .00014, .00019, .00026)), r.choice((r.gauss(6, 14), r.gauss(84, 18), r.gauss(-32, 20))), r.uniform(-.12, .12), r.uniform(80, 215))
+        for i in range(deep):
+            x, y, a = x0 + r.random() * w, y0 + r.random() * h, r.gauss(12, 40)
+            for j in range(r.randint(1, 4)): s.scratch(r, x + r.gauss(0, .0012), y + r.gauss(0, .0010), r.uniform(.004, .017), r.uniform(.00026, .00072), a + r.gauss(0, 5), r.uniform(-.08, .08), r.uniform(190, 255))
+        for i in range(deep * 3): s.blot(0, x0 + r.random() * w, y0 + r.random() * h, r.uniform(.00018, .00100), r.uniform(.00018, .00080), r.uniform(170, 255))
+        return s
+    worn("tube", -.056, -.170, .112, .150, 240, 20).save("torch_tube", (0, .8, 0))
+    worn("head", -.078, -.055, .156, .056, 170, 20).save("torch_head", (0, .8, 0))
+    worn("back", -.026, -.026, .052, .052, 70, 11).save("torch_back", (0, .8, 0))
+    s = Sheet(-.0128, -.0066, .0256, .0132, 40000)
+    for text, y, h in (("BOREAL", .00080, .0036), ("FIELD LAMP", -.0039, .0022)): a, b = s.at(0, y); write(s.d[2], text, a, b, h * s.k, .17, .26, mid=True)
+    s.line(2, [(-.0086, -.00052), (.0086, -.00052)], .00026)
+    s.save("torch_plate", (0, 0, 0))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for n in sys.argv[1:] or ("dial", "safe", "crate", "sign"): globals()[n]()
+    for n in sys.argv[1:] or ("dial", "safe", "crate", "sign", "torch"): globals()[n]()

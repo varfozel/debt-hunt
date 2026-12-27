@@ -1,7 +1,8 @@
-# overlay.py [NAME ..] : the finished files of the people -> E:/bratgame/work/people_in/Assets, ready to lay over the project.
+# overlay.py [NAME ..] : the finished files of the people -> <work>/work/people_in/Assets, ready to lay over the project.
 # Files that Unity has not seen yet get a full .meta (and a material) after the pattern of the first person who went through the editor, with their own fixed GUIDs.
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh")  # folders: change here or in the environment
 import os,sys,re,shutil,hashlib
-A='E:/bratgame/work/people/Assets/'; B='E:/bratgame/work/people_in/Assets/'; P='Art/Production/People/'; S=A+P+'Source/'
+A=(DH_WORK + '/work/people/Assets/'); B=(DH_WORK + '/work/people_in/Assets/'); P='Art/Production/People/'; S=A+P+'Source/'
 rd=lambda f: open(f,encoding='utf-8',newline='').read()
 def wr(f,s): open(f,'w',encoding='utf-8',newline='').write(s)
 guid=lambda f: re.search(r'^guid: ([0-9a-f]{32})',rd(f+'.meta'),re.M)[1]

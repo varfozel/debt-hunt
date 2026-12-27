@@ -1,10 +1,11 @@
-# Blender + MPFB: five bodies -> E:/bratgame/people/data/<id>_mh.npz  (Blender axes: Z up, person looks along -Y, metres)
+# Blender + MPFB: five bodies -> <work>/people/data/<id>_mh.npz  (Blender axes: Z up, person looks along -Y, metres)
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh"); DH_LIBRARY = _os.environ.get("DH_LIBRARY", "D:/library")  # folders: change here or in the environment
 import bpy, sys, os, json, gzip, glob, numpy as np
 bpy.ops.preferences.addon_enable(module='bl_ext.user_default.mpfb')
 from bl_ext.user_default.mpfb.services.humanservice import HumanService
 from bl_ext.user_default.mpfb.services.targetservice import TargetService
-sys.path.insert(0,'E:/bratgame/people'); import chars
-D='E:/library/makehuman_cc0/mpfb2/mpfb2-2.0.18/src/mpfb/data'; OUT='E:/bratgame/people/data'; os.makedirs(OUT,exist_ok=True)
+sys.path.insert(0,(DH_WORK + '/people')); import chars
+D=(DH_LIBRARY + '/makehuman_cc0/mpfb2/mpfb2-2.0.18/src/mpfb/data'); OUT=(DH_WORK + '/people/data'); os.makedirs(OUT,exist_ok=True)
 idx={}
 for p in glob.glob(D+'/targets/**/*.target.gz',recursive=True):
     p=p.replace('\\','/'); n=os.path.basename(p)[:-10]

@@ -1,8 +1,9 @@
 # texture painting in metric panel space. All arrays: row 0 = bottom (v up), colours linear, heights in metres
+import os as _os; DH_LIBRARY = _os.environ.get("DH_LIBRARY", "D:/library")  # folders: change here or in the environment
 import numpy as np, cv2, os, functools
 from scipy.spatial import cKDTree
 from geo import fbm as _fbm, cells as _cells
-PH='E:/library/polyhaven/textures/'; AC='E:/library/ambientcg/materials/'
+PH=(DH_LIBRARY + '/polyhaven/textures/'); AC=(DH_LIBRARY + '/ambientcg/materials/')
 SIZE=dict(book_pattern=.300,rough_linen=.271,brown_leather=.400,caban=.274,curly_teddy_natural=.333,denim_fabric_03=.271,denim_fabric_04=.271,denim_fabric_05=.271,denim_fabric_06=.254,denmin_fabric_02=.100,fabric_leather_01=.400,fabric_leather_02=.500,jersey_melange=.283,knitted_fleece=.268,polar_fleece=.272,poly_wool_herringbone=.273,ribbed_corduroy=.2665,stretch_poplin=.286)
 USED=set()
 def lin(c): c=np.asarray(c,np.float32); return np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4).astype(np.float32)

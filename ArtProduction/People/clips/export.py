@@ -1,6 +1,6 @@
 """Blender (background): all stored clips of one person -> FBX with one take per clip, no mesh, and his part of clips.json.
-  $BLENDER -b -P export.py -- d1 E:/bratgame/deliver/people/clips [CLIP,CLIP]
-  $BLENDER -b -P export.py -- arms1 E:/bratgame/deliver/people/clips       the first-person clips, file Arms_1_clips.fbx
+  $BLENDER -b -P export.py -- d1 <work>/deliver/people/clips [CLIP,CLIP]
+  $BLENDER -b -P export.py -- arms1 <work>/deliver/people/clips       the first-person clips, file Arms_1_clips.fbx
 Loops get one frame more than the generator makes (the last equals the first). Hips, Pack and, for the arms, the two shoulders also have location keys."""
 import sys,os,json,ctypes
 if os.name=='nt': k=ctypes.windll.kernel32; k.GetCurrentProcess.restype=ctypes.c_void_p; k.SetPriorityClass.argtypes=[ctypes.c_void_p,ctypes.c_uint32]; k.SetPriorityClass(k.GetCurrentProcess(),0x40)

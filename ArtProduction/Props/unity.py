@@ -11,7 +11,7 @@ guid = lambda rel: hashlib.md5(("debt hunt kit2 " + rel).encode()).hexdigest()
 num = lambda *a: int(hashlib.md5("|".join(map(str, a)).encode()).hexdigest()[:15], 16) + 10 ** 6
 # how far (metres) the tiers 0, 1, 2 reach at 60 degrees with the PC setting (LOD bias 2); a prop that is not in the list gets the middle one
 REACH = {"DH_BEAR_TRAP_V01": (7, 18, 60), "DH_SAFE_V01": (7, 18, 90), "DH_BELL_V01": (13, 34, 320), "DH_CRATE_LOST_V01": (9, 24, 180), "DH_PACK_DEAD_V01": (8, 20, 120),
-         "DH_BINOCULARS_V01": (8, 20, 110), "DH_TINS_V01": (8, 20, 90), "DH_YARD_LIGHT_V01": (9, 24, 160), "DH_BRACES_V01": (7, 18, 90)}
+         "DH_BINOCULARS_V01": (8, 20, 110), "DH_TINS_V01": (8, 20, 90), "DH_YARD_LIGHT_V01": (9, 24, 160), "DH_BRACES_V01": (7, 18, 90), "DH_TORCH_ANGLE": (2.5, 9, 70)}
 SIZE = {"DH_BEAR_TRAP_V01": 1024, "DH_TINS_V01": 1024, "DH_YARD_LIGHT_V01": 1024, "DH_BRACES_V01": 1024}
 
 

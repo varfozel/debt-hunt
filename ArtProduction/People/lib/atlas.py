@@ -33,11 +33,11 @@ class Island:
 def layout(isl,S,pad=3):
     lo,hi=100.,6000.
     for _ in range(18):
-        m=(lo*hi)**.5; r=pack([i.size(m,pad) for i in isl],S,S)
+        m=(lo*hi)**.5; r=pack([i.size(m,pad) for i in isl],*np.broadcast_to(S,2).tolist())
         if r: lo=m; best=r
         else: hi=m
     for i,b in zip(isl,best): i.place(*b,lo,pad)
-    a=sum(np.prod(i.size(lo,0)) for i in isl)/S/S; print(f'  atlas {S}: {len(isl)} islands, {lo:.0f} px per metre, {a*100:.0f}% filled'); return lo
+    a=sum(np.prod(i.size(lo,0)) for i in isl)/np.prod(np.broadcast_to(S,2)); print(f'  atlas {S}: {len(isl)} islands, {lo:.0f} px per metre, {a*100:.0f}% filled'); return lo
 def mikk(V,F,N,UV):
     """tangents per corner the way MikkTSpace does it: V,N per vertex, F (n,3), UV (n,3,2); corners with equal vertex, uv and handedness share"""
     e1,e2=V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]; d1,d2=UV[:,1]-UV[:,0],UV[:,2]-UV[:,0]; a=d1[:,0]*d2[:,1]-d1[:,1]*d2[:,0]; sg=np.where(a<0,-1.,1.); T=(e1*d2[:,1:2]-e2*d1[:,1:2])*sg[:,None]; T/=np.maximum(np.linalg.norm(T,axis=1,keepdims=True),1e-20)
@@ -49,7 +49,7 @@ def mikk(V,F,N,UV):
 def norm(a): return a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1e-20)
 class Sheet:
     """accumulates baked islands"""
-    def __init__(s,S): s.S=S; s.c=np.zeros((S,S,3),np.float32); s.n=np.zeros((S,S,3),np.float32); s.m=np.zeros((S,S,3),np.float32); s.a=np.zeros((S,S),np.float32); s.op=np.ones((S,S),np.float32)
+    def __init__(s,S): s.S=S; W,H=np.broadcast_to(S,2).tolist(); s.c=np.zeros((H,W,3),np.float32); s.n=np.zeros((H,W,3),np.float32); s.m=np.zeros((H,W,3),np.float32); s.a=np.zeros((H,W),np.float32); s.op=np.ones((H,W),np.float32)     # S: side of a square, or width and height
     def put(s,i,cov,alb,nrm,mask,alpha=None,ss=2):
         def dn(A): A=A.astype(np.float32); return cv2.resize(A,(i.w,i.h),interpolation=cv2.INTER_AREA)
         w=dn(cov.astype(np.float32)); q=np.maximum(w,1e-6)[...,None]; y,x=slice(i.y,i.y+i.h),slice(i.x,i.x+i.w); on=w>.01

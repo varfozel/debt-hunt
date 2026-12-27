@@ -1,10 +1,10 @@
 """Shared skeleton of the five people for Blender 5.2: build the armature, write clips, export FBX for Unity.
-  import sys; sys.path.insert(0,'E:/bratgame/people/rig'); import rig
+  import sys; sys.path.insert(0,'<work>/people/rig'); import rig
   arm,man=rig.build('d1')                      armature 'Rig' in the rest pose (arms 63 degrees down) and a skinned preview mannequin
   rig.clip(arm,'Walk',rot,hips,fps=30)         rot: {bone: (frames,3,3)} rotation of the bone relative to its parent, written in the REST pose's world axes
                                                (identity = rest); hips: (frames,3) movement of the hips away from the rest position, metres
   rig.export(path,[arm],clips=True)            FBX with one take per action, no mesh; rig.export(path,[arm,mesh],clips=False) for a model
-Forward kinematics outside Blender: E:/bratgame/people/lib/skel.py fk() uses the same convention."""
+Forward kinematics outside Blender: <work>/people/lib/skel.py fk() uses the same convention."""
 import bpy,json,os,numpy as np
 from mathutils import Matrix,Vector
 R=os.path.dirname(os.path.abspath(__file__)); D=json.load(open(os.path.join(R,'skeleton.json'))); NAMES=D['names']; PAR=dict(zip(NAMES,D['parents'])); DEF=dict(zip(NAMES,D['deform'])); FPS=30

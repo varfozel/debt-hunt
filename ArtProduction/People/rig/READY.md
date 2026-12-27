@@ -25,6 +25,6 @@ What the clothes need from the motion
 - Key the skirt bones too: each follows about 0.6 of the thigh pitch in front (only forward) and 0.6 at the back (only backward), 2 to 3 frames late; d1 and d4 wear short jackets and do not use them. `Pack`: 1 to 1.5 cm of late vertical and pitch bounce when walking and running, `Bag`: swing about X.
 - Fingers in every clip: relaxed hands are never flat.
 
-Proposed delivery so that the importer (`PeopleImport.cs`, mine) finds everything: `E:/bratgame/deliver/people/clips/<Name>_clips.fbx` (skeleton only, one take per clip, `rig.export(path,[arm],clips=True)`) and `E:/bratgame/deliver/people/clips/clips.json`:
+Proposed delivery so that the importer (`PeopleImport.cs`, mine) finds everything: `<work>/deliver/people/clips/<Name>_clips.fbx` (skeleton only, one take per clip, `rig.export(path,[arm],clips=True)`) and `<work>/deliver/people/clips/clips.json`:
 `{"Debtor_1":{"file":"Debtor_1_clips.fbx","clips":[{"name":"Walk","first":0,"last":22,"loop":true,"speed":4.0,"mask":"full","additive":false,"contactL":[0,9],"contactR":[11,20]}]}}` (mask: full, upper, or right/left arm). Import type will be Generic with one override controller per person, so hierarchy and names must stay as `rig.py` builds them.
 Checked: own FK against Blender 0.001 mm, FBX export and re-import in Blender 0.001 mm (`test_rig.py`). Not checked: Unity (no licence yet).

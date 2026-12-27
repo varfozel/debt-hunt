@@ -1,0 +1,48 @@
+# Body textures from the bake: dark weathered skin, black undercoat wherever the coat grows. bodymaps.py [SKIN]; the head is finished by headmaps.py
+import os,sys,time,numpy as np
+HERE=os.path.dirname(os.path.abspath(__file__)).replace(chr(92),'/')+'/'; A=HERE+'../apex/'; sys.path[:0]=[HERE,A]; os.environ['PYTHONPATH']=A
+import maps; maps.D=HERE; from maps import layers,masks,C3; from imgs import up,srgb,png; from surf import ss,fbm; from coat import coat_ref as coat; import body as B_, head as H; from scipy.ndimage import gaussian_filter as G_; from groom import un
+SK=dict(Obsidian=dict(tint=(.60,.575,.590),gam=1.10,red=1.0,under=(.0105,.0098,.0102),fuzz=.72,wet=1.0))
+def nmap(pos):           # rough normals of the position map, good enough for the coat field
+    g0=np.load(HERE+'data/body2.npz'); from scipy.spatial import cKDTree; v,n=g0['v'],g0['n']; d,i=cKDTree(v).query(pos,k=3); w=1/(d+1e-4); return un((n[i]*w[...,None]).sum(1).astype(float))
+def mouthear(C,R,ao,S):         # mouth: dark, wet, little sky light gets in; inside of the ears dark; teeth stained and uneven in tone
+    import cw; from scipy.ndimage import gaussian_filter as G
+    g=np.load(HERE+'data/body2.npz'); lb=g['tlabel'].astype(str); pt=g['tpart'].astype(str); UV=g['uv'][g['tri'][:,:,1]]*S; T=g['tri'][:,:,0]; v=g['v'].astype(float)
+    def region(m,val=None,blur=2.0,grow=6):
+        o,i=cw.raster(UV[m],np.ones((m.sum(),3,1)) if val is None else val[T[m]][...,None],S,S); f=(i>=0).astype(np.float32); w=np.clip(G(f,blur)*1.0,0,1); return w,(o[...,0] if val is None else G(o[...,0]*f,blur)/np.maximum(w,1e-3))
+    mo=np.char.startswith(lb,'mouth'); h=B_.w2h(v); dp=ss(.27,.10,h[:,1]); w,d=region(mo,dp); w=w[...,None]; lum=(C@np.array([.3,.6,.1],np.float32))[...,None]; gum=np.array((.050,.0135,.0125),np.float32)*(1-.62*d[...,None])*np.clip(lum/.045,.45,1.35); C=C*(1-.80*w)+gum*.80*w; ao=ao*(1-w[...,0]*(.25+.55*d)); R=R*(1-w[...,0])+np.clip(R+.10,.36,.52)*w[...,0]
+    w,_=region(pt=='tongue'); _,dt=region(pt=='tongue',ss(.30,.06,H.jawi(h)[:,1]),3.0); ao=ao*(1-w)+np.minimum(np.maximum(ao,.45),.80-.42*dt)*w; w=w[...,None]; lt=(C@np.array([.3,.6,.1],np.float32))[...,None]; C=C*(1-w)+np.array((.125,.031,.024),np.float32)*np.clip(lt/.045,.62,1.25)*(1-.50*dt[...,None])*w; R=R*(1-w[...,0])+.40*w[...,0]
+    w,_=region(np.char.startswith(lb,'earin')); w=w[...,None]; lum=(C@np.array([.3,.6,.1],np.float32))[...,None]; C=C*(1-w)+np.array((.0150,.0095,.0092),np.float32)*np.clip(lum/.04,.5,1.4)*w; R=R*(1-w[...,0])+np.maximum(R,.62)*w[...,0]
+    import scipy.sparse as sp; tt=np.nonzero(pt=='tooth')[0]; E=np.concatenate([T[tt][:,[0,1]],T[tt][:,[1,2]]]); _,cl=sp.csgraph.connected_components(sp.coo_matrix((np.ones(len(E)),(E[:,0],E[:,1])),(len(v),len(v))),False); val=np.zeros(len(v)); r=np.random.default_rng(8)
+    for c in np.unique(cl[T[tt]]):
+        q=np.nonzero(cl==c)[0]; top=g['tbone'].astype(str)[tt][np.isin(T[tt][:,0],q)][0]=='Head'; z=h[q,2] if top else -H.jawi(h[q])[:,2]; u=(z-z.min())/max(np.ptp(z),1e-6); val[q]=u+r.uniform(0,.35)          # 0 tip .. 1 gum, plus the age of the tooth
+    w,d=region(pt=='tooth',val,1.0); w=w[...,None]; d=d[...,None]; st=np.clip(d,0,1.4); tc=np.array((.80,.715,.555),np.float32); k=np.array((.27,.175,.105),np.float32); C=C*(1-w)+(C*tc*(1-.62*ss(.25,1.15,st))+C*k*.62*ss(.25,1.15,st))*w; ao=ao*(1-w[...,0]*.45*ss(.55,1.2,d[...,0]))
+    w,_=region(pt=='drool',None,1.0); w=w[...,None]; C=C*(1-w)+np.array((.34,.35,.35),np.float32)*w; R=R*(1-w[...,0])+.16*w[...,0]; ao=ao*(1-w[...,0])+w[...,0]; return C,R,ao
+def paint(C,R,ao,N,S,rough):           # new eyelids; a smoother tongue; no glitter on the lip edge
+    import cw; from scipy.ndimage import gaussian_filter as G
+    g=np.load(HERE+'data/body2.npz'); UV=g['uv'][g['tri'][:,:,1]]*S; tn=g['tpart']=='tongue'; _,i=cw.raster(UV[tn],np.zeros((tn.sum(),3,1)),S,S); y,x=np.nonzero(i>=0)
+    if len(y):
+        a,b,c,d=max(y.min()-8,0),y.max()+9,max(x.min()-8,0),x.max()+9; m=G((i[a:b,c:d]>=0).astype(np.float32),2.5)[...,None]; q=C[a:b,c:d]; w=(i[a:b,c:d]>=0).astype(np.float32); bl=lambda z,s:G(z*w[...,None],(s,s,0))/np.maximum(G(w,s),1e-3)[...,None]; q=np.maximum(q,.0); low_=bl(q,14); fine=bl(q,1.6); lum=lambda z:(z@np.array([.3,.6,.1],np.float32))[...,None]; k=np.clip(lum(fine)/np.maximum(lum(low_),1e-4),.62,1.25); col=low_/np.maximum(lum(low_),1e-4)*np.clip(lum(low_)*1.55,.040,.085); col=col*.45+np.array((.120,.026,.024),np.float32)*.55; C[a:b,c:d]=q*(1-m)+col*k*m; n=N[a:b,c:d]; nb=bl(n,3.0); nb[...,:2]*=.8; nb/=np.linalg.norm(nb,axis=2,keepdims=True)+1e-6; N[a:b,c:d]=n*(1-m)+nb*m; R[a:b,c:d]=R[a:b,c:d]*(1-m[...,0])+.27*m[...,0]; ao[a:b,c:d]=ao[a:b,c:d]*(1-m[...,0])+np.clip(bl(ao[a:b,c:d][...,None],6)[...,0]*1.25,.35,1)*m[...,0]
+    wet=(rough<.30)&(R<.33); sm=G(N,(2.6,2.6,0)); sm/=np.linalg.norm(sm,axis=2,keepdims=True)+1e-6; w=G(wet.astype(np.float32),2)[...,None]*.75; N=N*(1-w)+sm*w; R=np.where(wet,np.maximum(R,.30),R)
+    vv=np.r_[0.,.16,.32,.46,.58,.70,.80,.90,1.0]; r_=np.random.default_rng(5)
+    for (x0,y0,w_,h) in g['lidrect']:
+        P=9; Y,X=np.mgrid[-P:h+P,-P:w_+P]; v=np.clip((Y+.5)/h,0,1); u=(X+.5)/w_; n=G(r_.normal(size=v.shape),(1.2,5),mode='wrap'); n/=n.std(); n2=G(r_.normal(size=v.shape),(5,2.2),mode='wrap'); n2/=n2.std(); a=ss(.02,.42,v); skin=np.array((.0125,.0105,.0108)); lid=np.array((.0085,.0068,.0068)); rim=np.array((.0085,.0062,.0062)); inner=np.array((.0140,.0070,.0066)); c=skin*(1-a[...,None])+lid*a[...,None]; b=ss(.66,.74,v)[...,None]; c=c*(1-b)+rim*b; b=ss(.80,.90,v)[...,None]; c=c*(1-b)+inner*b; c=c*(1+.10*n+.10*n2)[...,None]; ht=(.55*n*ss(.05,.25,v)+.35*n2)*ss(.72,.60,v); gy,gx=np.gradient(ht); nn=np.dstack([-gx*.22,-gy*.22,np.ones_like(gx)]); nn/=np.linalg.norm(nn,axis=2,keepdims=True); s=(slice(max(y0-P,0),y0+h+P),slice(max(x0-P,0),x0+w_+P)); hh,ww=C[s].shape[:2]; C[s]=c[:hh,:ww]; N[s]=nn[:hh,:ww]; R[s]=(.66-.06*a+(.20-.60)*ss(.64,.74,v))[:hh,:ww]; ao[s]=(.62-.12*ss(.75,1.,v))[:hh,:ww]
+    return C.astype(np.float32),R.astype(np.float32),ao.astype(np.float32),N.astype(np.float32)
+def main(skin='Obsidian',P='b'):
+    t0=time.time(); S,m,g,pos,oc=layers(P); at=g('att').astype(np.float32)/255; rough,curv,hl,vein,scar,cre,kk=np.moveaxis(at,2,0); hard=(hl>.99)&(np.abs(curv-.5)<.003)&(cre==0)&(scar==0)&(kk==0); rel=g('rel').astype(np.float32)/255; c1,c2,n2=rel[...,0],rel[...,1],rel[...,2]*2-1; fz=g('fz').astype(np.float32)/255; cv=np.minimum(fz[...,3],1); hdm=up(B_.w2h(pos.reshape(-1,3).astype(float))[:,1].reshape(pos.shape[:2]).astype(np.float32),S); isH=up((np.linalg.norm(pos-np.array((0,.62,1.93),np.float32),axis=2)<.42).astype(np.float32),S); cv=cv*(1-isH*ss(-.03,.03,hdm)); p=SK[skin]
+    q=pos.reshape(-1,3).astype(float); f=HERE+'data/coatmask.npy'; r=coat(q,nmap(pos.reshape(-1,3))); K=r['K']; sh=pos.shape[:2]; fur=up((ss(.03,.42,K)).reshape(sh).astype(np.float32),S)*(~hard); np.save(f,(fur*255).astype(np.uint8)); print('coat mask %.1fs'%(time.time()-t0))
+    mot=up(fbm(q,16,5,61).reshape(sh).astype(np.float32),S); big=up(fbm(q,5.5,3,17).reshape(sh).astype(np.float32),S); long_,short,thin=[up(oc[...,k],S) for k in range(3)]; bl,sof,ear=[up(x,S) for x in masks(pos)]
+    wet=ss(.34,.20,rough)*(~hard); C=(g('col').astype(np.float32)/255)**2; lum=(C@np.array([.2126,.7152,.0722],np.float32))[...,None]; ds=np.where(hard|(wet>.3),0,.35)[...,None]; C=C*(1-ds)+lum*ds                            # colder, less pink
+    k=np.interp(mot,[-.55,.55],[.50,1.45]).astype(np.float32)*(.66+.38*c1)*(.87+.13*c2)*(1+.34*n2)*np.interp(big,[-.5,.5],[.72,1.22]); k=np.where(hard,1,1+(k-1)*(1-.60*wet)*(1-.45*kk)); C=C*k[...,None]; tint=np.where((hard|(wet>.5))[...,None],1.,np.array(p['tint'],np.float32)); C=C*tint; C*=np.where(hard,1,(.34+.66*np.clip(short,0,1)**1.4)*(.70+.30*long_))[...,None]
+    u_=np.array(p['under'],np.float32); C=C*(1-.96*fur[...,None])+u_*(.75+.5*c1+.35*n2)[...,None]*.96*fur[...,None]; a=(cv*(.62-.30*fur)*p['fuzz'])[...,None]*(1-.0*wet[...,None]); fzc=(fz[...,:3]**2); fzc=fzc*(1-.55*fur[...,None])*np.array(p['tint'],np.float32)*1.15; C=C*(1-a)+fzc*a; C=np.clip(C,.0075,.70)
+    R=np.where(hard,np.clip(rough,.30,.46),np.where(rough>.36,np.clip(rough+.16*n2+.08*(1-c1)+.03,.44,.85),np.clip(rough+.05*n2,.10,.36))); R=R*(1-fur)+.80*fur; R=R*(1-a[...,0])+.64*a[...,0]
+    ao=np.clip(long_*(.55+.45*short)*(1-.38*kk),0,1); ss_=np.clip(np.clip(thin*2.4,0,1)*(.25+.75*sof)+.55*sof*(rough<.34),0,1)*(1-fur)*(~hard); u=lambda x:(np.clip(x,0,1)*255+.5).astype(np.uint8); N=g('nrm').astype(np.float32); N/=np.linalg.norm(N,axis=2,keepdims=True)+1e-9
+    C,R,ao,N=paint(C,R,ao,N,S,rough)
+    h4=B_.w2h(q); h4=np.c_[np.abs(h4[:,0]),h4[:,1:]]; u4=lambda a:up(a.reshape(sh).astype(np.float32),S); import head as H_h; eyd=np.linalg.norm((h4-H_h.EYE)*[.8,1,1.1],axis=1); ey=u4(ss(.040,.024,eyd))*(rough>.30); C=C*(1-.88*ey[...,None])+np.array((.0085,.0072,.0074),np.float32)*.88*ey[...,None]; R=R*(1-ey)+np.maximum(R,.66)*ey; ao=ao*(1-.35*ey)          # dark skin round the eyes
+    C,R,ao=mouthear(C,R,ao,S)
+    skn=(~hard)&(rough>.36); C=np.where(skn[...,None],C*.72,C)
+    X=HERE+'tex/_pre_'; from concurrent.futures import ThreadPoolExecutor as E_
+    with E_(6) as x: [x.submit(np.save,X+k,a) for k,a in(('C',C.astype(np.float16)),('R',R.astype(np.float16)),('ao',ao.astype(np.float16)),('N',N.astype(np.float16)),('ss',ss_.astype(np.float16)),('free',~m))]
+    l=(C@np.array([.2126,.7152,.0722],np.float32))[m]; print('MAPS %d %.1fs'%(S,time.time()-t0),'albedo sRGB p1/p50/p99',(srgb(np.percentile(l,[1,50,99]))*255).round())
+if __name__=='__main__':
+    main(*sys.argv[1:]); import headmaps; headmaps.main(*sys.argv[1:2])

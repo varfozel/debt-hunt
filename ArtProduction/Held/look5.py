@@ -1,0 +1,27 @@
+# Shows the five things as in the hand, on the processor: look5.py OUT.jpg WIDTH TEXTURE_ROOT[=caption] ...   every root is one column
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh"); DH_PROJECT = _os.environ.get("DH_PROJECT", DH_WORK + "/debt-hunt")  # folders: change here or in the environment
+import sys,json,os,time,numpy as np,cv2; H=(DH_WORK + '/wolf-pc/'); sys.path[:0]=[H+'held/src',H+'final',H+'apex']; os.chdir(H+'held/src'); cv2.setNumThreads(2)
+import cw,dh_unity as U; A=(DH_PROJECT + '/Assets/Art/Production/'); un=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9); lin=lambda c:np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4); rgb=lambda c:np.where(c<=.0031308,c*12.92,1.055*np.maximum(c,0)**(1/2.4)-.055)
+def rd(p,fl=1): a=cv2.imdecode(np.fromfile(p,np.uint8),-1); a=a if a.ndim==3 else np.dstack([a]*3); return (a[...,[2,1,0,3]] if a.shape[2]==4 else a[...,::-1]).astype(np.float32)/255
+def mesh(n): m=U.unity_mesh(A+'Atlas/%s/%s_V01.fbx'%(n,n)); c=m['vi'][m['t']]; P=m['v'][c]; N=np.asarray(m['n'],float)[m['t']]; return P,un(N),m['uv'][m['t']]
+def tex(a,uv,s): h=a.shape[0]; n=len(uv); r=(n+1023)//1024; k=np.zeros((r*1024,2)); k[:n]=uv; x=(k[:,0]%1*h-.5).astype(np.float32); y=((1-k[:,1]%1)*h-.5).astype(np.float32); return cv2.remap(a,x.reshape(r,1024),y.reshape(r,1024),cv2.INTER_LINEAR,borderMode=cv2.BORDER_WRAP).reshape(r*1024,-1)[:n]
+def shot(n,root,yaw,pitch,W,Hh,dist=1.9,sun=(.45,.75,-.5),zoom=1.,at=(0,0,0)):
+    P,N,Q=mesh(n); lo,hi=P.reshape(-1,3).min(0),P.reshape(-1,3).max(0); C=(lo+hi)/2+np.array(at)*(hi-lo)/2; r=np.linalg.norm(hi-lo)/2; a,b=np.radians(yaw),np.radians(pitch); d=np.array((np.sin(a)*np.cos(b),np.sin(b),-np.cos(a)*np.cos(b))); eye=C+d*r*dist*2; f=-d; rt=un(np.cross((0,1.,0),f)); up=np.cross(f,rt); S=int(os.environ.get('SS','1'))
+    w,h=W*S,Hh*S; t_=r*1.05/(r*dist*2)/zoom; X,Y=np.meshgrid((np.arange(w)+.5)/w*2-1,1-(np.arange(h)+.5)/h*2); D=un(f+(X[...,None]*rt*w/h+Y[...,None]*up)*t_).reshape(-1,3); T=cw.Tree(P.reshape(-1,9)); s,i=T.rays(np.broadcast_to(eye,D.shape).copy(),D,1e-4,99.); hit=i>=0; i=i[hit]; p=eye+D[hit]*s[hit][:,None]
+    a0,b0,c0=P[i,0],P[i,1],P[i,2]; e1,e2,q=b0-a0,c0-a0,p-a0; d11,d12,d22,q1,q2=(e1*e1).sum(1),(e1*e2).sum(1),(e2*e2).sum(1),(q*e1).sum(1),(q*e2).sum(1); de=np.maximum(d11*d22-d12*d12,1e-20); v=(d22*q1-d12*q2)/de; u=(d11*q2-d12*q1)/de; B=np.stack([1-v-u,v,u],1); uv=(Q[i]*B[...,None]).sum(1); n_=un((N[i]*B[...,None]).sum(1)); n_*=np.where((n_*-D[hit]).sum(1)<-.2,-1,1)[:,None]
+    du1,du2=Q[i,1]-Q[i,0],Q[i,2]-Q[i,0]; dt=du1[:,0]*du2[:,1]-du1[:,1]*du2[:,0]; dt=np.where(np.abs(dt)<1e-12,1e-12,dt); tg=(e1*du2[:,1:]-e2*du1[:,1:])/dt[:,None]; bt=(e2*du1[:,:1]-e1*du2[:,:1])/dt[:,None]; tg=un(tg-n_*(tg*n_).sum(1,keepdims=True)); bt=un(bt-n_*(bt*n_).sum(1,keepdims=True)-tg*(bt*tg).sum(1,keepdims=True))
+    R=root+n+'/'+n; O=A+'Textures/'+n+'/'+n; g=lambda k:rd(R+k if os.path.exists(R+k) else O+k); c=lin(tex(g('_BaseColor.png'),uv,0)[:,:3]); nm=tex(g('_Normal.png'),uv,0)[:,:3]*2-1; ms=tex(g('_MetallicSmoothness.png'),uv,0); ao=tex(g('_Occlusion.png'),uv,0)[:,1]; me,ro=ms[:,0],np.maximum((1-ms[:,3])**2,.002); m=un(tg*nm[:,:1]+bt*nm[:,1:2]+n_*nm[:,2:]); V=-D[hit]
+    L=un(np.array(sun,float)@np.stack([rt,(0,1.,0),-f*[1,0,1]]) if 0 else np.array(rt*sun[0]+np.array((0,1.,0))*sun[1]-f*(-sun[2]))); sh,j=T.rays(p+n_*r*.004,np.broadcast_to(L,p.shape).copy(),1e-4,9.); lit=(j<0)*1.; Hv=un(L+V); nl=np.clip((m*L).sum(1),0,1); nv=np.clip((m*V).sum(1),.02,1); nh=np.clip((m*Hv).sum(1),0,1); lh=np.clip((Hv*V).sum(1),0,1); a2=ro*ro; dd=a2/np.maximum(np.pi*(nh*nh*(a2-1)+1)**2,1e-6); vis=.25/np.maximum(lh*lh*(ro+.5),.05); F0=.04*(1-me)[:,None]+c*me[:,None]; diff=c*(1-me)[:,None]*.96
+    sky=lambda q,k:np.where(q[:,1:2]>0,np.array((.50,.56,.62))*(.75+.5*q[:,1:2]),np.array((.13,.12,.09)))*k; e=un(2*(m*V).sum(1)[:,None]*m-V); e2_=un(e*(1-ro)[:,None]+m*ro[:,None]); amb=np.array((.42,.46,.50))*(.5+.5*m[:,1:2])+np.array((.10,.09,.07))*(.5-.5*m[:,1:2]); fr=F0+(np.maximum(1-ro[:,None],F0)-F0)*(1-nv[:,None])**5
+    o=diff*(amb*ao[:,None]+np.array((1.,.95,.86))*2.0*(nl*lit)[:,None])+F0*(dd*vis*nl*lit*2.0*3.14)[:,None].clip(0,6)+fr*sky(e2_,1.)*ao[:,None]*(1-.45*ro[:,None]); im=np.zeros((h*w,3)); gy=np.repeat(np.linspace(0,1,h),w)[:,None]; im[:]=np.array((.30,.34,.33))*(1-gy)+np.array((.10,.10,.065))*gy; im[hit]=o; im=im.reshape(h,S*W,3).reshape(Hh,S,W,S,3).mean((1,3)); im=im*.85; im=im*(2.51*im+.03)/(im*(2.43*im+.59)+.14); return (np.clip(rgb(np.clip(im,0,1)),0,1)*255+.5).astype(np.uint8)
+VIEW={'DH_MEDKIT':[(35,28),(-150,20)],'DH_FUEL_CANISTER':[(35,22),(-140,34)],'DH_DEFIBRILLATOR':[(35,28),(-145,34)],'DH_LOOT_MILITARY_CASE':[(35,28),(-145,34)],'DH_LOOT_OLD_TOOLS':[(35,25),(-120,28)]}
+if __name__=='__main__':
+    a=sys.argv[1:]; only=[x[5:] for x in a if x.startswith('only=')]; a=[x for x in a if not x.startswith('only=')]; out,W=a[0],int(a[1]); G=[]
+    for n in VIEW:
+        if only and n not in only: continue
+        for y,p in VIEW[n]:
+            row=[]
+            for r in a[2:]: q,_,cap=r.partition('='); im=shot(n,q,y,p,W,int(W*.75)); im=im[...,::-1].copy(); cv2.putText(im,(cap+' '+n[3:].lower()).strip(),(8,W*3//4-10),cv2.FONT_HERSHEY_SIMPLEX,.45,(90,220,250),1,cv2.LINE_AA); row.append(im)
+            G.append(np.hstack(row))
+    if len(a)==3 and len(G)%2==0: G=[np.hstack(G[i:i+2]) for i in range(0,len(G),2)]
+    cv2.imencode('.jpg',np.vstack(G),[1,88])[1].tofile(out); print(out,np.vstack(G).shape)

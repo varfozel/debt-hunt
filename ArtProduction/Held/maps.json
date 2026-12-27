@@ -1,0 +1,38 @@
+{
+ "DH_MEDKIT": {
+  "_BaseMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_MEDKIT/DH_MEDKIT_BaseColor.png",
+  "_BumpMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_MEDKIT/DH_MEDKIT_Normal.png",
+  "_MainTex": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_MEDKIT/DH_MEDKIT_BaseColor.png",
+  "_MetallicGlossMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_MEDKIT/DH_MEDKIT_MetallicSmoothness.png",
+  "_OcclusionMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_MEDKIT/DH_MEDKIT_Occlusion.png"
+ },
+ "DH_FUEL_CANISTER": {
+  "_BaseMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_BaseColor.png",
+  "_BumpMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_Normal.png",
+  "_MainTex": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_BaseColor.png",
+  "_MetallicGlossMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_MetallicSmoothness.png",
+  "_OcclusionMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_Occlusion.png"
+ },
+ "DH_DEFIBRILLATOR": {
+  "_BaseMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_BaseColor.png",
+  "_BumpMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_Normal.png",
+  "_EmissionMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_Emission.png",
+  "_MainTex": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_BaseColor.png",
+  "_MetallicGlossMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_MetallicSmoothness.png",
+  "_OcclusionMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_DEFIBRILLATOR/DH_DEFIBRILLATOR_Occlusion.png"
+ },
+ "DH_LOOT_MILITARY_CASE": {
+  "_BaseMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_BaseColor.png",
+  "_BumpMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_Normal.png",
+  "_MainTex": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_BaseColor.png",
+  "_MetallicGlossMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_MetallicSmoothness.png",
+  "_OcclusionMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_LOOT_MILITARY_CASE/DH_LOOT_MILITARY_CASE_Occlusion.png"
+ },
+ "DH_LOOT_OLD_TOOLS": {
+  "_BaseMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_LOOT_OLD_TOOLS/DH_LOOT_OLD_TOOLS_BaseColor.png",
+  "_BumpMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_LOOT_OLD_TOOLS/DH_LOOT_OLD_TOOLS_Normal.png",
+  "_MainTex": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_LOOT_OLD_TOOLS/DH_LOOT_OLD_TOOLS_BaseColor.png",
+  "_MetallicGlossMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_LOOT_OLD_TOOLS/DH_LOOT_OLD_TOOLS_MetallicSmoothness.png",
+  "_OcclusionMap": "D:/dh/debt-hunt/Assets/Art/Production/Textures/DH_LOOT_OLD_TOOLS/DH_LOOT_OLD_TOOLS_Occlusion.png"
+ }
+}

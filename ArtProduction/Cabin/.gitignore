@@ -1,0 +1,4 @@
+# made or downloaded, not kept in Git
+/build/
+/library/
+__pycache__/

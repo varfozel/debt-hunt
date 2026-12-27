@@ -212,8 +212,14 @@ PAINT[('d2','jacket')]={'':parka,'HD':parka_hood,'r':lining(MOSS2*.7),'rh':linin
 PAINT[('d2','boots')]={'U':rubber(rgb(38,44,34)),'S':boot_sole,'r':rubber(rgb(24,26,22))}; PAINT[('d2','pack')]={'':daypack}; PAINT[('d2','packpocket')]={'':pack_pocket(GREY)}; PAINT[('d2','straps')]={'':webbing()}
 # ---- Debtor 3: mustard oilskin coat, brimmed hat, satchel
 MUST=rgb(132,99,44); MUST2=rgb(108,78,36); MTH=rgb(80,58,28); BR=rgb(62,42,28)
+FIRST=False        # True while the first person arms are painted: there the cloth is seen from 40 cm
+def waxed(c):
+    """oilskin from 40 cm: dull cloth, the wax has gathered in patches, soft light ridges where it is rubbed, dust and mud in the weave"""
+    n0=c.noise(9,4,.55,81); n1=c.noise(31,4,.55,82); n2=c.noise(120,3,.6,83); n3=c.noise(520,3,.6,84); r=np.clip(1-np.abs(c.noise(12,3,.45,67,an=(.4,1.7)))*2.6,0,1); r=r*r*ss(-.35,.30,c.noise(5,2,.5,85))
+    c.alb*=(1+.10*n1+.10*n2+.12*n3)[...,None]; w=ss(.05,.55,n0+.45*n1); c.alb*=(1-.30*w)[...,None]; c.alb=mix(c.alb,(c.alb*.55+c.alb.mean(-1,keepdims=True)*.45)*1.42,np.clip(r*(.55+.6*n2)*(1-.6*w),0,.75)); c.rough=np.clip(.74+.07*n1+.06*n2-.13*w+.08*r,.45,.95)
+    c.h+=.00010*n3+.00022*n2; m=ss(.30,.75,c.noise(16,4,.6,86)+.35*n2)*.45; c.alb=mix(c.alb,np.array([.090,.072,.050],np.float32)*(1+.3*n2)[...,None],m); c.rough=np.maximum(c.rough,.9*m)
 def oilskin(c):
-    q=c.fabric('stretch_poplin',.35,.35,off=c.seed,colour=False); n=c.noise(5,4,.55,3); c.alb=MUST*q*(1+.12*n)[...,None]; c.alb=mix(c.alb,MUST2*q,ss(.0,.6,n+.4*c.noise(14,3,.55,4))*.55); c.rough=.52+.08*n; wrinkles(c,.0010,17,(.7,1.2)); k=np.abs(c.noise(55,3,.55,71)); cr=np.exp(-(k/.035)**2)*ss(0,.5,c.noise(6,3,.5,72)); c.h-=.0003*cr; c.alb*=1-(.25*cr)[...,None]
+    q=c.fabric('stretch_poplin',.6 if FIRST else .35,.9 if FIRST else .35,off=c.seed,colour=False); n=c.noise(5,4,.55,3); c.alb=MUST*q*(1+.12*n)[...,None]; c.alb=mix(c.alb,MUST2*q,ss(.0,.6,n+.4*c.noise(14,3,.55,4))*.55); c.rough=.52+.08*n; wrinkles(c,.0010,17,(.7,1.2)); k=np.abs(c.noise(55,3,.55,71)); cr=np.exp(-(k/.035)**2)*ss(0,.5,c.noise(6,3,.5,72)); cr=cr*0 if FIRST else cr; c.h-=.0003*cr; c.alb*=1-(.25*cr)[...,None]
     g=c.grid['name'][0]; D=dims(c)
     if g=='F': panel_seams(c,dict(R='felled',T='felled'),MTH); yoke(c,D['H1']+.045,0,MTH,.0018,True); placket(c,-.022,.042,[.10,.24,.38,.52,.66,.80,.92],thread=MTH); hip_pocket(c,D,MTH,.065,.17,.24,.19)
     elif g=='B': panel_seams(c,dict(R='felled',T='felled'),MTH); yoke(c,D['H1']+.03,.010,MTH,.0018,True); x=np.abs(c.u)+9*(c.v>.34); c.h-=.0015*np.exp(-(x/.002)**2); c.cav*=1-.55*np.exp(-(x/.004)**2); c.stitch(x,c.v,.006)
@@ -221,9 +227,12 @@ def oilskin(c):
     if g=='F': c.grease(np.clip(.9*np.exp(-((c.v-.40)/.04)**2)*ss(.045,.085,c.u*c.sx)*(1-ss(.22,.26,c.u*c.sx))+.5*np.exp(-(c.u/.05)**2),0,1),.6,.42)
     if g in 'FB': c.folds(.0045,5.,(1.3,.35),64,.30+.70*(1-ss(.0,.5,c.v)))
     if g=='S': L=c.R[...,1].max(); c.folds(.0042,9.,(.45,1.5),63,np.exp(-((c.v/L-.46)/.13)**2)+.25)
-    c.finish(hem=.62,hemz=(.42,.90),wet=.9,grime=.50,worn=(1.35,1.3,1.2),wrough=0.33,film=0.25)
+    if g=='S' and FIRST: c.folds(.0052,11.,(.4,1.7),67,.25+.75*np.exp(-(c.v/.16)**2)); c.folds(.0026,27.,(.35,1.3),73,.30+.70*np.exp(-(c.v/.13)**2)); c.folds(.0011,60.,(.6,1.2),74,.8); waxed(c)
+    c.finish(hem=.62,hemz=(.42,.90),wet=.25 if FIRST else .9,grime=.75 if FIRST else .50,worn=(1.35,1.3,1.2),wrough=0.60 if FIRST else 0.33,film=0.25)
 def oil_band(c):
-    q=c.fabric('stretch_poplin',.35,.35,off=c.seed,colour=False); c.alb=MUST*q*(1+.1*c.noise(6,3,.5,3))[...,None]; c.rough=.52+0*c.u; wrinkles(c,.0008,30,(1.4,.6)); panel_seams(c,dict(T='top',B='edge'),MTH); c.finish(hem=.1,wet=.6,grime=.7,wrough=0.36,film=0.25)
+    q=c.fabric('stretch_poplin',.6 if FIRST else .35,.9 if FIRST else .35,off=c.seed,colour=False); c.alb=MUST*q*(1+.1*c.noise(6,3,.5,3))[...,None]; c.rough=.52+0*c.u; wrinkles(c,.0008,30,(1.4,.6)); panel_seams(c,dict(T='top',B='edge'),MTH)
+    if FIRST: waxed(c); d,a=c.border('B'); n=c.noise(45,3,.55,88); c.alb*=1+np.array([.55,.50,.42],np.float32)*(np.exp(-(d/.0022)**2)*ss(-.35,.3,n))[...,None]; c.grease(.8*np.exp(-(d/.016)**2)*(.7+.6*n),.6,.55)
+    c.finish(hem=.1,wet=.25 if FIRST else .6,grime=.85 if FIRST else .7,wrough=0.60 if FIRST else 0.36,film=0.25)
 def cord_collar(col):
     def f(c): q=c.fabric('ribbed_corduroy',.8,.9,rot=1,colour=False); n=c.noise(7,4,.55,3); c.alb=np.asarray(col,np.float32)*q*(1+.2*n)[...,None]; c.rough=.9+0*c.u; panel_seams(c,dict(T='edge',L='edge',R='edge'),np.asarray(col)*1.6); c.finish(wet=.7,grime=.35,worn=(1.35,1.3,1.25),wrough=0.7,film=0.05)
     return f

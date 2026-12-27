@@ -1,12 +1,13 @@
 
 """cuts and drapes the clothes: outfit.py d1 [parts...]  -> data/<id>_<part>.npz"""
-import sys,os; sys.path[:0]=['E:/bratgame/people/lib','E:/bratgame/people']
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh")  # folders: change here or in the environment
+import sys,os; sys.path[:0]=[(DH_WORK + '/people/lib'),(DH_WORK + '/people')]
 import numpy as np, body, geo, wear, panels, boots, time, chars, hats, bags
 from wear import top,collar,cuffs,hemband,drape,wearmove,layer,stiff,save,pitthin,trousers
-cid=sys.argv[1]; parts=sys.argv[2:]; b=body.Body(cid); s=b.sdf(); np.savez(f'E:/bratgame/people/data/q_{cid}_body.npz',V=b.P,F=b.Fb); t0=time.time()
+cid=sys.argv[1]; parts=sys.argv[2:]; b=body.Body(cid); s=b.sdf(); np.savez(f'{DH_WORK}/people/data/q_{cid}_body.npz',V=b.P,F=b.Fb); t0=time.time()
 CANVAS=dict(rho=.45,ks=8e3,kd=3e2,kb=1.1e-4); KNIT=dict(rho=.40,ks=2.5e3,kd=60,kb=3e-5); WORK=dict(rho=.42,ks=8e3,kd=3e2,kb=7e-5); DENIM=dict(rho=.44,ks=8e3,kd=3e2,kb=1.3e-4); OIL=dict(rho=.36,ks=8e3,kd=4e2,kb=1.6e-4); WOOL=dict(rho=.62,ks=6e3,kd=2e2,kb=2.6e-4)
-def fld(k,S): S and np.savez(f'E:/bratgame/people/data/{cid}_f_{k}.npz',a=S.a,org=S.org,h=S.h); return S
-def get(k): z=np.load(f'E:/bratgame/people/data/{cid}_f_{k}.npz'); return geo.SDF(z['a'],z['org'],z['h'])
+def fld(k,S): S and np.savez(f'{DH_WORK}/people/data/{cid}_f_{k}.npz',a=S.a,org=S.org,h=S.h); return S
+def get(k): z=np.load(f'{DH_WORK}/people/data/{cid}_f_{k}.npz'); return geo.SDF(z['a'],z['org'],z['h'])
 toprow=lambda g,s_,t: (np.asarray(t)[None,:]>g.cv-1e-6)*np.ones((len(s_),1))
 D3=(2,3,4); F3=(60,60,60); S3=(14,14,20); DS=(.016,.010,.0055)
 def feet(**k):
@@ -133,7 +134,7 @@ def col_things():
     if do('hat'): fixed(hats.flatcap(b,s),'hat')
     if do('pack'):
         # the ledger hangs flat on the left hip, under the arm: a plane that touches the coat
-        S=get('jacket'); H=J['LeftUpperLeg']; z=H[2]+.045; Y=np.linspace(-.115,.075,7)+H[1]; Z_=np.linspace(z-.13,z+.13,7); g=np.array([[q,r] for q in Y for r in Z_]); x=S.march(np.c_[0*g[:,0],g],np.tile([1.,0,0],(len(g),1)),0,.6); A=np.c_[g,np.ones(len(g))]; k=np.linalg.lstsq(A,x,rcond=None)[0]; k[1]=np.clip(k[1],-.25,.05); k[0]=np.clip(k[0],-.35,.35); k[2]=(x-g@k[:2]).max()-.004; n_=body.unit([1,-k[0],-k[1]]); c_=np.array([0,H[1]-.020,z]); c_[0]=c_[1:]@k[:2]+k[2]; f=bags.Frame(c_,n_,(k[1],0,1.)); np.savez(f'E:/bratgame/people/data/{cid}_ledger.npz',o=f.o,x=f.x,y=f.y,z=f.z); print('  ledger',np.round(f.o,3),'away',np.round(f.y,2))
+        S=get('jacket'); H=J['LeftUpperLeg']; z=H[2]+.045; Y=np.linspace(-.115,.075,7)+H[1]; Z_=np.linspace(z-.13,z+.13,7); g=np.array([[q,r] for q in Y for r in Z_]); x=S.march(np.c_[0*g[:,0],g],np.tile([1.,0,0],(len(g),1)),0,.6); A=np.c_[g,np.ones(len(g))]; k=np.linalg.lstsq(A,x,rcond=None)[0]; k[1]=np.clip(k[1],-.25,.05); k[0]=np.clip(k[0],-.35,.35); k[2]=(x-g@k[:2]).max()-.004; n_=body.unit([1,-k[0],-k[1]]); c_=np.array([0,H[1]-.020,z]); c_[0]=c_[1:]@k[:2]+k[2]; f=bags.Frame(c_,n_,(k[1],0,1.)); np.savez(f'{DH_WORK}/people/data/{cid}_ledger.npz',o=f.o,x=f.x,y=f.y,z=f.z); print('  ledger',np.round(f.o,3),'away',np.round(f.y,2))
         n=J['Neck']; r=J['RightUpperArm']; T=S.onto([-.110,n[1]+.01,n[2]+.05])[0]; fr=S.onto([-.02,-.25,r[2]-.17])[0]; bk=S.onto([-.02,.25,r[2]-.13])[0]; a_=f([.072,.020,.158]); c=f([-.072,.020,.158]); front,rear=(a_,c) if a_[1]<c[1] else (c,a_)
         sling(S,[('TA',[[front,fr],[fr,T]]),('TB',[[T,bk],[bk,rear]])],.026,.0034,'straps')
 def d1_things():

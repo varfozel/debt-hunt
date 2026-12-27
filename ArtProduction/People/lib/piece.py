@@ -1,10 +1,11 @@
 # finished clothes (grids) -> game meshes at any density, visibility, texture islands
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh")  # folders: change here or in the environment
 import numpy as np, json
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components
 from scipy.ndimage import map_coordinates
 from geo import BVH, raster, vnormals
-DATA='E:/bratgame/people/data'; BL=2     # visibility blocks per cell: shared by all LODs
+DATA=(DH_WORK + '/people/data'); BL=2     # visibility blocks per cell: shared by all LODs
 def samp(A,x,y):
     """bilinear at fractional node positions, A (nu,nv,d), x,y same shape"""
     A=np.asarray(A,float); A=A[...,None] if A.ndim==2 else A; return np.stack([map_coordinates(A[...,k],[x,y],order=1,mode='nearest') for k in range(A.shape[-1])],-1)

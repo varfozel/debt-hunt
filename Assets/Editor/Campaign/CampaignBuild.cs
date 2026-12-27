@@ -19,7 +19,7 @@ namespace DebtHunt.EditorTools
     public static class CampaignBuild
     {
         public const string Scene="Assets/Scenes/DebtHuntWorld.unity";
-        // Beside the project: E:/bratgame/debt-hunt builds into E:/bratgame/Build.
+        // Beside the project: <folder>/debt-hunt builds into <folder>/Build.
         static string Outside => Path.GetFullPath(Path.Combine(Application.dataPath,"../../Build"));
 
         [Serializable] sealed class Asset { public string path,type; public double kb; }

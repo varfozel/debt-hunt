@@ -1,0 +1,3 @@
+from surf import *; import body as B, head as H
+from skinpaint import C3,mix
+S=Sculpt(); S.push(B.HEADR,B.HEADP,B.HEADS); S.group(.002); H.tongue(S); S.pop(); v,_,q=S.mesh(.0011); n=vnorm(v,q); f=fbm(v,260,3,3); g=noise3(v,900,9); w=v+n*(f*.00055+np.clip(g,0,1)*.0004)[:,None].astype(np.float32); C=np.tile(C3(112,56,56),(len(v),1)); C=mix(C,C3(72,34,37),ss(-.1,.5,fbm(v,70,3,4))*.75); h=H.jawi(B.w2h(v)); C=mix(C,C3(52,26,30),ss(.06,-.02,h[:,1])*.8); C=mix(C,C3(136,84,80),ss(.3,.8,g)*.35); np.savez(D+'hi_tongue.npz',v=w,f=q,col=C.astype(np.float32),rough=np.clip(.17+.10*f,.10,.30).astype(np.float32)); print('tongue',len(v))

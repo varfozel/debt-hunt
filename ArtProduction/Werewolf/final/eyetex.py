@@ -1,0 +1,11 @@
+# Iris textures, 512 px: round map, iris edge at radius .25 of the picture. RGB colour, A glowing fibres.
+import os,numpy as np; from PIL import Image; from scipy.ndimage import gaussian_filter as G, map_coordinates as M
+HERE=os.path.dirname(os.path.abspath(__file__)).replace(chr(92),'/')+'/'; S=1024; ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); srgb=lambda x:np.where(x<=.0031308,x*12.92,1.055*np.maximum(x,1e-9)**(1/2.4)-.055)
+PAL=dict(Amber=((.95,.44,.040),(.52,.150,.012),(1.,.62,.10)),Yellow=((.92,.62,.06),(.46,.25,.02),(1.,.85,.25)),Crimson=((.80,.10,.020),(.30,.018,.010),(1.,.24,.06)))
+def make(nm,seed=3):
+    r_=np.random.default_rng(seed); y,x=np.mgrid[0:S,0:S]; q=np.stack([(x+.5)/S-.5,.5-(y+.5)/S],-1)*4; r=np.linalg.norm(q,axis=2); a=np.arctan2(q[...,1],q[...,0]); A=1024; n=r_.normal(size=(64,A)); f=lambda sr,sa:(lambda g:g/g.std())(G(n if 1 else 0,(sr,sa),mode='wrap')); rr=np.clip(r,0,1)*63; aa=(a/(2*np.pi)+.5)*A
+    wob=M(f(9,14),[rr,aa],order=1,mode='wrap')*5; fi=M(f(14,1.6),[rr,aa+wob],order=1,mode='wrap'); fb=M(f(8,5.5),[rr,aa+wob],order=1,mode='wrap'); cr=M(f(3,7),[rr,aa],order=1,mode='wrap'); c1,c2,c3=(np.array(c) for c in PAL[nm]); fib=np.clip(.55+.24*fi+.20*fb,0,1.25)
+    m=ss(.95,.40,r)[...,None]; C=c2*(1-m)+c1*m; ring=np.exp(-((r-.36-.03*cr)/.13)**2)[...,None]; C=C*(1-.55*ring)+c3*.55*ring; C=C*(.25+1.05*fib[...,None]); C*=(1-.55*ss(1.0,2.2,cr)*ss(.3,.5,r)*ss(.95,.8,r))[...,None]; limb=ss(.80,.99,r)[...,None]; C=C*(1-.955*limb)
+    v=r_.normal(size=(S//2,S//2)); ve=np.abs(G(v,5)/G(v,5).std()); ve=np.kron(ss(.22,.0,ve),np.ones((2,2)))*ss(1.05,1.9,r); scl=np.array((.105,.050,.034))*(1-.62*ss(1.15,1.95,r))[...,None]*(1+.16*np.kron(G(v,9)/G(v,9).std(),np.ones((2,2))))[...,None]; scl=scl*(1-ve[...,None]*.75)+np.array((.16,.012,.008))*ve[...,None]*.75; o=ss(.97,1.04,r)[...,None]; C=C*(1-o)+scl*o; g=np.clip(fib*ss(1.0,.62,r)*(.55+.6*ring[...,0]),0,1)
+    im=np.dstack([srgb(np.clip(C,0,1)),g]); im=im.reshape(S//2,2,S//2,2,4).mean((1,3)); Image.fromarray((np.clip(im,0,1)*255+.5).astype(np.uint8)).save(HERE+f'tex/T_Eye_{nm}.png'); return im
+if __name__=='__main__': [make(k) for k in PAL]; a=np.hstack([np.asarray(Image.open(HERE+f'tex/T_Eye_{k}.png'))[...,:3] for k in PAL]); Image.fromarray(a).save(HERE+'../look/iris.jpg',quality=90); print('iris textures ok')

@@ -1,9 +1,10 @@
 # one person: MakeHuman body in the pose the clothes are cut for (arms 62 degrees down, elbows a little bent, feet under the hips)
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh")  # folders: change here or in the environment
 import numpy as np, os, sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import geo, skel
 from geo import SDF
-DATA='E:/bratgame/people/data'
+DATA=(DH_WORK + '/people/data')
 def unit(v): v=np.asarray(v,float); return v/np.linalg.norm(v)
 class Body:
     def __init__(s,cid,arm=63,elbow=16,stance=None,lift=None):

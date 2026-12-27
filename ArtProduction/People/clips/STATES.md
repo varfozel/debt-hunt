@@ -1,6 +1,6 @@
 # Clips of the people: which clip plays when, and what it expects
 For PeopleImport.cs (controller) and CampaignBodies.cs (game code). Space of a figure: x right, y up, z forward, metres, root on the ground between the feet.
-Files: `<Name>_clips.fbx` for Debtor_1..4 and Collector and one `clips.json`, all in `E:/bratgame/deliver/people/clips/`. Same 65 bones as the models, 30 frames per second, everything in place (no root motion).
+Files: `<Name>_clips.fbx` for Debtor_1..4 and Collector and one `clips.json`, all in `<work>/deliver/people/clips/`. Same 65 bones as the models, 30 frames per second, everything in place (no root motion).
 
 ## 1. Base layer (whole body)
 | state | clip | enters when | cross-fade |

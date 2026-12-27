@@ -1,0 +1,42 @@
+THE RELIC OF THE NIGHT                                                    DH_RELIC_V01
+
+A disc of black bog oak in tarnished silver. A wolf's head cut deep into it, round it the moon through its month and six
+signs of our own, a split from rim to rim that three silver clamps no longer hold. His left eye is silver, the right one
+is the split. On the back four strokes of a claw.
+
+FILES
+  DH_RELIC_V01.fbx, _LOD1.fbx, _LOD2.fbx     8868 / 2974 / 684 triangles, one mesh, one material each
+  DH_RELIC_V01.json                          sizes and names in the form Props/unity.py reads
+  DH_RELIC_V01_BaseColor.png                 1024, sRGB
+  DH_RELIC_V01_Normal.png                    1024, normal map (OpenGL, as everywhere in the project)
+  DH_RELIC_V01_MetallicSmoothness.png        1024, linear, smoothness in alpha
+  DH_RELIC_V01_Occlusion.png                 1024, linear
+  DH_RELIC_V01_Emission.png                  1024, sRGB. Light only in the split and in the cut signs, fading beside them
+
+SIZE AND PLACE (Unity)
+  31 x 31 x 9 cm, origin in the middle, the face looks to +Z, the top of the head to +Y: size, origin and position of
+  DH_LOOT_SWAMP_ARTIFACT_V01. The files come out the same with the import of the kit props (bakeAxisConversion off)
+  and with ProductionSource (Art/Production). Under Art/Production the import tool would cut the normal map to 512,
+  so Campaign/Props is the better home.
+  The vertex normals are flat on purpose (face, back, edge), the whole relief is in the normal map: so the three tiers
+  look the same and nothing jumps. Please import the normals, do not calculate them.
+
+LIGHT
+  Material: _EMISSION on, _EmissionColor nearly black (.004) as delivered: by day it is a dull old thing.
+  By night white times 5 to 7, breathing: _EmissionColor = Color.white * (6 * level * breathe). The colour is in the sheet,
+  the same hue as the light in Kindle (.42, 1, .72) and nearly white in the depth of the split. A coloured
+  _EmissionColor on top of it would turn it to neon.
+  The point light in Kindle stands .3 m above the disc with 4.2: at that distance the disc gets 47 times its colour and
+  burns out to white, split and signs drown (tried in Blender with the same law of light). 1.2 m above it with 1.4 the
+  relic itself is the brightest thing.
+
+IN THE HAND
+  CampaignBodies, Loot_SwampArtifact: with seen = Euler(0,12,0) * Euler(-90,0,0) the top of the head points to the player,
+  he would see the wolf upside down. Upright:
+      disc.seen=Quaternion.Euler(0,192,0)*Quaternion.Euler(-90,0,0);
+      disc.point=new Vector3(0,-.045f,box.min.z+Skin/.62f);
+  I have not tried this in the game.
+
+SOURCES
+  Everything is drawn and carved by code (wolf-pc/finds/relic.py, relic_make.py, fbx_out.py, relic.sh). No photo, no scan,
+  nothing bought. The signs are our own: moons, claws, an eye, water, a paw, a snail, berries. No runes.

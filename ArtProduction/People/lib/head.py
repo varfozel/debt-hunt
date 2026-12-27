@@ -1,4 +1,5 @@
 # head, neck, eyes, hands or gloves: geometry from the MakeHuman body and procedural painting in canonical space
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh")  # folders: change here or in the environment
 import numpy as np, cv2
 from scipy.interpolate import LinearNDInterpolator
 from scipy.sparse import coo_matrix, diags
@@ -11,7 +12,7 @@ from meshpart import MP, dense, sampler, norm
 REF={}
 def ref():
     if not REF:
-        z=dict(np.load('E:/bratgame/people/data/ref_mh.npz')); REF['C']=z['P'].astype(float); REF['J'],REF['E']=skel.heads(z); REF['z']=z
+        z=dict(np.load((DH_WORK + '/people/data/ref_mh.npz'))); REF['C']=z['P'].astype(float); REF['J'],REF['E']=skel.heads(z); REF['z']=z
     return REF
 def topo(b):
     """body triangles with texture corners and island numbers (0 body, 1/3 eye sockets, 2/4 feet, 5/6 hands, 7 face, 8 mouth)"""

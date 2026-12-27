@@ -1,0 +1,22 @@
+# Reads the finished FBX back and compares it with the numbers it was made from (Blender). fbxcheck.py -- FILE.fbx
+import bpy,sys,os,json,numpy as np
+HERE=os.path.dirname(os.path.abspath(__file__)).replace(chr(92),'/')+'/'; sys.path[:0]=[HERE]
+import rigkit; C=np.array([[1.,0,0],[0,0,1],[0,-1,0]])
+f=sys.argv[sys.argv.index('--')+1]; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.render.fps=30
+bpy.ops.import_scene.fbx(filepath=f,use_custom_normals=True,ignore_leaf_bones=False,automatic_bone_orientation=False,anim_offset=0.0,colors_type='LINEAR') if hasattr(bpy.ops.import_scene,'fbx') else bpy.ops.wm.fbx_import(filepath=f,anim_offset=0.0)
+R=rigkit.Rig(); g=np.load(HERE+'data/fbx.npz'); arm=[o for o in bpy.data.objects if o.type=='ARMATURE'][0]; M=np.array(arm.matrix_world); b=arm.data.bones; print('armature',arm.name,'bones',len(b),'missing',[n for n in R.names if n not in b],'extra',[x.name for x in b if x.name not in R.names])
+print('object turn/scale in Blender after its own axis change:',np.round(M,4).tolist()); H=np.array([(M@np.r_[np.array(b[n].head_local),1])[:3] for n in R.names]); print('bone heads against the numbers, mm: max %.4f'%(np.abs(H-R.head).max()*1000)); par=[(b[n].parent.name if b[n].parent else '') for n in R.names]; print('parents wrong:',sum(p!=(R.names[R.par[i]] if R.par[i]>=0 else '') for i,p in enumerate(par)))
+for o in sorted((o for o in bpy.data.objects if o.type=='MESH'),key=lambda o:o.name):
+    me=o.data; x=o.name; v=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',v); W=np.array(o.matrix_world); v=(W[:3,:3]@v.reshape(-1,3).T).T+W[:3,3]; e=np.abs(v-g[x+'_v']).max()*1000 if len(v)==len(g[x+'_v']) else -1; n=np.array([len(q.groups) for q in me.vertices]); s=np.array([sum(k.weight for k in q.groups) for q in me.vertices]); w0=np.array([sum(k.weight>0 for k in q.groups) for q in me.vertices]); nn=np.empty(len(me.loops)*3,np.float32); me.corner_normals.foreach_get('vector',nn); nn=(W[:3,:3]@nn.reshape(-1,3).T).T; ln=np.linalg.norm(nn,axis=1,keepdims=True); zero=int((ln<.5).sum()); nn/=np.maximum(ln,1e-9); lv=np.empty(len(me.loops),np.int32); me.loops.foreach_get('vertex_index',lv); dn=np.degrees(np.arccos(np.clip((nn*g[x+'_n'][lv]).sum(1),-1,1)))*(ln[:,0]>.5) if e>=0 else np.zeros(1); q=''
+    if me.color_attributes: c=me.color_attributes[0]; a=np.empty(len(c.data)*4,np.float32); c.data.foreach_get('color',a); a=a.reshape(-1,4); r=g[x+'_c'][lv] if len(a)==len(lv) else g[x+'_c']; q='colour off by %.4f '%np.abs(a-r).max()
+    print('%-11s [%s] tris %6d points %6d place off %.4f mm, normals off %.2f deg (%d of no length), influences max %d, weight sums %.3f..%.3f, uv sets %d, %sface shapes %s'%(x,' '.join(m.name for m in me.materials),len(me.polygons),len(me.vertices),e,dn.max(),zero,w0.max(),s.min(),s.max(),len(me.uv_layers),q,[k.name for k in me.shape_keys.key_blocks][1:] if me.shape_keys else '-'))
+T=json.load(open(f.replace('.fbx','_clips.json'))); acts=[a for a in bpy.data.actions if a.name.startswith(arm.name)]; print('actions of the skeleton',len(acts),'expected',len(T),'others',len(bpy.data.actions)-len(acts)); names=R.names; o=[o for o in bpy.data.objects if o.name=='Body_LOD2'][0]; print('curves on face shapes:',sum('key_blocks' in fc.data_path for a in bpy.data.actions for l in a.layers for s in l.strips for cb in s.channelbags for fc in cb.fcurves))
+for a in acts:
+    n=a.name.split('|')[-1]
+    if n not in T: print('  unknown action',a.name); continue
+    c=np.load(HERE+'clips/%s.npz'%n); q,p=c['q'],c['p']; arm.animation_data_create(); arm.animation_data.action=a
+    if a.slots: arm.animation_data.action_slot=a.slots[0]
+    F=T[n]['frames']; er=[]
+    for k in sorted({0,F//3,2*F//3,F}):
+        bpy.context.scene.frame_set(k); W=R.fk(q[k%len(q)],p[k%len(q)]); H=np.array([(np.array(arm.matrix_world)@np.r_[np.array(arm.pose.bones[m].tail),1])[:3] for m in names]); Q=np.array([(W[i]@np.array([0,R.len[i],0,1]))[:3] for i in range(R.n)]); er.append(np.abs(H-Q).max()*1000)
+    dg=bpy.context.evaluated_depsgraph_get(); me=o.evaluated_get(dg).to_mesh(); v=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',v); W4=np.array(o.matrix_world); v=(W4[:3,:3]@v.reshape(-1,3).T).T+W4[:3,3]; S=rigkit.skin(g['Body_LOD2_v'].astype(float),g['Body_LOD2_I'].astype(int),g['Body_LOD2_W'].astype(float),W@R.inv); print('  %-13s frames %.1f..%.1f (expected %d) bone tips off max %.3f mm, bent skin off max %.3f mm'%(n,*a.frame_range,F,max(er),np.linalg.norm(v-S,axis=1).max()*1000))

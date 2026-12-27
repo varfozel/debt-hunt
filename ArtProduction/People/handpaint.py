@@ -57,7 +57,7 @@ def lines2(H,curves,m,mx=.012):
     Q=[polyline(p) for p in curves]; X=np.concatenate([q[0] for q in Q]); u=np.concatenate([q[1] for q in Q]); w=np.concatenate([np.full(len(q[0]),i) for i,q in enumerate(Q)]); d=np.full(H.x.shape,9.,np.float32); t=np.zeros_like(d); k=np.full(H.x.shape,-1); p=np.stack([H.x[m],H.l[m]],1)
     if len(p): e,i=cKDTree(X).query(p,distance_upper_bound=mx,workers=4); ok=np.isfinite(e); i=np.where(ok,i,0); d[m]=np.where(ok,e,9.); t[m]=u[i]; k[m]=np.where(ok,w[i],-1)
     return d,t,k
-def hand_skin(cid,dirt=.5,f0=None):
+def hand_skin(cid,dirt=.5,f0=None,deep=1.):
     p=faces.SKIN[cid]; old=float(np.clip(p['age'],0,1.2)); r=rig(); Ln=r['len']; K=r['K']
     def f(c):
         H=Hand(c); fing=H.fing; pal=~fing; up=dorsal(H); T=np.asarray(p['tone'],np.float32)*A3(.93,.88,.86); n0=c.noise(24,3,.55,7); n1=c.noise(60,4,.55,1); n2=c.noise(240,4,.55,2); n3=c.noise(900,3,.6,3); inside=ss(.10,-.45,up+.12*n1); c.alb=T*(1+.05*n1+.07*n2+.05*n3)[...,None]; c.rough=np.full_like(c.u,.60)+.05*n2+.03*n1
@@ -70,8 +70,8 @@ def hand_skin(cid,dirt=.5,f0=None):
                 d=H.a-s['joints'][j]; q=np.abs(H.phi); dor=ss(1.35,.35,q)*m; red=np.maximum(red,a*bump(d,.0075)*dor)
                 for o,w in ((-.0050,.5),(-.0027,.9),(-.0004,1.),(.0021,.9),(.0044,.45)):
                     e=d-o*(1+.35*np.cos(q*1.6))-.0010*n1-.0004*n2; g=bump(e,.00042)*dor*w*a*(.65+.6*n2); c.h-=(.00016+.00016*old)*g; dark=np.maximum(dark,g*.55)
-                pin=ss(1.55,2.35,q)*m; g=np.maximum(bump(d+.0004-.0006*n1,.00050),.7*bump(d-.0026-.0006*n1,.00045)*(j==1))*pin; c.h-=.00048*g; dark=np.maximum(dark,g*.8); red=np.maximum(red,.35*bump(d,.005)*pin)
-            if i: e=H.a-s['joints'][0]-.0045-.0006*n1; g=bump(e,.0006)*ss(1.5,2.3,np.abs(H.phi))*m*(H.t<.6); c.h-=.00050*g; dark=np.maximum(dark,g*.8)
+                pin=ss(1.55,2.35,q)*m; g=np.maximum(bump(d+.0004-.0006*n1,.00050),.7*bump(d-.0026-.0006*n1,.00045)*(j==1))*pin; c.h-=.00048*g*deep; dark=np.maximum(dark,g*.8*deep); red=np.maximum(red,.35*bump(d,.005)*pin)
+            if i: e=H.a-s['joints'][0]-.0045-.0006*n1; g=bump(e,.0006)*ss(1.5,2.3,np.abs(H.phi))*m*(H.t<.6); c.h-=.00050*g*deep; dark=np.maximum(dark,g*.8*deep)
             kn=bump(H.a-s['joints'][0]+.004,.0095)*m*ss(.3,.9,np.cos(H.phi))*(i>0); red=np.maximum(red,.8*kn); g=np.clip(np.sin((H.a+.0030*n1+.0008*n2)*2*np.pi/.0034),0,1)**3; c.h-=.00007*g*kn*ss(-.4,.4,n0)
         # back of the hand: tendons to the knuckles, veins between them, an arch that joins them
         on=pal&(up>-.1); w=ss(.05,.55,up)*pal; lk=[k[1] for k in K]; xk=[k[0] for k in K]
@@ -82,7 +82,7 @@ def hand_skin(cid,dirt=.5,f0=None):
         X=lines2(H,V,on); d=X[0]+.0007*n1; g=bump(d,.0017)*w*(.5+.5*ss(-.5,.4,n0))*(.35+.75*np.clip(p['veins'],0,1)); c.h+=(.00022+.00022*old)*g; c.alb*=1-g[...,None]*A3(.15,.05,.0)
         # inside of the hand
         I=pal&(up<.2); wi=ss(.05,-.45,up)*pal; x1,x4=xk[0]+.012,xk[3]-.010; P=[[(x1,Ln*.80),(x1*.45,Ln*.72),(x1*.12,Ln*.50),(x1*.10,Ln*.24),(x1*.22,Ln*.05)],[(x1,Ln*.82),(x1*.35,Ln*.70),(x4*.45,Ln*.52),(x4*.80,Ln*.42)],[(x4*1.02,Ln*.72),(x4*.45,Ln*.80),(x1*.18,Ln*.88),(x1*.55,Ln*1.02)],[(-.024,-.001),(0,.002),(.024,-.001)],[(-.022,-.0075),(0,-.005),(.022,-.0075)]]
-        d,t,k=lines2(H,P,I); g=bump(d+.0002*n2,.00058)*wi*ss(0,.12,t)*(1-ss(.85,1,t))*np.where(k>2,.6,1.); c.h-=.00052*g; dark=np.maximum(dark,g*.75); q2=np.abs(c.noise(95,2,.5,61)); g=bump(q2,.055)*wi*ss(-.2,.4,n1); c.h-=.00014*g; dark=np.maximum(dark,.25*g)
+        d,t,k=lines2(H,P,I); g=bump(d+.0002*n2,.00058)*wi*ss(0,.12,t)*(1-ss(.85,1,t))*np.where(k>2,.6,1.); c.h-=.00052*g*(.4+.6*deep); dark=np.maximum(dark,g*.75*deep); q2=np.abs(c.noise(95,2,.5,61)); g=bump(q2,.055)*wi*ss(-.2,.4,n1); c.h-=.00014*g*deep*deep; dark=np.maximum(dark,.25*g*deep*deep)
         tip=ss(2.35,2.95,H.t)*fing*ss(.4,-.4,np.cos(H.phi)); red=np.maximum(red,.55*tip); c.alb*=1-(np.clip(red,0,1)*(.85+.5*n1))[...,None]*A3(.05,.26,.28); c.alb*=1-dark[...,None]*A3(.24,.36,.38); c.cav*=1-.45*dark
         r1=np.abs(c.noise(420,2,.5,14)); c.h-=.00006*bump(r1,.09)*(1-inside)*(.6+old); q=c.cells(900,11); c.h-=.00006*np.exp(-(q[...,0]/.3)**2)*(1-.6*inside); ridg=np.sin((H.a*1.0+np.abs(H.phi)*.0016)*2*np.pi/.00075); c.h+=.00002*ridg*tip
         if old>.5: s1=c.noise(150,2,.5,71); sp=ss(.42,.60,s1)*(1-inside); c.alb*=1-sp[...,None]*A3(.10,.20,.26)*(old-.3)

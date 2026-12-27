@@ -1,0 +1,4 @@
+#!/bin/bash
+: "${DH_WORK:=D:/dh}"; : "${DH_PROJECT:=$DH_WORK/debt-hunt}"; : "${DH_LIBRARY:=D:/library}"; export DH_WORK DH_PROJECT DH_LIBRARY  # folders: change here or in the environment
+# build, hand over, look: one.sh NAME ID FOLDER "what" "deliver options" "view options" view::label ...   log look/one_NAME.log
+source ${DH_WORK}/env.sh; export PATH="/c/Program Files/Git/usr/bin:$PATH"; cd ${DH_WORK}/wolf-pc/finds; N=$1 ID=$2 F=$3 W=$4 G=$5 O=$6; shift 6; L=look/one_$N.log; rm -f look/one_$N.done; { T=8 bash kit/go.sh $N $ID; if [ -n "$G" ]; then "$PY" deliver.py $F $ID "$W" "$G"; else "$PY" deliver.py $F $ID "$W"; fi | tail -1 | cut -c1-200; "$PY" readback.py ${DH_WORK}/work/finds_in/$F | cut -c1-230; [ -n "$1" ] && bash v.sh one_$N 2 "$W (Blender)" $ID "$O" "$@"; } > $L 2>&1; echo "ended $?" > look/one_$N.done

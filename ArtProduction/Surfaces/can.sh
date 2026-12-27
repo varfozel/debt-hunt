@@ -1,0 +1,8 @@
+# can.sh: the fuel can's sheet, its coarser tiers, then compressor and cable reel as they were and as they are
+: "${DH_WORK:=D:/dh}"; : "${DH_PROJECT:=$DH_WORK/debt-hunt}"; : "${DH_LIBRARY:=D:/library}"; export DH_WORK DH_PROJECT DH_LIBRARY  # folders: change here or in the environment
+. ${DH_WORK}/work/cabin/source/go.sh; date +%H:%M:%S; T=${DH_PROJECT}/Assets/Art/Production/Textures; ls -d $T/DH_CABLE_REEL* $T/DH_AIR_COMP* | grep -v meta | sed 's/.*Textures.//'
+"$PY" fuelcan.py 2>&1 | grep "mean\|rror\|line" | cut -c1-300; "$PY" propmeta.py | tail -1; date +%H:%M:%S
+D=${DH_WORK}/work/cabin/look/tiers; mkdir -p $D; A=../Assets/Art/Production; for k in 1 2; do cp $A/Atlas/DH_FUEL_CANISTER/DH_FUEL_CANISTER_V01_LOD$k.fbx $D/Can_tier$k.fbx; for s in BaseColor Normal MetallicSmoothness Occlusion; do cp $A/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_$s.png $D/Can_tier${k}_$s.png; done; done
+timeout 600 "$PY" view.py v_c4 480x420 columns=3 floor=needles day HAND:DH_FUEL_CANISTER_V01 ${DH_WORK}/work/cabin/look/tiers/Can_tier1.fbx:20:16 ${DH_WORK}/work/cabin/look/tiers/Can_tier2.fbx:20:16 OLD:DH_AIR_COMPRESSOR_V01:30:18 OLD:DH_CABLE_REEL_V01:30:18 OLD:DH_CABLE_REEL_V02:30:18 2>&1 | tail -7 | cut -c1-150; date +%H:%M:%S
+"$PY" remetal.py DH_AIR_COMPRESSOR 2>&1 | grep "mean\|rror\|line" | cut -c1-200; for r in DH_CABLE_REEL; do "$PY" rewood.py $r 2>&1 | grep "mean\|rror\|line" | cut -c1-200; "$PY" remetal.py $r 2>&1 | grep "mean\|rror\|line" | cut -c1-200; done; date +%H:%M:%S
+timeout 600 "$PY" view.py v_c5 560x420 columns=3 floor=needles day DH_AIR_COMPRESSOR_V01:30:18 DH_AIR_COMPRESSOR_V01@1.2:200 DH_CABLE_REEL_V01:30:18 DH_CABLE_REEL_V01@1.4:200 DH_CABLE_REEL_V02:30:18 2>&1 | tail -6 | cut -c1-150; date +%H:%M:%S; echo can done

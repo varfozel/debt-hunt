@@ -1,4 +1,5 @@
 # garments: pattern drafting from body measures, first guess in 3D, draping in stages
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh")  # folders: change here or in the environment
 import numpy as np, time
 from geo import Cloth, SDF, vnormals, fbm
 from panels import Curve, bez, tfi, Grid, Garment
@@ -273,7 +274,7 @@ def hemband(G,b,sdf,h=.055,girth=None,cv=1,off=.02,name='H',open_=True):
     W(g[name+'BL'],'L',g[name+'BR'],'L')
     if not open_: W(g[name+'FL'],'L',g[name+'FR'],'L')
     G.meta['hemgirth']=gg
-def show(name,G,m,X): np.savez(f'E:/bratgame/people/data/q_{name}.npz',V=X,F=m['ix'][m['Q']])
+def show(name,G,m,X): np.savez(f'{DH_WORK}/people/data/q_{name}.npz',V=X,F=m['ix'][m['Q']])
 
 def loops(F):
     """boundary loops of a triangle mesh"""
@@ -307,7 +308,7 @@ def stiff(**k): return lambda g,s,t: np.full((len(s),len(t)),float(next((v for a
 def save(cid,name,G,m,X,**meta):
     import json; o={}; L=G.split(m,X); a,l=[],m['level']
     for i,g in enumerate(G.g): o[f'X{i}']=np.asarray(L[i],np.float32); o[f'R{i}']=np.asarray(g.rest(*g.nodes(l)),np.float32); a.append(dict(name=g.name,cu=g.cu,cv=g.cv,flip=int(bool(g.k.get('flip')))))
-    np.savez(f'E:/bratgame/people/data/{cid}_{name}.npz',info=json.dumps(dict(level=l,grids=a,welds=G.w,**meta)),**o); show(f'{cid}_{name}',G,m,X)
+    np.savez(f'{DH_WORK}/people/data/{cid}_{name}.npz',info=json.dumps(dict(level=l,grids=a,welds=G.w,**meta)),**o); show(f'{cid}_{name}',G,m,X)
 
 def dress(G,S,b,fab,thick,seq,kf=None,pin=None,band=None,keep=.45,fin=(4,),mu=.35,g3=-4.,sub3=36,frames=(80,60),noise=.004,track=.0025,self2=.016,show_=None,mum=.45,ftrack=None,fold=()):
     """whole treatment: rough drape, movement at 13 mm cells, then the fine level that keeps the shape and adds small folds"""

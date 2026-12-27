@@ -1,0 +1,7 @@
+# can2.sh: the can once more (coarser tiers without the shadow of the panel, more faded), pictures
+: "${DH_WORK:=D:/dh}"; : "${DH_PROJECT:=$DH_WORK/debt-hunt}"; : "${DH_LIBRARY:=D:/library}"; export DH_WORK DH_PROJECT DH_LIBRARY  # folders: change here or in the environment
+. ${DH_WORK}/work/cabin/source/go.sh; source ${DH_WORK}/env.sh; date +%H:%M:%S
+md5sum ../Assets/Art/Production/Atlas/DH_FUEL_CANISTER/*.fbx | cut -c1-100; "$PY" findgeo.py Can 2>&1 | tail -5 | cut -c1-200; SAMPLES=10 "$BLENDER" -t 4 -b --factory-startup --python bl_finds.py -- Can 2>&1 | grep "tier\|shade\|rror" | cut -c1-200; md5sum ../Assets/Art/Production/Atlas/DH_FUEL_CANISTER/*.fbx | cut -c1-100
+"$PY" fuelcan.py 2>&1 | grep "mean\|rror\|line" | cut -c1-300; date +%H:%M:%S
+D=${DH_WORK}/work/cabin/look/tiers; mkdir -p $D; A=../Assets/Art/Production; for k in 1 2; do cp $A/Atlas/DH_FUEL_CANISTER/DH_FUEL_CANISTER_V01_LOD$k.fbx $D/Can_tier$k.fbx; for s in BaseColor Normal MetallicSmoothness Occlusion; do cp $A/Textures/DH_FUEL_CANISTER/DH_FUEL_CANISTER_$s.png $D/Can_tier${k}_$s.png; done; done
+timeout 600 "$PY" view.py v_c6 560x480 columns=3 floor=needles day DH_FUEL_CANISTER_V01:20:16 DH_FUEL_CANISTER_V01:205:22 DH_FUEL_CANISTER_V01@8:20 ${DH_WORK}/work/cabin/look/tiers/Can_tier1.fbx:20:16 ${DH_WORK}/work/cabin/look/tiers/Can_tier2.fbx:20:16 OLD:DH_FUEL_CANISTER_V01:20:16 2>&1 | tail -7 | cut -c1-150; date +%H:%M:%S; echo can2 done

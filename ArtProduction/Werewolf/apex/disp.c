@@ -1,0 +1,39 @@
+// Fast helpers for surface detail: distance from every vertex to a set of curves, smoothing and creases on quad meshes.
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include <dispatch/dispatch.h>
+typedef struct { float a[3],b[3],ra,rb,s0,s1; int id; } Sg;
+static inline int cl(int x,int a,int b){return x<a?a:x>b?b:x;}
+void curve_dist(const float*v,int nv,const Sg*s,int ns,float R,float*od,float*orr,float*os,int*oid,float*oside){
+  float lo[3]={1e9,1e9,1e9},hi[3]={-1e9,-1e9,-1e9}; for(int i=0;i<ns;i++)for(int k=0;k<3;k++){ lo[k]=fminf(lo[k],fminf(s[i].a[k],s[i].b[k])-R); hi[k]=fmaxf(hi[k],fmaxf(s[i].a[k],s[i].b[k])+R); }
+  float c=R; int n[3]; long long tot=1; do{ tot=1; for(int k=0;k<3;k++){ n[k]=(int)((hi[k]-lo[k])/c)+1; tot*=n[k]; } if(tot>40000000)c*=1.3f; }while(tot>40000000);
+  int*st=calloc(tot+1,sizeof(int)); 
+  for(int pass=0;pass<1;pass++) for(int i=0;i<ns;i++){ int a[3],b[3]; for(int k=0;k<3;k++){a[k]=cl((int)((fminf(s[i].a[k],s[i].b[k])-R-lo[k])/c),0,n[k]-1);b[k]=cl((int)((fmaxf(s[i].a[k],s[i].b[k])+R-lo[k])/c),0,n[k]-1);} for(int x=a[0];x<=b[0];x++)for(int y=a[1];y<=b[1];y++)for(int z=a[2];z<=b[2];z++)st[((long long)x*n[1]+y)*n[2]+z+1]++; }
+  for(long long i=0;i<tot;i++)st[i+1]+=st[i]; int*it=malloc(sizeof(int)*(st[tot]+1)),*fl=malloc(sizeof(int)*tot); memcpy(fl,st,sizeof(int)*tot);
+  for(int i=0;i<ns;i++){ int a[3],b[3]; for(int k=0;k<3;k++){a[k]=cl((int)((fminf(s[i].a[k],s[i].b[k])-R-lo[k])/c),0,n[k]-1);b[k]=cl((int)((fmaxf(s[i].a[k],s[i].b[k])+R-lo[k])/c),0,n[k]-1);} for(int x=a[0];x<=b[0];x++)for(int y=a[1];y<=b[1];y++)for(int z=a[2];z<=b[2];z++)it[fl[((long long)x*n[1]+y)*n[2]+z]++]=i; }
+  float L0=lo[0],L1=lo[1],L2=lo[2]; int n0=n[0],n1=n[1],n2=n[2]; int C=4096;
+  dispatch_apply((nv+C-1)/C,dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^(size_t ch){ int e=(int)(ch+1)*C; if(e>nv)e=nv; for(int i=(int)ch*C;i<e;i++){ const float*p=v+3*i; od[i]=1e3f; orr[i]=1; os[i]=0; oid[i]=-1; oside[i]=0; int x=(int)floorf((p[0]-L0)/c),y=(int)floorf((p[1]-L1)/c),z=(int)floorf((p[2]-L2)/c); if(x<0||y<0||z<0||x>=n0||y>=n1||z>=n2)continue; long long k=((long long)x*n1+y)*n2+z; float bq=1e9f;
+    for(int j=st[k];j<st[k+1];j++){ const Sg*g=s+it[j]; float d[3],w[3],dd=0,t=0; for(int m=0;m<3;m++){d[m]=g->b[m]-g->a[m];w[m]=p[m]-g->a[m];dd+=d[m]*d[m];t+=w[m]*d[m];} t/=dd+1e-12f; t=t<0?0:t>1?1:t; float q=0; for(int m=0;m<3;m++){float x_=w[m]-t*d[m];q+=x_*x_;} float r=g->ra*(1-t)+g->rb*t,D=sqrtf(q); if(D>R)continue; float o=D/fmaxf(r,1e-5f); if(o<bq){bq=o;od[i]=D;orr[i]=r;os[i]=g->s0*(1-t)+g->s1*t;oid[i]=g->id;} } } });
+  free(st);free(it);free(fl); }
+// p holds nv*k floats; averages over quad edges; returns result in p
+void smooth(float*p,int nv,int k,const int*q,int nq,int it,float lam){
+  float*a=malloc(sizeof(float)*nv*k); int*dg=calloc(nv,sizeof(int)); for(int i=0;i<nq;i++)for(int e=0;e<4;e++){dg[q[4*i+e]]++;dg[q[4*i+((e+1)&3)]]++;}
+  for(int t=0;t<it;t++){ memset(a,0,sizeof(float)*nv*k); for(int i=0;i<nq;i++)for(int e=0;e<4;e++){ int x=q[4*i+e],y=q[4*i+((e+1)&3)]; for(int c=0;c<k;c++){a[x*k+c]+=p[y*k+c];a[y*k+c]+=p[x*k+c];} } for(int i=0;i<nv;i++)if(dg[i])for(int c=0;c<k;c++)p[i*k+c]+=lam*(a[i*k+c]/dg[i]-p[i*k+c]); }
+  free(a);free(dg); }
+void vnormals(const float*v,int nv,const int*q,int nq,float*n){
+  memset(n,0,sizeof(float)*3*nv); for(int i=0;i<nq;i++){ const float*a=v+3*q[4*i],*b=v+3*q[4*i+1],*c=v+3*q[4*i+2],*d=v+3*q[4*i+3]; float u[3]={c[0]-a[0],c[1]-a[1],c[2]-a[2]},w[3]={d[0]-b[0],d[1]-b[1],d[2]-b[2]},x[3]={u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]}; for(int e=0;e<4;e++)for(int m=0;m<3;m++)n[3*q[4*i+e]+m]+=x[m]; }
+  for(int i=0;i<nv;i++){float l=sqrtf(n[3*i]*n[3*i]+n[3*i+1]*n[3*i+1]+n[3*i+2]*n[3*i+2])+1e-12f;n[3*i]/=l;n[3*i+1]/=l;n[3*i+2]/=l;} }
+typedef struct { float c[3],up[3],w,th,l; } Mn;
+static inline float sst(float a,float b,float x){float t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t);}
+// muscle fibre ridges: nodes N, muscles given by offsets off[nm+1]; fr ridges per muscle; nz noise per vertex; H accumulates height, st keeps strength
+void fibres(const float*v,int nv,const Mn*N,const int*off,const float*fr,int nm,const float*nz,float amp,float*H,float*st){
+  float*bb=malloc(sizeof(float)*6*nm); for(int m=0;m<nm;m++){ float R=0; for(int k=0;k<3;k++){bb[6*m+k]=1e9;bb[6*m+3+k]=-1e9;} for(int i=off[m];i<off[m+1];i++){R=fmaxf(R,N[i].w);for(int k=0;k<3;k++){bb[6*m+k]=fminf(bb[6*m+k],N[i].c[k]);bb[6*m+3+k]=fmaxf(bb[6*m+3+k],N[i].c[k]);}} for(int k=0;k<3;k++){bb[6*m+k]-=R*1.15f;bb[6*m+3+k]+=R*1.15f;} }
+  int C=2048; dispatch_apply((nv+C-1)/C,dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^(size_t ch){ int e=(int)(ch+1)*C; if(e>nv)e=nv; for(int i=(int)ch*C;i<e;i++){ const float*p=v+3*i; float h=0,mk=0; for(int m=0;m<nm;m++){ const float*b=bb+6*m; if(p[0]<b[0]||p[1]<b[1]||p[2]<b[2]||p[0]>b[3]||p[1]>b[4]||p[2]>b[5])continue; float best=1e9f,S=9,D=0,U=0;
+      for(int j=off[m];j<off[m+1]-1;j++){ const Mn*a=N+j,*c=a+1; float d[3],r[3],dd=0,t=0; for(int k=0;k<3;k++){d[k]=c->c[k]-a->c[k];r[k]=p[k]-a->c[k];dd+=d[k]*d[k];t+=r[k]*d[k];} t/=dd+1e-12f;t=t<0?0:t>1?1:t; float q=0;for(int k=0;k<3;k++){r[k]-=t*d[k];q+=r[k]*r[k];} if(q>=best)continue; best=q; float il=1/sqrtf(dd+1e-12f),ud=0; float T[3],u[3]; for(int k=0;k<3;k++){T[k]=d[k]*il;u[k]=a->up[k]*(1-t)+c->up[k]*t;ud+=u[k]*T[k];} float ul=0;for(int k=0;k<3;k++){u[k]-=ud*T[k];ul+=u[k]*u[k];} ul=1/sqrtf(ul+1e-12f);for(int k=0;k<3;k++)u[k]*=ul; float s[3]={T[1]*u[2]-T[2]*u[1],T[2]*u[0]-T[0]*u[2],T[0]*u[1]-T[1]*u[0]}; float w=a->w*(1-t)+c->w*t,th=a->th*(1-t)+c->th*t; S=(r[0]*s[0]+r[1]*s[1]+r[2]*s[2])/w; D=(r[0]*u[0]+r[1]*u[1]+r[2]*u[2])/th; U=a->l*(1-t)+c->l*t; }
+      if(fabsf(S)>1.02f||D<.35f||D>1.7f)continue; float k=(1-sst(.75f,1.f,fabsf(S)))*sst(.35f,.65f,D)*sqrtf(fmaxf(0,sinf(3.14159f*U))); {float A=3.14159f*fr[m]*S; h+=k*amp*(.62f*sinf(A+3.4f*nz[i]+3*U)+.52f*sinf(1.63f*A+5.1f*nz[i]-4.7f*U+m)+.30f*sinf(2.71f*A-3.f*nz[i]+7*U))*(.70f+.6f*nz[i]);} if(k>mk)mk=k; } H[i]+=h; st[i]=mk; } }); free(bb); }
+static inline float tri3(const float*A,const int*dm,const float*lo,float h,const float*p){ float g[3];int i[3];float t[3]; for(int k=0;k<3;k++){g[k]=(p[k]-lo[k])/h;i[k]=(int)floorf(g[k]);if(i[k]<0)i[k]=0;if(i[k]>dm[k]-2)i[k]=dm[k]-2;t[k]=g[k]-i[k];t[k]=t[k]<0?0:t[k]>1?1:t[k];} float o=0; for(int a=0;a<2;a++)for(int b=0;b<2;b++)for(int c=0;c<2;c++) o+=A[((size_t)(i[0]+a)*dm[1]+i[1]+b)*dm[2]+i[2]+c]*(a?t[0]:1-t[0])*(b?t[1]:1-t[1])*(c?t[2]:1-t[2]); return o; }
+static inline float skinw(const float*K,int nk,float wm,const float*p){ float w=wm; for(int k=0;k<nk;k++){ const float*s=K+6*k; float d=sqrtf((p[0]-s[0])*(p[0]-s[0])+(p[1]-s[1])*(p[1]-s[1])+(p[2]-s[2])*(p[2]-s[2])); w*=s[5]+(1-s[5])*sst(s[3],s[4],d);} return w; }
+// mix the raw sculpt distance with the distance to the closed skin. K: centre, r0, r1, weight inside
+void blend_points(float*o,const float*q,int n,float band,const float*A,const int*dm,const float*lo,float h,const float*K,int nk,float wm){ int C=4096; dispatch_apply((n+C-1)/C,dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^(size_t c){ int e=(int)(c+1)*C;if(e>n)e=n; for(int i=(int)c*C;i<e;i++){ float w=skinw(K,nk,wm,q+3*i); if(w<=0)continue; float a=tri3(A,dm,lo,h,q+3*i); a=a>band?band:a<-band?-band:a; float d=o[i]; d=d>band?band:d<-band?-band:d; o[i]=d+(a-d)*w; } }); }
+void blend_blocks(float*out,const float*org,int nb,int B,float vox,float band,const float*A,const int*dm,const float*lo,float h,const float*K,int nk,float wm){ dispatch_apply(nb,dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^(size_t b){ float*o=out+b*B*B*B; for(int i=0;i<B;i++)for(int j=0;j<B;j++)for(int k=0;k<B;k++,o++){ float p[3]={org[3*b]+i*vox,org[3*b+1]+j*vox,org[3*b+2]+k*vox}; float w=skinw(K,nk,wm,p); if(w<=0)continue; float a=tri3(A,dm,lo,h,p); a=a>band?band:a<-band?-band:a; float d=*o; d=d>band?band:d<-band?-band:d; *o=d+(a-d)*w; } }); }

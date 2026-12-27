@@ -1,12 +1,13 @@
 """view.py ID[_arms] OUT.jpg [res=WxH] [lod=0] [aa=2] [fov=27] [tex=1] [crop=..] view=MODE,az,el,cx,cy,cz,dist[,H px] ...
    own ray caster on the CPU with the shading of URP Lit, so pictures need neither Blender nor the graphics card
-   MODE day | cold (low sun, blue sky) | torch (night, flashlight next to the eye) | night | clay ; game=1: pixels as on a 1080 line screen with 60 degrees"""
-import sys,os,time; sys.path[:0]=['E:/bratgame/people/lib','E:/bratgame/people']
+   MODE day | cold (low sun, blue sky) | torch (night, flashlight next to the eye) | hand (the lamp of the game with its dimming) | night | clay ; game=1: pixels as on a 1080 line screen with 60 degrees"""
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh"); DH_PROJECT = _os.environ.get("DH_PROJECT", DH_WORK + "/debt-hunt")  # folders: change here or in the environment
+import sys,os,time; sys.path[:0]=[(DH_WORK + '/people/lib'),(DH_WORK + '/people')]
 import numpy as np, cv2, geo
 from geo import BVH, fbm
 from atlas import mikk
 def norm(v): return v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-12)
-D='E:/bratgame/people/data/'; T='E:/bratgame/people/tex/'
+D=(DH_WORK + '/people/data/'); T=(DH_WORK + '/people/tex/')
 class Tex:
     def __init__(s,f,srgb,alpha=False):
         a=cv2.imread(f,cv2.IMREAD_UNCHANGED); assert a is not None,f; a=a[::-1].astype(np.float32)/255; a=a[...,[2,1,0,3]] if a.shape[2]==4 else a[...,::-1]
@@ -52,7 +53,7 @@ def look(name):
     if not LOOKS:
         import re
         k=None
-        for l in open('E:/bratgame/debt-hunt/Assets/Campaign/Look/Resources/CampaignLook.asset',encoding='utf-8'):
+        for l in open((DH_PROJECT + '/Assets/Campaign/Look/Resources/CampaignLook.asset'),encoding='utf-8'):
             m=re.match(r'^  (\w+):\s*$',l)
             if m: k=LOOKS.setdefault(m[1],{}); continue
             m=re.match(r'^    (\w+): (.*)$',l)
@@ -93,11 +94,15 @@ def render(scenes,W,H,mode,az,el,c,dist,fov=27.,aa=2,seed=0,torch=1.,sun=None):
         for s in S: a*=s.b.ao(Po,norm(G[on]),24,.7,.002)
         f0=.04*(1-met[on])[:,None]+alb[on]*met[on][:,None]; fr=np.clip(1-(N[on]*V[on]).sum(1),0,1)**4; sm=1-rou[on]; env=f0+(np.maximum(sm,.04)[:,None]-f0)*fr[:,None]; R=2*(N[on]*V[on]).sum(1,keepdims=True)*N[on]-V[on]; rz=R[:,2:3]; se=np.where(rz>0,np.asarray(eq)*(1-rz)+np.asarray(sky)*rz,np.asarray(eq)*(1+rz)-np.asarray(gnd)*rz); col[on]+=(alb[on]*(.96*(1-met[on]))[:,None]*e+env*se/(rou[on]**4+1)[:,None])*(a*occ[on])[:,None]*am
     sk=np.zeros((n,3)); el_=np.clip(Dr[:,2],-.1,1)[:,None]
-    K=look(dict(cold='golden',torch='night',clay='day').get(mode,mode)); ln=lambda k: np.asarray(K[k])**2.2; ex=2**K['exposure']; sun_=ln('light')*K['power']
+    K=look(dict(cold='golden',torch='night',hand='night',clay='day').get(mode,mode)); ln=lambda k: np.asarray(K[k])**2.2; ex=2**K['exposure']; sun_=ln('light')*K['power']
     a_,e_=dict(day=(-42,40),clay=(-42,40),cold=(112,13),golden=(112,13)).get(mode,(-60,34)); dirlight(az+a_ if sun is None else sun,e_,sun_,.03 if mode in('cold','golden') else .02); ambient(ln('sky'),ln('equator'),ln('ground')); sk[:]=ln('horizon')*(1-np.clip(el_*1.6,0,1))+ln('zenith')*np.clip(el_*1.6,0,1); sk[:]=np.where(el_<.02,ln('fog'),sk)
-    if mode=='torch':
-        ex*=2**(-1.6/max(dist,2.))
-        p0=cam+rt*.22-up*.22+fwd*.25; ax=norm(c-p0); d=p0-P[on]; r=np.linalg.norm(d,axis=1); L=d/r[:,None]; ca=-(L*ax).sum(1); sp=np.clip((ca-np.cos(np.radians(25)))/(np.cos(np.radians(9))-np.cos(np.radians(25))),0,1)**2; hot=1+.8*np.clip((ca-np.cos(np.radians(8)))/(1-np.cos(np.radians(8))),0,1); I0=63.*torch; b=brdf(alb[on],met[on],rou[on],N[on],V[on],L)*np.array([1.,.93,.80])*(I0*sp*hot/np.maximum(r*r,.2))[:,None]; k=np.nonzero((sp>0)&(b.sum(1)>1e-5))[0]; sh=np.zeros(len(on)); sh[:]=0
+    if mode in('torch','hand'):
+        # hand: the lamp of the game as it is: straight ahead beside the eye, with its lens, dimmed before near things (PlayerFlashlight.Dimmed, ForestEye.Glare)
+        m_=max(dist-.65,0.); near_=min(1.,m_/2.4,m_*1.044/1.9); close_=4/max(dist-.4,1.6); hand=mode=='hand'; ex*=2**(-.4*close_ if hand else -1.6/max(dist,2.))
+        p0=cam+rt*.22-up*.22+fwd*.25; ax=fwd if hand else norm(c-p0); d=p0-P[on]; r=np.linalg.norm(d,axis=1); L=d/r[:,None]; ca=-(L*ax).sum(1); sp=np.clip((ca-np.cos(np.radians(25)))/(np.cos(np.radians(9))-np.cos(np.radians(25))),0,1)**2; hot=1+.8*np.clip((ca-np.cos(np.radians(8)))/(1-np.cos(np.radians(8))),0,1); I0=63.*torch; tint=np.array([1.,.93,.80])
+        if hand:
+            w_=np.sqrt(np.maximum(1/np.maximum(ca,1e-3)**2-1,0))/np.tan(np.radians(37)); hot_=np.exp(-(w_/.235)**2.6); cor=.34*np.exp(-w_*w_/.16); sp=np.clip(hot_*.8+cor+.125+.035*np.clip(1-np.abs(w_-.84)/.06,0,1),0,1)*(w_<.9); hot=1.; I0=150*np.clip(near_*near_,.004,1)*min(1,.5/close_)*torch; tint=np.array([.9,.955,1.])**2.2
+        b=brdf(alb[on],met[on],rou[on],N[on],V[on],L)*tint*(I0*sp*hot/np.maximum(r*r,.2))[:,None]; k=np.nonzero((sp>0)&(b.sum(1)>1e-5))[0]; sh=np.zeros(len(on)); sh[:]=0
         if len(k):
             v=np.ones(len(k))
             for s in S: t,_,_=s.cast(Po[k],norm(p0+rg.normal(size=(len(k),3))*.006-Po[k]),tmax=r[k]-.01,any_=True); v*=~np.isfinite(t)

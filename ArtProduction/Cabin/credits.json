@@ -1,0 +1,632 @@
+{
+ "note": "Every scan from outside that is in the cabin. All of them are CC0: free to use, change and sell, no credit needed. The author stands on the page of each scan. 'folder' is the place below the library folder, 'files' are the names as they come from the download (2K, JPG; Poly Haven textures as glTF, plus the displacement as PNG). 'size_m' is the width of the scanned surface in metres. The folder shapes beside this file holds thinned copies of the models, under the same licence. A scan that is not listed here is refused by the scripts.",
+ "sources": {
+  "bitumen": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/bitumen",
+   "used_for": [
+    "cloth"
+   ],
+   "folder": "polyhaven/textures/bitumen",
+   "files": [
+    "bitumen_disp_2k.png",
+    "textures/bitumen_arm_2k.jpg",
+    "textures/bitumen_diff_2k.jpg",
+    "textures/bitumen_nor_gl_2k.jpg"
+   ],
+   "size_m": 20.0
+  },
+  "brown_leather": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/brown_leather",
+   "used_for": [
+    "cloth",
+    "small"
+   ],
+   "folder": "polyhaven/textures/brown_leather",
+   "files": [
+    "brown_leather_disp_2k.png",
+    "textures/brown_leather_albedo_2k.jpg",
+    "textures/brown_leather_nor_gl_2k.jpg",
+    "textures/brown_leather_rough_2k.jpg"
+   ],
+   "size_m": 0.4
+  },
+  "brown_planks_03": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/brown_planks_03",
+   "used_for": [
+    "furniture",
+    "wood"
+   ],
+   "folder": "polyhaven/textures/brown_planks_03",
+   "files": [
+    "brown_planks_03_disp_2k.png",
+    "textures/brown_planks_03_diff_2k.jpg",
+    "textures/brown_planks_03_nor_gl_2k.jpg",
+    "textures/brown_planks_03_rough_2k.jpg"
+   ],
+   "size_m": 1.0
+  },
+  "distressed_painted_planks": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/distressed_painted_planks",
+   "used_for": [
+    "boards",
+    "outside"
+   ],
+   "folder": "polyhaven/textures/distressed_painted_planks",
+   "files": [
+    "distressed_painted_planks_disp_2k.png",
+    "textures/distressed_painted_planks_arm_2k.jpg",
+    "textures/distressed_painted_planks_diff_2k.jpg",
+    "textures/distressed_painted_planks_nor_gl_2k.jpg"
+   ],
+   "size_m": 1.6
+  },
+  "Fabric034": {
+   "from": "ambientCG",
+   "licence": "CC0 1.0",
+   "page": "https://ambientcg.com/view?id=Fabric034",
+   "used_for": [
+    "cloth"
+   ],
+   "folder": "ambientcg/materials/Fabric034",
+   "files": [
+    "Fabric034_2K-JPG_Color.jpg",
+    "Fabric034_2K-JPG_Displacement.jpg",
+    "Fabric034_2K-JPG_NormalGL.jpg",
+    "Fabric034_2K-JPG_Roughness.jpg"
+   ]
+  },
+  "Fabric066": {
+   "from": "ambientCG",
+   "licence": "CC0 1.0",
+   "page": "https://ambientcg.com/view?id=Fabric066",
+   "used_for": [
+    "cloth"
+   ],
+   "folder": "ambientcg/materials/Fabric066",
+   "files": [
+    "Fabric066_2K-JPG_AmbientOcclusion.jpg",
+    "Fabric066_2K-JPG_Color.jpg",
+    "Fabric066_2K-JPG_Displacement.jpg",
+    "Fabric066_2K-JPG_NormalGL.jpg",
+    "Fabric066_2K-JPG_Roughness.jpg"
+   ]
+  },
+  "fabric_pattern_05": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/fabric_pattern_05",
+   "used_for": [
+    "cloth"
+   ],
+   "folder": "polyhaven/textures/fabric_pattern_05",
+   "files": [
+    "textures/fabric_pattern_05_col_01_2k.jpg",
+    "textures/fabric_pattern_05_nor_gl_2k.jpg",
+    "textures/fabric_pattern_05_rough_2k.jpg"
+   ],
+   "size_m": 0.5
+  },
+  "hessian_230": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/hessian_230",
+   "used_for": [
+    "cloth"
+   ],
+   "folder": "polyhaven/textures/hessian_230",
+   "files": [
+    "hessian_230_disp_2k.png",
+    "textures/hessian_230_arm_2k.jpg",
+    "textures/hessian_230_diff_2k.jpg",
+    "textures/hessian_230_nor_gl_2k.jpg"
+   ],
+   "size_m": 0.2688
+  },
+  "hinoki_planks": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/hinoki_planks",
+   "used_for": [
+    "boards"
+   ],
+   "folder": "polyhaven/textures/hinoki_planks",
+   "files": [
+    "hinoki_planks_disp_2k.png",
+    "textures/hinoki_planks_arm_2k.jpg",
+    "textures/hinoki_planks_diff_2k.jpg",
+    "textures/hinoki_planks_nor_gl_2k.jpg"
+   ],
+   "size_m": 1.89
+  },
+  "lichen_rock": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/lichen_rock",
+   "used_for": [
+    "outside"
+   ],
+   "folder": "polyhaven/textures/lichen_rock",
+   "files": [
+    "lichen_rock_disp_2k.png",
+    "textures/lichen_rock_arm_2k.jpg",
+    "textures/lichen_rock_diff_2k.jpg",
+    "textures/lichen_rock_nor_gl_2k.jpg"
+   ],
+   "size_m": 2.0
+  },
+  "Moss002": {
+   "from": "ambientCG",
+   "licence": "CC0 1.0",
+   "page": "https://ambientcg.com/view?id=Moss002",
+   "used_for": [
+    "outside"
+   ],
+   "folder": "ambientcg/materials/Moss002",
+   "files": [
+    "Moss002_2K-JPG_AmbientOcclusion.jpg",
+    "Moss002_2K-JPG_Color.jpg",
+    "Moss002_2K-JPG_Displacement.jpg",
+    "Moss002_2K-JPG_NormalGL.jpg",
+    "Moss002_2K-JPG_Roughness.jpg"
+   ]
+  },
+  "old_planks_02": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/old_planks_02",
+   "used_for": [
+    "boards",
+    "furniture",
+    "outside",
+    "small",
+    "wood"
+   ],
+   "folder": "polyhaven/textures/old_planks_02",
+   "files": [
+    "old_planks_02_disp_2k.png",
+    "textures/old_planks_02_diff_2k.jpg",
+    "textures/old_planks_02_nor_gl_2k.jpg",
+    "textures/old_planks_02_rough_2k.jpg"
+   ],
+   "size_m": 2.0
+  },
+  "Paper003": {
+   "from": "ambientCG",
+   "licence": "CC0 1.0",
+   "page": "https://ambientcg.com/view?id=Paper003",
+   "used_for": [
+    "cloth"
+   ],
+   "folder": "ambientcg/materials/Paper003",
+   "files": [
+    "Paper003_2K-JPG_Color.jpg",
+    "Paper003_2K-JPG_Displacement.jpg",
+    "Paper003_2K-JPG_NormalGL.jpg",
+    "Paper003_2K-JPG_Roughness.jpg"
+   ]
+  },
+  "rock_pitted_mossy": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/rock_pitted_mossy",
+   "used_for": [
+    "outside"
+   ],
+   "folder": "polyhaven/textures/rock_pitted_mossy",
+   "files": [
+    "rock_pitted_mossy_disp_2k.png",
+    "textures/rock_pitted_mossy_arm_2k.jpg",
+    "textures/rock_pitted_mossy_diff_2k.jpg",
+    "textures/rock_pitted_mossy_nor_gl_2k.jpg"
+   ],
+   "size_m": 1.0
+  },
+  "rough_linen": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/rough_linen",
+   "used_for": [
+    "cloth"
+   ],
+   "folder": "polyhaven/textures/rough_linen",
+   "files": [
+    "rough_linen_disp_2k.png",
+    "textures/rough_linen_arm_2k.jpg",
+    "textures/rough_linen_diff_2k.jpg",
+    "textures/rough_linen_nor_gl_2k.jpg"
+   ],
+   "size_m": 0.2707
+  },
+  "rusty_metal_02": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/rusty_metal_02",
+   "used_for": [
+    "outside"
+   ],
+   "folder": "polyhaven/textures/rusty_metal_02",
+   "files": [
+    "rusty_metal_02_disp_2k.png",
+    "textures/rusty_metal_02_diff_2k.jpg",
+    "textures/rusty_metal_02_nor_gl_2k.jpg",
+    "textures/rusty_metal_02_rough_2k.jpg"
+   ],
+   "size_m": 1.0
+  },
+  "weathered_brown_planks": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/weathered_brown_planks",
+   "used_for": [
+    "furniture",
+    "outside",
+    "small",
+    "wood"
+   ],
+   "folder": "polyhaven/textures/weathered_brown_planks",
+   "files": [
+    "textures/weathered_brown_planks_diff_2k.jpg",
+    "textures/weathered_brown_planks_nor_gl_2k.jpg",
+    "textures/weathered_brown_planks_rough_2k.jpg",
+    "weathered_brown_planks_disp_2k.png"
+   ],
+   "size_m": 1.8
+  },
+  "weathered_peeling_timber": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/weathered_peeling_timber",
+   "used_for": [
+    "boards",
+    "outside"
+   ],
+   "folder": "polyhaven/textures/weathered_peeling_timber",
+   "files": [
+    "textures/weathered_peeling_timber_arm_2k.jpg",
+    "textures/weathered_peeling_timber_diff_2k.jpg",
+    "textures/weathered_peeling_timber_nor_gl_2k.jpg",
+    "weathered_peeling_timber_disp_2k.png"
+   ],
+   "size_m": 1.1
+  },
+  "weathered_planks": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/weathered_planks",
+   "used_for": [
+    "furniture",
+    "outside",
+    "wood"
+   ],
+   "folder": "polyhaven/textures/weathered_planks",
+   "files": [
+    "textures/weathered_planks_diff_2k.jpg",
+    "textures/weathered_planks_nor_gl_2k.jpg",
+    "textures/weathered_planks_rough_2k.jpg",
+    "weathered_planks_disp_2k.png"
+   ],
+   "size_m": 2.0
+  },
+  "wood_peeling_paint_weathered": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/wood_peeling_paint_weathered",
+   "used_for": [
+    "boards",
+    "outside"
+   ],
+   "folder": "polyhaven/textures/wood_peeling_paint_weathered",
+   "files": [
+    "textures/wood_peeling_paint_weathered_diff_2k.jpg",
+    "textures/wood_peeling_paint_weathered_nor_gl_2k.jpg",
+    "textures/wood_peeling_paint_weathered_rough_2k.jpg",
+    "wood_peeling_paint_weathered_disp_2k.png"
+   ],
+   "size_m": 0.762
+  },
+  "wood_planks_grey": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/wood_planks_grey",
+   "used_for": [
+    "outside"
+   ],
+   "folder": "polyhaven/textures/wood_planks_grey",
+   "files": [
+    "textures/wood_planks_grey_arm_2k.jpg",
+    "textures/wood_planks_grey_diff_2k.jpg",
+    "textures/wood_planks_grey_nor_gl_2k.jpg",
+    "wood_planks_grey_disp_2k.png"
+   ],
+   "size_m": 1.5
+  },
+  "alarm_clock_01": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/alarm_clock_01",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/alarm_clock_01",
+   "files": [
+    "alarm_clock_01.bin",
+    "alarm_clock_01_2k.gltf",
+    "textures/alarm_clock_01_arm_2k.jpg",
+    "textures/alarm_clock_01_diff_2k.jpg",
+    "textures/alarm_clock_01_nor_gl_2k.jpg"
+   ]
+  },
+  "bark_debris_01": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/bark_debris_01",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/bark_debris_01",
+   "files": [
+    "bark_debris_01.bin",
+    "bark_debris_01_2k.gltf",
+    "textures/bark_debris_01_arm_2k.jpg",
+    "textures/bark_debris_01_diff_2k.jpg",
+    "textures/bark_debris_01_nor_gl_2k.jpg"
+   ]
+  },
+  "dustpan": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/dustpan",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/dustpan",
+   "files": [
+    "dustpan.bin",
+    "dustpan_2k.gltf",
+    "textures/dustpan_arm_2k.jpg",
+    "textures/dustpan_diff_2k.jpg",
+    "textures/dustpan_nor_gl_2k.jpg"
+   ]
+  },
+  "fishermans_hat": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/fishermans_hat",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/fishermans_hat",
+   "files": [
+    "fishermans_hat.bin",
+    "fishermans_hat_2k.gltf",
+    "textures/fishermans_hat_arm_2k.jpg",
+    "textures/fishermans_hat_diff_2k.jpg",
+    "textures/fishermans_hat_nor_gl_2k.jpg"
+   ]
+  },
+  "hanging_picture_frame_03": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/hanging_picture_frame_03",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/hanging_picture_frame_03",
+   "files": [
+    "hanging_picture_frame_03.bin",
+    "hanging_picture_frame_03_2k.gltf",
+    "textures/hanging_picture_frame_03_arm_2k.jpg",
+    "textures/hanging_picture_frame_03_artwork_diff_2k.jpg",
+    "textures/hanging_picture_frame_03_artwork_nor_gl_2k.jpg",
+    "textures/hanging_picture_frame_03_artwork_rough_2k.jpg",
+    "textures/hanging_picture_frame_03_diff_2k.jpg",
+    "textures/hanging_picture_frame_03_nor_gl_2k.jpg",
+    "textures/hanging_picture_frame_03_rough_2k.jpg"
+   ]
+  },
+  "metal_jug": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/metal_jug",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/metal_jug",
+   "files": [
+    "metal_jug.bin",
+    "metal_jug_2k.gltf",
+    "textures/metal_jug_arm_2k.jpg",
+    "textures/metal_jug_diff_2k.jpg",
+    "textures/metal_jug_nor_gl_2k.jpg"
+   ]
+  },
+  "round_spectacles": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/round_spectacles",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/round_spectacles",
+   "files": [
+    "round_spectacles.bin",
+    "round_spectacles_2k.gltf",
+    "textures/round_spectacles_arm_2k.jpg",
+    "textures/round_spectacles_diff_2k.jpg",
+    "textures/round_spectacles_nor_gl_2k.jpg"
+   ]
+  },
+  "rubber_boots": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/rubber_boots",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/rubber_boots",
+   "files": [
+    "rubber_boots.bin",
+    "rubber_boots_2k.gltf",
+    "textures/rubber_boots_arm_2k.jpg",
+    "textures/rubber_boots_diff_2k.jpg",
+    "textures/rubber_boots_dirty_arm_2k.jpg",
+    "textures/rubber_boots_dirty_diff_2k.jpg",
+    "textures/rubber_boots_dirty_nor_gl_2k.jpg",
+    "textures/rubber_boots_nor_gl_2k.jpg"
+   ]
+  },
+  "vintage_suitcase": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/vintage_suitcase",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/vintage_suitcase",
+   "files": [
+    "textures/vintage_suitcase_01_arm_2k.jpg",
+    "textures/vintage_suitcase_01_diff_2k.jpg",
+    "textures/vintage_suitcase_01_nor_gl_2k.jpg",
+    "textures/vintage_suitcase_02_arm_2k.jpg",
+    "textures/vintage_suitcase_02_diff_2k.jpg",
+    "textures/vintage_suitcase_02_nor_gl_2k.jpg",
+    "vintage_suitcase.bin",
+    "vintage_suitcase_2k.gltf"
+   ]
+  },
+  "wicker_basket_01": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/wicker_basket_01",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/wicker_basket_01",
+   "files": [
+    "textures/wicker_basket_01_arm_2k.jpg",
+    "textures/wicker_basket_01_diff_2k.jpg",
+    "textures/wicker_basket_01_nor_gl_2k.jpg",
+    "wicker_basket_01.bin",
+    "wicker_basket_01_2k.gltf"
+   ]
+  },
+  "wooden_bowl_01": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/wooden_bowl_01",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/wooden_bowl_01",
+   "files": [
+    "textures/wooden_bowl_01_arm_2k.jpg",
+    "textures/wooden_bowl_01_diff_2k.jpg",
+    "textures/wooden_bowl_01_nor_gl_2k.jpg",
+    "wooden_bowl_01.bin",
+    "wooden_bowl_01_2k.gltf"
+   ]
+  },
+  "wooden_bucket_01": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/wooden_bucket_01",
+   "used_for": [
+    "small"
+   ],
+   "folder": "polyhaven/models/wooden_bucket_01",
+   "files": [
+    "textures/wooden_bucket_01_arm_2k.jpg",
+    "textures/wooden_bucket_01_diff_2k.jpg",
+    "textures/wooden_bucket_01_nor_gl_2k.jpg",
+    "wooden_bucket_01.bin",
+    "wooden_bucket_01_2k.gltf"
+   ]
+  },
+  "wooden_cutting_board": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/wooden_cutting_board",
+   "used_for": [
+    "small"
+   ],
+   "folder": "polyhaven/models/wooden_cutting_board",
+   "files": [
+    "textures/wooden_cutting_board_arm_2k.jpg",
+    "textures/wooden_cutting_board_diff_2k.jpg",
+    "textures/wooden_cutting_board_nor_gl_2k.jpg",
+    "wooden_cutting_board.bin",
+    "wooden_cutting_board_2k.gltf"
+   ]
+  },
+  "wooden_spoon": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/wooden_spoon",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/wooden_spoon",
+   "files": [
+    "textures/wooden_spoon_arm_2k.jpg",
+    "textures/wooden_spoon_diff_2k.jpg",
+    "textures/wooden_spoon_nor_gl_2k.jpg",
+    "wooden_spoon.bin",
+    "wooden_spoon_2k.gltf"
+   ]
+  },
+  "wooden_stool_02": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/wooden_stool_02",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/wooden_stool_02",
+   "files": [
+    "textures/wooden_stool_02_arm_2k.jpg",
+    "textures/wooden_stool_02_diff_2k.jpg",
+    "textures/wooden_stool_02_nor_gl_2k.jpg",
+    "wooden_stool_02.bin",
+    "wooden_stool_02_2k.gltf"
+   ]
+  },
+  "yellow_onion": {
+   "from": "Poly Haven",
+   "licence": "CC0 1.0",
+   "page": "https://polyhaven.com/a/yellow_onion",
+   "used_for": [
+    "interior",
+    "small"
+   ],
+   "folder": "polyhaven/models/yellow_onion",
+   "files": [
+    "textures/yellow_onion_arm_2k.jpg",
+    "textures/yellow_onion_diff_2k.jpg",
+    "textures/yellow_onion_nor_gl_2k.jpg",
+    "yellow_onion.bin",
+    "yellow_onion_2k.gltf"
+   ]
+  }
+ }
+}

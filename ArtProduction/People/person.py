@@ -1,4 +1,5 @@
 # mesh parts of every person: head, eyes, hands, hair; and what the first person arms use
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh")  # folders: change here or in the environment
 import os,subprocess,hashlib,numpy as np
 import head, faces, geo, skel, body, paint
 from handpaint import glove_leather, glove_knit, hand_skin
@@ -7,13 +8,13 @@ from paint import rgb, mix, ss
 from meshpart import MP, sampler, norm
 from cards import cards, strands, braid, braidpaint
 from scipy.spatial import cKDTree
-DATA='E:/bratgame/people/data/'
+DATA=(DH_WORK + '/people/data/')
 def group(b,h,g): d,_=cKDTree(head.ref()['C'][b.z[g]]).query(h.C); return (d<1e-6)*1.
 def lods(cid,mp,targets,keep=None,factor=4.):
     """coarser levels through Blender's collapse; weights and normals come from the fine mesh"""
     G=np.zeros(len(mp.V)) if keep is None else np.clip(keep,0,1); key=hashlib.md5(mp.V.tobytes()+mp.F.tobytes()+G.tobytes()+str((targets,factor)).encode()).hexdigest()[:10]; f=f'{DATA}{cid}_dec_{mp.name}.npz'; ok=os.path.exists(f) and str(np.load(f)['key'])==key
     if not ok:
-        i=f[:-4]+'_in.npz'; q=f[:-4]+'_q.npz'; np.savez(i,V=mp.V,F=mp.F,UV=mp.UV,I=mp.I,G=G,targets=np.array(targets),factor=factor); r=subprocess.run(['C:/Program Files/Git/usr/bin/bash.exe','E:/bratgame/people/one.sh',os.environ.get('BLENDER','blender'),'-b','--factory-startup','--python','E:/bratgame/people/dec.py','--',i,q],capture_output=True,text=True); assert os.path.exists(q),r.stdout[-800:]+r.stderr[-800:]; z=dict(np.load(q)); np.savez(f,key=key,**z); os.remove(i); os.remove(q)
+        i=f[:-4]+'_in.npz'; q=f[:-4]+'_q.npz'; np.savez(i,V=mp.V,F=mp.F,UV=mp.UV,I=mp.I,G=G,targets=np.array(targets),factor=factor); r=subprocess.run(['C:/Program Files/Git/usr/bin/bash.exe',(DH_WORK + '/people/one.sh'),os.environ.get('BLENDER','blender'),'-b','--factory-startup','--python',(DH_WORK + '/people/dec.py'),'--',i,q],capture_output=True,text=True); assert os.path.exists(q),r.stdout[-800:]+r.stderr[-800:]; z=dict(np.load(q)); np.savez(f,key=key,**z); os.remove(i); os.remove(q)
     z=np.load(f); B=BVH(mp.V,mp.F); o=[]; lods.maps=[]
     for li in range(len(targets)): V=z[f'V{li}'].astype(float); F=z[f'F{li}']; t,w,_=B.near(V); g=lambda A,w=w,t=t: np.einsum('nk,nkd->nd',w,np.asarray(A,float).reshape(len(mp.V),-1)[mp.F[t]]); lods.maps.append(g); o.append((V,F,z[f'UV{li}'].astype(float),g(mp.W),norm(g(mp.N)),z[f'I{li}']))
     return o
@@ -135,8 +136,12 @@ def ledger_paint(c):
         if k==3: b_=np.minimum.reduce([np.abs(z-q) for q in (-.105,-.045,.045,.105)]); c.h+=.0022*np.exp(-(b_/.0045)**2); c.cav*=1-.4*np.exp(-((b_-.008)/.003)**2); c.alb=mix(c.alb,rg(112,82,58)*np.ones_like(c.alb),np.exp(-(b_/.003)**2)*.35)
         if k==4: d=.012-np.abs(np.where(c.u>.015,c.u-.03,c.u)); th=c.stitch(d,c.v,.0025); c.alb=mix(c.alb,rg(120,92,62)*np.ones_like(c.alb),np.clip(th*.7,0,1)); v=c.v; bk=(np.abs(v+.06)<.016)&(np.abs(d)<.0125)&(c.u<.045); r_=np.maximum(np.abs(np.where(c.u>.015,c.u-.03,c.u))-.0095,np.abs(v+.06)-.013); m=(np.abs(r_)<.0022)*bk*1.; c.metal=np.maximum(c.metal,m); c.alb=mix(c.alb,np.array([.40,.34,.24],np.float32)*np.ones_like(c.alb),m); c.rough=mix(c.rough,.4,m); c.h+=.0018*m
     g=np.clip((1-c.ao)*.9+(1-c.cav)*.6+.25*n1,0,1)*.6; c.alb=mix(c.alb,np.array([.020,.015,.011],np.float32)*np.ones_like(c.alb),g*.7); c.rough=np.clip(c.rough,.3,.95)
+ARMSHEET={}        # first person arms: width and height of the sheet, 2048 x 2048 when nothing is said
+GLOVES={'d1','d2','d3','d4'}      # hands made by glove.py
 def meshes(cid,b,arms=False):
-    T=head.topo(b); o=[]; p,l=handpart(cid,b,T,.62 if not arms else 1.,arms); o.append((p,l))
+    T=head.topo(b); o=[]
+    if arms and cid in GLOVES: import glove,handkinds; return glove.parts(cid,b,T,dict(HANDS[cid],**handkinds.KINDS.get(cid,{})))
+    p,l=handpart(cid,b,T,.62 if not arms else 1.,arms); o.append((p,l))
     if arms: return o
     h=head.headpart(b,T); fc=np.exp(-((np.abs(h.C[:,0])/.052)**4+((h.C[:,1]+.145)/.035)**4+((h.C[:,2]-1.565)/.055)**4)); L=lods(cid,h,(5600,2000,560),keep=fc,factor=3.); g=lods.maps[0]; q=MP('head',L[0][0],L[0][1],L[0][2],L[0][3],I=L[0][5],C=g(h.C),N=L[0][4],dens=h.dens); q.lods=L[1:]; o.append((q,dict(paint=faces.skin(cid,g(group(b,h,'G_lips')[:,None])[:,0],g(group(b,h,'G_ears')[:,None])[:,0]),hide=.013,extra=dict(lids=h.lids,lips=h.lips,samp=sampler(h.V,h.F,h.C,1)))))
     e=head.eyes(b); e.lods=[(lambda q: (q.V,q.F,q.UV,q.W,q.N,q.I))(head.eyes(b,10,(0,14,28,50,96))),None]; o.append((e,dict(paint=faces.EYES[cid] if cid in getattr(faces,'EYES',{}) else faces.eye(),lod=(1,1,0))))

@@ -1,7 +1,7 @@
 DEBT HUNT, THE PEOPLE: WHAT THEY ARE MADE FROM
 Debtor_1 to Debtor_4, Arms_1 to Arms_4, Collector and their movements. The raven, the werewolf and everything else in the game are not covered here.
 
-Bought: nothing. Downloaded for this: nothing, all of it was in E:/library already. Everything from other people is CC0 1.0, without exception. Everything else is own work, calculated by the scripts in E:/bratgame/people.
+Bought: nothing. Downloaded for this: nothing, all of it was in D:/library already. Everything from other people is CC0 1.0, without exception. Everything else is own work, calculated by the scripts in D:/dh/people.
 
 BODIES, HEADS, HANDS
 - Shape of the body, head and hands, the skin weights and the joints: MakeHuman base mesh, its shape targets and its default rig, taken from the add-on MPFB 2.0.18.
@@ -30,5 +30,5 @@ FABRICS (photographed textures, tinted and mixed with own painting; only weave, 
 - Rubber, buttons, zips, stitches, knitting, dirt and wetness: own scripts.
 
 MOVEMENTS
-- Own work (scripts in E:/bratgame/people/clips): every movement is calculated. No motion capture, no bought or downloaded clips.
+- Own work (scripts in D:/dh/people/clips): every movement is calculated. No motion capture, no bought or downloaded clips.
   Starting values for the joint angles of walking and running, and the share of each limb in the body weight (after D. A. Winter, Biomechanics and Motor Control of Human Movement), are general textbook knowledge and were typed in by hand. The falls come from an own simulation.

@@ -37,6 +37,7 @@ class Part:
         s.rnd = r.random()
         s.off = V((r.uniform(-9, 9), r.choice((-1, 1)) * r.uniform(.015, .09), r.uniform(-.09, .09)))
         if mat.startswith(("rope", "log")): s.off = V((s.off.x, 0, 0))      # their middle line has to stay in the middle
+        if mat.startswith("screw"): s.off = V()                                  # the slot goes through the middle
         s.M = p.M.copy()
         s.v, s.loc, s.aux, s.t, s.tu, s.ti, s.plane, s.weak = [], [], [], [], [], [], {}, {}
 
@@ -759,9 +760,16 @@ def grass_skin(t):
 
 # ---------------------------------------------------------------- baking on the processor
 
-def stage(threads=4):
+def stage(threads=4, card=False):
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"
     sc.render.threads_mode = "FIXED"; sc.render.threads = threads; sc.view_settings.view_transform = "Standard"; sc.unit_settings.system = "METRIC"
+    if card:      # gpu=1: the graphics card does the same in a tenth of the time
+        c = bpy.context.preferences.addons["cycles"].preferences
+        for kind in ("OPTIX", "CUDA", "HIP", "METAL"):
+            try: c.compute_device_type = kind; c.refresh_devices()
+            except TypeError: continue
+            for d in c.devices: d.use = d.type == kind
+            if any(d.use for d in c.devices): sc.cycles.device = "GPU"; sc.cycles.denoising_use_gpu = True; sc.cycles.denoiser = "OPTIX" if kind == "OPTIX" else "OPENIMAGEDENOISE"; print("on the card:", kind, flush=True); break
     return sc
 
 
@@ -858,12 +866,12 @@ def painted(p, clay=False):
     t.nt.links.new(t.mix(.55, K(t, c.outputs[0]), t.mix(1.0, K(t, c.outputs[0]), K(t, ao.outputs[0]), "MULTIPLY")).o, b.inputs["Base Color"])
     t.nt.links.new(t.xyz(K(t, ms.outputs[0]))[0].o, b.inputs["Metallic"]); t.nt.links.new((1.0 - K(t, ms.outputs[1])).o, b.inputs["Roughness"])
     nn = t.new("ShaderNodeNormalMap"); t.nt.links.new(nm.outputs[0], nn.inputs["Color"]); t.nt.links.new(nn.outputs[0], b.inputs["Normal"])
-    if os.path.exists(f"{d}_Emission.png"): e = tex("Emission", 1); t.nt.links.new(e.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = p.__dict__.get("lit", 0)
+    if os.path.exists(f"{d}_Emission.png"): e = tex("Emission", 1); t.nt.links.new(e.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = p.__dict__.get("lit", 0); b.name = "LOOK"
     return m
 
 
 def look(p, shots, size=(960, 640), spp=40, only=None, clay=False):
-    """shots: name -> dict(eye, at, light='day'|'torch', lod, show=[groups], pose={group: rot}, fov)"""
+    """shots: name -> dict(eye, at, light='day'|'torch', lit=how strong the lamp shines, lod, show=[groups], pose={group: rot}, fov)"""
     sc = bpy.context.scene; final = painted(p, clay); os.makedirs(f"{OUT}/look", exist_ok=True)
     sc.render.resolution_x, sc.render.resolution_y = size; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 5; sc.view_settings.exposure = 0
     for ob in list(bpy.data.objects): bpy.data.objects.remove(ob)
@@ -892,6 +900,7 @@ def look(p, shots, size=(960, 640), spp=40, only=None, clay=False):
                 at = G["parent"]
             ob.matrix_world = M.Translation(S.get("off", (0, 0, 0))) @ mat
         fl.location.z = S.get("floor", 0); eye, to = V(S["eye"]), V(S["at"]); cam.location = eye; cam.rotation_euler = (to - eye).to_track_quat("-Z", "Y").to_euler(); cam.data.angle = radians(S.get("fov", 60)); cam.data.clip_start = .02
+        if "LOOK" in final.node_tree.nodes: final.node_tree.nodes["LOOK"].inputs["Emission Strength"].default_value = S.get("lit", p.__dict__.get("lit", 0))
         day = S.get("light", "day") == "day"; sun.data.energy = 3.6 if day else 0; sun.hide_render = not day; lamp.hide_render = day
         c = hx("#A9BCC6") if day else hx("#0F222B"); bg.inputs[0].default_value = c; bg.inputs[1].default_value = 1.05 if day else .22
         lamp.location = eye + V((.18, 0, -.22)); lamp.rotation_euler = (to - lamp.location).to_track_quat("-Z", "Y").to_euler(); lamp.data.energy = S.get("power", 190) * max(.35, (to - eye).length ** 1.35 / 3)
@@ -904,10 +913,10 @@ def options():
 
 
 def run(p, build, short, shots, pad=None, spp=None):
-    px, do, threads, a = options(); stage(threads); p.planes = {}; t0 = time.time()
+    px, do, threads, a = options(); stage(threads, a.get("gpu") == "1"); p.planes = {}; t0 = time.time()
     for lod in (0, 1, 2): p.lod = lod; p.now = "Body"; p.M = M(); build(p)
     p.lod = 0; arrange(p, px, pad or max(3, px // 170)); info = export(p, short)
-    if "bake" in do: bake(p, spp or ((9, 6, 12) if px <= 1024 else (4, 3, 6))); subprocess.run([os.environ.get("PY", "python"), f"{HERE}/pictures.py", p.id, str(a.get("out", px))], check=True)
+    if "bake" in do: bake(p, spp or ((9, 6, 12) if px <= 1024 or a.get("gpu") == "1" else (4, 3, 6))); subprocess.run([os.environ.get("PY", "python"), f"{HERE}/pictures.py", p.id, str(a.get("out", px))], check=True)
     if "clay" in do: look(p, shots, tuple(int(x) for x in a.get("size", "520x380").split("x")), int(a.get("spp", 4)), a["only"].split(",") if "only" in a else None, True)
     if "look" in do: look(p, shots, tuple(int(x) for x in a.get("size", "960x640").split("x")), int(a.get("spp", 40)), a["only"].split(",") if "only" in a else None)
     print(f"{p.id} done in {time.time() - t0:.0f} s", flush=True)

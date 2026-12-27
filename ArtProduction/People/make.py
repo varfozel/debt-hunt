@@ -1,12 +1,13 @@
 """make.py d1 [quick]: all parts of a person -> LOD meshes, two atlases (body, head), textures.   make.py d1 arms: first person arms
    data/<id>_game.npz (V,N,UV,W,F,M,G per LOD), tex/<id>_<sheet>_{albedo,normal,mask}.png"""
-import sys,os,time,json; sys.path[:0]=['E:/bratgame/people/lib','E:/bratgame/people']
+import os as _os; DH_WORK = _os.environ.get("DH_WORK", "D:/dh")  # folders: change here or in the environment
+import sys,os,time,json; sys.path[:0]=[(DH_WORK + '/people/lib'),(DH_WORK + '/people')]
 import numpy as np, body, geo, skel, wear, piece, atlas, paint, looks, chars, head, person
 from piece import Piece,BL
 from geo import BVH
 from meshpart import bakemesh, sampler
 T0=time.time(); say=lambda *a: print('%5.0fs'%(time.time()-T0),*a,flush=True)
-ARM=[skel.IX[s+k] for s in skel.SIDE for k in('UpperArm','LowerArm','Hand')]; DATA=piece.DATA; TEX='E:/bratgame/people/tex/'
+ARM=[skel.IX[s+k] for s in skel.SIDE for k in('UpperArm','LowerArm','Hand')]; DATA=piece.DATA; TEX=(DH_WORK + '/people/tex/')
 def garment_weights(b,p,kind,smooth=26):
     """bone weights of a garment on its fine welded points: sleeves look only at arms, the body only at the trunk"""
     F=geo.tri(b.Fb); wa=b.W[:,ARM].sum(1); W=np.zeros((p.nw,b.W.shape[1])); n=np.zeros(p.nw); side={}
@@ -51,7 +52,7 @@ def more_weights(b,p,W):
 EXTRA=['HandProp_R','HandProp_L','Hand_R','Hand_L','Pack','Bag','SkirtFront_L','SkirtFront_R','SkirtBack_L','SkirtBack_R']; ALL=None
 def bones():
     global ALL
-    if ALL is None: ALL=json.load(open('E:/bratgame/people/rig/skeleton.json'))['names']
+    if ALL is None: ALL=json.load(open((DH_WORK + '/people/rig/skeleton.json')))['names']
     return ALL
 def tris(o,V):
     """quads -> triangles along the shorter diagonal; returns node ids"""
@@ -120,6 +121,7 @@ class Mesh_:
     def islands(s): return s.mp.islands()
     def bake(s,sheet,S,seed):
         ao=lambda P,N: .55*s.bvh.ao(P+N*.0006,N,rays=48,dist=.12,bias=.0012)+.45*s.bvh.ao(P+N*.0006,N,rays=48,dist=.02,bias=.0008)
+        if 'bake' in s.l: s.l['bake'](s,sheet,S,seed); return
         if 'raw' in s.l: s.l['raw'](sheet,s.mp.isl[0]); return
         for k in s.mp.isl: bakemesh(sheet,s.mp,k,s.l['paint'],S,seed=seed,ao=ao if s.l.get('ao',1) else None,extra=dict(key=k,**s.l.get('extra',{})),alpha=s.l.get('alpha',False))
     def level(s,li,S):
@@ -142,7 +144,7 @@ def paste(sheet,I,f):
     return True
 def tuck(cid,out,names):
     """first person arms: hand and knitted cuff never come out through the sleeve"""
-    V,F,W,G=(out[k+'0'] for k in('V','F','W','G')); V=V.astype(float); B=bones(); J=json.load(open('E:/bratgame/people/rig/skeleton.json'))['people'][cid]['head']; cloth=np.isin(G,[i for i,n in enumerate(names) if n=='jacket']); b=BVH(V,F[cloth]); vc=np.zeros(len(V),bool); vc[F[cloth]]=1
+    V,F,W,G=(out[k+'0'] for k in('V','F','W','G')); V=V.astype(float); B=bones(); J=json.load(open((DH_WORK + '/people/rig/skeleton.json')))['people'][cid]['head']; cloth=np.isin(G,[i for i,n in enumerate(names) if n=='jacket']); b=BVH(V,F[cloth]); vc=np.zeros(len(V),bool); vc[F[cloth]]=1
     for n,gap in (('hands',.0036),('gcuff',.0018)):
         if n not in names: continue
         on=np.zeros(len(V),bool); on[F[G==names.index(n)]]=1
@@ -151,6 +153,34 @@ def tuck(cid,out,names):
             if not len(q): continue
             C=w+ax*s[q][:,None]; d=V[q]-C; l=np.linalg.norm(d,axis=1); u=d/np.maximum(l,1e-6)[:,None]; t,i,_=b.ray(C,u,1e-4,.25); bad=(i>=0)&(l>t-gap); V[q[bad]]=(C+u*np.maximum(t-gap,.004)[:,None])[bad]; say('tuck',n,side,'%d of %d corners moved, at most %.1f mm'%(bad.sum(),len(q),1000*(l-t+gap)[bad].max() if bad.any() else 0))
     out['V0']=V.astype(np.float32)
+def posed(cid,V,N,W):
+    """the arms at rest and in every position that the game takes (arms_poses: bones as the hands lab wrote them down)"""
+    import glob; B=bones(); yield 'rest',V,N
+    for f in sorted(glob.glob(f'{DH_WORK}/people/arms_poses/{cid}_*.txt')):
+        M={q[1]:np.array(q[2:],float).reshape(4,4) for q in (l.split() for l in open(f)) if q[0]=='bone'}; A=np.einsum('nb,bij->nij',W.astype(float),np.stack([M.get(b,np.eye(4)) for b in B])); yield os.path.basename(f)[len(cid)+1:-4],np.einsum('nij,nj->ni',A[:,:3,:3],V*[-1,1,1])+A[:,:3,3],np.einsum('nij,nj->ni',A[:,:3,:3],N*[-1,1,1])
+def undercuff(cid,out,names,most=.0042):
+    """first person arms: what the knitted cuff covers of the glove draws in, so that no fold comes out through the cuff when the wrist bends. Says how many corners of the glove still stand outside in every position"""
+    if 'gcuff' not in names or 'hands' not in names: return
+    V,N,F,W,G=(out[k+'0'] for k in 'VNFWG'); V=V.astype(float); N=N.astype(float); J=json.load(open((DH_WORK + '/people/rig/skeleton.json')))['people'][cid]['head']; cf=F[G==names.index('gcuff')]; cv=np.unique(cf); hv=np.unique(F[G==names.index('hands')]); k=np.zeros(len(hv)); Dr=np.zeros((len(hv),3))
+    for side in ('Left','Right'):
+        w,e=np.array(J[side+'Hand'],float),np.array(J[side+'LowerArm'],float); ax=(e-w)/np.linalg.norm(e-w); u=np.cross(ax,[0,0,1.]); u/=np.linalg.norm(u); v=np.cross(ax,u)
+        def co(P): d=P-w; q=d-ax*(d@ax)[:,None]; return d@ax,np.arctan2(d@v,d@u),q/np.maximum(np.linalg.norm(q,axis=1,keepdims=True),1e-6)
+        c=cv[(V[cv][:,0]>0)==(w[0]>0)]; m=(V[hv][:,0]>0)==(w[0]>0); sc,ac,_=co(V[c]); sh,ah,rh=co(V[hv[m]]); d=np.abs((ah[:,None]-ac[None]+np.pi)%(2*np.pi)-np.pi); front=np.where(d<.30,sc[None],9.).min(1); k[m]=paint.ss(.0035,.0110,sh-front); Dr[m]=rh
+    V[hv]-=Dr*(most*k)[:,None]; line=[]
+    for n,X,Y in posed(cid,V,N,W):
+        Y=Y/np.maximum(np.linalg.norm(Y,axis=1,keepdims=True),1e-9); q=hv[k>.55]; t,i,_=BVH(X,cf).ray(X[q],Y[q],0,.016); line.append('%s %d'%(n,(i<0).sum()))
+    out['V0']=V.astype(np.float32); say('glove under the cuff: %d corners drawn in; without a cuff over them'%(k>.05).sum(),', '.join(line),'of',(k>.55).sum())
+def cuffs(cid,out,names,gap=.0014):
+    """first person arms: the knitted cuff stretches round the hand wherever the glove would come through it, at rest and in every position that the game takes (arms_poses: bones as the hands lab wrote them down)"""
+    if 'gcuff' not in names or 'hands' not in names: return
+    from scipy.spatial import cKDTree
+    V,N,F,W,G=(out[k+'0'] for k in 'VNFWG'); V=V.astype(float); hf=F[G==names.index('hands')]; cv=np.unique(F[G==names.index('gcuff')]); need=np.zeros(len(cv)); line=[]
+    for _,X,Y in posed(cid,V,N.astype(float),W):
+        Y=Y/np.maximum(np.linalg.norm(Y,axis=1,keepdims=True),1e-9); fn=np.cross(X[hf[:,1]]-X[hf[:,0]],X[hf[:,2]]-X[hf[:,0]]); fn*=np.sign((fn*Y[hf[:,0]]).sum()); t,i,_=BVH(X,hf).ray(X[cv]-Y[cv]*.0002,Y[cv],1e-5,.011); on=i>=0; on[on]&=(fn[i[on]]*Y[cv][on]).sum(1)>0; need=np.maximum(need,np.where(on,t+gap,0)); line.append('%d'%on.sum())
+    J=json.load(open((DH_WORK + '/people/rig/skeleton.json')))['people'][cid]['head']; P=V[cv]; tr=cKDTree(P); d,j=tr.query(P,k=60); s_=(need[j]*np.exp(-(d/.0085)**2)).max(1); s_=(s_[j[:,:24]]*np.exp(-(d[:,:24]/.004)**2)).sum(1)/np.exp(-(d[:,:24]/.004)**2).sum(1); s_=np.minimum(np.maximum(s_,0),.0075)
+    for side in ('Left','Right'):
+        w,e=np.array(J[side+'Hand'],float),np.array(J[side+'LowerArm'],float); ax=(e-w)/np.linalg.norm(e-w); m=(P[:,0]>0)==(w[0]>0); r=P[m]-w; r-=ax*(r@ax)[:,None]; P[m]+=r/np.maximum(np.linalg.norm(r,axis=1,keepdims=True),1e-6)*s_[m][:,None]
+    V[cv]=P; out['V0']=V.astype(np.float32); say('cuff: corners under the glove at rest and in the positions',' '.join(line),'stretched by at most %.1f mm'%(1000*s_.max()))
 def lids(out):
     """first person arms: closes the open upper end of every sleeve with a plain disc of its own cloth, in some poses it comes into the picture"""
     V,N,UV,W,F,M,G=(out[k+'0'] for k in('V','N','UV','W','F','M','G')); B=bones(); up=W[:,[B.index('LeftUpperArm'),B.index('RightUpperArm')]].sum(1)>.99
@@ -170,8 +200,8 @@ def lids(out):
     for k,a in zip(('V','N','UV','W','F','M','G'),(V,N,UV,W,F,M,G)): out[k+'0']=a
     return n
 def main(cid,mode='body',quick=False,only=()):
-    open('E:/bratgame/people/log/pid_make','w').write(str(os.getpid()))
-    b=body.Body(cid); L=looks.LOOK[cid]; P=[]; arms=mode=='arms'; sizes=dict(arms=2048) if arms else dict(body=2048,head=2048); sizes={k:v//2 if quick else v for k,v in sizes.items()}; out={}; tot=[0,0,0]
+    open((DH_WORK + '/people/log/pid_make'),'w').write(str(os.getpid()))
+    b=body.Body(cid); L=looks.LOOK[cid]; P=[]; arms=mode=='arms'; looks.FIRST=arms; sizes=dict(arms=np.array(person.ARMSHEET.get(cid,(2048,2048)))) if arms else dict(body=2048,head=2048); sizes={k:v//2 if quick else v for k,v in sizes.items()}; out={}; tot=[0,0,0]
     for n,l in (person.armlook(cid,L) if arms else L).items():
         if not os.path.exists(f'{DATA}/{cid}_{n}.npz'): say('missing',n); continue
         P.append(Grid_(cid,b,n,l))
@@ -186,7 +216,7 @@ def main(cid,mode='body',quick=False,only=()):
     for sh,S in sizes.items():
         Q=[p for p in P if p.sheet==sh or arms]; own={id(p):p.islands() for p in Q}; isl=[i for p in Q for i in own[id(p)]]; atlas.layout(isl,S); sheet=atlas.Sheet(S)
         for i,p in enumerate(Q):
-            f=f'{DATA}/cache/{cid}_{mode}_{sh}_{S}_{p.name}.npz'; I=own[id(p)]
+            f=f'{DATA}/cache/{cid}_{mode}_{sh}_{"x".join(str(x) for x in np.atleast_1d(S))}_{p.name}.npz'; I=own[id(p)]
             if only and p.name not in only and paste(sheet,I,f): say('kept',p.name); continue
             p.bake(sheet,S,100*(i+1)); keep(sheet,I,f); say('painted',p.name)
         sheet.fill(); os.makedirs(TEX,exist_ok=True); sheet.save(f'{TEX}{cid}_{sh}',alpha=sh!='body')
@@ -204,6 +234,7 @@ def main(cid,mode='body',quick=False,only=()):
             if q=='W': np.put_along_axis(a,np.argsort(-a,1)[:,4:],0,1); a=a/a.sum(1,keepdims=True)   # four bones for a vertex, as the engine takes them
             out[q+str(li)]=a.astype(np.float32) if a.dtype.kind=='f' else a
         say('LOD',li,tot[li],', '.join(line))
-    if arms: tuck(cid,out,names); lids(out); tot[0]=len(out['F0'])
+    if arms: undercuff(cid,out,names); cuffs(cid,out,names); tuck(cid,out,names); lids(out); tot[0]=len(out['F0'])
     np.savez(f'{DATA}/{cid}_{"arms" if arms else "game"}.npz',names=np.array(names),bones=np.array(bones()),**out); u=f'{DATA}/{cid}_{mode}_used.json'; used=sorted(set(paint.USED)|set(json.load(open(u)) if only and os.path.exists(u) else ())); json.dump(used,open(u,'w')); say('MADE',cid,mode,tot,used)
+    if not arms and cid!='col': import trim; trim.repair(cid)     # the sweater in the neck: outward, without its hidden sleeves
 if __name__=='__main__': main(sys.argv[1],'arms' if 'arms' in sys.argv else 'body','quick' in sys.argv,[n for a in sys.argv if a.startswith('only=') for n in a[5:].split(',')])

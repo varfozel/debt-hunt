@@ -1,0 +1,6 @@
+: "${DH_WORK:=D:/dh}"; : "${DH_PROJECT:=$DH_WORK/debt-hunt}"; : "${DH_LIBRARY:=D:/library}"; export DH_WORK DH_PROJECT DH_LIBRARY  # folders: change here or in the environment
+source ${DH_WORK}/env.sh; export SPLIT=${DH_WORK}/work/split OPENBLAS_NUM_THREADS=2; cd ${DH_WORK}/work/ring; O=${DH_WORK}/work/ring_in; D=${DH_PROJECT}; T=$O/Assets/Campaign/Props/DH_FIRE_RING
+if [ -n "$PAINT" ]; then rm -f fail; ( "$PY" -B parts/paint.py cold $T/a 2>&1 | tail -3 | cut -c1-300 ) & ( "$PY" -B parts/paint.py warm $T/b 2>&1 | tail -3 | cut -c1-300 ) & wait; for d in a b; do [ -f $T/$d/sheet.jpg ] && mv $T/$d/sheet.jpg ${DH_WORK}/look/near/ring_$d.jpg; mv $T/$d/*.png $T/ && rmdir $T/$d; done; ls $T | tr '\n' ' '; fi
+"$PY" -B parts/ring.py $D $O 2>&1 | tail -16 | cut -c1-230; "$PY" -B parts/finish.py $D $O; A=$O/Assets/Art/Production; export CUT=1; V="p:0,1.65,-1.15,0,0,0,50;n:-.55,.75,-.62,0,.03,0,48;s:.75,.35,-.55,0,.05,0,48"
+"$PY" -B ${DH_WORK}/work/nearlab/flat.py ${DH_WORK}/look/near/ring1.jpg 640 3 $A/Atlas/DH_FIRE_RING/DH_FIRE_RING_V02.fbx $T/DH_FIRE_RING_V02_BaseColor.png "$V" | tail -1
+"$PY" -B ${DH_WORK}/work/nearlab/flat.py ${DH_WORK}/look/near/ring2.jpg 640 3 $A/Atlas/DH_FIRE_RING/DH_FIRE_RING_V01.fbx $T/DH_FIRE_RING_BaseColor.png "$V" | tail -1; date +%T
