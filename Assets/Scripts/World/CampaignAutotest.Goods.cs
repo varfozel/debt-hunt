@@ -211,6 +211,7 @@ namespace DebtHunt.World
             Barrow.Interact(Me.gameObject);
             yield return Frames(3);
             Check("he has the shafts",State.CartTaken && State.CartPuller==Me.transform);
+            yield return Wait(.4f);                                     // three times a second he feels what is under his feet
             float want=CampaignRules.CartPace(6,State.Scenery.OnRoad(Me.transform.position));
             Check("the load is felt",Mathf.Abs(Me.SpeedMultiplier*Me.WalkSpeed-want)<.05f || Me.SpeedMultiplier*Me.WalkSpeed<want,Me.SpeedMultiplier*Me.WalkSpeed);
             // The first one, the mended one, comes off although it lies at the bottom, and the shafts fall.
@@ -290,7 +291,8 @@ namespace DebtHunt.World
         {
             int before=Stock.Count(p=>p.Value.Heavy);
             State.Crew(2);
-            yield return Until("his pieces come",12,()=>Stock.Count(p=>p.Value.Heavy)>before,()=>Stock.Count(p=>p.Value.Heavy));
+            // The places are looked for in slices of every frame, and that takes real time, however fast the clock of the test runs.
+            yield return Soon("his pieces come",60,()=>Stock.Count(p=>p.Value.Heavy)>before,()=>Stock.Count(p=>p.Value.Heavy));
             int want=0;
             for(int rank=1;rank<=4;rank++) foreach(var craft in new[]{Craft.Metal,Craft.Electric,Craft.Fine})
                 want+=CampaignRules.Pieces(rank,craft,2)-CampaignRules.Pieces(rank,craft,1);
