@@ -344,7 +344,7 @@ namespace DebtHunt.World
         readonly HashSet<string> searched=new();                        // places he has been to at all
 
         bool AtHome => Flat(Feet,State.Home.transform.position)<State.Scenery.Ring-1;
-        bool Full => !Enumerable.Range(0,PlayerInventory.SlotCount).Any(i=>!Bag.GetSlot(i));
+        bool Full => !Enumerable.Range(0,Bag.Room).Any(i=>!Bag.GetSlot(i));
         bool HasGold() => Count("Loot_GoldBar")>0;
         // What he would sell now. The gold waits for the collector, who gives more for it.
         bool ForSale(LootItem item) => item && !Named(item,"ForestMushroom") && !Named(item,"Loot_GoldBar") && State.Worth(item)>0;

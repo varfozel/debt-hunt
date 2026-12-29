@@ -59,7 +59,7 @@ namespace DebtHunt.World
             Rule(x,y-12,inner,.09f);
             float x2=x-16+left+gap,wide2=inner+32-left-gap;
             Write(new Rect(x,y,400,34),"Supplies",Face.Strong,21,Pale,TextAnchor.MiddleLeft);
-            Write(new Rect(x2+22,y,300,34),"For the cabin and the cart",Face.Strong,21,Pale,TextAnchor.MiddleLeft);
+            Write(new Rect(x2+22,y,300,34),"Equipment",Face.Strong,21,Pale,TextAnchor.MiddleLeft);
             Write(new Rect(x2+290,y,wide2-312,34),"Machines come at dawn",Face.Text,18,Muted,TextAnchor.MiddleRight);
             y+=42;
             int wares=CampaignRules.Shop.Length;
@@ -207,7 +207,7 @@ namespace DebtHunt.World
                 if(dial) Cap(r.x+14,r.y+38,digits[i],19);
                 Price(i,right,r.y+(can || !OnSale(i) ? 16 : 6),thing.price,can,1);
             }
-            float from=dial ? 108 : 72,room=r.width-from-(done ? 122 : 104);
+            float from=dial ? 108 : 72,room=r.width-from-(done ? 122 : 114);
             Write(new Rect(r.x+from,r.y+22,room,32),thing.name,Face.Strong,Fits(thing.name,21,room),Pale,TextAnchor.MiddleLeft);
             Para(r.x+20,r.y+70,r.width-40,poor ? "Not enough money." : !done && !state.Offers(Fitting(i)) ? "Not for you. You signed for fuel only." : thing.note,Face.Text,17,poor ? Error : Muted,true);
         }

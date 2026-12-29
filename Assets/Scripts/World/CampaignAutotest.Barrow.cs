@@ -43,7 +43,7 @@ namespace DebtHunt.World
         // The free hand for the shafts, or the thing that is to be put on the boards.
         void RightHand(bool thing)
         {
-            for(int i=0;i<PlayerInventory.SlotCount;i++)
+            for(int i=0;i<Bag.Room;i++)
             {
                 var item=Bag.GetSlot(i);
                 if(thing ? item && item.StackCount<2 && ForSale(item) : !item) { Bag.SelectSlot(i); return; }

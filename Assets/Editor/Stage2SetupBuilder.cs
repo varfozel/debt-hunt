@@ -292,12 +292,12 @@ public static class Stage2SetupBuilder
         hlg.childControlWidth = true;
         hlg.childControlHeight = true;
 
-        Image[] slotBackgrounds = new Image[PlayerInventory.SlotCount];
-        Image[] slotAccentBars = new Image[PlayerInventory.SlotCount];
-        TextMeshProUGUI[] slotItemTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
-        TextMeshProUGUI[] slotValueTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
+        Image[] slotBackgrounds = new Image[PlayerInventory.BaseSlots];
+        Image[] slotAccentBars = new Image[PlayerInventory.BaseSlots];
+        TextMeshProUGUI[] slotItemTexts = new TextMeshProUGUI[PlayerInventory.BaseSlots];
+        TextMeshProUGUI[] slotValueTexts = new TextMeshProUGUI[PlayerInventory.BaseSlots];
 
-        for (int i = 0; i < PlayerInventory.SlotCount; i++)
+        for (int i = 0; i < PlayerInventory.BaseSlots; i++)
         {
             GameObject slotObj = CreatePanel($"Slot_{i + 1}", hotbar.transform, new Color(0.10f, 0.12f, 0.16f, 0.78f));
             slotBackgrounds[i] = slotObj.GetComponent<Image>();

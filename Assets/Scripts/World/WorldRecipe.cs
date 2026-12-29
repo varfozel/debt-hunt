@@ -99,6 +99,7 @@ namespace DebtHunt.World
             public Vector3 at;
             public float turn;
             public bool light;
+            public bool backpack;    // he has bought the hiking backpack
             public List<Item> items=new();
         }
         [Serializable] public class Bag

@@ -165,7 +165,7 @@ namespace DebtHunt.World
             worth=free=0;
             relic=fuelCan=false;
             var inv=PlayerInventory.LocalInventory;
-            for(int i=0;inv && i<PlayerInventory.SlotCount;i++)
+            for(int i=0;inv && i<inv.Room;i++)
             {
                 var item=inv.GetSlot(i);
                 if(!item) { free++; continue; }

@@ -216,7 +216,7 @@ namespace DebtHunt.World
 
         void OpenHand()
         {
-            for(int i=0;i<PlayerInventory.SlotCount;i++) if(!Bag.GetSlot(i)) { Bag.SelectSlot(i); return; }
+            for(int i=0;i<Bag.Room;i++) if(!Bag.GetSlot(i)) { Bag.SelectSlot(i); return; }
         }
 
         void Taught()

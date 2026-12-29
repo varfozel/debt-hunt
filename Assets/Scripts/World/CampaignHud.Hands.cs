@@ -7,11 +7,12 @@ namespace DebtHunt.World
     // What the player holds, what he looks at, and the last enemy.
     internal sealed partial class CampaignHud
     {
-        // --- four slots -------------------------------------------------------------------
+        // --- four slots, eight with the backpack -------------------------------------------------------------------
 
         sealed class Slot
         {
             internal CanvasGroup group;
+            internal RectTransform box;
             internal Image icon,plate,line;
             internal TextMeshProUGUI name,worth,twice,count,key;
             internal LootItem item;
@@ -22,7 +23,7 @@ namespace DebtHunt.World
 
         Block slots;
         readonly Slot[] slot=new Slot[PlayerInventory.SlotCount];
-        int selected=-1,priceDay=-1;
+        int selected=-1,priceDay=-1,pockets;
         Image slotCloud;
         float slotShade;
 
@@ -36,6 +37,7 @@ namespace DebtHunt.World
             {
                 var s=slot[i]=new Slot();
                 var box=Box(slots.rect,"Slot "+(i+1),lowerMiddle,(i-(slot.Length-1)*.5f)*step,HudLook.SlotRise,HudLook.SlotWide,HudLook.SlotTall);
+                s.box=box;
                 s.group=box.gameObject.AddComponent<CanvasGroup>();
                 s.plate=Picture(Whole(box,"Plate"),HudArt.Cap,Of(HudLook.Shadow,HudLook.SlotPlate),true,1.6f);
                 float half=HudLook.SlotIcon*.5f;
@@ -54,6 +56,8 @@ namespace DebtHunt.World
                 Fill(s,null,0,true);
             }
 
+            Pockets(PlayerInventory.BaseSlots);
+
             use=Make("Use",living.transform);
             useMouse=Icon(use.rect,lowerMiddle,0,HudLook.UseRise,HudLook.UseIcon,HudIcon.Mouse,Of(HudLook.Light));
             useButton=Icon(useMouse.transform,lowerLeft,0,0,HudLook.UseIcon,HudIcon.MouseLeft,Of(HudLook.Amber));
@@ -63,10 +67,30 @@ namespace DebtHunt.World
             useText.textWrappingMode=TextWrappingModes.Normal;
         }
 
+        // As many as he has, in the middle of the screen.
+        void Pockets(int n)
+        {
+            if(pockets==n) return;
+            pockets=n;
+            float step=HudLook.SlotWide+HudLook.SlotGap;
+            for(int i=0;i<slot.Length;i++)
+            {
+                slot[i].box.gameObject.SetActive(i<n);
+                slot[i].box.anchoredPosition=new Vector2((i-(n-1)*.5f)*step,slot[i].box.anchoredPosition.y);
+            }
+            slotCloud.rectTransform.sizeDelta=new Vector2(step*n-HudLook.SlotGap+190,slotCloud.rectTransform.sizeDelta.y);
+        }
+
         // Reads the slots every frame. The events of the inventory come before the things themselves on a slow line.
         void Hands(float dt)
         {
             loaded=inventory.Carried;
+            if(pockets!=inventory.Room)
+            {
+                Pockets(inventory.Room);
+                foreach(var s in slot) s.until=Time.time+HudLook.WakeShort;
+                slots.Wake(HudLook.WakeShort);
+            }
             int today=state.Clock.CurrentDay,now=inventory.Pocket;
             bool priced=today!=priceDay,first=selected<0;
             priceDay=today;

@@ -153,7 +153,7 @@ namespace DebtHunt.World
             Boots, Lamp, Can, Mushroom, Kit, Wolf, Note, Mic, Sound, Skull, Truck, House, Saw, Mast, Homes, Crate, Den,
             Tower, Fire, Stall, Axe, Person, Ear, Road,
             Sun, Trap, Braces, Tins, Flood, Atlas, Safe, Swap, Cart, Pot, Bell, Bolt, Lantern, Phones,
-            Drill, Iron, Loupe
+            Drill, Iron, Loupe, Backpack
         }
 
         // Paths on a grid of 24: M move, L line, C curve, O circle (x y r), D dot (x y r), Z close.
@@ -219,7 +219,9 @@ namespace DebtHunt.World
             // Soldering iron with a thread of smoke, on the coil of its stand.
             "M 20.6 3.4 L 14.2 9.8 M 18.6 2.4 L 21.6 5.4 L 15.2 11.8 L 12.2 8.8 Z M 13.4 10.6 L 7.2 16.8 L 5.4 18.6 M 3 21 L 9.6 21 M 5 14.6 C 3.4 13 6.4 11.6 4.8 9.8 C 3.6 8.4 5.8 7.2 4.8 5.6",
             // Loupe over a cut stone.
-            "O 10 9.4 6.6 M 14.8 14.2 L 20.8 20.6 M 7 8.2 L 8.6 6.4 L 11.4 6.4 L 13 8.2 L 10 12.8 Z M 7 8.2 L 13 8.2"
+            "O 10 9.4 6.6 M 14.8 14.2 L 20.8 20.6 M 7 8.2 L 8.6 6.4 L 11.4 6.4 L 13 8.2 L 10 12.8 Z M 7 8.2 L 13 8.2",
+            // Backpack: loop, body, flap with its buckle, pocket.
+            "M 9 5.4 L 9 3.4 L 15 3.4 L 15 5.4 M 5.4 20.6 L 5.4 10 C 5.4 7 7.4 5.4 10 5.4 L 14 5.4 C 16.6 5.4 18.6 7 18.6 10 L 18.6 20.6 Z M 5.4 11.4 L 18.6 11.4 M 12 11.4 L 12 13.6 M 8.4 20.6 L 8.4 15.6 L 15.6 15.6 L 15.6 20.6"
         };
 
         // The strokes of an icon as polylines. A line of one point is a dot, its radius is kept beside it.
@@ -359,7 +361,7 @@ namespace DebtHunt.World
         internal static Icon Of(in CampaignRules.Fitting thing) => CampaignRules.MachineFor(thing.prefab) switch
         {
             CampaignRules.Craft.Metal => Icon.Drill, CampaignRules.Craft.Electric => Icon.Iron, CampaignRules.Craft.Fine => Icon.Loupe,
-            _ => thing.id switch {CampaignRules.StrapId => Icon.Crate, CampaignRules.AxleId => Icon.Ear, CampaignRules.WheelsId => Icon.Truck, _ => thing.prefab==null ? Icon.Tins : Icon.Bolt}
+            _ => thing.id switch {CampaignRules.StrapId => Icon.Crate, CampaignRules.AxleId => Icon.Ear, CampaignRules.WheelsId => Icon.Truck, CampaignRules.BackpackId => Icon.Backpack, _ => thing.prefab==null ? Icon.Tins : Icon.Bolt}
         };
 
         // A ware as the hand knows it. The trap has no picture on the screen of the walk.

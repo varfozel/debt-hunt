@@ -179,7 +179,9 @@ namespace DebtHunt.World
         };
 
         // Bought once, for the cabin and the cart. A machine comes with the next dawn: whoever does not want to look for it pays for the way.
-        public struct Fitting { public string id,prefab,name,note; public int price; }
+        // own: every player buys it for himself, and only he has it.
+        public struct Fitting { public string id,prefab,name,note; public int price; public bool own; }
+        public const string BackpackId="own/backpack";
         public const string Tins="base/tins";
         public static readonly Fitting[] Fittings=
         {
@@ -189,7 +191,8 @@ namespace DebtHunt.World
             new() {id="order/jewel",prefab="Loot_JewelCase",name="Jeweler's case",note="For clocks, busts, cash registers",price=350},
             new() {id=StrapId,name="Cargo strap",note="Holds one fragile thing on the cart",price=50},
             new() {id=AxleId,name="Quiet axle",note="The cart is heard 12\u00a0m away, not 20",price=60},
-            new() {id=WheelsId,name="Strong wheels",note="Faster beside the road",price=90}
+            new() {id=WheelsId,name="Strong wheels",note="Faster beside the road",price=90},
+            new() {id=BackpackId,name="Hiking backpack",note="Four more slots, only for you",price=350,own=true}
         };
         // The trader has one can of his own, once.
         public const int TraderCan=60;

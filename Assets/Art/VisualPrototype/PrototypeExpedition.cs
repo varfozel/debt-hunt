@@ -173,7 +173,7 @@ namespace DebtHunt.Art
                 Objective(manager.CurrentMoney, manager.TargetDebt);
             }
 
-            var slots = new Image[PlayerInventory.SlotCount];
+            var slots = new Image[PlayerInventory.BaseSlots];
             var names = new TextMeshProUGUI[slots.Length];
             var values = new TextMeshProUGUI[slots.Length];
             for (int i=0; i<slots.Length; i++)

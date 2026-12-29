@@ -492,7 +492,7 @@ namespace DebtHunt.World
         bool FreeHand()
         {
             if(Bag.Stowed && !Bag.Carried) return true;
-            for(int i=0;i<PlayerInventory.SlotCount;i++) if(!Bag.GetSlot(i)) { Bag.SelectSlot(i); return true; }
+            for(int i=0;i<Bag.Room;i++) if(!Bag.GetSlot(i)) { Bag.SelectSlot(i); return true; }
             return false;
         }
         void EmptyPockets() { for(int i=0;i<PlayerInventory.SlotCount;i++) Bag.ServerConsume(i); if(Bag.Carried) Bag.ServerConsume(PlayerInventory.Arms); }

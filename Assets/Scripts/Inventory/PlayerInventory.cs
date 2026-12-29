@@ -5,7 +5,9 @@ using UnityEngine;
 
 public class PlayerInventory : NetworkBehaviour
 {
-    public const int SlotCount = 4;
+    // Everybody has four pockets. The hiking backpack, bought by each player for himself, opens four more.
+    public const int BaseSlots = 4;
+    public const int SlotCount = BaseSlots + 4;
     // One more place behind the pockets: a heavy thing in both arms. While it is there it is what he holds, and no pocket can be reached.
     internal const int Arms = SlotCount;
 
@@ -24,6 +26,21 @@ public class PlayerInventory : NetworkBehaviour
 
     // Server-authoritative synchronized slot netIds (the pockets and then the arms, 0 == empty)
     private readonly SyncList<uint> syncedSlotNetIds = new SyncList<uint>();
+
+    // Not a thing in a pocket: it cannot be dropped, sold or lost.
+    [SyncVar] private bool backpack;
+    internal bool HasBackpack => backpack;
+    /// <summary>How many pockets he can use now.</summary>
+    public int Room => backpack ? SlotCount : BaseSlots;
+
+    /// <summary>Server or solo.</summary>
+    internal void ServerGiveBackpack()
+    {
+        if (backpack || (IsNetworkActive && !isServer))
+            return;
+        backpack = true;
+        OnInventoryChanged?.Invoke();
+    }
 
     private readonly LootItem[] slots = new LootItem[SlotCount + 1];
     private int selectedSlotIndex = 0;
@@ -59,7 +76,7 @@ public class PlayerInventory : NetworkBehaviour
     }
 
     /// <summary>
-    /// Total number of sellable item units across all 4 slots (counting stackCount).
+    /// Total number of sellable item units across all slots (counting stackCount).
     /// </summary>
     public int SellableLootCount
     {
@@ -76,7 +93,7 @@ public class PlayerInventory : NetworkBehaviour
         }
     }
 
-    public bool IsFull => OccupiedSlotCount >= SlotCount;
+    public bool IsFull => OccupiedSlotCount >= Room;
     public bool HasAnyLoot => OccupiedSlotCount > 0;
     public bool HasSellableLoot => SellableLootCount > 0;
 
@@ -266,7 +283,7 @@ public class PlayerInventory : NetworkBehaviour
 
         if (!CanAcceptItem(item))
         {
-            Debug.Log("[PlayerInventory] Інвентар заповнений (4/4 слоти)!", this);
+            Debug.Log($"[PlayerInventory] Інвентар заповнений ({Room}/{Room} слотів)!", this);
             return false;
         }
 
@@ -366,7 +383,7 @@ public class PlayerInventory : NetworkBehaviour
         }
         else
         {
-            Debug.Log("[PlayerInventory] Інвентар заповнений (4/4 слоти)!", this);
+            Debug.Log($"[PlayerInventory] Інвентар заповнений ({Room}/{Room} слотів)!", this);
         }
 
         return addedAny;
@@ -463,7 +480,7 @@ public class PlayerInventory : NetworkBehaviour
 
     public void SelectSlot(int index)
     {
-        if (index < 0 || index >= SlotCount || slots[Arms] != null)
+        if (index < 0 || index >= Room || slots[Arms] != null)
             return;
 
         if (selectedSlotIndex == index && !Stowed)
@@ -944,20 +961,22 @@ public class PlayerInventory : NetworkBehaviour
 
     private void HandleSlotSelectionInput()
     {
-        if (Input.GetKeyDown(KeyCode.Alpha1)) Press(0);
-        else if (Input.GetKeyDown(KeyCode.Alpha2)) Press(1);
-        else if (Input.GetKeyDown(KeyCode.Alpha3)) Press(2);
-        else if (Input.GetKeyDown(KeyCode.Alpha4)) Press(3);
+        for (int i = 0; i < Room; i++)
+        {
+            if (!Input.GetKeyDown(KeyCode.Alpha1 + i)) continue;
+            Press(i);
+            break;
+        }
 
         float scroll = Input.GetAxis("Mouse ScrollWheel");
         if (scroll > 0.01f)
         {
-            int prev = (selectedSlotIndex - 1 + SlotCount) % SlotCount;
+            int prev = (selectedSlotIndex - 1 + Room) % Room;
             SelectSlot(prev);
         }
         else if (scroll < -0.01f)
         {
-            int next = (selectedSlotIndex + 1) % SlotCount;
+            int next = (selectedSlotIndex + 1) % Room;
             SelectSlot(next);
         }
     }
@@ -1062,10 +1081,10 @@ public class PlayerInventory : NetworkBehaviour
 
     private int FindEmptySlotForPickup(int preferredSlot)
     {
-        if (preferredSlot >= 0 && preferredSlot < SlotCount && slots[preferredSlot] == null)
+        if (preferredSlot >= 0 && preferredSlot < Room && slots[preferredSlot] == null)
             return preferredSlot;
 
-        for (int i = 0; i < SlotCount; i++)
+        for (int i = 0; i < Room; i++)
         {
             if (slots[i] == null)
                 return i;

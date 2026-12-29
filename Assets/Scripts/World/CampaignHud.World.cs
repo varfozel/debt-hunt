@@ -470,7 +470,7 @@ namespace DebtHunt.World
                 crowd.Keep(-half,-HudLook.BenchWords-HudLook.KeySize*.5f,half,HudLook.BenchTitle+14);
             }
             if(snare.Shown>.02f) crowd.Keep(-snareWide*.5f,-HudLook.PromptDrop-HudLook.KeySize*.5f,snareWide*.5f,HudLook.SnareRing*.5f);
-            float row=(HudLook.SlotWide+HudLook.SlotGap)*slot.Length*.5f;
+            float row=(HudLook.SlotWide+HudLook.SlotGap)*pockets*.5f;
             if(slots.Shown>.02f) crowd.Keep(-row,-y,row,-y+HudLook.SlotRise+HudLook.SlotTall);
             if(use.Shown>.02f && useOf==Arms) crowd.Keep(-useWide*.5f,HudLook.ArmsUse,useWide*.5f,HudLook.ArmsUse+useTall);
             else if(use.Shown>.02f) crowd.Keep(-HudLook.HeldAside-useWide*.5f,-y,-HudLook.HeldAside+useWide*.5f,-y+HudLook.UseRise+useTall);

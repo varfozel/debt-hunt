@@ -314,6 +314,7 @@ namespace DebtHunt.World
             "retrace" => Retrace(),
             "goods" => Backbone(),
             "transport" => Transports(),
+            "backpack" => Backpacks(),
             "store" => Stores(),
             "acts" => Acts(),
             "hands" => Argument("-dhwho","")=="door" ? Doorway_() : Answers(),

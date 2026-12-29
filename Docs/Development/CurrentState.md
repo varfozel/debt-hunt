@@ -6,6 +6,13 @@ State of 29 December 2026. New here? Read [HANDOVER.md](../HANDOVER.md) first (U
 
 The rules were rebuilt on 26 December. Descriptions of earlier passes are gone from this file; they remain in the history of Git. Every number below was read from the code. When a number here and one in the code differ, the code is right: correct this file.
 
+## Hiking backpack
+
+- The radio sells it for $350 out of the shared cash box. Every player buys his own, once. It opens slots 5 to 8 (keys 5 to 8 or the wheel) and takes no slot itself. It cannot be dropped, sold or stolen. Death takes what lies in it and leaves the backpack. It lasts for the campaign and is not offered under the clause Fuel only.
+- `PlayerInventory.HasBackpack` is synced, `Room` says how many slots a player can use: 4 or 8. `SlotCount` is now the most there can be (8), `BaseSlots` is 4. Saved as `Survivor.backpack`. Protocol 13, save edition stays 3, older saves load without a backpack.
+- Passed: `backpack` 29 checks, localhost `net` with `-dhonly backpack,bye,packed` 38 host and 43 guest (each buys his own, kept after a reload and coming back), `goods` 168, `smoke` 299, rules and campaign. `work` failed the same 4 checks as before. The slots and the radio page were looked at in a window at 1280 x 720. Same test player as in Pass 3, no new EXE.
+- Not measured: what eight slots do to the balance. The backpack is not seen on the body of a player.
+
 ## Pass 3 — Cart & Cooperative Transport
 
 - **Strap.** One for the cart, it holds one thing. Look at a thing on the cart and press X to strap it, X again to take it off. Moving it frees the thing it held before. Whoever pulls has to let go first, a friend can do it on the move. The host compares the load and the strap that the player saw, so of two presses at once only the first counts. All ways off the cart go through `Unstow`, which keeps the strap on its own thing.
@@ -151,6 +158,7 @@ Small things lie in small places of 16 kinds. Within 180 m of the cabin these ho
 | Cans on a wire | $50 | rattle when the wolf comes near the fence |
 | Any of the three machines | $350 | comes next dawn, not from day 6 on |
 | Cargo strap, Quiet axle, Strong wheels | $50, $60, $90 | for the cart, at once |
+| Hiking backpack | $350 | four more slots, each player buys his own |
 
 The trader in the forest pays half the price and sells one fuel can for $60. Every day the radio offers one small job; it pays with parts or a can, never with money.
 
@@ -246,7 +254,7 @@ By day something small happens on the way: a hare, ravens, a branch that snaps, 
 
 - One player hosts and has the save. A guest asks the host for every action, and the host checks it.
 - Joining: list of games in the same network, address, or a code over the internet. The code needs a router that allows UPnP. Game 7777 UDP, search 47771 UDP.
-- Network protocol 12. Another protocol or other content is refused with a sentence that says why.
+- Network protocol 13. Another protocol or other content is refused with a sentence that says why.
 - Voice is heard nearby, and by the wolf. The mast switches the radios on.
 - Campaigns saved by older versions are shown, but cannot go on (edition 3).
 
@@ -285,7 +293,7 @@ How the state works:
 - `CampaignState` is one networked object in many files. It keeps **levels** (a number under a name), **words** (a text under a name) and **timers**. All three go to every player and into the save by themselves. A new thing in the world is usually a name and a level, and needs no message of its own.
 - A new action is a `WorldDevice` with a kind and an id. The host decides, everybody shows the result.
 - What a mended piece is worth is one number (work done, polish, cracks), see `CampaignRules.Pack` and `Unpack`.
-- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 12) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
+- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 13) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
 - Everything that swings or steps is worked out on each machine and is not sent. It must stand a frame that takes no time, because the pause of a solo game stops the clock.
 
 ## How to test
@@ -313,6 +321,7 @@ How to build and run everything together: [Tools/Campaign/README.md](../../Tools
 | --- | --- |
 | `smoke`, `first` | start, one short day, memory |
 | `debt`, `income`, `riches` | visits, prices, what lies in the forest |
+| `backpack` | four and eight slots; needs the keys |
 | `transport` | strap, ruts, tree; needs the keys. `-dhwho shots` with `--window` takes pictures |
 | `goods`, `store`, `bench` | arms, cart, places in the cabin, tension, machines |
 | `acts`, `hands`, `guard`, `sitting`, `rest` | the night and the bunk: acts, lamp and door, nobody's bite without a sound, waiting outside |

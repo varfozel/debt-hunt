@@ -654,6 +654,8 @@ namespace DebtHunt.World
                 health.RestoreHearts(saved.hearts);
                 Rejoin(key,health,saved);
                 player.GetComponent<PlayerFlashlight>().SetOn(saved.light,false);
+                // Before the things: some of them lie in it.
+                if(saved.backpack) inv.ServerGiveBackpack();
                 foreach(var item in saved.items)
                 {
                     item.position=player.transform.position;
@@ -754,6 +756,7 @@ namespace DebtHunt.World
                 profile.bite=(int)Level(BiteId(actor));
                 var inv=actor.GetComponent<PlayerInventory>();
                 profile.selected=inv.Pocket;
+                profile.backpack=inv.HasBackpack;
                 SaveStand(profile,actor);
                 profile.items.Clear();
                 for(int i=0;i<PlayerInventory.SlotCount;i++)

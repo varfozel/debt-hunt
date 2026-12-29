@@ -46,10 +46,10 @@ public class GameHUD : MonoBehaviour
     [SerializeField] private Image werewolfHealthFill;
 
     [Header("Bottom-Center: 4 Inventory Slots")]
-    [SerializeField] private Image[] slotBackgrounds = new Image[PlayerInventory.SlotCount];
-    [SerializeField] private Image[] slotAccentBars = new Image[PlayerInventory.SlotCount];
-    [SerializeField] private TextMeshProUGUI[] slotItemTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
-    [SerializeField] private TextMeshProUGUI[] slotValueTexts = new TextMeshProUGUI[PlayerInventory.SlotCount];
+    [SerializeField] private Image[] slotBackgrounds = new Image[PlayerInventory.BaseSlots];
+    [SerializeField] private Image[] slotAccentBars = new Image[PlayerInventory.BaseSlots];
+    [SerializeField] private TextMeshProUGUI[] slotItemTexts = new TextMeshProUGUI[PlayerInventory.BaseSlots];
+    [SerializeField] private TextMeshProUGUI[] slotValueTexts = new TextMeshProUGUI[PlayerInventory.BaseSlots];
 
     [Header("Colors")]
     [SerializeField] private Color dayPhaseColor = new Color(1.0f, 0.90f, 0.55f);

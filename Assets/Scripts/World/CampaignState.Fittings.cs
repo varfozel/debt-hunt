@@ -12,6 +12,7 @@ namespace DebtHunt.World
         internal bool Fitted(int i)
         {
             var f=CampaignRules.Fittings[i];
+            if(f.own) return PlayerInventory.LocalInventory && PlayerInventory.LocalInventory.HasBackpack; // the screen asks for its own player
             return On(f.id) || f.prefab!=null && (Machine(CampaignRules.MachineFor(f.prefab)) || AtHand(f.prefab));
         }
         internal bool Ordered(int i) => CampaignRules.Fittings[i].prefab!=null && On(CampaignRules.Fittings[i].id);
@@ -31,10 +32,19 @@ namespace DebtHunt.World
             if(!ownsCampaign || !Live || i<0 || i>=CampaignRules.Fittings.Length || !actor || actor.GetComponent<PlayerHealth>().IsDead ||
                 !devices.TryGetValue(Home.Socket("radio"),out var radio) || !Near(actor,radio,4.5f)) return;
             var f=CampaignRules.Fittings[i];
-            if(!Offers(i) || Fitted(i)) return;
+            var inv=actor.GetComponent<PlayerInventory>();
+            if(!Offers(i) || (f.own ? inv.HasBackpack : Fitted(i))) return;
             if(game.CurrentMoney<f.price) { Tell(actor,$"You are ${f.price-game.CurrentMoney} short."); return; }
             if(f.prefab!=null && clock.CurrentDay>=CampaignRules.Nights) { Tell(actor,"“Tomorrow? For you there is no tomorrow.” Nobody sends a machine that late."); return; }
             game.SpendMoney(f.price);
+            if(f.own)
+            {
+                inv.ServerGiveBackpack();
+                Sound(Cue("strap","repair"),actor.transform.position+Vector3.up,.9f,14);
+                Tell(actor,$"{f.name}: it is on your back. Four more slots, keys 5 to 8.",6);
+                dirty=true;
+                return;
+            }
             SetLevel(f.id,1);
             Sound(f.prefab==null ? "repair" : "coins",Home.transform.position+Vector3.up*1.5f,.9f,30);
             Say(f.prefab==null ? f.name+": in place." : f.name+": it comes at dawn and will stand by the crate outside.");

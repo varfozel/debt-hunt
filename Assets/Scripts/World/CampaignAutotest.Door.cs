@@ -250,7 +250,7 @@ namespace DebtHunt.World
                 Need(load+" is in a pocket",slot>=0);
                 foreach(bool hand in new[]{true,false})
                 {
-                    if(hand) Bag.SelectSlot(slot); else Bag.SelectSlot((slot+1)%PlayerInventory.SlotCount);
+                    if(hand) Bag.SelectSlot(slot); else Bag.SelectSlot((slot+1)%Bag.Room);
                     yield return new WaitForSecondsRealtime(.4f);
                     var edge=wood.ClosestPoint(InHouse_(0,1,-1.2f));
                     var foot=edge-State.Home.transform.right*2.1f;

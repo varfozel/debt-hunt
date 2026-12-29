@@ -131,7 +131,7 @@ namespace DebtHunt.World
         void Cabin(float x,float y,float wide)
         {
             Sign(Icon.House,new Rect(x-2,y,34,34),Muted);
-            Write(new Rect(x+44,y,300,34),"For the cabin and the cart",Face.Strong,22,Pale,TextAnchor.MiddleLeft);
+            Write(new Rect(x+44,y,300,34),"Equipment",Face.Strong,22,Pale,TextAnchor.MiddleLeft);
             Write(new Rect(x+wide-200,y,200,34),cabinCount,Face.Text,19,Muted,TextAnchor.MiddleRight);
             y+=50;
             var all=CampaignRules.Fittings;
@@ -159,7 +159,7 @@ namespace DebtHunt.World
             LearnSafe();
             int have=0;
             for(int i=0;i<CampaignRules.Fittings.Length;i++) if(state.Fitted(i)) have++;
-            cabinCount=have==0 ? "nothing fitted yet" : $"{have} of {CampaignRules.Fittings.Length} fitted";
+            cabinCount=have==0 ? "nothing yet" : $"{have} of {CampaignRules.Fittings.Length}";
         }
 
         void Today(Rect a)
