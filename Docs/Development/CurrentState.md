@@ -1,5 +1,7 @@
 # Debt Hunt, version 0.4.1
 
+See the [six-day campaign roadmap](CampaignRoadmap.md) for pass status, planned mechanics and acceptance criteria.
+
 State of 29 December 2026. New here? Read [HANDOVER.md](../HANDOVER.md) first (Ukrainian). A prototype: A co-op horror game for one to four players, Unity 6000.0.85f2, URP, Mirror 83 over KCP. All texts in the game are English. The scene is `Assets/Scenes/DebtHuntWorld.unity`.
 
 The rules were rebuilt on 26 December. Descriptions of earlier passes are gone from this file; they remain in the history of Git. Every number below was read from the code. When a number here and one in the code differ, the code is right: correct this file.
