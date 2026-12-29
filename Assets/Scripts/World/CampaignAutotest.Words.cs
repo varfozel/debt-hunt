@@ -21,6 +21,7 @@ namespace DebtHunt.World
             yield return Do("the front pages",60,Fronts_());
             yield return Must("enter",600,Enter(report.seed));
             yield return Do("the pages inside",120,Pages_());
+            yield return Do("another window",60,Resized_());
             yield return Do("leave",120,LeaveIfInside());
         }
 
@@ -85,6 +86,34 @@ namespace DebtHunt.World
             CampaignMenu.Close();
             yield return Frames(3);
             paused=false;
+        }
+
+        // There and back leaves every text in the memory of the engine. Only a window of another size has them all made anew.
+        IEnumerator Resized_()
+        {
+            int wide=Screen.width,tall=Screen.height,broken=0;
+            void Hear(string text,string trace,LogType type) { if(type==LogType.Exception) broken++; }
+            Application.logMessageReceived+=Hear;
+            paused=true;
+            CampaignMenu.Show(CampaignMenu.Page.Settings);
+            yield return Frames(5);
+            foreach(var tongue in new[]{Tongue.English,Tongue.Ukrainian,Tongue.English,Tongue.Ukrainian})
+            {
+                CampaignWords.Now=tongue;
+                yield return Frames(5);
+            }
+            Screen.SetResolution(1600,900,FullScreenMode.Windowed);
+            yield return Portrait("e_settings_larger");
+            Check("the window has another size",Screen.width!=wide,Screen.width);
+            CampaignMenu.Show(CampaignMenu.Page.Pause);
+            yield return Portrait("e_pause_larger");
+            Screen.SetResolution(wide,tall,FullScreenMode.Windowed);
+            yield return Portrait("e_pause_again");
+            CampaignMenu.Close();
+            yield return Frames(3);
+            paused=false;
+            Application.logMessageReceived-=Hear;
+            Same("texts that could not be drawn",broken,0);
         }
 
         IEnumerator List_()

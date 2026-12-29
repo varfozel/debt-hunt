@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
-using FontAsset=UnityEngine.TextCore.Text.FontAsset;
+using UnityEngine.TextCore.LowLevel;
 
 namespace DebtHunt.World
 {
@@ -121,13 +121,28 @@ namespace DebtHunt.World
             fonts[(int)Face.Strong]=Own("DebtHunt-Strong") ?? Find(paths,"seguisb.ttf","Segoe UI Semibold");
             fonts[(int)Face.Title]=Own("DebtHunt-Stamp") ?? fonts[(int)Face.Strong];
             fonts[(int)Face.Hand]=Find(paths,"segoepr.ttf","Segoe Print") ?? fonts[(int)Face.Text];
-            fonts[(int)Face.Scrawl]=Find(paths,"inkfree.ttf","Ink Free",CampaignWords.Now==Tongue.Ukrainian) ?? Find(paths,"segoesc.ttf","Segoe Script",CampaignWords.Now==Tongue.Ukrainian) ?? fonts[(int)Face.Hand];
+            Scrawls(paths);
+        }
+
+        // The thin pencil knows no Cyrillic. Each language keeps its own, so changing it back and forth opens no file twice.
+        static readonly Font[] scrawls=new Font[2];
+        static void Scrawls(string[] paths=null)
+        {
+            ref var mine=ref scrawls[(int)CampaignWords.Now];
+            if(!mine)
+            {
+                bool names=CampaignWords.Now==Tongue.Ukrainian;
+                try { paths??=Font.GetPathsToOSFonts(); }
+                catch(Exception) { paths=Array.Empty<string>(); }
+                mine=Find(paths,"inkfree.ttf","Ink Free",names) ?? Find(paths,"segoesc.ttf","Segoe Script",names) ?? fonts[(int)Face.Hand];
+            }
+            fonts[(int)Face.Scrawl]=mine;
         }
 
         // Another language: the pencil may need another hand, and every width is measured anew.
         internal static void Forget()
         {
-            fontsReady=false;
+            if(fontsReady) Scrawls();
             styles.Clear();
             cut.Clear();
             even.Clear();
@@ -159,15 +174,18 @@ namespace DebtHunt.World
 
         // The engine draws nothing at all with a font it cannot open, so each one is opened here first.
         // Names of people may come in Cyrillic. A face that never writes a name does not need it.
+        // Only the file is asked. A FontAsset made for the question and destroyed again leaves its picture in a list of the engine,
+        // and from then on every new text of IMGUI fails.
         static bool Opens(Font font,bool names=true)
         {
             if(!font) return false;
-            FontAsset asset=null;
-            try { asset=FontAsset.CreateFontAsset(font); }
-            catch(Exception e) { Debug.LogWarning($"Menu font {font.name}: {e.Message}"); }
-            bool good=asset && (names ? asset.HasCharacter('ї',false,true) && asset.HasCharacter('Ґ',false,true) : asset.HasCharacter('w',false,true));
-            if(asset) UnityEngine.Object.Destroy(asset);
-            return good;
+            try
+            {
+                if(FontEngine.LoadFontFace(font,16)!=FontEngineError.Success) return false;
+                return names ? Has('ї') && Has('Ґ') : Has('w');
+            }
+            catch(Exception e) { Debug.LogWarning($"Menu font {font.name}: {e.Message}"); return false; }
+            static bool Has(char c) => FontEngine.TryGetGlyphIndex(c,out uint glyph) && glyph!=0;
         }
 
         static readonly Dictionary<int,GUIStyle> styles=new();
