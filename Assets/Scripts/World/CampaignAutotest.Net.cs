@@ -31,6 +31,7 @@ namespace DebtHunt.World
             if(Argument("-dhdeck")!=null) yield return Pair("knock",200,HostIsOutside());
             yield return Pair("voice",300,HostTalks());
             yield return Pair("meet",300,HostMeets());
+            if(!State.Seasoned && Argument("-dhonly")!=null) yield return Pair("lamp",90,SharedLamp(true));
             yield return Pair("use",240,HostUses());
             yield return Pair("trade",300,HostTrades());
             yield return Pair("spots",400,HostSpots());
@@ -93,6 +94,7 @@ namespace DebtHunt.World
             if(Argument("-dhdeck")!=null) yield return Pair("knock",200,GuestOpens());
             yield return Pair("voice",300,GuestTalks());
             yield return Pair("meet",300,GuestMeets());
+            if(!State.Seasoned && Argument("-dhonly")!=null) yield return Pair("lamp",90,SharedLamp(false));
             yield return Pair("use",240,GuestUses());
             yield return Pair("trade",300,GuestTrades());
             yield return Pair("spots",400,GuestSpots());
@@ -393,6 +395,31 @@ namespace DebtHunt.World
         }
 
         // --- money ----------------------------------------------------------------------------------------------------------------
+
+        IEnumerator SharedLamp(bool host)
+        {
+            var lamp=Device(State.Home.Socket("firstLamp"));
+            int money=Bank.CurrentMoney;
+            if(!host)
+            {
+                CampaignKeys.On=true;
+                CampaignKeys.Hold(KeyCode.LeftShift);
+                try { yield return Approach(lamp); }
+                finally { CampaignKeys.Rest(); CampaignKeys.On=false; }
+            }
+            yield return Soon("both see the offer close",12,()=>State.Level("first/lamp")==2 && !lamp.gameObject.activeSelf);
+            Same("keeping pays nothing",Bank.CurrentMoney,money);
+            if(!host)
+            {
+                yield return Soon("guest has the lamp",10,()=>Count("Loot_Lamp")==1);
+                Flag("kept");
+            }
+            else
+            {
+                yield return Meet("kept",30);
+                Same("host gets no copy",Count("Loot_Lamp"),0);
+            }
+        }
 
         IEnumerator HostTrades()
         {

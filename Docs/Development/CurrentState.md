@@ -1,8 +1,18 @@
 # Debt Hunt, version 0.4.1
 
-State of 27 December 2026. New here? Read [HANDOVER.md](../HANDOVER.md) first (Ukrainian). A prototype: A co-op horror game for one to four players, Unity 6000.0.85f2, URP, Mirror 83 over KCP. All texts in the game are English. The scene is `Assets/Scenes/DebtHuntWorld.unity`.
+State of 29 December 2026. New here? Read [HANDOVER.md](../HANDOVER.md) first (Ukrainian). A prototype: A co-op horror game for one to four players, Unity 6000.0.85f2, URP, Mirror 83 over KCP. All texts in the game are English. The scene is `Assets/Scenes/DebtHuntWorld.unity`.
 
 The rules were rebuilt on 26 December. Descriptions of earlier passes are gone from this file; they remain in the history of Git. Every number below was read from the code. When a number here and one in the code differ, the code is right: correct this file.
+
+## Pass 1 — First Hour & Inspection
+
+- On a new player's first morning the collector points out a storm lamp just inside the main gate. E sells it for the current pocket price (normally $25). Shift + E keeps it if a pocket is free. R at the bench yields one part. Taking the cart skips the goal. The offer expires at dusk.
+- CampaignState.First.cs builds the stand from the campaign kit. The host checks distance and awards the first successful claim through the existing use command. Shared marks first/lamp (1 sold, 2 kept) and first/departed survive reloads. Both peers need protocol 10. Save edition stays 3.
+- Hold RMB over repairable goods, workshop equipment or salvageable pocket loot. With no interaction target, RMB inspects the selected item. The prompt uses the current condition, prices, parts, cart space and installed equipment. Repair rules are unchanged.
+- The introductory raid targets old tools inside the fence. The loose tools and first/raid mark persist in saves. Taking them away leaves the teaching raid without a prize. The wolf can carry the tools to its den. It leaves other goods alone. The player and fence remain vulnerable. Later nights and experienced crews use ordinary raids.
+- Rules, campaign and online checks passed. Headless smoke passed 299 checks across 8651 and 103. First passed 126 on 8651 including double input, reload, RMB and the first-night tools. Four warnings logged wolf behaviour and a stationary bot waiting through the generator goal.
+- First without simulated keys passed 124 checks on 111 with four warnings. On both seeds the wolf got away with the old tools. Localhost net with -dhonly meet,lamp on 8651 passed 43 host and 56 guest checks. The guest kept one lamp, the offer closed on both screens and no money changed hands. No remote hardware or full co-op campaign test.
+- Tests used the 0.4.0 Windows Mono player (6000.0.85f2) as a test shell with current Assembly-CSharp and Mirror weaving. Only the 6000.0.34f1 editor was installed. Standalone Roslyn without Unity warning filters reported 135 warnings outside the changed files. No fresh EXE or visual Play Mode check.
 
 ## How a campaign runs
 
@@ -199,7 +209,7 @@ By day something small happens on the way: a hare, ravens, a branch that snaps, 
 
 - One player hosts and has the save. A guest asks the host for every action, and the host checks it.
 - Joining: list of games in the same network, address, or a code over the internet. The code needs a router that allows UPnP. Game 7777 UDP, search 47771 UDP.
-- Network protocol 9. Another protocol or other content is refused with a sentence that says why.
+- Network protocol 10. Another protocol or other content is refused with a sentence that says why.
 - Voice is heard nearby, and by the wolf. The mast switches the radios on.
 - Campaigns saved by older versions are shown, but cannot go on (edition 3).
 
@@ -237,7 +247,7 @@ How the state works:
 - `CampaignState` is one networked object in many files. It keeps **levels** (a number under a name), **words** (a text under a name) and **timers**. All three go to every player and into the save by themselves. A new thing in the world is usually a name and a level, and needs no message of its own.
 - A new action is a `WorldDevice` with a kind and an id. The host decides, everybody shows the result.
 - What a mended piece is worth is one number (work done, polish, cracks), see `CampaignRules.Pack` and `Unpack`.
-- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 9) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
+- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 10) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
 - Everything that swings or steps is worked out on each machine and is not sent. It must stand a frame that takes no time, because the pause of a solo game stops the clock.
 
 ## How to test

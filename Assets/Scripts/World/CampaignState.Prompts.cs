@@ -43,6 +43,7 @@ namespace DebtHunt.World
             if(DescribeSlip(device) is string slip) return slip;
             switch(device.action)
             {
+                case UseType.GateLamp: return LampOffered ? $"[E] Sell storm lamp for ${Price(LampGood,0)}\n[Shift + E] Keep it for parts or sell it later" : "";
                 case UseType.Payment:
                     if(game.IsDebtPaid) return "[E] Leave the forest. You owe nothing more";
                     if(DueNow==0) return $"Nothing is due before the next visit. ${StillOwed} of the debt left";

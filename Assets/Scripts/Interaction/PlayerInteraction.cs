@@ -101,7 +101,13 @@ public class PlayerInteraction : NetworkBehaviour
         }
 
         if (interactionUI != null)
-            interactionUI.HidePrompt();
+        {
+            if (state && arms && Input.GetMouseButton(1) && arms.SelectedItem is LootItem held &&
+                held && DebtHunt.World.CampaignState.Inspectable(held.Prefab))
+                interactionUI.ShowPrompt(state.Inspect(held));
+            else
+                interactionUI.HidePrompt();
+        }
     }
 
     private PlayerInventory arms;

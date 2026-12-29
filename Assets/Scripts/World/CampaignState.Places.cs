@@ -323,7 +323,10 @@ namespace DebtHunt.World
                     break;
 
                 case UseType.Truck: UseTruck(device,actor,inv); break;
-                case UseType.Cart: UseCart(actor,inv); break;
+                case UseType.Cart:
+                    UseCart(actor,inv);
+                    if(CartTaken && LampOffered) SetLevel(SkipLamp,1);
+                    break;
             }
         }
 

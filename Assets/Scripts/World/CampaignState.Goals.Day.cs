@@ -305,7 +305,7 @@ namespace DebtHunt.World
         }
 
         Goal Out(int site) => new("cart",clock.CurrentDay==1 && !On(FirstMend) && site!=slipSite ? "Take the cart. What pays is heavy" : $"Take the cart to {The(site)}",HudIcon.Pack,cartAt+Vector3.up,
-            clock.CurrentDay==1 && !On(FirstMend) && site!=slipSite ? $"It fits no pocket. {Capital(The(site))} is the nearest place that has it" : Why(site));
+            clock.CurrentDay==1 && !On(FirstMend) && site!=slipSite ? $"{Capital(The(site))} has heavy cargo. Hold RMB over it to inspect" : Why(site));
 
         string Why(int site) => site==slipSite && Promised!=CampaignRules.Want.None ? SlipWhy : site==SleepsAt && clock.CurrentDay<3 ? "It sleeps there today. Crouch, and don't run" : site==SleepsAt ? "It sleeps where the most is left. Watch the ravens" : site==Den ? SleepsAt>0 ? "It sleeps elsewhere. Mind the traps in the grass" : "It sleeps there. Crouch, and don't run" :
             PiecesLeft(site) is var n && n==1 ? "One heavy piece is still there" : $"{n} heavy pieces are still there";
@@ -459,6 +459,10 @@ namespace DebtHunt.World
         Goal? FirstMoney(Vector3 bench)
         {
             if(On(FirstSale) || Barred("sell")) return null;
+            if(clock.CurrentDay==1 && Level(LampDecision)==2 && !Barred("parts") &&
+                PlayerInventory.LocalInventory is PlayerInventory bag && bag && Is(bag.SelectedItem,LampGood))
+                return new("parts","Take the lamp to the workbench",HudIcon.Hammer,bench,
+                    "Press R for a part, or E to sell it");
             // Two parts make a hundred dollars out of twenty. So only the last of his things is sold, and what is metal on top of that becomes parts.
             if(worth>0 && !Barred("parts") && ForParts(true) is LootItem junk && junk && Worth(junk)<worth)
                 return new("parts",$"Take {Named(junk.Prefab)} apart for parts",HudIcon.Hammer,bench,"Hold it and press R at the bench. The rest is sold");

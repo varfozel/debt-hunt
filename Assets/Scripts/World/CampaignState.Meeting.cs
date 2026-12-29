@@ -59,7 +59,7 @@ namespace DebtHunt.World
             return speech=CampaignRules.Tier<=0 ? new[]
             {
                 $"So you're the {(many ? "ones" : "one")} who borrowed ${debt} from my boss. And now you have nothing to pay with.",
-                "People left this forest in a hurry. What fits a pocket is worth nothing. What is heavy and broken pays, once it is mended.",
+                "People left this forest in a hurry. Sell the lamp by the gate or keep it for parts. Heavy things pay better once mended.",
                 "Take the cart, bring it to the cabin, mend it at the bench. The farther out it stands, the better it is.",
                 $"That money is mine. At dawn of day 3 I come for the first ${due}. All of it by the last morning, and you walk free.",
                 "Come up short once, and I take the generator. Twice, and you stay here for good.",

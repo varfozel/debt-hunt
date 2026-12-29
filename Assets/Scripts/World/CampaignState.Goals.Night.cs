@@ -330,6 +330,8 @@ namespace DebtHunt.World
             {
                 case 2: return new("wire",$"It is at the {GateName(gate)}. Your lamp in its eyes holds it off",HudIcon.Wolf,EyesAt(gate),
                     On(Surged) || Level(Fuel)<=CampaignRules.SurgeFuel ? "Every touch of the wire costs fuel" : "Or hold E at the generator: the surge throws it off, once a night",0,0,true);
+                case 3 when Teaching: return new("watch","Watch the yard from cover",HudIcon.Wolf,GateSpot(gate),
+                    "It came for the tools. Stolen goods turn up at its den.",0,0,true);
                 case 3: return inside ? Ajar ? new("door",Through_(gate)+". Shut the door",HudIcon.House,door,"It comes for the best thing you have",0,0,true) :
                         frail ? new("hide","It is coming in. Crouch in the dark, away from the door",HudIcon.Wolf,Nook(),Spares_,0,0,true) :
                         new("hide",$"{Through_(gate)}. {yard}",HudIcon.Wolf,door,"Lean on the door when it comes",0,0,true) :

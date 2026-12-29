@@ -208,7 +208,7 @@ namespace DebtHunt.World
             Lean();
             CampaignToil.Tick(this);
             TickHauling();
-            if(clock && game && scenery) { Listen(); TickGoals(); }
+            if(clock && game && scenery) { ShowGateLamp(); Listen(); TickGoals(); }
         }
 
         void Tick(float dt)
@@ -419,6 +419,7 @@ namespace DebtHunt.World
             BindPlaces();
             yield return null;
             BindSiege();
+            BindGateLamp();
             BindSlips();
             bound=true;
         }
@@ -443,6 +444,7 @@ namespace DebtHunt.World
             if(CampaignToil.On || Rises(actor)) return; // Both hands are busy.
             used=Time.frameCount;
             if(id!=null && devices.TryGetValue(id,out var device) && (Busy(actor,device) || UseLocally(device,actor))) return;
+            if(gateLamp && id==gateLamp.id && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))) id=KeepLamp;
             if(!NetworkClient.active) { Execute(id,actor); return; }
             var hand=actor.GetComponent<PlayerInventory>().SelectedItem;
             CmdUse(id,hand ? hand.netId : 0);
@@ -470,6 +472,8 @@ namespace DebtHunt.World
 
         void Execute(string id,GameObject actor)
         {
+            bool keep=id==KeepLamp;
+            if(keep && gateLamp) id=gateLamp.id;
             if(!ownsCampaign || id==null || !devices.TryGetValue(id,out var device) || !device || !actor || !Live ||
                 actor.GetComponent<PlayerHealth>().IsDead) return;
             // Some things have several handles with one id. The one in reach counts.
@@ -481,6 +485,7 @@ namespace DebtHunt.World
             Stirred(actor);
             switch(device.action)
             {
+                case UseType.GateLamp: DecideLamp(actor,keep); break;
                 case UseType.Payment: PayIn(actor); break;
                 case UseType.Sale: UseBench(actor); break;
                 case UseType.Door: UseDoor(device,actor); break;

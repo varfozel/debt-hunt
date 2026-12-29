@@ -104,6 +104,7 @@ namespace DebtHunt.World
             return what switch
             {
                 "talk" => !Meeting,
+                "lamp" => On(LampDecision),
                 "sell" => worth==0 && game.CurrentMoney>shownCash,
                 "search" => int.TryParse(id.Substring(slash+1),out int i) && i<Spots.Count && Searched(i),
                 "gather" => !found || found.IsInInventory,
@@ -343,6 +344,10 @@ namespace DebtHunt.World
                 new("talk","Hear the collector out",HudIcon.Coin,scenery.MeetingStand+Vector3.up*2.05f);
 
             Look(here);
+            if(LampOffered && worth==0 && !On(FirstSale) && !CollectorHere && !CartTaken && CartHome && !arms && !On(FirstMend) &&
+                Fenced(here) && clock.PhaseProgress<.15f && !On(SkipLamp))
+                return new("lamp",$"Sell the lamp for ${Price(LampGood,0)} or keep it",HudIcon.Coin,gateLamp.transform.position+Vector3.up*.8f,
+                    "By the gate. Or take the cart to head straight out");
             if(CollectorHere && due>0)
             {
                 string leaves=Collector==Call.Waiting ? "He won't wait long" : "He is on his way";

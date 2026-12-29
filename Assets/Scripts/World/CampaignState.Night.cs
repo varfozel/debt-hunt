@@ -50,6 +50,7 @@ namespace DebtHunt.World
                 "It found what you left in its den. Tonight it stays close to home.",8);
             wispRest=25;
             SiegeAtDusk(day,fed);
+            if(day==1 && !fed) SetOutTools();
             SlipsAtDusk(day);
             Evening();
             TroubleAtDusk(day);

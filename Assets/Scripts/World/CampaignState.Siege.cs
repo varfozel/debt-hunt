@@ -656,7 +656,7 @@ namespace DebtHunt.World
                 raid.yard=LiesInYard(out _,out _);
                 if(both && !raid.yard) { wolf.Prowl(hunt.Yard(raid.gate)); return; }
             }
-            if(door && wolf.Breaks(door)) 
+            if(!Teaching && door && wolf.Breaks(door))
             {
                 if(raid.phase!=AtDoor)
                 {
@@ -669,13 +669,14 @@ namespace DebtHunt.World
             if(raid.phase!=Inside && Indoors(wolf.transform.position)) Phase(raid,Inside);
             else if(raid.phase==AtDoor && !door.opened) Phase(raid,Torn);
             if(wolf.CurrentState==WerewolfState.Seizing) return;
-            if(raid.phase==Inside && Disarms(raid)) return;
+            if(!Teaching && raid.phase==Inside && Disarms(raid)) return;
             // Things are sold, carried in and thrown about while it is on its way.
             if((raid.look-=dt)<=0)
             {
                 raid.look=1;
                 raid.word=Prize(out raid.thing,raid.yard);
-                if(raid.work && Bench is {} table && !Beyond(OnTop(table)) && Word(OnBench) is {Length: >0} worked && Wanted(Loaded(worked,out int done),done))
+                if(Teaching && raid.word==Nothing) { Finish(raid,false); return; }
+                if(!Teaching && raid.work && Bench is {} table && !Beyond(OnTop(table)) && Word(OnBench) is {Length: >0} worked && Wanted(Loaded(worked,out int done),done))
                 {
                     raid.word=worked;
                     raid.thing=OnTop(table);
@@ -706,7 +707,7 @@ namespace DebtHunt.World
         // Several people, and none of them did anything against it: this act costs one thing more for every friend. It comes again, the way in is open.
         bool Returns(Raid raid)
         {
-            if(answered || again>=Friends || clock.PhaseTimeRemaining<25) return false;
+            if(Teaching || answered || again>=Friends || clock.PhaseTimeRemaining<25) return false;
             again++;
             stolen=raid.carrying=false;
             raid.word=null;
@@ -757,6 +758,7 @@ namespace DebtHunt.World
 
         void Rages()
         {
+            if(Teaching) return;
             for(int n=Friends;n>0 && Smash();n--) { }
         }
         bool Smash()
@@ -833,6 +835,7 @@ namespace DebtHunt.World
 
         string Prize(out Vector3 at,bool outdoors=false)
         {
+            if(Teaching) return TrialTarget(out at) ? Written("Loot_OldTools",0) : Nothing;
             if(outdoors && LiesInYard(out string lies,out at)) return lies;
             if(Best(out string word,out at,out _)) return word;
             foreach(var item in LootItem.All)
@@ -937,6 +940,7 @@ namespace DebtHunt.World
                 Returns(raid);
                 return false;
             }
+            if(Teaching && (!TrialTarget(out var target) || (target-raid.thing).sqrMagnitude>.01f)) { raid.look=0; return false; }
             if(stolen || !Remove(word,raid.thing)) { raid.look=0; return false; }
             stolen=true;
             raid.carrying=true;

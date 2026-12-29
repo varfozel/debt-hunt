@@ -236,15 +236,19 @@ public class LootItem : NetworkBehaviour, IInteractable
 
     public virtual string GetInteractionPrompt()
     {
+        var campaign = DebtHunt.World.CampaignState.Active;
+        bool inspectable = campaign && DebtHunt.World.CampaignState.Inspectable(Prefab);
+        if (inspectable && Input.GetMouseButton(1)) return campaign.Inspect(this);
+        string hint = inspectable ? "\n[RMB] Hold to inspect" : "";
         PlayerInventory localInv = PlayerInventory.LocalInventory;
         if (localInv != null && !localInv.CanAcceptItem(this))
-            return localInv.Carried != null ? "Your arms are full. G puts it down" : Heavy ? "Let go of the cart first" : "Your pockets are full";
+            return (localInv.Carried != null ? "Your arms are full. G puts it down" : Heavy ? "Let go of the cart first" : "Your pockets are full") + hint;
         if (DebtHunt.World.CampaignState.Active != null && DebtHunt.World.CampaignState.Active.DescribeHeavy(this) is string told)
-            return told;
+            return told + hint;
 
         string count = StackCount > 1 ? $" x{StackCount}" : "";
         string rare = rarity == LootRarity.Rare ? ", rare" : "";
-        return $"[E] Pick up: {itemName.ToLowerInvariant()}{count}, ${TotalValue}{rare}";
+        return $"[E] Pick up: {itemName.ToLowerInvariant()}{count}, ${TotalValue}{rare}" + hint;
     }
 
     public virtual bool TryUse(GameObject user)
