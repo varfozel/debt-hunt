@@ -724,6 +724,7 @@ namespace DebtHunt.World
             t.fontStyle=FontStyles.Bold;
             t.alignment=TextAlignmentOptions.Center;
             t.color=Paint;
+            CampaignWords.Dress(t);
             t.text=text;
             letters.Add(t);
             return t;

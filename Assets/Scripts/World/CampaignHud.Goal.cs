@@ -282,7 +282,7 @@ namespace DebtHunt.World
             goalCount.enabled=counts && (more.Length==0 || !money);
             if(counts)
             {
-                if(goalCount.enabled) goalCount.SetText(money ? HudWords.Sum : HudWords.Count,Mathf.Min(have,need),need);
+                if(goalCount.enabled) goalCount.SetText(CampaignWords.T(money ? HudWords.Sum : HudWords.Count),Mathf.Min(have,need),need);
                 y+=HudLook.GoalBarDrop;
                 Move(goalBar,goalBar.anchoredPosition.x,y);
                 Move(goalCount.rectTransform,goalCount.rectTransform.anchoredPosition.x,y+(HudLook.GoalBarTall-HudLook.GoalMoreTall)*.5f);

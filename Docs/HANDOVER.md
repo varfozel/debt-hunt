@@ -94,6 +94,7 @@ git switch feature/playable-campaign
 | Ціль на екрані | `CampaignState.Goals.cs`, `.Goals.Day.cs`, `.Goals.Night.cs`, `.Goals.Loop.cs`, `.Goals.Stock.cs` | `Choose`, `Goal` |
 | Підказки `[E]` | `CampaignState.Prompts.cs` | |
 | Екран і меню | `CampaignHud*.cs`, `CampaignMenu*.cs`, `CampaignLobby*.cs` | |
+| Український переклад | `CampaignUkrainian*.cs`, рушій у `CampaignWords.cs` | `English => Українська`, іменники з відмінками в `Nouns` |
 | Збереження | `CampaignState.cs`, `WorldRecipe.cs` | `WorldCampaign`, `CampaignRules.Edition` |
 | Мережу | `WorldNetworkManager.cs`, `CampaignOnline.cs` | `Protocol` |
 | Звуки | `Assets/Campaign/Resources/CampaignKit.asset`, `CampaignSound*.cs` | список `sounds`: назва й кліпи |

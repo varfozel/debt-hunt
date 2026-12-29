@@ -154,6 +154,9 @@ namespace DebtHunt.World
                     CampaignProfile.Repeats=Switch(ref y,x,wide,46,"The forest may repeat voices",CampaignProfile.Repeats);
                 }
                 else if(heard) Listen(false);
+                // The one line that is the same in every language.
+                y+=6;
+                CampaignWords.Now=(Tongue)Pick(ref y,x,wide,47,"Language",CampaignWords.Names[(int)CampaignWords.Now],(int)CampaignWords.Now,CampaignWords.Names.Length,.62f);
 
                 x=area.x+wide+gap;
                 y=area.y;

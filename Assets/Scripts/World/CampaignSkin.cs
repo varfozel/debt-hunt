@@ -121,7 +121,17 @@ namespace DebtHunt.World
             fonts[(int)Face.Strong]=Own("DebtHunt-Strong") ?? Find(paths,"seguisb.ttf","Segoe UI Semibold");
             fonts[(int)Face.Title]=Own("DebtHunt-Stamp") ?? fonts[(int)Face.Strong];
             fonts[(int)Face.Hand]=Find(paths,"segoepr.ttf","Segoe Print") ?? fonts[(int)Face.Text];
-            fonts[(int)Face.Scrawl]=Find(paths,"inkfree.ttf","Ink Free",false) ?? Find(paths,"segoesc.ttf","Segoe Script",false) ?? fonts[(int)Face.Hand];
+            fonts[(int)Face.Scrawl]=Find(paths,"inkfree.ttf","Ink Free",CampaignWords.Now==Tongue.Ukrainian) ?? Find(paths,"segoesc.ttf","Segoe Script",CampaignWords.Now==Tongue.Ukrainian) ?? fonts[(int)Face.Hand];
+        }
+
+        // Another language: the pencil may need another hand, and every width is measured anew.
+        internal static void Forget()
+        {
+            fontsReady=false;
+            styles.Clear();
+            cut.Clear();
+            even.Clear();
+            field=null;
         }
 
         static Font Own(string name)
@@ -178,6 +188,7 @@ namespace DebtHunt.World
         internal static void Write(Rect r,string text,Face face,float size,Color c,TextAnchor at=TextAnchor.UpperLeft,bool wrap=false)
         {
             if(Event.current.type!=EventType.Repaint || string.IsNullOrEmpty(text) || r.yMax<clip.yMin || r.yMin>clip.yMax) return;
+            text=CampaignWords.T(text);
             var s=Style(face,size,at,wrap);
             GUI.color=Color.white;
             s.normal.textColor=Tone(c);
@@ -187,13 +198,13 @@ namespace DebtHunt.World
         static readonly GUIContent probe=new();
         internal static float Wide(string text,Face face,float size)
         {
-            probe.text=text;
+            probe.text=CampaignWords.T(text);
             return Style(face,size,TextAnchor.UpperLeft,false).CalcSize(probe).x/Unit;
         }
 
         internal static float Tall(string text,Face face,float size,float wide)
         {
-            probe.text=text;
+            probe.text=CampaignWords.T(text);
             return Style(face,size,TextAnchor.UpperLeft,true).CalcHeight(probe,Mathf.Floor(wide*Unit)-1)/Unit;
         }
 
@@ -208,6 +219,7 @@ namespace DebtHunt.World
         static readonly Dictionary<(string,int,int),string> cut=new();
         internal static string Short(string text,Face face,float size,float wide)
         {
+            text=CampaignWords.T(text);
             var key=(text,(int)face*1000+Mathf.RoundToInt(size),Mathf.RoundToInt(wide));
             if(cut.TryGetValue(key,out var s)) return s;
             s=text;
@@ -245,6 +257,7 @@ namespace DebtHunt.World
         internal static float Scribble(float x,float y,float wide,string text,float size,Color c,bool draw=true)
         {
             const float climb=.055f;
+            text=CampaignWords.T(text);
             if(text!=remark) { remark=text; words=text.Split(' '); }
             float row=size*1.42f,gap=size*.34f,at=0,all=-gap;
             foreach(string w in words) all+=Wide(w,Face.Scrawl,size)+gap;

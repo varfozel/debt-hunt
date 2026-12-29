@@ -224,7 +224,8 @@ namespace DebtHunt.World
         void English(string where,string text)
         {
             if(string.IsNullOrEmpty(text)) return;
-            if(cyrillic.IsMatch(text) && foreign.Add(text)) Check("in English: "+where,false,text,false);
+            CampaignWords.T(text);                                       // in the other language, for the list of what is missing
+            if(CampaignWords.Now==Tongue.English && cyrillic.IsMatch(text) && foreign.Add(text)) Check("in English: "+where,false,text,false);
             // House rules of the texts. Worth a line, not worth a failed night.
             if(text.IndexOf('!')>=0 && styled.Add(text)) Remark("an exclamation mark",where,text);
             if(text.StartsWith("[E") && text.EndsWith(".") && styled.Add(text)) Remark("a full stop after a prompt",where,text);
@@ -315,6 +316,7 @@ namespace DebtHunt.World
             "goods" => Backbone(),
             "transport" => Transports(),
             "backpack" => Backpacks(),
+            "words" => Words_(),
             "store" => Stores(),
             "acts" => Acts(),
             "hands" => Argument("-dhwho","")=="door" ? Doorway_() : Answers(),
@@ -461,6 +463,7 @@ namespace DebtHunt.World
             PutBack();
             FeetDone();
             Measure("longest standstill",freeze,"s");
+            if(CampaignWords.Now!=Tongue.English) File.WriteAllLines(Path.Combine(folder,"missing.txt"),CampaignWords.Missing.OrderBy(m=>m,StringComparer.Ordinal));
             report.finished=true;
             report.passed=report.failed==0 && report.errors==0;
             report.exit=report.passed ? 0 : 1;

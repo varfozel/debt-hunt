@@ -344,7 +344,7 @@ namespace DebtHunt.World
             if(metres!=s.metres)
             {
                 s.metres=metres;
-                s.away.SetText(HudWords.Metres,metres);
+                s.away.SetText(CampaignWords.T(HudWords.Metres),metres);
             }
             return true;
         }

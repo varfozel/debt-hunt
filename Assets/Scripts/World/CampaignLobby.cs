@@ -239,7 +239,13 @@ namespace DebtHunt.World
             Side(session,t);
             // Which build this is, for two who want to play together. Only here, never in the forest.
             Write(new Rect(W-324,H-46,300,30),Application.version,Face.Text,18,Fade(Muted,.7f),TextAnchor.MiddleRight);
-            if(page==Page.Front) return;
+            if(page==Page.Front)
+            {
+                // Whoever cannot read the menu finds his language without it.
+                int now=(int)CampaignWords.Now,next=(now+1)%CampaignWords.Names.Length;
+                if(Button(12,new Rect(W-24-210,H-104,210,46),CampaignWords.Names[next],Look.Plain,size:20)) CampaignWords.Now=(Tongue)next;
+                return;
+            }
             // The page comes from the right, where the list of the menu has just pointed.
             float ease=Ease(came);
             Alpha=ease;

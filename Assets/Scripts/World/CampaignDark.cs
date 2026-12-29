@@ -49,6 +49,7 @@ namespace DebtHunt.World
             box.offsetMin=new Vector2(330,120);
             box.offsetMax=new Vector2(-330,-120);
             words=box.gameObject.AddComponent<TextMeshProUGUI>();
+            CampaignWords.Dress(words);
             HudArt.Load();
             HudArt.Dress(words,HudFace.Text);
             words.fontSize=27;

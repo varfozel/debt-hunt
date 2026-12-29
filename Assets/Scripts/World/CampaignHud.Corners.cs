@@ -119,7 +119,7 @@ namespace DebtHunt.World
             if(now!=seconds)
             {
                 seconds=now;
-                if(timed) sun.number.SetText(until,now/60,now%60);
+                if(timed) sun.number.SetText(CampaignWords.T(until),now/60,now%60);
                 // Dusk is a threat, dawn is a promise.
                 sun.arc.color=Of(!night && timed && now<=10 ? HudLook.Alarm : night && now>HudLook.LastSeconds ? HudLook.Light : HudLook.Amber);
             }

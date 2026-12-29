@@ -70,6 +70,15 @@ namespace DebtHunt.World
             }
         }
 
+        // Another language: every part is measured for its words, so the screen is built once more.
+        internal static void Again()
+        {
+            if(!active) return;
+            var kept=log.ToArray();
+            foreach(var _ in Build(active.transform.parent,active.player,active.state)) { }
+            log.AddRange(kept);
+        }
+
         // Still: as long as it says yes the sentence has a reason to stand there. The night is over, he has left the bench: it goes at once.
         internal static void Say(string text,float seconds=7,Func<bool> still=null)
         {
@@ -423,7 +432,7 @@ namespace DebtHunt.World
             if(kind==ravenKind && left==ravenLeft) return;
             ravenKind=kind;
             ravenLeft=left;
-            if(kind==1) ravenText.SetText(HudWords.RavenNight,left/60,left%60);
+            if(kind==1) ravenText.SetText(CampaignWords.T(HudWords.RavenNight),left/60,left%60);
             else ravenText.text=kind==2 ? HudWords.RavenLast : HudWords.RavenDay;
         }
 

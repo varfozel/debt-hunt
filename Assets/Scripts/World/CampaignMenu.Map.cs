@@ -22,6 +22,7 @@ namespace DebtHunt.World
             internal Vector2[] spots;
             internal Kind[] kinds;
             internal (Vector2[] line,bool road)[] ways;
+            internal float[] written;
             internal int[] stock;
             internal int seed,pixels;
             internal float metres;
@@ -52,7 +53,7 @@ namespace DebtHunt.World
             {
                 seed=grid.seed,metres=grid.size,pixels=Mathf.Clamp(Mathf.RoundToInt(930*Unit),720,1300),
                 spots=Array.ConvertAll(grid.locations,l=>OnMap(l.transform.position)),
-                kinds=Array.ConvertAll(grid.locations,l=>l.kind),stock=new int[grid.locations.Length],
+                kinds=Array.ConvertAll(grid.locations,l=>l.kind),written=Array.ConvertAll(grid.locations,l=>Written(l.kind)),stock=new int[grid.locations.Length],
                 ways=Array.ConvertAll(grid.routes,r=>(Array.ConvertAll(r.points,OnMap),r.width>=4))
             };
             // The bow of dots is planned for what lies there now. It only gets shorter.
@@ -79,6 +80,16 @@ namespace DebtHunt.World
             drawing=Task.Run(()=>Engrave(task));
         }
 
+        // Another language: the places are left free for names of another length.
+        internal static void Again()
+        {
+            if(!active || active.land==null) return;
+            foreach(var t in new[]{active.inkMap,active.waterMap,active.loop,active.hatch}) if(t) Destroy(t);
+            active.inkMap=active.waterMap=active.loop=active.hatch=null;
+            active.picture=null;
+            active.Survey();
+        }
+
         bool Engraved()
         {
             if(inkMap) return true;
@@ -101,7 +112,7 @@ namespace DebtHunt.World
         }
 
         // How wide a name is in handwriting, against its height. Measured in the typeface: the worker may not ask for it.
-        static float Written(Kind kind) => kind switch
+        static float Written(Kind kind) => CampaignWords.Now==Tongue.Ukrainian ? .64f*CampaignWords.T(CampaignState.PlaceName(kind)).Length : kind switch
         {
             Kind.Base => 2.82f, Kind.Sawmill => 4, Kind.Radio => 5.74f, Kind.Settlement => 3.26f, Kind.Storage => 3, Kind.Danger => 1.98f,
             Kind.Lookout => 4, Kind.Camp => 2.96f, Kind.Shelter => 3.57f, Kind.Truck => 2.89f, _ => 5.04f
@@ -145,7 +156,7 @@ namespace DebtHunt.World
             var trodden=new List<Vector2>();
             foreach(var (line,_) in l.ways) trodden.AddRange(line);
             var wide=new float[l.spots.Length];
-            for(int i=0;i<wide.Length;i++) wide[i]=Written(l.kinds[i])*MapLayout.Size(i);
+            for(int i=0;i<wide.Length;i++) wide[i]=l.written[i]*MapLayout.Size(i);
             var plan=pic.layout=new MapLayout(l.spots,wide,l.stock,trodden.ToArray(),p=>From(l.wet,p)>.25f);
             float ToSpot(Vector2 p)
             {
@@ -653,7 +664,7 @@ namespace DebtHunt.World
                 Write(new Rect(r.x+33*k,r.y,r.width-33*k,r.height),errands[i].pay,Face.Hand,20*k,Stamp,TextAnchor.MiddleLeft);
             }
             var n=On(picture.north);
-            Write(new Rect(n.x-40,n.y-62*k,80,32*k),"N",Face.Hand,20*k,Fade(Pencil,.95f),TextAnchor.MiddleCenter);
+            Write(new Rect(n.x-40,n.y-62*k,80,32*k),CampaignWords.Now==Tongue.Ukrainian ? "Пн" : "N",Face.Hand,20*k,Fade(Pencil,.95f),TextAnchor.MiddleCenter);
             var b=On(picture.ruler);
             Write(new Rect(b.x,b.y-36*k,picture.bar*k,28*k),"200 m",Face.Hand,17*k,Fade(Pencil,.95f),TextAnchor.MiddleCenter);
             return touched;

@@ -191,6 +191,7 @@ namespace DebtHunt.World
             t.richText=false; // names and messages are shown as they were typed
             t.textWrappingMode=TextWrappingModes.NoWrap;
             t.overflowMode=TextOverflowModes.Overflow;
+            CampaignWords.Dress(t);
             t.text=words;
             return t;
         }

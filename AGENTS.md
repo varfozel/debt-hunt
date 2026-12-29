@@ -6,7 +6,7 @@ Cooperative first-person survival horror. Leave the base, gather loot, survive, 
 
 - Read [Docs/HANDOVER.md](Docs/HANDOVER.md) first (Ukrainian): state, what is weak, which file changes what. Work goes on in the branch `feature/playable-campaign`. The rest of this file describes the older prototype scenes, now in `Assets/Scenes/Archive`.
 - The game is `Assets/Scenes/DebtHuntWorld.unity`, the only scene in the build. Its code is `Assets/Scripts/World`, the wolf is `Assets/Scripts/AI`. All numbers are in `CampaignRules*.cs`, which need no engine. State that everybody shares lives in `CampaignState*.cs` as levels, words and timers; they are synced and saved by themselves.
-- Everything a player reads is English.
+- Everything a player reads is written in English in the code, and so are the state, the network and the saves. `CampaignWords.T` translates it where it is drawn; the Ukrainian words are in `CampaignUkrainian*.cs`. Whoever adds or changes a text adds its line there. `SetText(format, ...)` of TextMesh Pro needs `CampaignWords.T(format)`, other new TMP texts need `CampaignWords.Dress`.
 - A place that was emptied never refills.
 - Both players need the same build. Raise `WorldNetworkManager.Protocol` when the network changes, `CampaignRules.Edition` when old saves can no longer go on.
 - Whatever is random and shared comes from the world code, never from `Random` during play. Otherwise guests and saves disagree with the host.

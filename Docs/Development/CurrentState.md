@@ -283,6 +283,7 @@ Without another folder a file lies in `Assets/Scripts/World`. `CampaignRules*.cs
 | Movement of the wolf | `Assets/Scripts/AI/WolfMotion.cs` | there |
 | Movement of people, hands, sleeves | `CampaignBodies.cs`, `CampaignSteps.cs`, `CampaignArms.cs`, `Assets/Art/VisualPrototype/PrototypeHands.cs` | there |
 | Screen, menus, journal | `CampaignHud*.cs`, `CampaignMenu*.cs`, `CampaignLobby*.cs` | there |
+| Languages: English and Ukrainian, each player his own | `CampaignWords.cs`; self-test `words`, any scenario with `-dhlang uk` lists what has no translation in `missing.txt` | `CampaignUkrainian*.cs` |
 | Sound and voice | `CampaignSound*.cs`, `CampaignMusic.cs`, `CampaignVoice*.cs` | cues in the kit asset |
 | World code, places, forest | `WorldRecipe.cs`, `WorldGrid.cs`, `WorldSpots.cs`, `WorldStreamingController.cs` | there |
 | Network admission, internet code | `WorldNetworkManager.cs`, `CampaignOnline.cs` | protocol in the first one |

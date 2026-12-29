@@ -88,7 +88,7 @@ namespace DebtHunt.World
             if(lying==down && alive==crew) return;
             down=lying;
             crew=alive;
-            others.SetText(HudWords.Others,down,crew);
+            others.SetText(CampaignWords.T(HudWords.Others),down,crew);
         }
     }
 
