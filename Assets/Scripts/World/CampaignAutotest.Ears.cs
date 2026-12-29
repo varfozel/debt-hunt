@@ -21,7 +21,9 @@ namespace DebtHunt.World
 
         IEnumerator ByEar()
         {
+            Drain();
             CampaignSound.At("no_such_cue",Feet,1,10);
+            Drain("CampaignKit has no sound no_such_cue");
             Check("a cue without a clip is silence",!Sounds("no_such_cue"));
             StandIn("bench_low",9.6f); StandIn("bench_hot",6); StandIn("hum_low",9); StandIn("surge",3); StandIn("carry_set",.5f); StandIn("carry_set_earth",.8f);
             Outfit();
@@ -64,7 +66,9 @@ namespace DebtHunt.World
             State.TestLevel(CampaignState.GateId(0),1);
             yield return Rest(3);
             Check("a torn gate is heard in the engine",Sounds("hum_low") && Source("hum low").volume>.3f);
-            State.TestLevel(CampaignState.GateId(0),0);
+            // A simultaneous raid can tear another gate. The hum follows AnyTorn, not gate zero.
+            for(int i=0;i<State.Scenery.Gates.Count;i++) State.TestLevel(CampaignState.GateId(i),0);
+            Check("the entire fence is mended",!State.AnyTorn);
             yield return Rest(4);
             Check("until it is mended",!Sounds("hum_low"));
 

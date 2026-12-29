@@ -108,6 +108,7 @@ namespace DebtHunt.World
 
         string DescribeBench(PlayerInventory inv) 
         {
+            if(ServicePrompt(inv.SelectedItem) is string offer) return offer;
             string pocket=FromPocket(inv),hand=DescribeHand(inv);
             return pocket.Length==0 ? hand : hand.Contains('[') ? pocket+hand : pocket.TrimEnd();
         }
@@ -434,7 +435,9 @@ namespace DebtHunt.World
                 hushed=rang=0;
             }
             bool finished=done<CampaignRules.Whole && labour>=CampaignRules.Whole;
-            SetWord(OnBench,written=prefab+"|"+CampaignRules.Pack(Mathf.FloorToInt(labour+.001f),Mathf.FloorToInt(shine+.001f),cracks));
+            int work=CampaignRules.Pack(Mathf.FloorToInt(labour+.001f),Mathf.FloorToInt(shine+.001f),cracks);
+            if(labour<CampaignRules.Whole) work=CampaignRules.WithFault(work,CampaignRules.Fault(mended));
+            SetWord(OnBench,written=prefab+"|"+work);
             SetLevel(Heat,ends ? 0 : Mathf.Round(Mathf.Clamp(tension,0,100)/5)*5);
             if(finished)
             {

@@ -87,6 +87,7 @@ namespace DebtHunt.World
         {
             string id=item.Prefab;
             int state=item.mended,price=Price(id,state),need=Rules.PartsFor(id);
+            if(Diagnosis(id,state) is string report) return report;
             string name=Title(id);
             var craft=Rules.CraftOf(id);
             var machine=Rules.MachineFor(id);
@@ -100,6 +101,11 @@ namespace DebtHunt.World
                 };
                 return $"{name}  /  Workshop equipment\n{use}\n"+(Machine(machine) ? "Already installed" : $"Bolt to the bench for {Counted(need)}");
             }
+            if(id==Rules.RadioGoods && state==Rules.Whole)
+                return $"Radio  /  Clear signal  /  ${price}\n[Shift + X] At the bench, recover its power module";
+            var spare=Rules.Salvage(id,state);
+            if(craft==Rules.Craft.None && spare!=Rules.Spare.None && state==0)
+                return $"{name}  /  ${price}\n[Shift + X] Dismantle at the bench for {Rules.PartName(spare)}";
             if(craft==Rules.Craft.None)
                 return $"{name}  /  ${price} each\nAt the bench: sell or scrap for {Counted(Rules.PartsIn(id))} each.";
             Rules.Unpack(state,out int done,out _,out int cracks);

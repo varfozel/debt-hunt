@@ -132,13 +132,48 @@ namespace DebtHunt.World
             felt=1;
         }
 
+        static int FinishStage(int status)
+        {
+            CampaignRules.Unpack(status,out int done,out _,out int cracks);
+            return cracks>0 ? 1 : done>=CampaignRules.Whole ? 3 : done>0 ? 2 : 0;
+        }
+
+        // Baked models use a single atlas per tier. Keep the shared material, including its existing tint.
+        internal static void ShowCondition(Transform visual,string id,int status)
+        {
+            if(!visual || id is not ("Loot_Television" or "Loot_Pump" or CampaignRules.RadioGoods)) return;
+            int stage=FinishStage(status);
+            var tint=stage switch
+            {
+                1 => new Color(.73f,.58f,.48f),
+                2 => new Color(.94f,.88f,.79f),
+                3 => Color.white,
+                _ => new Color(.72f,.76f,.74f)
+            };
+            var block=new MaterialPropertyBlock();
+            foreach(var mesh in visual.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mat=mesh.sharedMaterial;
+                if(!mat || !mat.HasProperty("_BaseColor")) continue;
+                mesh.GetPropertyBlock(block);
+                block.SetColor("_BaseColor",mat.GetColor("_BaseColor")*tint);
+                block.SetFloat("_Smoothness",stage==3 ? .48f : .17f);
+                mesh.SetPropertyBlock(block);
+            }
+        }
+
         void Lie(string word)
         {
             bool fresh=pieceWord==null;
             string old=pieceName;
+            CampaignState.Loaded(pieceWord ?? "",out int previous);
             pieceWord=word;
-            string name=word.Length>0 ? CampaignState.Loaded(word,out _) : "";
-            if(name==pieceName) return;
+            string name=CampaignState.Loaded(word,out int status);
+            if(name==pieceName)
+            {
+                if(piece && FinishStage(status)!=FinishStage(previous)) ShowCondition(piece,name,status);
+                return;
+            }
             pieceName=name;
             if(piece) { piece.SetPositionAndRotation(pieceAt,pieceTurn); Goes(piece,old); }
             piece=null;
@@ -150,6 +185,7 @@ namespace DebtHunt.World
             var look=state.Look(name);
             piece=look ? Copy(look,at,turn) : Piece(name,at,turn,("Body",new Vector3(0,.18f,0),new Vector3(.42f,.36f,.34f)));
             piece.name="On the bench";
+            ShowCondition(piece,name,status);
             pieceAt=piece.position;
             pieceTurn=piece.rotation;
             if(!fresh) Comes(piece,name);

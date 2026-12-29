@@ -35,6 +35,7 @@ namespace DebtHunt.World
             yield return Pair("use",240,HostUses());
             yield return Pair("trade",300,HostTrades());
             yield return Pair("spots",400,HostSpots());
+            yield return Pair("salvage",150,SharedSalvage(true));
             yield return Pair("bench",300,HostBench());
             yield return Pair("cart",400,HostCart());
             yield return Pair("goods",300,HostGoods());
@@ -98,6 +99,7 @@ namespace DebtHunt.World
             yield return Pair("use",240,GuestUses());
             yield return Pair("trade",300,GuestTrades());
             yield return Pair("spots",400,GuestSpots());
+            yield return Pair("salvage",150,SharedSalvage(false));
             yield return Pair("bench",300,GuestBench());
             yield return Pair("cart",400,GuestCart());
             yield return Pair("goods",300,GuestGoods());

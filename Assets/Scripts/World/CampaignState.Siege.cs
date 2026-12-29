@@ -146,7 +146,7 @@ namespace DebtHunt.World
         // Mended and yet outside the fence, close by: somebody has put it out so that the wolf finds nothing at home.
         // What is still as it was found is safe out there, a cart may be left on the way.
         const float OutBy=80,OutWatched=25;
-        bool PutOut(int mended,Vector3 at) => mended!=0 && !Fenced(at) && Vector3.ProjectOnPlane(at-Home.transform.position,Vector3.up).sqrMagnitude<OutBy*OutBy;
+        bool PutOut(int mended,Vector3 at) => Rules.WorkState(mended)!=0 && !Fenced(at) && Vector3.ProjectOnPlane(at-Home.transform.position,Vector3.up).sqrMagnitude<OutBy*OutBy;
 
         // For every visit of the night one of those, two at most. Whoever stands beside them keeps them.
         void TakesPutOut()

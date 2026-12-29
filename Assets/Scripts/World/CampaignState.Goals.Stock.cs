@@ -86,7 +86,7 @@ namespace DebtHunt.World
                 int site=SiteAt(at);
                 if(site<1) continue;
                 var craft=CampaignRules.CraftOf(item.Prefab);
-                if(craft!=Craft.None) { if(item.mended<8192*2) stands[site,(int)craft]++; }
+                if(craft!=Craft.None) { if(CampaignRules.WorkState(item.mended)<8192*2) stands[site,(int)craft]++; }
                 else if(Wanted(item.Prefab) && !Has(CampaignRules.MachineFor(item.Prefab))) brings[site]=true;
             }
             for(int c=1;c<4;c++) if(owned[c] && !Machine((Craft)c)) soon=Mathf.Min(soon,3)+CampaignRules.MachineParts;
@@ -155,7 +155,7 @@ namespace DebtHunt.World
             {
                 if(!item || item.IsInInventory || !item.isActiveAndEnabled || !CampaignRules.Heavy(item.Prefab) || CampaignRules.Boards(item.Prefab)>room) return false;
                 var at=item.transform.position;
-                if(Fenced(at) || !Wanted(item.Prefab) && CampaignRules.CraftOf(item.Prefab)==Craft.None || item.mended>=8192*2) return false;
+                if(Fenced(at) || !Wanted(item.Prefab) && CampaignRules.CraftOf(item.Prefab)==Craft.None || CampaignRules.WorkState(item.mended)>=8192*2) return false;
                 return (at-cartAt).sqrMagnitude<range*range || site>0 && SiteAt(at)==site;
             }
             if(Fits(piece_,65)) return piece_;

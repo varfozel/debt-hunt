@@ -25,9 +25,15 @@ public class LootItem : NetworkBehaviour, IInteractable
     [SyncVar(hook = nameof(OnSyncedInventoryChanged))]
     private bool syncedInInventory;
 
-    // How far the work on it has come: CampaignRules.Pack(done, polish, cracks). 0: as it was found.
-    [SyncVar]
+    // Low bits hold work, polish and cracks. High bits carry the original fault until repaired.
+    [SyncVar(hook = nameof(ConditionChanged))]
     internal int mended;
+
+    internal void ConditionChanged(int before, int after)
+    {
+        if (DebtHunt.World.CampaignState.Active && Prefab is "Loot_Television" or "Loot_Pump" or "Loot_Radio")
+            DebtHunt.World.CampaignScenery.ShowCondition(transform.Find("Visual"), Prefab, after);
+    }
 
     // Everything that exists on this machine, lying about or in somebody's pocket.
     internal static readonly System.Collections.Generic.List<LootItem> All = new();

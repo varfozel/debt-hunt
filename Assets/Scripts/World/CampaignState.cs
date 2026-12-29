@@ -529,7 +529,7 @@ namespace DebtHunt.World
             // The marks hang a hand's breadth over ground and furniture. The ray starts low, inside the cup that stands on some of them.
             if(Physics.Raycast(floor+Vector3.up*.02f,Vector3.down,out var under,.3f,~0,QueryTriggerInteraction.Ignore) &&
                 !under.collider.GetComponentInParent<LootItem>()) floor=under.point;
-            return Spawn(new Item {id=id,prefab=prefab,count=count,position=floor+Vector3.up*Rest(model)});
+            return Spawn(new Item {id=id,prefab=prefab,count=count,mended=InitialFault(prefab,id),position=floor+Vector3.up*Rest(model)});
         }
 
         // From the ground to the pivot of a thing. A mushroom stands on its pivot, the others have it in the middle.
@@ -620,6 +620,7 @@ namespace DebtHunt.World
             loot.Sold+=()=>spawned.Remove(item.id);
             loot.stackCount=item.count;
             loot.mended=item.mended;
+            loot.ConditionChanged(0,item.mended);
             spawned.Add(item.id,loot);
             if(isServer) NetworkServer.Spawn(loot.gameObject);
             return loot;

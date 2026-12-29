@@ -19,6 +19,7 @@ namespace DebtHunt.World
 
         LootItem arms;                      // the heavy thing in his hands
         LootItem ready_,yard_,open_,machine_,can_; // at home: the best to sell, to mend, the best that stands outside the cabin; out there: a machine, a can
+        int cargoBestState;
         string benchWord="",benchPrefab="",cargoWord="",cargoBest,cargoMachine;
         int benchDone,benchCracks,cargoFull,cargoDear;
         int onFoot;                         // the day on which he was sent from home to search, and not with the cart
@@ -65,7 +66,7 @@ namespace DebtHunt.World
                 if(!heavy || !home || CampaignRules.Raw(item.Prefab)==0) continue;
                 int gain=Gain(item.Prefab,item.mended),price=CampaignRules.Worth(item.Prefab,item.mended);
                 // What he has begun comes first.
-                if(gain>0 && item.mended>0) gain+=1000;
+                if(gain>0 && CampaignRules.WorkState(item.mended)>0) gain+=1000;
                 if(gain>best) { best=gain; yard_=item; }
                 if(price>dear && VanFits(item.Prefab) && !SlipWants(item.Prefab,item.mended) && (pressed || CampaignRules.CraftOf(item.Prefab)!=Craft.None && Mended(item.Prefab+"|"+item.mended))) { dear=price; ready_=item; }
                 if(price>outside && !Indoors(at) && !OnPorch(Home.transform.InverseTransformPoint(at)) && !Theirs(at,here) && !(item==setDown_ && Time.time-setAt<90 && (at-Home.transform.position).sqrMagnitude<5*5)) { outside=price; open_=item; }
@@ -108,7 +109,7 @@ namespace DebtHunt.World
                 if(CampaignRules.Heavy(prefab)) cargoDear=Mathf.Max(cargoDear,CampaignRules.Worth(prefab,mended));
                 int gain=Gain(prefab,mended);
                 if(gain>0) cargoMends++;
-                if(gain>best) { best=gain; cargoBest=prefab; }
+                if(gain>best) { best=gain; cargoBest=prefab; cargoBestState=mended; }
             }
         }
         // What can be mended changes with every machine that is bolted on.
@@ -400,7 +401,7 @@ namespace DebtHunt.World
             foreach(var item in LootItem.All)
             {
                 if(!item || item.IsInInventory || !item.isActiveAndEnabled || !CampaignRules.Heavy(item.Prefab) || CampaignRules.Boards(item.Prefab)>CartBoards-CargoBoards) continue;
-                if(CampaignRules.CraftOf(item.Prefab)==Craft.None || item.mended>=8192*2) continue;
+                if(CampaignRules.CraftOf(item.Prefab)==Craft.None || CampaignRules.WorkState(item.mended)>=8192*2) continue;
                 var at=item.transform.position;
                 float d=(at-cartAt).sqrMagnitude;
                 if(d<least && !Fenced(at)) { least=d; best=item; }
@@ -620,18 +621,25 @@ namespace DebtHunt.World
                 if(!idle)
                 {
                 int parts=CampaignRules.PartsFor(benchPrefab);
-                if(benchDone==0 && Parts<parts) return Scarce(parts,bench);
+                var fault=CampaignRules.Fault(mended);
+                bool fits=benchDone==0 && fault!=CampaignRules.Spare.None && StockOf(fault)>0;
+                if(benchDone==0 && Parts<parts && !fits) return Scarce(parts,bench);
                 if(!Powered) return CanStart ? Engine(here,false) : null;
                 bool box=benchPrefab==CampaignRules.Strongbox;
                 return new("mend",box ? $"Drill the strongbox open: ${Price(benchPrefab,mended)} now, ${Price(benchPrefab,CampaignRules.Whole)} open" :
                     $"Mend {Named(benchPrefab)}: ${Price(benchPrefab,mended)} now, ${Price(benchPrefab,CampaignRules.Whole)} mended",HudIcon.Hammer,bench,
+                    fits ? $"Empty your hands. X fits the {CampaignRules.PartName(fault)}. Hold E to finish" :
                     clock.IsNight ? "Hold E, and let go before it cracks. It hears loud work" : "Hold E. Let go before it cracks");
                 }
             }
             if(!CanStart && !Powered) return null;
-            string next=CartHome && cargoBest!=null ? cargoBest : yard_ ? yard_.Prefab : null;
+            string next=yard_ ? yard_.Prefab : CartHome ? cargoBest : null;
             if(next==null) return null;
-            if(Parts<CampaignRules.PartsFor(next)) return Scarce(CampaignRules.PartsFor(next),bench);
+            int condition=yard_ ? yard_.mended : cargoBestState;
+            CampaignRules.Unpack(condition,out int progress,out _,out _);
+            var needed=CampaignRules.Fault(condition);
+            if(progress==0 && Parts<CampaignRules.PartsFor(next) && (needed==CampaignRules.Spare.None || StockOf(needed)==0))
+                return Scarce(CampaignRules.PartsFor(next),bench);
             if(yard_) return new("fetch",$"Carry {Named(yard_.Prefab)} to the bench",HudIcon.Hammer,yard_.transform.position+Vector3.up*.5f,Fixes(yard_.Prefab));
             return new("fetch",lesson ? $"Take {Named(next)} off the cart. R" : "Take the next piece off the cart. R",HudIcon.Hammer,cartAt+Vector3.up,Fixes(next));
         }

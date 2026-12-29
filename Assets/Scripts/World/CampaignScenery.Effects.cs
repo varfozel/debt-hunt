@@ -943,7 +943,7 @@ namespace DebtHunt.World
             var came=new List<int>();
             for(int n=0;n<words.Length;n++)
             {
-                string word=words[n],named=CampaignState.Loaded(word,out _);
+                string word=words[n],named=CampaignState.Loaded(word,out int repair);
                 cargoNames.Add(named);
                 var source=state.Look(named);
                 // An empty place in the list, so that the numbers stay those of the words.
@@ -957,6 +957,7 @@ namespace DebtHunt.World
                     foreach(var r in thing.GetComponentsInChildren<Renderer>(true)) { r.enabled=true; r.forceRenderingOff=false; }
                     came.Add(n);
                 }
+                ShowCondition(thing.transform,named,repair);
                 thing.transform.localRotation=Quaternion.identity;
                 thing.transform.localPosition=Vector3.zero;
                 var b=LocalBounds(thing.transform);

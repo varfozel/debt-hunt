@@ -4,10 +4,30 @@ State of 29 December 2026. New here? Read [HANDOVER.md](../HANDOVER.md) first (U
 
 The rules were rebuilt on 26 December. Descriptions of earlier passes are gone from this file; they remain in the history of Git. Every number below was read from the code. When a number here and one in the code differ, the code is right: correct this file.
 
+## Pass 2 — Repair & Salvage
+
+- Hold RMB to inspect a find. The card shows the symptom, current and repaired prices, equipment and possible donors. At the bench, hold a donor and press Shift + X to destroy it for one specific spare. The crew shares the spares. R still turns pocket goods into general parts or sells the piece on the bench.
+- Lay a TV or pump down with E. With empty hands, X fits one matching spare on an untouched piece and starts it at 60%. Hold E to finish with the usual tension, noise and co-op assistance. Starting with E instead spends one general part and takes the full time. Both routes need the right machine and power. For a broken radio, hold it and press X at the powered soldering set. Its base price rises from $25 to $55.
+
+| Symptom | Spare | Donor | Machine |
+| --- | --- | --- | --- |
+| TV power light dead | Power module | Radio or TV with sound | Soldering set |
+| TV glass shattered | Screen | TV with dead power | Soldering set |
+| Pump rattles | Impeller | Pump with seized shaft | Drill press |
+| Pump shaft seized | Oil | Small generator or rattling pump | Drill press |
+| Radio antenna snapped | Antenna wire | Copper coil | Soldering set |
+
+- CampaignRules.Salvage.cs defines the faults, donors and tuning. Initial placement uses WorldRecipe.Domain.Faults and the stable item ID. Low 16 bits of LootItem.mended keep work, polish and cracks. The upper bits carry the fault until the repair resolves it. Existing untagged goods keep their old repair path. Save edition stays 3.
+- CampaignState.Salvage.cs checks the actor, reach, selected item, bench contents, machine, power and stock on the host. Shared spare/* levels persist with the campaign. Protocol 11 adds CmdService. Both players need the same build. Condition changes update tint and smoothness on the item, bench and cart without editing prefabs.
+- Run bench with -dhwho salvage for diagnosis, consumption, wrong components, power, reloads, fitting and sale. Run net with -dhonly salvage,bench,bye for a guest fitting the host's part and assisting at the bench. Include bye so the host saves before the harness reopens the game.
+- Rules, campaign and online simulations passed. Headless smoke passed 299 checks on 8651 and 103. Salvage passed 65 on 8651 including the sale after reload. First passed 126 with four warnings. Goods passed 168 on 8651, 777 and 24489. Localhost host and join passed 43 and 47 on 8651. The guest used the host's component once and the crew retained its ordinary parts.
+- Bench testing exposed two issues in the audio test. It now asserts the exact warning for its deliberate missing cue once and restores all gates before testing for silence, since the wolf can tear another gate. Bench passed 158 checks with three warnings. The seven warnings across First and Bench recorded wolf activity or a stationary bot.
+- Tested with the Windows Mono 0.4.0 player (6000.0.85f2), current C# and Mirror Weaver. Only the 6000.0.34f1 editor was installed. Standalone Roslyn reported 135 warnings outside the changed files. No new EXE, rendered Play Mode check, remote hardware or full co-op campaign run.
+
 ## Pass 1 — First Hour & Inspection
 
 - On a new player's first morning the collector points out a storm lamp just inside the main gate. E sells it for the current pocket price (normally $25). Shift + E keeps it if a pocket is free. R at the bench yields one part. Taking the cart skips the goal. The offer expires at dusk.
-- CampaignState.First.cs builds the stand from the campaign kit. The host checks distance and awards the first successful claim through the existing use command. Shared marks first/lamp (1 sold, 2 kept) and first/departed survive reloads. Both peers need protocol 10. Save edition stays 3.
+- CampaignState.First.cs builds the stand from the campaign kit. The host checks distance and awards the first successful claim through the existing use command. Shared marks first/lamp (1 sold, 2 kept) and first/departed survive reloads. Pass 1 used protocol 10. Save edition stays 3.
 - Hold RMB over repairable goods, workshop equipment or salvageable pocket loot. With no interaction target, RMB inspects the selected item. The prompt uses the current condition, prices, parts, cart space and installed equipment. Repair rules are unchanged.
 - The introductory raid targets old tools inside the fence. The loose tools and first/raid mark persist in saves. Taking them away leaves the teaching raid without a prize. The wolf can carry the tools to its den. It leaves other goods alone. The player and fence remain vulnerable. Later nights and experienced crews use ordinary raids.
 - Rules, campaign and online checks passed. Headless smoke passed 299 checks across 8651 and 103. First passed 126 on 8651 including double input, reload, RMB and the first-night tools. Four warnings logged wolf behaviour and a stationary bot waiting through the generator goal.
@@ -83,7 +103,7 @@ Small things lie in small places of 16 kinds. Within 180 m of the cabin these ho
 | Old tools, kettle, brandy | $15 | 2, 1, 1 | Watch, samovar | $60 | 1 |
 | Copper coil | $20 | 2 | Camera | $70 | 1 |
 | Antlers | $20 | 1 | Violin | $80 | 1 |
-| Lamp, radio | $25 | 1 | Military case, closed | $90 | 0 |
+| Lamp, radio as found | $25 | 1 | Military case, closed | $90 | 0 |
 | Coins | $40 | 1 | Gold bar | $300 | 0 |
 
 ### Cart and arms
@@ -209,7 +229,7 @@ By day something small happens on the way: a hare, ravens, a branch that snaps, 
 
 - One player hosts and has the save. A guest asks the host for every action, and the host checks it.
 - Joining: list of games in the same network, address, or a code over the internet. The code needs a router that allows UPnP. Game 7777 UDP, search 47771 UDP.
-- Network protocol 10. Another protocol or other content is refused with a sentence that says why.
+- Network protocol 11. Another protocol or other content is refused with a sentence that says why.
 - Voice is heard nearby, and by the wolf. The mast switches the radios on.
 - Campaigns saved by older versions are shown, but cannot go on (edition 3).
 
@@ -247,7 +267,7 @@ How the state works:
 - `CampaignState` is one networked object in many files. It keeps **levels** (a number under a name), **words** (a text under a name) and **timers**. All three go to every player and into the save by themselves. A new thing in the world is usually a name and a level, and needs no message of its own.
 - A new action is a `WorldDevice` with a kind and an id. The host decides, everybody shows the result.
 - What a mended piece is worth is one number (work done, polish, cracks), see `CampaignRules.Pack` and `Unpack`.
-- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 10) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
+- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 11) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
 - Everything that swings or steps is worked out on each machine and is not sent. It must stand a frame that takes no time, because the pause of a solo game stops the clock.
 
 ## How to test

@@ -106,7 +106,7 @@ namespace DebtHunt.World
         void Stand(string id,string prefab,Vector3 floor,float yaw)
         {
             data.Take(id);
-            Spawn(new WorldCampaign.Item {id=id,prefab=prefab,count=1,position=floor+Vector3.up*Rest(prefabs[prefab]),turn=yaw});
+            Spawn(new WorldCampaign.Item {id=id,prefab=prefab,count=1,mended=InitialFault(prefab,id),position=floor+Vector3.up*Rest(prefabs[prefab]),turn=yaw});
         }
 
         // --- a site ----------------------------------------------------------------------------------------

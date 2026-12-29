@@ -64,14 +64,14 @@ namespace DebtHunt.World
             return good.machine!=Craft.None ? 4 : prefab==Strongbox ? 40 : good.craft switch {Craft.Metal => 20, Craft.Electric => 30, Craft.Fine => 40, _ => 0};
         }
 
-        // How far the work on a piece has come, in one number. 0: as found.
+        // Low 16 bits describe work on a piece. A fault tag may be present above them.
         internal const int MostPolish=25,Whole=100;
         // The strongbox is opened, not mended: there is nothing to polish.
         internal static int PolishFor(string prefab) => prefab==Strongbox ? 0 : MostPolish;
         internal static int Pack(int done,int polish,int cracks) => done+polish*128+cracks*8192;
         internal static void Unpack(int mended,out int done,out int polish,out int cracks)
         {
-            mended=Math.Max(0,mended);
+            mended=WorkState(mended);
             done=mended%128;
             polish=mended/128%64;
             cracks=mended/8192;
@@ -81,6 +81,7 @@ namespace DebtHunt.World
         internal static int Worth(string prefab,int mended)
         {
             var good=Of(prefab);
+            if(prefab==RadioGoods && WorkState(mended)==Whole) return RadioPrice;
             if(good.craft==Craft.None) return good.raw;
             Unpack(mended,out int done,out int polish,out int cracks);
             if(cracks>1) return 0;

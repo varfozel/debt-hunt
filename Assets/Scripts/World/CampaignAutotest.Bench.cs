@@ -25,6 +25,7 @@ namespace DebtHunt.World
             yield return Must("the keys are ours",5,Fingers());
             yield return Must("start",900,Enter(report.seed));
             yield return Do("the clock waits",5,Still());
+            if(who=="salvage") { yield return Do("diagnose, salvage and fit",400,SalvageChecks()); yield break; }
             if(who=="ears") { yield return Do("with closed eyes",120,ByEar()); yield break; }
             if(who.Length==0)
             {

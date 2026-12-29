@@ -146,12 +146,18 @@ namespace DebtHunt.World
 
         void Heard(string text,string stack,LogType type) { lock(gate) heard.Enqueue((type,text,stack)); }
 
-        void Drain()
+        void Drain(string expectedWarning=null)
         {
+            bool matched=false;
             while(true)
             {
                 (LogType type,string text,string stack) m;
-                lock(gate) { if(heard.Count==0) return; m=heard.Dequeue(); }
+                lock(gate) { if(heard.Count==0) break; m=heard.Dequeue(); }
+                if(!matched && expectedWarning!=null && m.type==LogType.Warning && m.text==expectedWarning)
+                {
+                    matched=true;
+                    continue;
+                }
                 if(m.type==LogType.Log)
                 {
                     if(m.text.StartsWith("Hunt bake")) bake=m.text;
@@ -176,6 +182,7 @@ namespace DebtHunt.World
                 if(wrong) { report.errors++; Write($"ERROR {kind}: {t.text}\n{t.stack}"); }
                 else { report.warnings++; Write("warn  "+t.text.Split('\n')[0]); }
             }
+            if(expectedWarning!=null) Check("expected warning emitted once",matched,expectedWarning);
         }
 
         // --- words --------------------------------------------------------------------------------

@@ -447,7 +447,7 @@ namespace DebtHunt.World
             yield return HeLeaves();
             Same("no strike",State.Strikes,0);
             Same("the payment is made, and what is over counts for the next",State.PaidIn,takes*one);
-            Same("he took no more than needed",State.TestItems.Values.Count(i=>i && Named(i,piece) && i.mended>0 && !i.IsInInventory),4-takes);
+            Same("he took no more than needed",State.TestItems.Values.Count(i=>i && Named(i,piece) && CampaignRules.WorkState(i.mended)>0 && !i.IsInInventory),4-takes);
             Same("no change in the box",Bank.CurrentMoney,0);
             yield return TwiceEmpty_();
         }
@@ -455,7 +455,7 @@ namespace DebtHunt.World
         // And from here on he has nothing any more.
         IEnumerator TwiceEmpty_()
         {
-            foreach(var item in State.TestItems.Values.Where(i=>i && i.mended>0).ToArray()) item.OnSold();
+            foreach(var item in State.TestItems.Values.Where(i=>i && CampaignRules.WorkState(i.mended)>0).ToArray()) item.OnSold();
             foreach(int day in new[]{5,7})
             {
                 yield return ToDay(day);
