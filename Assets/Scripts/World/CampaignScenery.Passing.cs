@@ -70,6 +70,7 @@ namespace DebtHunt.World
         void Catch()
         {
             ShowCargo();
+            ShowStrap();
             string word=state.Word(CampaignState.OnBench);
             if(!ReferenceEquals(word,pieceWord)) Lie(word);
         }

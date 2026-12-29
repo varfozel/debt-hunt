@@ -39,6 +39,7 @@ namespace DebtHunt.World
             yield return Pair("bench",300,HostBench());
             yield return Pair("cart",400,HostCart());
             yield return Pair("goods",300,HostGoods());
+            yield return Pair("transport",300,SharedTransport(true));
             yield return Pair("row",300,HostRow_());
             yield return Pair("clocks",120,BothClocks(true));
             yield return Pair("arms",400,HostArms());
@@ -77,6 +78,7 @@ namespace DebtHunt.World
             yield return Must("the same game a day later",900,OpensAgain());
             yield return Must("the friend comes into the middle of it",900,FriendComes());
             yield return Pair("terms",120,SameTerms());
+            if(Argument("-dhonly")!=null) yield return Pair("hauled",120,TransportAgain(true));
             yield return Pair("middle",240,HostTells());
             yield return Pair("awake",300,HostAwakes());
             yield return Pair("last",600,HostLast());
@@ -103,6 +105,7 @@ namespace DebtHunt.World
             yield return Pair("bench",300,GuestBench());
             yield return Pair("cart",400,GuestCart());
             yield return Pair("goods",300,GuestGoods());
+            yield return Pair("transport",300,SharedTransport(false));
             yield return Pair("row",300,GuestRow_());
             yield return Pair("clocks",120,BothClocks(false));
             yield return Pair("arms",400,GuestArms());
@@ -140,6 +143,7 @@ namespace DebtHunt.World
             yield return Pair("bye",240,GuestIsLeft());
             yield return Must("come into the middle",1500,ComesIn(false));
             yield return Pair("terms",120,SameTerms());
+            if(Argument("-dhonly")!=null) yield return Pair("hauled",120,TransportAgain(false));
             yield return Pair("middle",240,GuestCompares());
             yield return Pair("awake",300,GuestAwakes());
             yield return Pair("last",600,GuestLast());

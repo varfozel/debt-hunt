@@ -47,7 +47,7 @@ namespace DebtHunt.World
         public static int RandomSeed() => BitConverter.ToInt32(Guid.NewGuid().ToByteArray(),0);
 
         // Domain values are part of the versioned world format.
-        public enum Domain { Terrain=1, Water=2, Biomes=3, Sites=4, Roads=5, Forest=6, Grass=7, Props=8, Loot=9, SoloSpawn=10, Condition=11, Forage=12, Notes=13, Prices=14, Hunt=15, Wisp=16, Work=17, Finds=18, Safe=19, Traps=20, Spots=21, Relics=22, Undergrowth=23, Nights=24, Faults=25, Tales=40 }
+        public enum Domain { Terrain=1, Water=2, Biomes=3, Sites=4, Roads=5, Forest=6, Grass=7, Props=8, Loot=9, SoloSpawn=10, Condition=11, Forage=12, Notes=13, Prices=14, Hunt=15, Wisp=16, Work=17, Finds=18, Safe=19, Traps=20, Spots=21, Relics=22, Undergrowth=23, Nights=24, Faults=25, Hazards=26, Tales=40 }
         public int Stream(Domain domain,int x=0,int z=0,int cell=0)
         {
             unchecked

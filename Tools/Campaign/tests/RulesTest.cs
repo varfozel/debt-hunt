@@ -176,6 +176,16 @@ static class RulesTest
         Console.WriteLine($"work: {cans/(double)n:0.0} cans and {parts/(double)n:0.0} parts for everything the radio offers in a campaign");
         Is("fittings",CampaignRules.Fittings.Select(f=>f.id).Distinct().Count(),CampaignRules.Fittings.Length);
         foreach(var f in CampaignRules.Fittings.Where(f=>f.prefab!=null)) if(CampaignRules.MachineFor(f.prefab)==CampaignRules.Craft.None) Is(f.name,"no machine","a machine");
+        // The road adds the first crack to what is fragile and loose, never a second one, and the fault of the piece stays known.
+        foreach(string piece in CampaignRules.Metals.Concat(CampaignRules.Electrics).Concat(CampaignRules.Fines))
+            foreach(int state in new[]{CampaignRules.AsFound(piece,0),CampaignRules.Pack(40,0,0),CampaignRules.Pack(100,25,0),CampaignRules.Pack(100,0,1)})
+            {
+                int loose=CampaignRules.Jolted(piece,state,false); CampaignRules.Unpack(state,out int done,out int polish,out int cracks); CampaignRules.Unpack(loose,out int done2,out int polish2,out int cracks2);
+                Is("strapped "+piece,CampaignRules.Jolted(piece,state,true),state); Is("twice "+piece,CampaignRules.Jolted(piece,loose,false),loose);
+                Is("cracks of "+piece,cracks2,cracks>0 || CampaignRules.Fragile(piece) ? 1 : 0); Is("work on "+piece,(done2,polish2,CampaignRules.Fault(loose)),(done,polish,CampaignRules.Fault(state)));
+            }
+        Is("wheels beside the road",CampaignRules.CartPace(6,false,false,true)>CampaignRules.CartPace(6,false),true); Is("wheels on the road",CampaignRules.CartPace(6,true,false,true),CampaignRules.CartPace(6,true));
+        Is("a quiet axle",CampaignRules.CartHeard(true)<CampaignRules.CartHeard(false),true); Is("a strapped bell",CampaignRules.BellTied<CampaignRules.BellReach,true);
         Is("a saw pays in parts",CampaignRules.SawPart*CampaignRules.SawParts,CampaignRules.SawPay);
     }
 

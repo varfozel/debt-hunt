@@ -201,7 +201,7 @@ namespace DebtHunt.World
             int load=t && (t.position-at).sqrMagnitude<6*6 ? cargo.LastIndexOf(word) : -1;
             if(load>=0)
             {
-                cargo.RemoveAt(load);
+                Unstow(load);
                 PublishCargo();
                 return true;
             }

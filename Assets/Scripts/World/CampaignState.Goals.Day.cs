@@ -322,6 +322,7 @@ namespace DebtHunt.World
         // He holds it, or it stands beside him.
         Goal Rolling(Vector3 here,float left,bool mine,float toCart)
         {
+            if(Trouble(mine) is {id: not null} risk) return risk;
             int room=CartBoards-CargoBoards,day=clock.CurrentDay;
             Lane(cartAt,-1,true,out var bend,out float back);
             float way_=back/Pace(CargoBoards)+toCart/Trot;
@@ -412,6 +413,7 @@ namespace DebtHunt.World
         // A friend pulls it.
         Goal Beside(Vector3 here,float toCart)
         {
+            if(Trouble(false) is {id: not null} risk) return risk;
             string who=CartPuller ? NameOf(CartPuller.gameObject) : "your friend";
             return new("push",$"Go with the cart. {who} pulls it",HudIcon.Pack,cartAt+Vector3.up,toCart>12 ? "Two load faster than one" : "Push from behind, and it rolls faster");
         }

@@ -17,7 +17,7 @@ namespace DebtHunt.World
         {
             if(mendedBy==0 && State.On(CampaignState.FirstMend)) { mendedBy=Mathf.Max(1,(int)told); Write($"      the first piece is mended after {Clocked(told)}, day {Day.CurrentDay}"); }
             string id=goal.id;
-            if(InTheShafts && (id.StartsWith("site/",StringComparison.Ordinal) || id=="cart/home")) return Rolls(goal);
+            if(InTheShafts && (id.StartsWith("site/",StringComparison.Ordinal) || id is "cart/home" or "detour")) return Rolls(goal);
             if(InTheShafts && id is not ("cart" or "cart/back" or "home" or "push")) return Shafts("lets go of the cart",false);
             return id switch
             {

@@ -68,14 +68,14 @@ namespace DebtHunt.World
 
         string DescribeCart(PlayerInventory inv,LootItem held)
         {
-            if(CartTaken && CartPuller==inv.transform) return "[E] Let go of the cart";
+            if(CartTaken && CartPuller==inv.transform) return "[E] Let go of the cart"+DescribeNoise();
             int need=held ? CampaignRules.Boards(held.Prefab) : 0,taken=CargoBoards,room=CartBoards;
             if(held && taken+need<=room)
                 return held.StackCount>1 ? "Mushrooms are better off in your pocket" :
-                    $"[E] Put {Named(held.Prefab)} on the cart ({taken} of {room}){(need>1 ? $". It takes {need} boards" : "")}{(held.Heavy ? "" : $"\n[{inv.Pocket+1}] Empty your hand to pull it")}";
+                    $"[E] Put {Named(held.Prefab)} on the cart ({taken} of {room}){(need>1 ? $". It takes {need} boards" : "")}{(CampaignRules.Fragile(held.Prefab) ? ". Fragile" : "")}{(held.Heavy ? "" : $"\n[{inv.Pocket+1}] Empty your hand to pull it")}";
             if(held && held.Heavy) return $"No room on the cart. {taken} of {room} boards are taken";
-            if(CartTaken) return "Somebody is pulling the cart. Walk behind it and push";
-            return CargoCount==0 ? "[E] Pull the cart" : $"[E] Pull the cart ({taken} of {room}). R takes {Named(Loaded(Word("cart").Split(';')[Mathf.Min(scenery.Aimed(),CargoCount-1)],out _))} off";
+            if(CartTaken) return "Somebody is pulling the cart. Walk behind it and push"+DescribeStrap();
+            return CargoCount==0 ? "[E] Pull the cart" : $"[E] Pull the cart ({taken} of {room}). R takes {Named(Loaded(Word("cart").Split(';')[Mathf.Min(scenery.Aimed(),CargoCount-1)],out _))} off"+DescribeStrap();
         }
 
         // With both arms full a door can still be pushed open, and the thing can be laid where it belongs.

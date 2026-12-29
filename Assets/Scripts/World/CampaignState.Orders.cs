@@ -202,7 +202,7 @@ namespace DebtHunt.World
             if(slip.special)
             {
                 if(!SpecialHere(want,out _)) return false;
-                if(Where(want)==OnCart && cargo.Remove(slip.word)) PublishCargo();
+                if(Where(want)==OnCart && cargo.IndexOf(slip.word) is var on and >=0) { Unstow(on); PublishCargo(); }
                 SetLevel(SpecialId(want),Gone);
                 return true;
             }
@@ -233,7 +233,7 @@ namespace DebtHunt.World
             if(Word(OnBench).Length>0 && Cheaper(Loaded(Word(OnBench),out int done),done)) bench=true;
             if(least==int.MaxValue) return false;
             if(bench) Lay("");
-            else if(load!=null) { cargo.Remove(load); PublishCargo(); }
+            else if(load!=null) { Unstow(cargo.IndexOf(load)); PublishCargo(); }
             else if(from) from.ServerConsume(slot);
             else if(body) body.OnSold();
             return true;
@@ -273,7 +273,7 @@ namespace DebtHunt.World
             gone=false;
             if(want==Want.None) return false;
             if(!SpecialHere(want,out var at) || (at-near).sqrMagnitude>6*6) return true;
-            if(Where(want)==OnCart) { cargo.Remove(word); PublishCargo(); }
+            if(Where(want)==OnCart) { Unstow(cargo.IndexOf(word)); PublishCargo(); }
             SetLevel(SpecialId(want),InJaws);
             dirty=gone=true;
             return true;
@@ -306,7 +306,7 @@ namespace DebtHunt.World
             foreach(var side in new[]{new Vector3(1.7f,0,.4f),new Vector3(-1.7f,0,.4f),new Vector3(0,0,2.6f),new Vector3(2.4f,0,.4f),new Vector3(-2.4f,0,.4f)})
                 if(Ground(t.TransformPoint(side),out var floor) && Fenced(floor) && Clear(floor,.42f))
                 {
-                    cargo.RemoveAt(index);
+                    Unstow(index);
                     PublishCargo();
                     SpecialPut(word,floor);
                     Sound("crate",floor+Vector3.up*.4f,.8f,20);
@@ -455,8 +455,10 @@ namespace DebtHunt.World
             if(Promised==Want.Bell && Where(Want.Bell)==OnCart && pulled && porter && (ringing-=dt)<=0 && Moving(porter))
             {
                 ringing=Rules.BellEvery;
-                Sound("bell",scenery.Cart.position+Vector3.up,.55f,140);
-                NoiseSystem.EmitNoise(scenery.Cart.position,Rules.BellReach,"Bell");
+                // With the strap around its clapper it only knocks.
+                bool tied=BellTied;
+                Sound("bell",scenery.Cart.position+Vector3.up,tied ? .16f : .55f,tied ? 40 : 140);
+                NoiseSystem.EmitNoise(scenery.Cart.position,tied ? Rules.BellTied : Rules.BellReach,"Bell");
             }
             if((slipBeat-=dt)>0) return;
             slipBeat=.5f;

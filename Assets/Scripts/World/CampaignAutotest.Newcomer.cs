@@ -397,7 +397,7 @@ namespace DebtHunt.World
             }
             string before=State.Aim.text;
             int have=State.Aim.have,money=Bank.CurrentMoney,pockets=hadThings;
-            var key=goal.id=="mend" ? KeyCode.R : KeyCode.E;
+            var key=goal.id=="mend" ? KeyCode.R : goal.id=="strap" ? KeyCode.X : KeyCode.E;
             // The ring says that the key wants to be held.
             bool began=false;
             int empty=0;

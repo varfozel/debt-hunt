@@ -165,6 +165,7 @@ namespace DebtHunt.World
             RestoreNight();
             RestoreTraps();
             Deal();
+            PlanHazards();
             scenery.Refresh();
             // Last of all. A world that was restored only by half must never be saved over the good one.
             ownsCampaign=true;
@@ -208,6 +209,7 @@ namespace DebtHunt.World
             Lean();
             CampaignToil.Tick(this);
             TickHauling();
+            MindTree();
             if(clock && game && scenery) { ShowGateLamp(); Listen(); TickGoals(); }
         }
 
@@ -421,6 +423,7 @@ namespace DebtHunt.World
             BindSiege();
             BindGateLamp();
             BindSlips();
+            BindTransport();
             bound=true;
         }
 

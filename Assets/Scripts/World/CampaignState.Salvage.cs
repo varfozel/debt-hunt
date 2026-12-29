@@ -28,7 +28,7 @@ namespace DebtHunt.World
             bool radio=id==Rules.RadioGoods;
             int price=Price(id,Rules.Pack(Rules.Whole,0,cracks));
             string use=radio ? "Soldering set" : Title(MachineOf(Rules.CraftOf(id)));
-            string space=radio ? "" : "  /  1 cart space";
+            string space=radio ? "" : Rules.Fragile(id) ? "  /  1 cart space, fragile" : "  /  1 cart space";
             string donor=Rules.PartName(Rules.Salvage(id,state));
             return $"{Title(id)}  /  {Rules.Symptom(fault)}{space}\n${Price(id,state)} to ${price}  /  {use} + power  /  Yields {donor}\n{Supply(fault)}"+(radio ? "" : $" or {Counted(Rules.PartsFor(id))}");
         }

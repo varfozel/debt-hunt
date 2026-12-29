@@ -131,6 +131,6 @@ namespace DebtHunt.World
         internal const float ArmsPace=2;
         internal const float OffRoad=2,Pushed=.8f;
         // Meters a second. An empty one can be trotted with.
-        internal static float CartPace(int boards,bool road,bool pushed=false) => (road ? Math.Max(OffRoad,5-.25f*boards) : OffRoad)+(pushed ? Pushed : 0);
+        internal static float CartPace(int boards,bool road,bool pushed=false,bool wheels=false) => (road ? Math.Max(OffRoad,5-.25f*boards) : wheels ? WheelsOffRoad : OffRoad)+(pushed ? Pushed : 0);
     }
 }

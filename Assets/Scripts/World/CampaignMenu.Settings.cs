@@ -222,7 +222,7 @@ namespace DebtHunt.World
                 (new[]{Left},"Use what you hold, or throw it"),
                 (new[]{Middle},"Show friends a place"),
                 (new[]{"RMB"},"Hold to inspect loot"),
-                (new[]{"X"},"Fit part. Shift: dismantle donor"),
+                (new[]{"X"},"Strap cargo, fit part. Shift: donor"),
                 (new[]{"1","2","3","4"},"Pick a slot, or scroll"),
                 (new[]{"G"},"Drop it. Shift: all of it"),
                 (new[]{"R"},"Unload the cart, sell at the bench"),

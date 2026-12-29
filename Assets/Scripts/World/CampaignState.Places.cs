@@ -181,6 +181,7 @@ namespace DebtHunt.World
                 case UseType.Safe when SafeOpen: CampaignMenu.Read(SafeNote); return true;
                 case UseType.Glass: return Peer(device,actor);
                 case UseType.Spot: return !Toiled(device,actor);
+                case UseType.Fallen: return Clears(device,actor);
                 case UseType.Sale: return Labours(device,actor) || HandAtBench(device,actor); // a wrecked one is set right first
                 case UseType.Collector when Meeting: ListenOn(); return true;
                 default: return false;
@@ -512,7 +513,7 @@ namespace DebtHunt.World
             if(!prefabs.ContainsKey(prefab)) return; // from a newer build. Better on the cart than nowhere
             // Nobody lifts it with the shafts in his hands.
             if(heavy) LetGo(actor.GetComponent<PlayerController>());
-            cargo.RemoveAt(index);
+            Unstow(index);
             PublishCargo();
             var p=actor.transform.position+actor.transform.right*.55f+actor.transform.forward*.5f;
             var thing=Give(prefab,Ground(p,out var floor) ? floor : p,1,mended);
@@ -544,7 +545,7 @@ namespace DebtHunt.World
                 if(sold!=null && CampaignRules.Heavy(prefab) && !TakeInVan(prefab)) continue;
                 sum+=Price(prefab,mended);
                 sold?.Add((prefab,1));
-                cargo.RemoveAt(i);
+                Unstow(i);
             }
             PublishCargo();
             return sum;
@@ -569,6 +570,7 @@ namespace DebtHunt.World
             TickStock(dt);
             TickSlips(dt);
             TickPush(dt);
+            TickTransport(dt);
             if(pulled && porter)
             {
                 var at=porter.transform.position;
@@ -586,7 +588,7 @@ namespace DebtHunt.World
                     if((squeak-=dt)<=0 && Moving(porter))
                     {
                         squeak=1.35f;
-                        NoiseSystem.EmitNoise(at,20,"Cart");
+                        NoiseSystem.EmitNoise(at,CampaignRules.CartHeard(On(CampaignRules.AxleId)),"Cart");
                     }
                 }
             }

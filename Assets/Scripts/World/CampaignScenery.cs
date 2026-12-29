@@ -142,6 +142,8 @@ namespace DebtHunt.World
             yield return null;
             Slips();
             yield return null;
+            Hazards();
+            yield return null;
             Shut();
             yield return null;
             Effects();
@@ -163,6 +165,7 @@ namespace DebtHunt.World
         void OnDestroy()
         {
             ForgetWaysides();
+            ForgetHazards();
             foreach(var set in glass) foreach(var pane in set) Destroy(pane);
             if(Interior) Destroy(Interior.gameObject);
             if(Shell) Destroy(Shell.gameObject);

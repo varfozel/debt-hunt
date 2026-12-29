@@ -115,6 +115,7 @@ namespace DebtHunt.World
             if(done>=Rules.Whole) return $"{name}  /  {(box ? "Open" : "Mended")}{wear}\nReady to sell for ${price}.";
             int full=Price(id,Rules.Pack(Rules.Whole,0,cracks));
             string space=Rules.Boards(id)==1 ? "1 cart space" : $"{Rules.Boards(id)} cart spaces";
+            if(Rules.Fragile(id)) space+=", fragile";
             string condition=done>0 ? $"{done}% complete" : box ? "Locked" : "Broken";
             string parts=done>0 ? "" : $"  /  {Counted(need)}";
             return $"{name}  /  {condition}{wear}  /  {space}\nSell now ${price}  /  {(box ? "Opened" : "Mended")} ${full}\n{Title(MachineOf(craft))} ({(Machine(craft) ? "installed" : "needed")}){parts}  /  power";

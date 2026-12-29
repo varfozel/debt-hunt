@@ -359,7 +359,7 @@ namespace DebtHunt.World
         internal static Icon Of(in CampaignRules.Fitting thing) => CampaignRules.MachineFor(thing.prefab) switch
         {
             CampaignRules.Craft.Metal => Icon.Drill, CampaignRules.Craft.Electric => Icon.Iron, CampaignRules.Craft.Fine => Icon.Loupe,
-            _ => thing.prefab==null ? Icon.Tins : Icon.Bolt
+            _ => thing.id switch {CampaignRules.StrapId => Icon.Crate, CampaignRules.AxleId => Icon.Ear, CampaignRules.WheelsId => Icon.Truck, _ => thing.prefab==null ? Icon.Tins : Icon.Bolt}
         };
 
         // A ware as the hand knows it. The trap has no picture on the screen of the walk.

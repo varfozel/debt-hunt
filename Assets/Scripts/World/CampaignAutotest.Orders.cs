@@ -377,6 +377,23 @@ namespace DebtHunt.World
                 yield return null;
             }
             Check("it rings",rang,State.TestRinging);
+            // The strap around its clapper: the wolf has to be much nearer to hear it.
+            float tied=State.Level(CampaignState.TiedId),heard=0;
+            void Hears(Vector3 at,float radius,string tag) { if(tag=="Bell") heard=radius; }
+            NoiseSystem.OnNoiseEmitted+=Hears;
+            foreach(bool strapped in new[]{false,true})
+            {
+                State.TestLevel(CampaignState.TiedId,strapped ? State.TestCargo.ToList().IndexOf(CampaignRules.BellWord)+1 : 0);
+                heard=0;
+                for(float t=0;t<CampaignRules.BellEvery+3 && heard==0;t+=Time.deltaTime)
+                {
+                    Hull.Move((Me.transform.forward*(t%2<1 ? 2 : -2)+Vector3.down*3)*Time.deltaTime);
+                    yield return null;
+                }
+                Same(strapped ? "the strapped bell is heard" : "the loose bell is heard",heard,strapped ? CampaignRules.BellTied : CampaignRules.BellReach);
+            }
+            NoiseSystem.OnNoiseEmitted-=Hears;
+            State.TestLevel(CampaignState.TiedId,tied);
             State.Use(Barrow.id,Me.gameObject);
             yield return Frames(2);
         }

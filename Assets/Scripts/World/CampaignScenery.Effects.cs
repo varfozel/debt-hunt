@@ -430,7 +430,7 @@ namespace DebtHunt.World
         void Changed(string id,float value)
         {
             bool on=value>.5f;
-            if(ShowSlip(id) || ShowThing(id,value) || ShowSiege(id,on) || ShowBench(id,value)) return;
+            if(ShowHazard(id,value) || ShowSlip(id) || ShowThing(id,value) || ShowSiege(id,on) || ShowBench(id,value)) return;
             if(id.EndsWith("/broken")) { if(state.devices.TryGetValue(id.Substring(0,id.Length-7),out var door)) door.Fallen(on); }
             else if(id==CampaignState.Hostage) Generator.gameObject.SetActive(!on);
             else if(id.EndsWith("/taken") && state.devices.TryGetValue(id.Substring(0,id.Length-5)+"axe",out var axe)) axe.gameObject.SetActive(!on);
@@ -537,6 +537,7 @@ namespace DebtHunt.World
             MoveBench();
             MoveStore();
             ShowCargo();
+            ShowStrap();
             MovePassing();
             if((slow-=Time.deltaTime)>0) return;
             slow=.4f;
@@ -840,7 +841,7 @@ namespace DebtHunt.World
                     mud=Ears.Mud(me.transform.position);
                     smooth=!mine || OnRoad(me.transform.position);
                 }
-                float pace=mine ? CampaignRules.CartPace(state.CargoBoards,smooth,state.CartPushed)/me.WalkSpeed : gold ? .9f : 1;
+                float pace=mine ? CampaignRules.CartPace(state.CargoBoards,smooth,state.CartPushed,state.On(CampaignRules.WheelsId))/me.WalkSpeed : gold ? .9f : 1;
                 me.SetSpeedMultiplier(pace*(mud ? .8f : 1));
             }
             // Whoever loads it has the next thing in his hand at once, and E, E, E empties his pockets.

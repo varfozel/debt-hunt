@@ -141,6 +141,7 @@ namespace DebtHunt.World
             if(Input.GetKeyDown(KeyCode.E) && Time.frameCount!=used && !CampaignMenu.Open && PlayerHealth.LocalPlayer) Rises(PlayerHealth.LocalPlayer.gameObject);
             if(Input.GetKeyDown(KeyCode.X) && AtBench && !CampaignMenu.Open && !CampaignToil.On)
                 TryService(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+            else if(Input.GetKeyDown(KeyCode.X) && !AtBench && !CampaignMenu.Open && !CampaignToil.On) TryStrap();
             if(Input.GetKeyDown(KeyCode.R) && AtBench && !CampaignMenu.Open) SecondAtBench();
             if(CampaignTalk.On && !CampaignMenu.Open && Input.GetKeyDown(KeyCode.Space)) ListenOn();
             if(!Input.GetKeyDown(KeyCode.Q) || Cursor.lockState!=CursorLockMode.Locked || CampaignMenu.Open || Time.unscaledTime<whistled+1.6f) return;

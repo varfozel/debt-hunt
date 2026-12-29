@@ -131,6 +131,7 @@ namespace DebtHunt.World
 
                 case UseType.Cart: return DescribeCart(inv,held);
 
+                case UseType.Fallen: return DescribeTree();
                 case UseType.Axe: return "[E] Take the axe";
 
                 case UseType.Freight:

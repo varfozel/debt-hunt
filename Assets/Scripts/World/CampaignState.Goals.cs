@@ -119,6 +119,7 @@ namespace DebtHunt.World
                 "hold" => late && !late.IsDead && Indoors(late.transform.position),
                 "inside" => Indoors(me.transform.position),
                 "cart" => CartTaken,
+                "strap" or "detour" or "clear" or "scout" => Troubled(what),
                 "slip" => slipShown!=SlipStep,
                 "site" => arrived || CartBoards-CargoBoards<1,
                 "load" => arms || CartBoards-CargoBoards<1,

@@ -40,6 +40,7 @@ namespace DebtHunt.World
         internal LootItem TestGive(string prefab,Vector3 floor,int count=1) => Give(prefab,floor,count);
         internal void TestTank(float amount) { fuel=amount; SetLevel(Fuel,Mathf.Ceil(fuel)); }
         internal void TestLevel(string id,float value) => SetLevel(id,value);
+        internal void TestWorked() { var w=WorkToday; Worked(w.job,w.need,w.prefab); }
         internal void TestGone() => GoneForTonight();
         internal bool TestDropsAgain(string id) => data.collected.Contains(id);
         internal string TestKey(PlayerController player)

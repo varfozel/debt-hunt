@@ -6,6 +6,20 @@ State of 29 December 2026. New here? Read [HANDOVER.md](../HANDOVER.md) first (U
 
 The rules were rebuilt on 26 December. Descriptions of earlier passes are gone from this file; they remain in the history of Git. Every number below was read from the code. When a number here and one in the code differ, the code is right: correct this file.
 
+## Pass 3 — Cart & Cooperative Transport
+
+- **Strap.** One for the cart, it holds one thing. Look at a thing on the cart and press X to strap it, X again to take it off. Moving it frees the thing it held before. Whoever pulls has to let go first, a friend can do it on the move. The host compares the load and the strap that the player saw, so of two presses at once only the first counts. All ways off the cart go through `Unstow`, which keeps the strap on its own thing.
+- **Ruts.** One stretch of 14 m, on a road to rank 2 to 4 where possible, with boards before it, a mark and a warning. Each drive through cracks every loose television, projector, clock and bust once (30 % of the price). The road never adds a second crack. The drive is a saved level, so loading in the middle of it does not hit twice. The way around is slower and safe.
+- **Tree.** Comes down from day 3 on, when nobody is within 60 m. Clearing takes two halves of 6 seconds with E, heard 35 m away; two players share them. Half the work and the clear road are saved. Both places come from the world code (`Domain.Hazards`) and are taken only where the ground beside the road was checked for the cart. If a forest has no such place, it has no hazard.
+- **Radio.** Cargo strap $50, Quiet axle $60 (cart heard 12 m away, not 20), Strong wheels $90 (2.6 m/s beside the road, not 2). The radio's job of day 2 also pays a strap. A strapped bell is heard 20 m away, not 60.
+- The card, the prompt of the cart and the goals name what is fragile, what is loose and what is heard. Goals: strap, detour, clear, and scout for the friend. A meeting place is shown with the middle mouse button, as before.
+- Numbers: `CampaignRules.Transport.cs`. State: `CampaignState.Transport.cs`. Look: `CampaignScenery.Transport.cs`. Protocol 12, save edition stays 3. Saves from before get the hazards when they are loaded.
+- **Tests.** Rules, campaign and online console checks passed. `transport` passed 169 checks in 8651, 777, 24489 and 103: strapped and loose television, the way around, tree, saves, an old save, roads not cut off. Localhost `net` with `-dhonly transport,bye,hauled` passed 42 host and 50 guest checks in 8651, with both pressing X at once, the tree cleared by two and the guest coming back. `goods` 168, `store` 577, `road` 42, `smoke` 299 and `first` 126 passed; after them only the look of the ruts and the strap, the layout of the radio page and tests changed.
+- `places` (1), `saves` (8), `orders` (6) and `work` (4) failed. The code before this pass, run in the same player, failed 1, 7, 6 and 4. The kinds are the same: clock and timers after loading, the bunk, the cabin doorway, the promise of the bell. The extra one in `saves` is an act of the wolf that moved on while the game was loading. `orders` changes from run to run on both.
+- **Not reached:** the goal of 45 seconds without anything to do. By road length and pace, two players with six pieces have 43 to 63 seconds without a hazard on the way from rank 2, 56 to 127 from rank 3 and 122 to 194 from rank 4. Events on the roads are not counted. One stretch of ruts and one tree are too few for the far places.
+- **Not tested:** `newcomer`, `resume`, `campaign` and `balance` with the new goals and prices, remote computers, performance, sounds by ear, people. Ruts, tree, radio page and journal were looked at in a window; the last colour of the strap was not.
+- Tested as in Pass 2: the Windows Mono 0.4.0 player with the current C# and Mirror Weaver, compiled with 6000.0.34f1. 6000.0.85f2 is not installed. No new EXE.
+
 ## Pass 2 — Repair & Salvage
 
 - Hold RMB to inspect a find. The card shows the symptom, current and repaired prices, equipment and possible donors. At the bench, hold a donor and press Shift + X to destroy it for one specific spare. The crew shares the spares. R still turns pocket goods into general parts or sells the piece on the bench.
@@ -136,6 +150,7 @@ Small things lie in small places of 16 kinds. Within 180 m of the cabin these ho
 | Bear trap | $60 | holds the wolf 4.5 s, a player 3 s |
 | Cans on a wire | $50 | rattle when the wolf comes near the fence |
 | Any of the three machines | $350 | comes next dawn, not from day 6 on |
+| Cargo strap, Quiet axle, Strong wheels | $50, $60, $90 | for the cart, at once |
 
 The trader in the forest pays half the price and sells one fuel can for $60. Every day the radio offers one small job; it pays with parts or a can, never with money.
 
@@ -231,7 +246,7 @@ By day something small happens on the way: a hare, ravens, a branch that snaps, 
 
 - One player hosts and has the save. A guest asks the host for every action, and the host checks it.
 - Joining: list of games in the same network, address, or a code over the internet. The code needs a router that allows UPnP. Game 7777 UDP, search 47771 UDP.
-- Network protocol 11. Another protocol or other content is refused with a sentence that says why.
+- Network protocol 12. Another protocol or other content is refused with a sentence that says why.
 - Voice is heard nearby, and by the wolf. The mast switches the radios on.
 - Campaigns saved by older versions are shown, but cannot go on (edition 3).
 
@@ -243,6 +258,7 @@ Without another folder a file lies in `Assets/Scripts/World`. `CampaignRules*.cs
 | --- | --- | --- |
 | Length of days, debt, visits, shop, small things, relics, perks | `CampaignState.Debt.cs`, `.Van.cs`, `.Fittings.cs`, `.Jobs.cs`, `.Relics.cs` | `CampaignRules.cs` |
 | Heavy pieces, classes, sites, boards, pace | `CampaignState.Heavy.cs`, `.Stock.cs`, `.Store.cs`, `CampaignLabor.cs` | `CampaignRules.Goods.cs` |
+| Strap, ruts, tree, axle and wheels | `CampaignState.Transport.cs`, `CampaignScenery.Transport.cs` | `CampaignRules.Transport.cs` |
 | Bench: tension, cracks, machines, parts | `CampaignState.Bench.cs`, `CampaignToil.cs`, `CampaignHud.Toil.cs` | `CampaignRules.Bench.cs` |
 | Acts of the night, repairs | `CampaignState.Siege.cs`, `.Hold.cs`, `.Base.cs` | `CampaignRules.Siege.cs` |
 | Which forests a first campaign gets | `CampaignLobby*.cs` | `CampaignRules.Woods.cs` |
@@ -269,7 +285,7 @@ How the state works:
 - `CampaignState` is one networked object in many files. It keeps **levels** (a number under a name), **words** (a text under a name) and **timers**. All three go to every player and into the save by themselves. A new thing in the world is usually a name and a level, and needs no message of its own.
 - A new action is a `WorldDevice` with a kind and an id. The host decides, everybody shows the result.
 - What a mended piece is worth is one number (work done, polish, cracks), see `CampaignRules.Pack` and `Unpack`.
-- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 11) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
+- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 12) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
 - Everything that swings or steps is worked out on each machine and is not sent. It must stand a frame that takes no time, because the pause of a solo game stops the clock.
 
 ## How to test
@@ -297,6 +313,7 @@ How to build and run everything together: [Tools/Campaign/README.md](../../Tools
 | --- | --- |
 | `smoke`, `first` | start, one short day, memory |
 | `debt`, `income`, `riches` | visits, prices, what lies in the forest |
+| `transport` | strap, ruts, tree; needs the keys. `-dhwho shots` with `--window` takes pictures |
 | `goods`, `store`, `bench` | arms, cart, places in the cabin, tension, machines |
 | `acts`, `hands`, `guard`, `sitting`, `rest` | the night and the bunk: acts, lamp and door, nobody's bite without a sound, waiting outside |
 | `nights`, `deck`, `raid`, `hunted`, `chase`, `stalk`, `brawl` | cards, the wolf |

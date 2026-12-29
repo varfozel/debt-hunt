@@ -62,6 +62,9 @@ namespace DebtHunt.World
 
         internal string WorkPay => WorkToday.can ? "a fuel can" : $"{WorkToday.parts} parts";
 
+        // The job of the second day is worth more: with it he tries out the strap before he has to buy one.
+        internal string WorkGift => clock && clock.CurrentDay==CampaignRules.StrapDay && !WorkDone && !On(CampaignRules.StrapId) ? " and a cargo strap" : "";
+
         // Where to go for it.
         internal Vector3? WorkPlace
         {
@@ -83,11 +86,14 @@ namespace DebtHunt.World
             int have=WorkHave+amount;
             SetLevel(DayWork,Mathf.Min(have,w.need));
             if(have<w.need) return;
+            string gift=WorkGift;
             SetLevel(DayWork+Over,1);
+            if(gift.Length>0) SetLevel(CampaignRules.StrapId,1);
             if(w.can) Deliver("Canister");
             else AddParts(w.parts);
             Soon(2.2f,w.can ? "That was the job from the radio. A fuel can is waiting by the crate outside the cabin." :
                 $"That was the job from the radio. {w.parts} parts are in the tin on the workbench.",7);
+            if(gift.Length>0) Soon(10,"And a cargo strap. Look at a thing on the cart and press X: it holds that one.",8);
             dirty=true;
         }
 
@@ -102,7 +108,7 @@ namespace DebtHunt.World
         {
             if(game.CurrentRunState!=GameManager.RunState.Playing || WorkToday.job==Job.None) return;
             string text=WorkText;
-            Soon(delay,$"Work on the radio today: {char.ToLowerInvariant(text[0])+text.Substring(1)}. It pays {WorkPay}.",10);
+            Soon(delay,$"Work on the radio today: {char.ToLowerInvariant(text[0])+text.Substring(1)}. It pays {WorkPay}{WorkGift}.",10);
         }
     }
 }

@@ -313,6 +313,7 @@ namespace DebtHunt.World
             "forests" => Forests(),
             "retrace" => Retrace(),
             "goods" => Backbone(),
+            "transport" => Transports(),
             "store" => Stores(),
             "acts" => Acts(),
             "hands" => Argument("-dhwho","")=="door" ? Doorway_() : Answers(),

@@ -36,7 +36,8 @@ namespace DebtHunt.World
             e.pay="+"+state.WorkPay;
             // Only this one is done piece by piece.
             e.count=w.job==Job.Sell ? $"{e.have} of {w.need}" : "";
-            e.line=e.text+". It pays "+state.WorkPay+".";
+            e.line=e.text+". It pays "+state.WorkPay+state.WorkGift+".";
+            if(state.WorkGift.Length>0) e.where+=" It also pays a cargo strap.";
         }
 
         string Where(CampaignRules.Work w,Vector3? at)
@@ -130,16 +131,18 @@ namespace DebtHunt.World
         void Cabin(float x,float y,float wide)
         {
             Sign(Icon.House,new Rect(x-2,y,34,34),Muted);
-            Write(new Rect(x+44,y,300,34),"For the cabin",Face.Strong,22,Pale,TextAnchor.MiddleLeft);
+            Write(new Rect(x+44,y,300,34),"For the cabin and the cart",Face.Strong,22,Pale,TextAnchor.MiddleLeft);
             Write(new Rect(x+wide-200,y,200,34),cabinCount,Face.Text,19,Muted,TextAnchor.MiddleRight);
             y+=50;
             var all=CampaignRules.Fittings;
+            // Four in a row, or nobody could read their names.
+            const int row=4;
             const float gap=14,tall=80;
-            float w=(wide-gap*(all.Length-1))/all.Length,size=17;
+            float w=(wide-gap*(row-1))/row,size=17;
             foreach(var one in all) size=Fits(one.name,size,w+gap-4);
             for(int i=0;i<all.Length;i++)
             {
-                var box=new Rect(x+i*(w+gap),y,w,tall);
+                var box=new Rect(x+i%row*(w+gap),y+i/row*(tall+44),w,tall);
                 bool done=state.Fitted(i);
                 Round(box,12,done ? Fade(Amber,.075f) : Fade(Pale,.022f));
                 Outline(box,12,done ? Fade(Amber,.45f) : Fade(Pale,.08f));
