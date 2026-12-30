@@ -463,12 +463,6 @@ namespace DebtHunt.World
                 crowd.Keep(-HudLook.DotRoom,-HudLook.DotRoom,HudLook.DotRoom,HudLook.DotRoom);
             }
             if(toil.Shown>.02f) crowd.Keep(-Mathf.Max(toilWide,HudLook.ToilRing)*.5f,-HudLook.ToilWords-HudLook.KeySize*.5f,Mathf.Max(toilWide,HudLook.ToilRing)*.5f,HudLook.ToilRing*.5f);
-            if(bench.Shown>.02f)
-            {
-                // The factors stand outside the ring, the name above it, the prices and the key below.
-                float half=Mathf.Max(HudLook.BenchZones+20,Mathf.Max(benchCloud.sizeDelta.x,benchTitle.preferredWidth)*.5f);
-                crowd.Keep(-half,-HudLook.BenchWords-HudLook.KeySize*.5f,half,HudLook.BenchTitle+14);
-            }
             if(snare.Shown>.02f) crowd.Keep(-snareWide*.5f,-HudLook.PromptDrop-HudLook.KeySize*.5f,snareWide*.5f,HudLook.SnareRing*.5f);
             float row=(HudLook.SlotWide+HudLook.SlotGap)*pockets*.5f;
             if(slots.Shown>.02f) crowd.Keep(-row,-y,row,-y+HudLook.SlotRise+HudLook.SlotTall);

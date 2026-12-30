@@ -114,15 +114,15 @@ namespace DebtHunt.World
                     Check(scene+": he has it again",Bag.Carried);
                     break;
                 case "bolt":
-                    CampaignKeys.Strike(KeyCode.E); CampaignKeys.Hold(KeyCode.E);
-                    yield return Rest(CampaignRules.WorkFor(thing)+1);
-                    CampaignKeys.Hold(KeyCode.E,false);
+                    CampaignKeys.Strike(KeyCode.E);
+                    yield return Push(25);
+                    yield return LetGo();
                     Check("bolt: the machine is on the bench",State.Machine(Craft.Metal));
                     yield return Rest(1);
                     break;
                 case "mend":
                     CampaignKeys.Strike(KeyCode.E);
-                    yield return Push(2.5f,60);
+                    yield return Push(4);
                     yield return LetGo();
                     yield return Rest(.8f);
                     break;

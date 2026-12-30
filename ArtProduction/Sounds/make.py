@@ -22,7 +22,7 @@ import numpy as np
 import dsp
 
 # archive comes last, it takes clips of the others
-MODULES = 'ui foley machines human wolf mechanics nature places toil music archive'.split()
+MODULES = 'ui foley machines human wolf mechanics nature places toil bench music archive'.split()
 
 
 def everything():

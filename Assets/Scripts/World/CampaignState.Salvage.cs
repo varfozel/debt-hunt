@@ -48,13 +48,13 @@ namespace DebtHunt.World
             Rules.Unpack(state,out int done,out _,out _);
             if(held)
             {
-                string fix=fault==ComponentType.Wire ? $"\n[X] Fix to sell for ${Price(id,Rules.Whole)}. Needs {Supply(fault)}" : "";
+                string fix=fault==ComponentType.Wire ? $"\n[X] Mend it on the bench to sell for ${Price(id,Rules.Whole)}. Needs {Supply(fault)}" : "";
                 return $"[E] Sell {Name(id)} ${Price(id,state)}  /  R for {Counted(Rules.PartsIn(id))}"+fix+"\n"+scrap;
             }
-            if(done>0 || fault==ComponentType.None) return null;
+            if(done>0 || fault==ComponentType.None || Rules.HasSpare(state)) return null;
             string why=Refusal(id,done);
-            string work=why.Length==0 ? $"Hold E to mend with {Counted(Rules.PartsFor(id))}" : $"{why}. E takes it back";
-            return $"{Rules.Symptom(fault)}. {work}\n[X] Fit {Supply(fault)} for {Rules.Fitted}% progress"+SellsFor(word);
+            string work=why.Length==0 ? $"E mends it with {Counted(Rules.PartsFor(id))}" : $"{why}. E takes it back";
+            return $"{Rules.Symptom(fault)}. {work}\n[X] Fit {Supply(fault)}. Saves {Rules.Recipe(id,state).Length-Rules.Recipe(id,Rules.WithSpare(state)).Length} of {Rules.Recipe(id,state).Length} steps"+SellsFor(word);
         }
 
         void TryService(bool salvage)
@@ -98,22 +98,25 @@ namespace DebtHunt.World
                 if(held) { id=held.Prefab; state=held.mended; }
                 var part=Rules.Fault(state);
                 Rules.Unpack(state,out int done,out _,out int cracks);
-                if(part==ComponentType.None || done!=0 || cracks>1) return;
-                var machine=held ? Rules.Craft.Electric : Rules.CraftOf(id);
+                if(part==ComponentType.None || done!=0 || cracks>1 || Rules.HasSpare(state)) return;
+                var machine=Rules.BenchCraft(id);
                 if(!Machine(machine)) { Tell(actor,$"Install the {Name(MachineOf(machine))} first."); return; }
                 if(!Powered) { Tell(actor,"Start the generator first."); return; }
                 if(StockOf(part)==0) { Tell(actor,$"Dismantle a {Rules.SourceOf(part)} with Shift + X."); return; }
                 SetLevel(bins[(int)part],StockOf(part)-1);
                 if(held)
                 {
-                    held.mended=Rules.Whole;
-                    if(!isServer) held.ConditionChanged(state,held.mended);
-                    Say($"Radio tuned. Sell it for ${Price(id,held.mended)} or keep its power module.",5);
+                    // It has to lie on the bench for that. What lay there makes room.
+                    string lay=Word(OnBench);
+                    inv.ServerConsume(inv.SelectedSlotIndex);
+                    Lay(Written(id,Rules.WithSpare(Rules.WithFault(1,part))));
+                    if(lay.Length>0) Aside(inv,lay);
+                    Say("The radio is open on the bench. E: solder the wire on.",5);
                 }
                 else
                 {
-                    Lay(Written(id,Rules.Pack(Rules.Fitted,0,cracks)));
-                    Say($"Fitted {Rules.PartName(part)}. Hold E to finish the {Name(id)}.",5);
+                    Lay(Written(id,Rules.WithSpare(Rules.WithFault(Rules.Pack(1,0,cracks),part))));
+                    Say($"The {Rules.PartName(part)} is at hand. E: finish the {Name(id)}.",5);
                 }
             }
             Sound(Cue("parts_take","repair"),scenery.BenchTop,.7f,16);

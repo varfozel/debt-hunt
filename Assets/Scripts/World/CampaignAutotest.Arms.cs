@@ -217,9 +217,9 @@ namespace DebtHunt.World
                         if(CampaignRules.MachineFor(prefab)!=CampaignRules.Craft.None) passes="";
                         motion="onto the bench "+prefab;
                         State.TestLevel(CampaignState.Power,0);
-                        CampaignKeys.Strike(KeyCode.E); CampaignKeys.Hold(KeyCode.E);
-                        yield return Wait(CampaignRules.MachineFor(prefab)!=CampaignRules.Craft.None ? CampaignRules.WorkFor(prefab)+1 : .9f);
-                        CampaignKeys.Hold(KeyCode.E,false);
+                        CampaignKeys.Strike(KeyCode.E);
+                        if(CampaignRules.MachineFor(prefab)!=CampaignRules.Craft.None) { yield return Push(25); yield return LetGo(); }
+                        else yield return Wait(.9f);
                         motion="off the bench "+prefab;
                         yield return Rest(.15f);
                         CampaignKeys.Strike(KeyCode.E);

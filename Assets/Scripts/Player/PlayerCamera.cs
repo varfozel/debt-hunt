@@ -51,6 +51,9 @@ public class PlayerCamera : MonoBehaviour
     internal Vector3? Glass; // The binoculars he looks through. The eyes go there, and the view becomes narrow.
     private const float GlassView = DebtHunt.World.HudLook.GlassView;
     internal Pose? Bed; // He lies on the bunk: the eyes sink onto the pillow, and only the head still turns.
+    internal Pose? Work; // He bends over the bench. The mouse moves his hand then, not his head.
+    private Pose work;
+    private float bends;
     private Pose bed;
     private float lies, heading;
     private Vector3 glass;
@@ -96,7 +99,7 @@ public class PlayerCamera : MonoBehaviour
         float mouseX = 0f;
         float mouseY = 0f;
 
-        if (Cursor.lockState == CursorLockMode.Locked)
+        if (Cursor.lockState == CursorLockMode.Locked && !Work.HasValue)
         {
             mouseX = Input.GetAxis("Mouse X");
             mouseY = Input.GetAxis("Mouse Y");
@@ -135,9 +138,22 @@ public class PlayerCamera : MonoBehaviour
         if (zoom > 0f)
             transform.position = Vector3.Lerp(transform.position, glass, Mathf.SmoothStep(0f, 1f, zoom));
         UpdateBed();
+        UpdateWork();
 
         if (enableEquipmentInertia)
             UpdateEquipmentInertia(mouseX, mouseY);
+    }
+
+    private void UpdateWork()
+    {
+        if (Work.HasValue)
+            work = Work.Value;
+        if (bends == 0f && !Work.HasValue)
+            return;
+        bends = Mathf.MoveTowards(bends, Work.HasValue ? 1f : 0f, Time.deltaTime * 3.4f);
+        float w = Mathf.SmoothStep(0f, 1f, bends);
+        transform.position = Vector3.Lerp(transform.position, work.position, w);
+        transform.rotation = Quaternion.Slerp(transform.rotation, work.rotation, w);
     }
 
     private void UpdateBed()
@@ -175,7 +191,8 @@ public class PlayerCamera : MonoBehaviour
     {
         Glass = null;
         Bed = null;
-        zoom = lies = 0f;
+        Work = null;
+        zoom = lies = bends = 0f;
         staleView = true;
         PlayerController.LookSlow = 1f;
     }

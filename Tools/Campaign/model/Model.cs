@@ -17,10 +17,10 @@ static class N
     public static double startFuel=R.StartFuel, tank=R.TankSize, canFuel=R.CanisterFuel, burn=R.FuelPerSecond, burnWork=.2, touch=R.TouchFuel, surge=R.SurgeFuel;
     public static double act=R.ActLength, door=20, lean=12, inside=10, quiet=30, quiet6=20, lampTurn=10, relic=R.Raw("Loot_SwampArtifact");
     public static double acts1=R.Acts(1),acts2=R.Acts(2),acts3=R.Acts(3),acts4=R.Acts(4),acts5=R.Acts(5),acts6=R.Acts(6), sign1=R.FirstSign(1),sign2=R.FirstSign(2),sign3=R.FirstSign(3),sign4=R.FirstSign(4),sign5=R.FirstSign(5),sign6=R.FirstSign(6);
-    public static double slow=.5,sing=2,climb=100/3.8,fall=62.5,crackLoss=.3,polish=25, rescues=R.RescuesFor(1,true);
+    public static double crackLoss=.3, rescues=R.RescuesFor(1,true);
     public static double nearStuff=.5,nearJunk=.4,nearHelp=.05,farStuff=.4,farJunk=.38,farHelp=.12,two=.3, nearTo=180;
     public static double sale=1,buys=R.VanHolds(1,1);     // heavy goods are sold: 0 at any hour, 1 by daylight only, 2 fetched at dawn, so many a day (0: all)
-    public static double boxRaw=R.Raw(R.Strongbox),boxWork=40;  // 0 and more: the strongbox has to be drilled open at the bench, closed it sells for this
+    public static double boxRaw=R.Raw(R.Strongbox),boxWork=R.WorkFor(R.Strongbox);  // 0 and more: the strongbox has to be drilled open at the bench, closed it sells for this
     public static double lampEnds=3,follows=.7,lampHold=1.5,shy=3,tearAfter=R.TearAfter;
     public static double touch1=R.TouchFirst,touchEvery=R.TouchEvery,fewRelics=1,little=R.PoorHome,much=R.RichHome;   // much, little: value at home at dusk that brings an act more or less, 0: off
     public static double players=1;  // simple: one hauls, one is at the bench or searches on foot, one holds the lamp; the others search
@@ -43,12 +43,12 @@ static class N
 // How somebody plays. Speeds in m/s, times in seconds, chances 0 to 1.
 sealed class Skill
 {
-    public string name; public double foot,load,cart,idle,plan,react,reach,lamp,surge,release,resume,delay,jitter,biteRelic,deadRelic,wake,forget,find; public double aim,notice,huntBite,huntDead,noise,dark; public bool relics,flare,bestTrip,thrifty,polishes;
-    public static readonly Skill Strong=new() {name="strong",foot=6.3,load=7,cart=.97,idle=0,plan=1.05,react=2,reach=8,lamp=.9,surge=.95,release=86,resume=74,delay=.18,jitter=.05,biteRelic=.12,deadRelic=.03,wake=.08,forget=0,find=.9,relics=true,flare=true,bestTrip=true,aim=1.5,notice=.6,huntBite=.2,huntDead=.03,dark=60,thrifty=true,polishes=true};
+    public string name; public double foot,load,cart,idle,plan,react,reach,lamp,surge,slower,loud,grade,biteRelic,deadRelic,wake,forget,find; public double aim,notice,huntBite,huntDead,noise,dark; public bool relics,flare,bestTrip,thrifty;
+    public static readonly Skill Strong=new() {name="strong",foot=6.3,load=7,cart=.97,idle=0,plan=1.05,react=2,reach=8,lamp=.9,surge=.95,slower=.9,loud=.12,grade=116,biteRelic=.12,deadRelic=.03,wake=.08,forget=0,find=.9,relics=true,flare=true,bestTrip=true,aim=1.5,notice=.6,huntBite=.2,huntDead=.03,dark=60,thrifty=true};
     // As good as hands and legs allow, and it tries many plans: the upper limit, not a player.
-    public static readonly Skill Best=new() {name="upper limit",foot=6.6,load=5,cart=1,idle=0,plan=1,react=1,reach=6,lamp=1,surge=1,release=88,resume=76,delay=.15,jitter=.03,biteRelic=.06,deadRelic=.01,wake=.04,forget=0,find=1,relics=true,flare=true,bestTrip=true,aim=1,notice=.85,huntBite=.1,huntDead=.01,dark=90,noise=.35,thrifty=true,polishes=true};
-    public static readonly Skill Average=new() {name="average",foot=5.2,load=12,cart=.88,idle=45,plan=1.2,react=5,reach=15,lamp=.6,surge=.75,release=68,resume=48,delay=.32,jitter=.12,biteRelic=.28,deadRelic=.1,wake=.2,forget=.1,find=.6,relics=true,flare=false,bestTrip=true,aim=3,notice=.3,huntBite=.4,huntDead=.08,dark=40};
-    public static readonly Skill Careless=new() {name="careless",foot=4.7,load=18,cart=.8,idle=90,plan=1.4,react=9,reach=24,lamp=.3,surge=.4,release=74,resume=35,delay=.45,jitter=.2,biteRelic=.42,deadRelic=.17,wake=.4,forget=.35,find=.35,relics=true,flare=false,bestTrip=false,aim=5,notice=.1,huntBite=.55,huntDead=.15,dark=45};
+    public static readonly Skill Best=new() {name="upper limit",foot=6.6,load=5,cart=1,idle=0,plan=1,react=1,reach=6,lamp=1,surge=1,slower=.75,loud=.08,grade=125,biteRelic=.06,deadRelic=.01,wake=.04,forget=0,find=1,relics=true,flare=true,bestTrip=true,aim=1,notice=.85,huntBite=.1,huntDead=.01,dark=90,noise=.35,thrifty=true};
+    public static readonly Skill Average=new() {name="average",foot=5.2,load=12,cart=.88,idle=45,plan=1.2,react=5,reach=15,lamp=.6,surge=.75,slower=1.15,loud=.18,grade=107,biteRelic=.28,deadRelic=.1,wake=.2,forget=.1,find=.6,relics=true,flare=false,bestTrip=true,aim=3,notice=.3,huntBite=.4,huntDead=.08,dark=40};
+    public static readonly Skill Careless=new() {name="careless",foot=4.7,load=18,cart=.8,idle=90,plan=1.4,react=9,reach=24,lamp=.3,surge=.4,slower=1.45,loud=.3,grade=95,biteRelic=.42,deadRelic=.17,wake=.4,forget=.35,find=.35,relics=true,flare=false,bestTrip=false,aim=5,notice=.1,huntBite=.55,huntDead=.15,dark=45};
 }
 enum Refusal { None, NoFuel, NoCart, NoDefence, NoMending, NearOnly }
 
@@ -140,34 +140,24 @@ sealed class Forest
     public static string Pick(Random rng,string words) { var w=words.Split(' '); return w[rng.Next(w.Length)]; }
 }
 
-// The hands at the bench, twenty looks a second. The same rhythm for day and night.
+// The hands at the bench: seconds of a calm hand (WorkFor), how much slower he is, what part of it is loud, and the price in percent his work brings.
 sealed class Hands
 {
-    readonly Skill who; readonly Random rng; readonly double high,low; double tension,pace=1,paceLeft,stop=-1; bool holding=true; double numb;
-    public double hot;      // seconds above 75 since somebody asked
-    public Hands(Skill w,Random r,double release=0,double resume=0) { who=w; rng=r; high=release>0 ? release : w.release; low=release>0 ? resume : w.resume; }
-    // How much work was done, and whether it cracked.
-    public double Step(double dt,out bool crack)
+    readonly Skill who; readonly Random rng; bool loudNow; double left;
+    public double hot;      // loud seconds since somebody asked
+    public Hands(Skill w,Random r) { who=w; rng=r; }
+    public double Step(double dt)
     {
-        crack=false;
-        if(numb>0) { numb-=dt; return 0; }
-        if((paceLeft-=dt)<=0) { paceLeft=1+rng.NextDouble(); pace=.6+rng.NextDouble(); }
-        if(holding)
-        {
-            tension+=N.climb*pace*dt;
-            if(stop<0 && tension>=high) stop=Math.Max(.05,who.delay+(rng.NextDouble()*2-1)*who.jitter);
-            if(stop>=0 && (stop-=dt)<0) { holding=false; stop=-1; }
-        }
-        else { tension-=N.fall*dt; if(tension<=low) holding=true; }
-        if(tension>=100) { crack=true; tension=0; numb=2; holding=true; stop=-1; return 0; }
-        if(tension>75) hot+=dt;
-        return holding ? dt*(tension<40 ? N.slow : tension<75 ? 1 : N.sing) : 0;     // the work goes on only while the key is held
+        if((left-=dt)<=0) { left=1; loudNow=rng.NextDouble()<who.loud; }
+        if(loudNow) hot+=dt;
+        return dt/who.slower;
     }
-    public bool Hot=>tension>75;
+    public bool Hot=>loudNow;
+    public double Grade() { double g=who.grade+(rng.NextDouble()+rng.NextDouble()-1)*18; return R.Grades.Where(x=>x.price<=g+4).Select(x=>(double)x.price).DefaultIfEmpty(R.Grades[0].price).Max(); }
 }
 
 sealed class Piece { public Craft craft; public bool box; public double done,polish; public int cracks; public bool Mended=>done>=1;
-    public double Worth=>cracks>1 ? 0 : (box ? Mended ? N.strongbox : N.boxRaw : Mended ? N.Full(craft)*(1+polish/100) : N.Raw(craft))*(cracks==1 ? 1-N.crackLoss : 1); }
+    public double Worth=>cracks>1 ? 0 : (box ? Mended ? N.strongbox*(1+polish/100) : N.boxRaw : Mended ? N.Full(craft)*(1+polish/100) : N.Raw(craft))*(cracks==1 ? 1-N.crackLoss : 1); }
 
 sealed class DayBook { public int day; public double cash,paid,fuelBurnt,parts,partsUsed,cans; public Dictionary<string,double> dollars=new(),seconds=new(); public double cashAtDusk; public double atDusk; public int pieces,wounds,deaths,cracks,mended,acts,actsWon; public List<string> took=new(),trips=new(); }
 
@@ -425,13 +415,13 @@ sealed class Run
     {
         if(p.done==0) Use(N.Need(p.craft)); if(!line) { if(!Use(1)) { left=0; return; } line=true; }
         double s=3; Refuel(20);
-        while(p.done<1 && p.cracks<2 && s<240) { double w=hands.Step(.05,out bool crack); s+=.05; if(crack) { p.cracks++; b.cracks++; } p.done+=w/Work(p); if(fuel<=0) { Refuel(20); if(fuel<=0) break; } Burn((N.burn+N.burnWork)*.05); }
+        while(p.done<1 && p.cracks<2 && s<240) { double w=hands.Step(.05); s+=.05; p.done+=w/Work(p); if(fuel<=0) { Refuel(20); if(fuel<=0) break; } Burn((N.burn+N.burnWork)*.05); }
         Pass("bench",s); mendingSeconds+=s; Finished(p); if(s<4) left=Math.Min(left,0);
     }
     void Finished(Piece p)
     {
         if(p.cracks>1) { home.Remove(p); parts+=2; }
-        else if(p.Mended) { b.mended++; if(N.sale<=0 || N.sale==1 && !night && Room(p)) { sold+=Places(p); Sell(p); } }
+        else if(p.Mended) { p.polish=p.box ? Math.Min(0,hands.Grade()-100) : hands.Grade()-100; b.mended++; if(N.sale<=0 || N.sale==1 && !night && Room(p)) { sold+=Places(p); Sell(p); } }
     }
     void Refuel(double low) { while(cans>0 && no!=Refusal.NoFuel && (fuel<low || fuel<=N.tank-N.canFuel)) { cans--; fuel=Math.Min(N.tank,fuel+N.canFuel); } }
     void Supplies()
@@ -544,8 +534,7 @@ sealed class Run
             if(now==null && power) { now=Next(); if(now!=null) { if(now.done==0) Use(N.Need(now.craft)); busy=3+who.react*.5; continue; } }
             if(now!=null && power)
             {
-                double w=hands.Step(dt,out bool crack); if(hands.Hot && z==null) next-=dt; Burn(N.burnWork*dt); now.done+=w/Work(now); mendingSeconds+=dt; Add(b.seconds,"bench at night",dt);
-                if(crack) { now.cracks++; b.cracks++; }
+                double w=hands.Step(dt); if(hands.Hot && z==null) next-=dt; Burn(N.burnWork*dt); now.done+=w/Work(now); mendingSeconds+=dt; Add(b.seconds,"bench at night",dt);
                 if(now.Mended || now.cracks>1) { Finished(now); now=null; }
                 continue;
             }
@@ -559,9 +548,6 @@ sealed class Run
                 else { if(x<(who.deadRelic+who.biteRelic)*.4) Bitten("for a relic"); if(end!="") return; Earn("relics",N.relic*rate); }
                 continue;
             }
-            // Time left: polish what is sold tomorrow. Only the hot seconds count.
-            var shine=who.polishes && power && N.sale>0 && no!=Refusal.NoMending && fuel+cans*N.canFuel>30 ? home.Where(p=>p.Mended && !p.box && p.polish<N.polish && Can(p.craft)).OrderByDescending(p=>p.Worth).FirstOrDefault() : null;
-            if(shine!=null) { hands.Step(dt,out bool crack); if(hands.Hot) { if(z==null) next-=dt; shine.polish=Math.Min(N.polish,shine.polish+dt); } if(crack) { shine.cracks++; b.cracks++; if(shine.cracks>1) { home.Remove(shine); parts+=2; } } Burn((N.burn+N.burnWork)*dt); Add(b.seconds,"polishing",dt); continue; }
             busy=.5;
         }
         noPower=false; left=0;
@@ -604,7 +590,7 @@ static class Program
             else if(args[i]=="--set") { foreach(var p in args[++i].Split(',')) { var q=p.Split('='); if(q.Length!=2 || !N.Set(q[0],double.Parse(q[1],CultureInfo.InvariantCulture))) { Console.WriteLine("unknown number "+p); return 2; } said.Add(p); } }
             else { Console.WriteLine("unknown word "+args[i]); return 2; }
         }
-        { var a=Skill.Average; a.lamp+=N.sureLamp; a.surge+=N.sureLamp; a.idle-=N.sureIdle; a.release+=N.sureHands; a.huntBite-=N.sureLamp*.7; a.biteRelic-=N.sureLamp*.5; a.foot+=N.sureIdle*.02; }
+        { var a=Skill.Average; a.lamp+=N.sureLamp; a.surge+=N.sureLamp; a.idle-=N.sureIdle; a.grade+=N.sureHands; a.huntBite-=N.sureLamp*.7; a.biteRelic-=N.sureLamp*.5; a.foot+=N.sureIdle*.02; }
         var forests=Forest.Read(chart);
         var skills=new[]{Skill.Strong,Skill.Average,Skill.Careless};
         foreach(var s in skills) who.Add((s,Refusal.None));
@@ -663,11 +649,11 @@ static class Program
             Say("six pieces by road, out and home, in how many forests: "+string.Join("; ",new[]{(3,3),(4,1),(4,2),(4,4)}.Select(q=>$"rank {q.Item1} within day {q.Item2} ({F(N.Day(q.Item2))} s): "+string.Join(", ",skills.Select(w=>$"{w.name} {forests.Count(f=>Six(f,w,q.Item1)<N.Day(q.Item2))}")))));
         }
         json.Append("]}\n"); Say(); Say("why they lost"); Say(why.ToString()); Say(bookText.ToString());
-        Say("a pair of hands at the bench (one second of work = one second at normal speed), 4000 s each"); 
-        foreach(var (n,s,hi,lo) in new[]{("strong",Skill.Strong,0.0,0.0),("average",Skill.Average,0,0),("careless",Skill.Careless,0,0),("good hand, only slow",Skill.Strong,30,10),("good hand, only normal",Skill.Strong,64,45),("good hand, only hot",Skill.Strong,94,80)})
+        Say("a pair of hands at the bench, 4000 pieces each");
+        foreach(var s in new[]{Skill.Strong,Skill.Average,Skill.Careless})
         {
-            var g=new Hands(s,new Random(5),hi,lo); double w=0; int c=0; for(int i=0;i<80000;i++) { w+=g.Step(.05,out bool k); if(k) c++; }
-            Say($"  {n,-24} speed {F(w/4000,"0.00")}, hot {F(g.hot/40)}% of the time, a crack every {(c==0 ? "never" : F(w/c)+" s of work, = "+F(30*c/w,"0.00")+" for an electric piece")}");
+            var g=new Hands(s,new Random(5)); var all=Enumerable.Range(0,4000).Select(_=>g.Grade()).ToList();
+            Say($"  {s.name,-24} {F(N.work2*s.slower,"0")} s for an electric piece, {F(s.loud*100)}% of it loud, {F(all.Average())}% of the price: "+string.Join(", ",R.Grades.Select(q=>$"{q.name} {F(all.Count(x=>x==q.price)/40.0)}%")));
         }
         if(label!=null) { Console.WriteLine($"{label,-26} {brief}"); return 0; }
         File.WriteAllText(Path.Combine(outDir,"model.json"),json.ToString()); File.WriteAllText(Path.Combine(outDir,"model.txt"),o.ToString()); return 0;

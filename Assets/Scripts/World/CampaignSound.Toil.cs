@@ -6,24 +6,7 @@ namespace DebtHunt.World
     public sealed partial class CampaignSound
     {
         internal const string Surge="surge";
-        static bool Hands(string cue) => cue is "bench_low" or "bench_hot" or Surge;
-
-        // --- the bench ----------------------------------------------------------------------------
-
-        // Both voices follow the tension without a step, up and down, so that one can work with closed eyes. The low one says how far it is
-        // to the hot work. The hot one comes up just before it begins and climbs until the thing breaks. Whoever lets go hears it unwind.
-        const float Early=6;
-        float strain;
-        internal void Bench(Vector3 at,float tension,bool pushes)
-        {
-            // Hands of friends are told in steps. A crack is a cut.
-            strain=tension<strain-30 ? tension : Mathf.MoveTowards(strain,tension,Time.deltaTime*120);
-            float part=strain/CampaignRules.Breaks,sings=Mathf.InverseLerp(CampaignRules.Taut-Early,CampaignRules.Taut+3,strain),
-                high=Mathf.InverseLerp(CampaignRules.Taut-Early,CampaignRules.Breaks,strain);
-            Loop("bench low","bench_low",at,(pushes ? Mathf.Lerp(.45f,.95f,part) : .4f*part)*Mathf.Lerp(1,.55f,sings),
-                CampaignRules.BenchQuiet*1.6f,pushes || strain>2,.80f*Mathf.Pow(1.6f,part));
-            Loop("bench hot","bench_hot",at,(pushes ? 1 : .35f)*sings*Mathf.Lerp(.55f,1,high),CampaignRules.BenchLoud*1.2f,sings>0,Mathf.Lerp(.92f,1.26f,high));
-        }
+        static bool Hands(string cue) => cue==Surge || cue.StartsWith("mend_",System.StringComparison.Ordinal);
 
         // --- the current --------------------------------------------------------------------------
 

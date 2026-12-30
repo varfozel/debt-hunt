@@ -101,18 +101,18 @@ namespace DebtHunt.World
                 };
                 return $"{name}  /  Workshop equipment\n{use}\n"+(Machine(machine) ? "Already installed" : $"Bolt to the bench for {Counted(need)}");
             }
-            if(id==Rules.RadioGoods && state==Rules.Whole)
+            if(id==Rules.RadioGoods && Rules.WorkState(state)%128>=Rules.Whole)
                 return $"Radio  /  Clear signal  /  ${price}\n[Shift + X] At the bench, recover its power module";
             var spare=Rules.Salvage(id,state);
             if(craft==Rules.Craft.None && spare!=Rules.Spare.None && state==0)
                 return $"{name}  /  ${price}\n[Shift + X] Dismantle at the bench for {Rules.PartName(spare)}";
             if(craft==Rules.Craft.None)
                 return $"{name}  /  ${price} each\nAt the bench: sell or scrap for {Counted(Rules.PartsIn(id))} each.";
-            Rules.Unpack(state,out int done,out _,out int cracks);
+            Rules.Unpack(state,out int done,out int quality,out int cracks);
             if(cracks>1) return $"{name}  /  Ruined\nOnly useful for parts.";
             bool box=id==Rules.Strongbox;
             string wear=cracks>0 ? "  /  Cracked" : "";
-            if(done>=Rules.Whole) return $"{name}  /  {(box ? "Open" : "Mended")}{wear}\nReady to sell for ${price}.";
+            if(done>=Rules.Whole) return $"{name}  /  {(box ? "Open" : Rules.GradeName(quality)+" work")}{wear}\nReady to sell for ${price}.";
             int full=Price(id,Rules.Pack(Rules.Whole,0,cracks));
             string space=Rules.Boards(id)==1 ? "1 cart space" : $"{Rules.Boards(id)} cart spaces";
             if(Rules.Fragile(id)) space+=", fragile";

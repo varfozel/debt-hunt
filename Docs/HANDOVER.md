@@ -85,7 +85,7 @@ git switch feature/playable-campaign
 | Пальне | `CampaignRules.cs`, `CampaignRules.Siege.cs` | `TankSize`, `StartFuel`, `CanisterFuel`, `FuelPerSecond`, `nightFuel` |
 | Магазин і скільки бере покупець | `CampaignRules.cs` | `Shop`, `Fittings`, `van`, `vanLater`, `Rate` |
 | Ціни речей, що де лежить | `CampaignRules.Goods.cs` | `goods`, `Heap`, `Pieces`, `MachineAt` |
-| Верстак | `CampaignRules.Bench.cs`, `CampaignToil.cs` | `ClimbTime`, `Slack`, `Taut`, `Breaks` |
+| Ремонт на верстаку | `CampaignRules.Mend.cs`, `CampaignMend*.cs` | `recipes` (кроки, секунди, допуски), `Grades` (якість і ціна), `Careless`, `Steadied` |
 | Напад уночі | `CampaignRules.Siege.cs`, `CampaignState.Siege.cs` | `acts`, `firstSign`, `TouchEvery`, `TearAt`, `DoorLeaned` |
 | Правила ночей | `CampaignRules.Nights.cs`, `CampaignRules.cs` | `taught`, `cards`, `DealNights`; `Wolf(...)` |
 | Самого вовка | `Assets/Scripts/AI/WerewolfAI.cs`, `WerewolfAI.Raid.cs` поруч | `chaseSpeed`, `patrolSpeed`, `attackRange` |

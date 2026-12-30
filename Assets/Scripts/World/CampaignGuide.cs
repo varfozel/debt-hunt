@@ -86,8 +86,8 @@ namespace DebtHunt.World
             // The first evening has one sentence, "dusk". What nobody needs before the next morning waits until then.
             else if(PlayerInventory.LocalInventory is {} bag && bag && bag.SelectedItem is LootItem load && load && CampaignRules.Heavy(load.Prefab))
                 Hint("arms","Both arms are full: no running, no flashlight. G puts it down.",7);
-            else if(state.AtBench && state.Powered && state.Word(CampaignState.OnBench).Length>0)
-                Hint("bench","Hold E and the tension climbs. High up the work goes twice as fast, and the forest hears it. At the top the piece cracks. Let go in time.",10);
+            else if(state.AtBench && !CampaignToil.On && state.Powered && state.Word(CampaignState.OnBench).Length>0)
+                Hint("bench","E: lean over it. The left button works, the wheel turns, the right button looks up. Clean work pays up to a quarter more.",10);
             else if(day>1 && day<CampaignRules.LastMorning && !night && state.On(CampaignState.FirstMend) && state.AtBench)
                 Hint("van","The buyer's van comes by day and holds only a few heavy pieces. What it can't take has to wait here.",9);
             else if(night && day>1 && state.ActNow==1 && state.Powered && Answers)

@@ -273,39 +273,45 @@ namespace DebtHunt.World
             Check("the machine of the guest is on the bench",State.Machine(CampaignRules.Craft.Fine));
             Same("the same number of parts",State.Parts.ToString(),his);
 
-            // The guest cracks it. Both hear it, both read it.
+            // The guest mends it. The host sees his hands and the same work, and both read the same word.
             State.TestLay(Tv);
-            int heard=Rung("bench_crack","bench_miss");
             Yard(5);
-            Flag("anvil-crack");
-            float most=0;
-            var cracked=Meet("anvil-cracked",90,t=>his=t);
-            while(cracked.MoveNext()) { most=Mathf.Max(most,State.Level(CampaignState.Heat)); yield return cracked.Current; }
-            Check("the host has seen the tension rise",most>=60,most);
-            Check("the host has heard the crack",Rung("bench_crack","bench_miss")>heard);
+            Flag("anvil-mend");
+            int looks=0,moves=0,last=-1;
+            float was=0;
+            var mended=Meet("anvil-mended",120,t=>his=t);
+            while(mended.MoveNext())
+            {
+                if(State.Scenery.Mend is {Job: {mine: false} seen} open)
+                {
+                    looks++;
+                    last=Mathf.Max(last,open.Index);
+                    float sum=0;
+                    foreach(float x in seen.v) sum+=Mathf.Abs(x);
+                    if(Mathf.Abs(sum-was)>.0005f) moves++;
+                    was=sum;
+                }
+                yield return mended.Current;
+            }
+            Check("the host has seen the guest at work",looks>30 && moves>20,$"{looks} looks, {moves} movements, up to step {last+1}");
             yield return Rest(.5f);
             Same("the same piece on both sides",State.Word(CampaignState.OnBench),his);
-            Check("it is cracked once",Lies(out _,out _,out int cracks) && cracks==1,cracks);
+            Check("it is whole",Lies(out int all,out int grade,out int cracks) && all==CampaignRules.Whole && cracks==0,$"{State.Word(CampaignState.OnBench)} {CampaignRules.GradeName(grade)}");
+            State.TestLay(Tv);
 
             // The host works, the guest looks on, then holds it, then lets go, then works himself.
             yield return AtAnvil();
             Flag("anvil-host");
             yield return Meet("anvil-steady",60);
             CampaignKeys.Strike(KeyCode.E);
-            CampaignKeys.Hold(KeyCode.E);
+            Hands("slow");
             yield return Soon("the host works",5,()=>State.Worker==Me.netId);
             Flag("anvil-works");
             int from=Lies(out int done,out _,out _) ? done : 0;
             double begun=Real;
-            float low=-1;
-            for(int turns=0;Real<begun+10;)
-            {
-                float t=CampaignToil.Tension;
-                if(t>=65 && turns%2==0) { CampaignKeys.Hold(KeyCode.E,false); turns++; low=t; }
-                else if(t<=25 && turns%2==1) { CampaignKeys.Strike(KeyCode.E); CampaignKeys.Hold(KeyCode.E); turns++; }
-                yield return null;
-            }
-            Check("somebody helped him",State.Helper==Friend.netId,State.Helper);
+            bool helped=false;
+            while(Real<begun+9) { helped|=State.Helper==Friend.netId; yield return null; }
+            Check("somebody helped him",helped,State.Helper);
             Flag("anvil-go");
             yield return Meet("anvil-gone",60);
             yield return Soon("the helper has let go, the host works on",3,()=>State.Helper==0);
@@ -317,7 +323,7 @@ namespace DebtHunt.World
             Same("nobody works there now",State.Worker,0u);
             Lies(out done,out _,out _);
             Check("something was done",done>from,$"{from} to {done}");
-            Flag("anvil-left",State.Word(CampaignState.OnBench)+"#"+State.Level(CampaignState.Heat));
+            Flag("anvil-left",State.Word(CampaignState.OnBench));
             yield return Meet("anvil-alone",60,t=>his=t);
             Check("the guest goes on where the host left off",Lies(out int later,out _,out _) && later>done,$"{done} to {later}");
 
@@ -343,44 +349,40 @@ namespace DebtHunt.World
         {
             yield return Meet("anvil-case",60);
             yield return Gets("Loot_JewelCase");
-            yield return Press(Device(State.Home.Socket("sale")),CampaignRules.WorkFor("Loot_JewelCase")+2);
-            yield return Soon("the guest has bolted it on",10,()=>State.Machine(CampaignRules.Craft.Fine) && Count("Loot_JewelCase")==0);
-            Flag("anvil-bolted",State.Parts.ToString());
-            yield return Meet("anvil-crack",60);
             yield return AtAnvil();
-            int heard=Rung("bench_crack","bench_miss");
             CampaignKeys.Strike(KeyCode.E);
-            CampaignKeys.Hold(KeyCode.E);
-            yield return Soon("too long, and it cracks",20,()=>CampaignToil.Cracks>0,()=>CampaignToil.Tension);
-            CampaignKeys.Rest();
+            Hands("careful");
+            yield return Soon("the guest has bolted it on",40,()=>State.Machine(CampaignRules.Craft.Fine) && Count("Loot_JewelCase")==0);
+            Flag("anvil-bolted",State.Parts.ToString());
             yield return LetGo();
+            yield return Meet("anvil-mend",60);
+            yield return AtAnvil();
+            CampaignKeys.Strike(KeyCode.E);
+            yield return Mends("careful",90);
+            yield return Soon("the guest has mended it",5,()=>Lies(out int whole,out _,out _) && whole==CampaignRules.Whole,()=>State.Word(CampaignState.OnBench));
             CampaignKeys.On=false;
-            yield return Rest(2);
-            Check("he has heard it himself",Rung("bench_crack","bench_miss")>heard);
-            Flag("anvil-cracked",State.Word(CampaignState.OnBench));
+            yield return Rest(.5f);
+            Flag("anvil-mended",State.Word(CampaignState.OnBench));
 
             yield return Meet("anvil-host",60);
             yield return AtAnvil();
             Flag("anvil-steady");
             yield return Meet("anvil-works",60);
-            float most=0,least=100;
-            for(double end=Real+4;Real<end;) { float t=State.Level(CampaignState.Heat); most=Mathf.Max(most,t); if(most>30) least=Mathf.Min(least,t); yield return null; }
-            Check("the guest sees the tension of the host rise and fall",most>=45 && least<=most-15,$"{least} to {most}");
+            yield return Soon("the guest sees the piece open",6,()=>State.Scenery.Mend is {Job: {mine: false}});
             CampaignKeys.Strike(KeyCode.E);
-            CampaignKeys.Hold(KeyCode.E);
             yield return Soon("he holds it for him",5,()=>State.Helper==Me.netId && CampaignToil.Steadies);
+            yield return Rest(1.5f);
+            Check("and goes on holding it without a key",State.Helper==Me.netId,State.Helper);
             yield return Meet("anvil-go",60);
-            CampaignKeys.Rest();
             yield return LetGo();
             Flag("anvil-gone");
             string his="";
             yield return Meet("anvil-left",60,t=>his=t);
             yield return Rest(.5f);
-            Same("the same piece and the same tension",State.Word(CampaignState.OnBench)+"#"+State.Level(CampaignState.Heat),his);
+            Same("the same piece",State.Word(CampaignState.OnBench),his);
             yield return AtAnvil();
             CampaignKeys.Strike(KeyCode.E);
-            yield return Push(3,60);
-            yield return LetGo();
+            yield return Mends("careful",90);
             CampaignKeys.On=false;
             yield return Rest(1);
             Flag("anvil-alone",State.Word(CampaignState.OnBench));
@@ -967,17 +969,16 @@ namespace DebtHunt.World
             void Pairwise(string what,string mine,string his) => Check($"{what}: two people, two things to do",mine!=his,$"{mine}  /  {his}");
             foreach(string part in new[]{"home","works","carries"})
             {
-                if(part=="works" && host) { yield return AtAnvil(); CampaignKeys.Strike(KeyCode.E); CampaignKeys.Hold(KeyCode.E); yield return Rest(1.4f); }
+                if(part=="works" && host) { yield return AtAnvil(); CampaignKeys.Strike(KeyCode.E); Hands("slow"); yield return Rest(1.4f); }
                 if(part=="carries")
                 {
                     if(host) { yield return LetGo(); CampaignKeys.On=false; yield return Rest(2); Need("the host lifts one",State.TestHand(Me,"Loot_Stove")); }
                 }
                 Flag("goals-at-"+part);
                 yield return Meet("goals-at-"+part,60);
-                // A goal stands for two seconds and a half before it goes. The worker keeps clear of the crack.
+                // A goal stands for two seconds and a half before it goes. The worker works on slowly.
                 for(double end=Real+3.5;Real<end;)
                 {
-                    if(host && part=="works") { if(CampaignToil.Tension>60) CampaignKeys.Hold(KeyCode.E,false); else if(CampaignToil.Tension<25 && !Input.GetKey(KeyCode.E)) { CampaignKeys.Strike(KeyCode.E); CampaignKeys.Hold(KeyCode.E); } }
                     yield return null;
                 }
                 Note($"{part}: {Told()}");
@@ -986,7 +987,6 @@ namespace DebtHunt.World
                 var read=Meet("goals-"+part,30,t=>his=t);
                 while(read.MoveNext())
                 {
-                    if(host && part=="works") CampaignKeys.Hold(KeyCode.E,CampaignToil.Tension<40);
                     yield return read.Current;
                 }
                 if(host) Pairwise(part,Told(),his);

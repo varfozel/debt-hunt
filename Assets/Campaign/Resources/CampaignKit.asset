@@ -479,6 +479,164 @@ MonoBehaviour:
   - name: listen_loop
     clips:
     - {fileID: 8300000, guid: 13eba105aec44dfb91d6f6719737a697, type: 3}
+  - name: mend_brush
+    clips:
+    - {fileID: 8300000, guid: e3af31ad97c641ef8d7f6ce6f8a737bb, type: 3}
+  - name: mend_click
+    clips:
+    - {fileID: 8300000, guid: fb82ebe60cd94a54ba983c0058e3965f, type: 3}
+    - {fileID: 8300000, guid: 6e6cdc1e7bd34236b3f823c59c71416b, type: 3}
+    - {fileID: 8300000, guid: 2de28a04352147f9a9561d57f075eecd, type: 3}
+  - name: mend_cord
+    clips:
+    - {fileID: 8300000, guid: 056e18e5d4a2464ca2eff48bd1c0b7a0, type: 3}
+    - {fileID: 8300000, guid: e9a077797ef24b709ca46d00c11d030c, type: 3}
+    - {fileID: 8300000, guid: fdd6879327984d86b2519e85d1c444d3, type: 3}
+  - name: mend_dial
+    clips:
+    - {fileID: 8300000, guid: e8d32d024dba4104993c1d00f32e7097, type: 3}
+    - {fileID: 8300000, guid: c58a8d2c05f94e7d805b57662ccef891, type: 3}
+    - {fileID: 8300000, guid: f63b7c4e3c1040c1a0c77d37014bdec0, type: 3}
+  - name: mend_drawer
+    clips:
+    - {fileID: 8300000, guid: 9c519f70340241988a43356bcd98066b, type: 3}
+  - name: mend_drill
+    clips:
+    - {fileID: 8300000, guid: d4e6b903c9c2463a81f7d650993eaaca, type: 3}
+  - name: mend_engine
+    clips:
+    - {fileID: 8300000, guid: 5451d85fb10e48ab8166266a74ddd6cd, type: 3}
+  - name: mend_free
+    clips:
+    - {fileID: 8300000, guid: 063369ba8dba4f4883e3bc46526a956d, type: 3}
+    - {fileID: 8300000, guid: 7a3d2717a4604828ab9ac1dbddf27294, type: 3}
+    - {fileID: 8300000, guid: 0b212f851aaf4503a39fae1eb5e3b9f2, type: 3}
+  - name: mend_gear
+    clips:
+    - {fileID: 8300000, guid: 099fd07dfd704ba5831549ca552f7e2f, type: 3}
+    - {fileID: 8300000, guid: 56d35c75d6254981bbd696ce77d00232, type: 3}
+    - {fileID: 8300000, guid: b9f2e2ac78594945921f8a05d54d51ca, type: 3}
+  - name: mend_glass
+    clips:
+    - {fileID: 8300000, guid: 40f9dfc536ce4a859adb5c4e206e4e9b, type: 3}
+    - {fileID: 8300000, guid: 8c75a218b99a44789d5ad4a1b5dc567a, type: 3}
+    - {fileID: 8300000, guid: a3289ee034a54de68da164f7385ff1d1, type: 3}
+  - name: mend_gleam
+    clips:
+    - {fileID: 8300000, guid: ad2db08dac4949418e013a9d17ef9485, type: 3}
+    - {fileID: 8300000, guid: d989355f46694845a348d27e47a9dfc1, type: 3}
+    - {fileID: 8300000, guid: d48498507a69456c891f89d50d902a88, type: 3}
+  - name: mend_hum
+    clips:
+    - {fileID: 8300000, guid: 4c54af7f89a44796a8c3d8e6d2d3e51e, type: 3}
+  - name: mend_key
+    clips:
+    - {fileID: 8300000, guid: a4c16ffabdac454ba87a858d845b7ba5, type: 3}
+    - {fileID: 8300000, guid: e166e6d3533d4fed8300de0bff86349a, type: 3}
+    - {fileID: 8300000, guid: 4fe2b8961b7d4362b9bdf16722c62a7b, type: 3}
+  - name: mend_miss
+    clips:
+    - {fileID: 8300000, guid: 23532e7e4b994affa1cc724596b33421, type: 3}
+    - {fileID: 8300000, guid: 95013545de8646469a12b026ef2009c0, type: 3}
+    - {fileID: 8300000, guid: b97e10799dfb4ee3a0849bfb35adb8c6, type: 3}
+  - name: mend_oil
+    clips:
+    - {fileID: 8300000, guid: d5b3a54cdea949ad922107c9d42e1c71, type: 3}
+    - {fileID: 8300000, guid: 28576d0094d1428cbd8868c475d552c7, type: 3}
+    - {fileID: 8300000, guid: df8f0fe9ae4549b28d862008f40c3183, type: 3}
+  - name: mend_open
+    clips:
+    - {fileID: 8300000, guid: a6a3339bd4f34cd095defd6deb911f69, type: 3}
+  - name: mend_pick
+    clips:
+    - {fileID: 8300000, guid: 9b5d0912943f47969df21ed23f67c409, type: 3}
+    - {fileID: 8300000, guid: f001848f03e94805bb61d6e93ea33834, type: 3}
+    - {fileID: 8300000, guid: 8b199a91cec84864b253857a85636000, type: 3}
+  - name: mend_plug
+    clips:
+    - {fileID: 8300000, guid: 3a0ebd4f36824cc48a4495d7a8676338, type: 3}
+    - {fileID: 8300000, guid: 6813fc238b20427bb2dc871d696d25b9, type: 3}
+    - {fileID: 8300000, guid: c4c92970e4d144a7981d2fe354bd2dcb, type: 3}
+  - name: mend_projector
+    clips:
+    - {fileID: 8300000, guid: 0a0ef774f696447fa0b602c044e99e0b, type: 3}
+  - name: mend_ratchet
+    clips:
+    - {fileID: 8300000, guid: f94597a179fd40b78e56f67a794ba8a6, type: 3}
+    - {fileID: 8300000, guid: c4933e9b564143dc9f475d426dfc0088, type: 3}
+    - {fileID: 8300000, guid: 1fa855927d17452193c75346ca5d20be, type: 3}
+  - name: mend_rub
+    clips:
+    - {fileID: 8300000, guid: ec18138f674d405cb1e269b31a077a68, type: 3}
+  - name: mend_seat
+    clips:
+    - {fileID: 8300000, guid: 8479118c03494772be06d6eb545b3160, type: 3}
+    - {fileID: 8300000, guid: 2653b3ba9a7845249700a331a5553336, type: 3}
+    - {fileID: 8300000, guid: 8620848e9d1f43829340684217b92725, type: 3}
+  - name: mend_shut
+    clips:
+    - {fileID: 8300000, guid: e316476fe2ff418bb6810c912e87446f, type: 3}
+  - name: mend_solder
+    clips:
+    - {fileID: 8300000, guid: 586e352a63a344fe9055c5157917c874, type: 3}
+  - name: mend_spring
+    clips:
+    - {fileID: 8300000, guid: 9ed7463f31cc406496f24a0882b18280, type: 3}
+    - {fileID: 8300000, guid: 1f1f33af806144d1aad808a4ffe27d47, type: 3}
+    - {fileID: 8300000, guid: 4bb1befdb2384c6b8cba3a9cc357cbcd, type: 3}
+  - name: mend_squeak
+    clips:
+    - {fileID: 8300000, guid: abc55c7fc37c4f0289b11f7739b0d8d0, type: 3}
+    - {fileID: 8300000, guid: 996dd331812e46309b7408fb9106ddf6, type: 3}
+    - {fileID: 8300000, guid: b1d2a41336e84fc09d535b7b75d55982, type: 3}
+  - name: mend_static
+    clips:
+    - {fileID: 8300000, guid: 1bd2a615b0ec418ba13b0a51cb1bb1c1, type: 3}
+  - name: mend_station
+    clips:
+    - {fileID: 8300000, guid: bf84c2636390407c97585ea6e45fe41a, type: 3}
+  - name: mend_stone
+    clips:
+    - {fileID: 8300000, guid: 9459fa95ffa64e349f4ccfc59f202ea4, type: 3}
+    - {fileID: 8300000, guid: ef46b387849748cab6a87c1cbb13bb4b, type: 3}
+    - {fileID: 8300000, guid: 9717e417633c472cbb105bb0d716f46d, type: 3}
+  - name: mend_switch
+    clips:
+    - {fileID: 8300000, guid: fe300919c82a4f4ebf48dca7db830952, type: 3}
+    - {fileID: 8300000, guid: 262cf2631ebe4ed6a3560653683a157e, type: 3}
+    - {fileID: 8300000, guid: ec0fb7bc6aa84619aaaa25a23b59b9e0, type: 3}
+  - name: mend_thread
+    clips:
+    - {fileID: 8300000, guid: 57f89eee7287497e8634dee4a93af939, type: 3}
+    - {fileID: 8300000, guid: f6d2d376c4e243a18f954de604a095f7, type: 3}
+    - {fileID: 8300000, guid: 52ae6cdcbdc84715b43fcc3f0987efde, type: 3}
+  - name: mend_tick
+    clips:
+    - {fileID: 8300000, guid: 877cf8727aaa45b5ac8e5e30ee99b0ba, type: 3}
+    - {fileID: 8300000, guid: ed807207b33641b8af77fd0da17af4e9, type: 3}
+  - name: mend_tock
+    clips:
+    - {fileID: 8300000, guid: f695f035a90a493ba02bbabe9509743b, type: 3}
+    - {fileID: 8300000, guid: 441c421553da43729de5f18258bf132d, type: 3}
+  - name: mend_train
+    clips:
+    - {fileID: 8300000, guid: e07a43551d924f758d34eb14d62e6a8a, type: 3}
+  - name: mend_tube
+    clips:
+    - {fileID: 8300000, guid: 35f818795b2f41de931d55e1df443aa5, type: 3}
+  - name: mend_turn
+    clips:
+    - {fileID: 8300000, guid: 903cdebef8a1454bab63d79eff0fed00, type: 3}
+    - {fileID: 8300000, guid: 74c23406773e465d9ac9ed351406216d, type: 3}
+    - {fileID: 8300000, guid: 34480371558e407bb172821fa6b840b2, type: 3}
+  - name: mend_weld
+    clips:
+    - {fileID: 8300000, guid: b53af4a192834a6b82788da73bbba594, type: 3}
+  - name: mend_wheel
+    clips:
+    - {fileID: 8300000, guid: 0250cf4d189147f08066c7eb4e4b818e, type: 3}
+    - {fileID: 8300000, guid: 69f15c22ba9b4767946926bbb1758f37, type: 3}
+    - {fileID: 8300000, guid: e4288db9ab0046e6ac9a77044062fa09, type: 3}
   - name: menu
     clips:
     - {fileID: 8300000, guid: 5bad381af934455f9c761a15e56bced7, type: 3}
@@ -832,3 +990,4 @@ MonoBehaviour:
   metal: {fileID: 2100000, guid: 5dc0c1859f2b4c9b8003e86c1a39b7ce, type: 2}
   ink: {fileID: 2100000, guid: 6962b26ee9194b34941b2fd155e82857, type: 2}
   beam: {fileID: 2100000, guid: ea7670f15021496da0ea5bea91619a57, type: 2}
+  bright: {fileID: 2100000, guid: 204d6784a0ae4329b3fb06de0401d23a, type: 2}

@@ -2,12 +2,12 @@ namespace DebtHunt.World
 {
     public static partial class CampaignRules
     {
-        // Bits 0..15 retain the original work, polish and cracks. Untagged saves keep the old repair path.
+        // Bits 0..15 hold work, quality and cracks, 16..18 the fault, 20 whether its spare was fitted. Untagged saves have the first fault.
         internal enum Spare { None, Supply, Screen, Impeller, Oil, Wire }
-        internal const int Fitted=60, RadioPrice=55;
+        internal const int RadioPrice=55;
         internal const string RadioGoods="Loot_Radio";
         internal static int WorkState(int state) => state<0 ? 0 : state&65535;
-        internal static Spare Fault(int state) => (state>>16) is >0 and <=(int)Spare.Wire ? (Spare)(state>>16) : Spare.None;
+        internal static Spare Fault(int state) => state>0 && ((state>>16)&7) is >0 and <=(int)Spare.Wire and var one ? (Spare)one : Spare.None;
         internal static int WithFault(int state,Spare fault) => WorkState(state) | ((int)fault<<16);
 
         internal static int AsFound(string prefab,int roll)

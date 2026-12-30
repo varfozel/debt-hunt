@@ -17,7 +17,7 @@ namespace DebtHunt.World
         {
             new("Notebook by the bunk",
                 "The cabin is yours now, until you settle up.\n\nWhat fits a pocket won't save you. The good things are heavy, broken and far away. Take the cart, bring them home and mend them at the bench. "+
-                "It needs the generator, a few spare parts and a steady hand. Let it creak too long and it cracks.\n\nThe beast hears the work. While there is power it won't get through the fence, but every time it tries, the fence drinks fuel. "+
+                "It needs the generator, a few spare parts and a steady hand. Clean work pays better than quick work.\n\nThe beast hears the work. While there is power it won't get through the fence, but every time it tries, the fence drinks fuel. "+
                 "In the end it goes for the best thing you have.\n\nStepan Huk, ranger"),
             new("Shift log at the sawmill",
                 "Shift 14. The boss pays for sawing at night only, when nobody counts the logs. Filled the tank, sawed for a minute, got a hundred and eighty. Ivan says you could hear it all the way to the village.\n\n"+

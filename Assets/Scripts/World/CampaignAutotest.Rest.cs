@@ -236,10 +236,11 @@ namespace DebtHunt.World
                 var parts=State.Word(CampaignState.OnBench).Split('|');
                 CampaignRules.Unpack(parts.Length>1 ? int.Parse(parts[1]) : 0,out int done,out _,out _);
                 if(done>80) { State.TestBench(word); State.TestLevel(CampaignState.PartsTin,9); laid++; }
-                State.Toil(hot ? 0 : Time.deltaTime*.5f,hot ? 0 : Time.deltaTime*.5f,hot ? Time.deltaTime : 0,hot ? 90 : 40,false,false);
+                if(State.Worker==0) State.MendBegin("");
+                State.MendTell(0,new short[2],Vector2.zero,0,true,hot,true,false);
                 yield return null;
             }
-            State.Toil(0,0,0,0,false,true);
+            State.MendEnds();
             Check("he has worked at the bench",State.Word(CampaignState.OnBench).Contains('|'),State.Word(CampaignState.OnBench)+$", {laid} pieces");
         }
 

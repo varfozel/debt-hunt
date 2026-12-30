@@ -360,7 +360,7 @@ namespace DebtHunt.Art
             Motion(dt);
             Climb(dt);
             // Dead hands, hands on the cart, on the binoculars and under the blanket are out of the picture.
-            bool away = stow >= 1;
+            bool away = stow >= 1 || CampaignToil.Close;
             if (space.gameObject.activeSelf == away) space.gameObject.SetActive(!away);
             if (!away) Pose(dt);
             if (!away) Ends();

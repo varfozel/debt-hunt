@@ -118,8 +118,9 @@ namespace DebtHunt.World
         // What the bench of today would add to this piece. 0: nothing to be done.
         int Gain(string prefab,int mended)
         {
-            if(!Machine(CampaignRules.CraftOf(prefab))) return 0;
+            if(!Machine(CampaignRules.BenchCraft(prefab))) return 0;
             CampaignRules.Unpack(mended,out int done,out _,out int cracks);
+            if(prefab==CampaignRules.RadioGoods) return done is >0 and <CampaignRules.Whole ? CampaignRules.RadioPrice-CampaignRules.Raw(prefab) : 0;
             return done>=CampaignRules.Whole || cracks>1 ? 0 : CampaignRules.Full(prefab)-CampaignRules.Raw(prefab);
         }
         static bool Mended(string word)
@@ -536,7 +537,7 @@ namespace DebtHunt.World
             if(lack>0 && (starved || waits==0) && small is {} more) return Leaves(more);
             if(Whole_ && Buys) return Engine(here,false);
             if(Work(here,false) is {id: not null} job) return job;
-            if(taken && Working) return new("steady","Help at the bench. Hold E",HudIcon.Hammer,bench,"With two of you the tension climbs slower");
+            if(taken && Working) return new("steady","Help at the bench. E",HudIcon.Hammer,bench,"Hold the piece still, and his hand is surer");
             return small is {} last ? Leaves(last) : Evening(here,door);
         }
         const float Pours=40;       // above that a can loses too much of itself, and the evening is time enough
@@ -563,7 +564,7 @@ namespace DebtHunt.World
             Loaded(benchWord,out int mended);
             int price=PriceOnBench();
             if(price>0 && VanFits(benchPrefab) && !SlipOnBench && (pressed || Gain(benchPrefab,mended)==0 && (benchDone>=CampaignRules.Whole || CampaignRules.CraftOf(benchPrefab)==Craft.None)))
-                return new("sell/bench",$"Sell {Named(benchPrefab)}: ${price}",HudIcon.Coin,bench,benchDone>=CampaignRules.Whole ? CampaignRules.PolishFor(benchPrefab)>0 ? "R at the bench. Or go on polishing, for a little more" : "R at the bench" :
+                return new("sell/bench",$"Sell {Named(benchPrefab)}: ${price}",HudIcon.Coin,bench,benchDone>=CampaignRules.Whole ? "R at the bench" :
                     Gain(benchPrefab,mended)>0 ? $"R at the bench. The collector wants ${DueNow} at dawn" : CampaignRules.CraftOf(benchPrefab)!=Craft.None ? "R at the bench. Without the machine for it nobody can mend it" : "R at the bench");
             // What is unfinished on the bench changes places with it: the van comes by day, and the night is long enough for the rest.
             if(ready_ && !On(Wrecked) && !SlipOnBench && !Barred("fetch") && !Barred("lay")) return new("fetch",$"Carry {Named(ready_.Prefab)} to the bench and sell it",HudIcon.Coin,ready_.transform.position+Vector3.up*.5f,"The van is here by day only, and it has room");
@@ -630,8 +631,8 @@ namespace DebtHunt.World
                 bool box=benchPrefab==CampaignRules.Strongbox;
                 return new("mend",box ? $"Drill the strongbox open: ${Price(benchPrefab,mended)} now, ${Price(benchPrefab,CampaignRules.Whole)} open" :
                     $"Mend {Named(benchPrefab)}: ${Price(benchPrefab,mended)} now, ${Price(benchPrefab,CampaignRules.Whole)} mended",HudIcon.Hammer,bench,
-                    fits ? $"Empty your hands. X fits the {CampaignRules.PartName(fault)}. Hold E to finish" :
-                    clock.IsNight ? "Hold E, and let go before it cracks. It hears loud work" : "Hold E. Let go before it cracks");
+                    fits ? $"Empty your hands. X fits the {CampaignRules.PartName(fault)} and saves you the longest steps" :
+                    clock.IsNight ? "E at the bench. It hears loud work and every slip" : "E at the bench. Clean work brings more");
                 }
             }
             if(!CanStart && !Powered) return null;

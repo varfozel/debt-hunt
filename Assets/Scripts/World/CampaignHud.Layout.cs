@@ -80,10 +80,6 @@ namespace DebtHunt.World
 
         // Work of the hands: a ring around the point that fills while the key is held.
         internal const float ToilRing=84,ToilWords=78,ToilLinger=.9f;
-        // At the workbench: an open ring for the tension with its three zones, a thin closed one inside it for the work. How much of the
-        // round the open one takes, its gaps, the words of the zones outside, the title above, prices and key below.
-        internal const float BenchRing=212,BenchShare=.115f,BenchSweep=.75f,BenchSeam=.006f,BenchInner=146,BenchZones=139,BenchSign=21,BenchTitle=176,BenchNumber=38,
-            BenchPrices=112,BenchWords=149,BenchPip=14,BenchPips=24,BenchPipDrop=36,BenchNeedle=4,BenchShake=9,BenchTremble=2.2f,BenchPriceSize=22;
 
         // Somebody speaks: lower third, and nothing else on the screen
         internal const float SpeechRise=72,SpeechWide=880,SpeechName=15,SpeechSize=26,SpeechDrop=40,SpeechGap=13,SpeechPlate=.86f,SpeechCorner=1.2f,

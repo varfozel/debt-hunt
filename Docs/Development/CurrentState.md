@@ -2,9 +2,41 @@
 
 See the [six-day campaign roadmap](CampaignRoadmap.md) for pass status, planned mechanics and acceptance criteria.
 
-State of 29 December 2026. New here? Read [HANDOVER.md](../HANDOVER.md) first (Ukrainian). A prototype: A co-op horror game for one to four players, Unity 6000.0.85f2, URP, Mirror 83 over KCP. All texts in the game are English. The scene is `Assets/Scenes/DebtHuntWorld.unity`.
+State of 30 December 2026. New here? Read [HANDOVER.md](../HANDOVER.md) first (Ukrainian). A prototype: A co-op horror game for one to four players, Unity 6000.0.85f2, URP, Mirror 83 over KCP. The texts are English in the code and shown in English or Ukrainian. The scene is `Assets/Scenes/DebtHuntWorld.unity`.
 
 The rules were rebuilt on 26 December. Descriptions of earlier passes are gone from this file; they remain in the history of Git. Every number below was read from the code. When a number here and one in the code differ, the code is right: correct this file.
+
+## Repairs by hand
+
+- The tension ring is gone. `E` at the bench opens the piece and the player leans over it: the mouse moves his hand, the left button works, the wheel (or `R`) turns, the right button lifts his head. `E`, walking, a wound or a dead generator end it; finished steps stay, a step half done begins again with another layout.
+- Every piece has a recipe of one to five steps. All of them, their seconds, tolerances, texts and the grades are in `CampaignRules.Mend.cs`.
+
+| Piece | Steps (what its spare saves in brackets) |
+| --- | --- |
+| Small generator | gasket, bolts crosswise with one rusty nut, pull the cord |
+| Tool chest | weld the tear, sew the handle |
+| Pump, rattles | gravel, (straighten the blades), impeller, cover |
+| Pump, seized | (rust), oil and rock the shaft |
+| Television, dead | old module out, (wire it anew), (solder), module in, stop the rolling |
+| Television, no picture | broken glass, (solder the neck), tube, two knobs |
+| Stove | burnt wire and wiring by the card, burners in order |
+| Projector | lens, then picture on the cabin wall: position and focus |
+| Cash register | springs to their levers, ring up the sum |
+| Clock | wheels that mesh, even beat |
+| Bust | fragments of a face, wipe the glue |
+| Strongbox | drill without heat, three wheels of the lock. Always loud |
+| Radio | needs its wire; lies on the bench now: solder, find a station |
+| Machines | three bolts |
+
+- Mistakes cost quality, never the piece: Rough 80 %, Fair 90 %, Clean 100 %, Fine 110 %, Flawless 125 % of the price. The strongbox brings 100 % at most. A slip is heard 45 m away and stirs the wolf at night like 0.7 seconds of hot work. Cracks still come from ruts and wolves. Polishing is gone.
+- Parts, spares, machines, base prices, van and fuel are as before. The parts are spent with the first grip.
+- `CampaignMend.cs` is the base (`MendJob`, `MendStage`), `.Parts`, `.Tools` and `.Works` hold the jobs, `.Forge` makes their meshes. A new repair is a line in the recipes, a new kind of work a class with `Build`, `Work`, `Show` and `Pilot` (the hands of the self-test).
+- The host draws the seed (`challenge`), checks who works, the order of steps and the least time, and writes the grade. The numbers of a job go to the others ten times a second, so everybody sees the same work. How many mistakes were made is told by the machine of the one who works. A friend who presses `E` holds the piece: 45 % more tolerance.
+- The six bits of the old polish hold the quality: 0 to 25 percent above the price, from 32 on percent below it, and faults while the work goes on. Bit 20 says that a spare was fitted. Save edition stays 3, protocol is 14.
+- 82 clips of 38 cues, `mend_*`, made by `ArtProduction/Sounds/bench.py`.
+- The balance model before and after: strong 100 and 100 % wins, average 89 and 91, careless 4 and 3. Its grades and speeds of players are guesses.
+- Tests: `bench` (all of it), `bench` with `-dhwho every` (every repair; with `--window` a picture of each step, `-dhpiece Clock` only one), `net` with `-dhonly salvage,bench,anvil,bye`.
+- Not known: how long people need. Sure test hands need 2 to 11 seconds; the nominal 10 to 24 seconds are an estimate. Nobody has judged the sounds by ear yet.
 
 ## Hiking backpack
 
@@ -30,7 +62,7 @@ The rules were rebuilt on 26 December. Descriptions of earlier passes are gone f
 ## Pass 2 — Repair & Salvage
 
 - Hold RMB to inspect a find. The card shows the symptom, current and repaired prices, equipment and possible donors. At the bench, hold a donor and press Shift + X to destroy it for one specific spare. The crew shares the spares. R still turns pocket goods into general parts or sells the piece on the bench.
-- Lay a TV or pump down with E. With empty hands, X fits one matching spare on an untouched piece and starts it at 60%. Hold E to finish with the usual tension, noise and co-op assistance. Starting with E instead spends one general part and takes the full time. Both routes need the right machine and power. For a broken radio, hold it and press X at the powered soldering set. Its base price rises from $25 to $55.
+- Lay a TV or pump down with E. With empty hands, X fits one matching spare on an untouched piece and saves its longest steps. E does the rest by hand. Starting with E instead spends one general part and takes all steps. Both routes need the right machine and power. For a broken radio, hold it and press X at the powered soldering set. Its base price rises from $25 to $55.
 
 | Symptom | Spare | Donor | Machine |
 | --- | --- | --- | --- |
@@ -110,7 +142,7 @@ Four big sites are ranked by the length of the road from the cabin, 1 is the nea
 | Fine | register, clock, bust | $30 | $240 | 2 | 40 | jeweler's case |
 | Strongbox | 1 in the forest | $60 | $600 | 1 | 40 | drill press |
 
-- Polishing adds up to 25 %, not on the strongbox. One crack leaves 70 % of the price, a second one destroys the piece.
+- Good work brings up to 125 % of the price, bad work 80 %, see Repairs by hand. One crack leaves 70 % of it, a second one destroys the piece.
 - The buyer pays more after payments made in time: x1 at the start, x1.15 after the visit on day 3, x1.3 when the visit on day 5 was paid in time as well. A missed payment raises nothing.
 - The van takes 2, 3, 4 or 5 heavy pieces a day (1 to 4 players), from day 3 on 3, 4, 6 or 7, none at night. A broken piece sold from the bench needs a place like a mended one, the strongbox needs three.
 - With friends every heavy piece exists more often: x1, 1.5, 2, 2.4.
@@ -139,10 +171,9 @@ Small things lie in small places of 16 kinds. Within 180 m of the cabin these ho
 ### The bench
 
 - The campaign starts with 7 parts. Small things are taken apart at the bench. A heavy piece gives 2.
-- Holding `E` works on the piece. Tension climbs from 0 to 100 in about 3.8 seconds, faster and slower by turns. Below 40 the work goes at half pace, from 40 at full pace, from 75 at double. At 85 it creaks, at 100 there is a crack.
-- A crack also makes the hands numb for 2 seconds. A friend at the bench makes the tension climb a third slower.
-- The work can be heard 12 m away when slow, 45 when hot; a crack 60.
-- Without its machine a piece cannot be mended. A machine is found at the site in the table or ordered for $350. It is bolted on with 2 parts in 4 seconds and stays. The strongbox is drilled open, and that is always loud.
+- Repairs are done by hand, see the chapter above.
+- The work can be heard 12 m away when calm, 45 when loud (welding, drilling, hasty turns, every slip).
+- Without its machine a piece cannot be mended. A machine is found at the site in the table or ordered for $350. It is bolted on with 2 parts and a wrench and stays. The strongbox is drilled open, and that is always loud.
 - At night the bench runs on the generator and drinks 0.2 fuel a second.
 
 ### Radio and shop
@@ -254,7 +285,7 @@ By day something small happens on the way: a hare, ravens, a branch that snaps, 
 
 - One player hosts and has the save. A guest asks the host for every action, and the host checks it.
 - Joining: list of games in the same network, address, or a code over the internet. The code needs a router that allows UPnP. Game 7777 UDP, search 47771 UDP.
-- Network protocol 13. Another protocol or other content is refused with a sentence that says why.
+- Network protocol 14. Another protocol or other content is refused with a sentence that says why.
 - Voice is heard nearby, and by the wolf. The mast switches the radios on.
 - Campaigns saved by older versions are shown, but cannot go on (edition 3).
 
@@ -267,7 +298,7 @@ Without another folder a file lies in `Assets/Scripts/World`. `CampaignRules*.cs
 | Length of days, debt, visits, shop, small things, relics, perks | `CampaignState.Debt.cs`, `.Van.cs`, `.Fittings.cs`, `.Jobs.cs`, `.Relics.cs` | `CampaignRules.cs` |
 | Heavy pieces, classes, sites, boards, pace | `CampaignState.Heavy.cs`, `.Stock.cs`, `.Store.cs`, `CampaignLabor.cs` | `CampaignRules.Goods.cs` |
 | Strap, ruts, tree, axle and wheels | `CampaignState.Transport.cs`, `CampaignScenery.Transport.cs` | `CampaignRules.Transport.cs` |
-| Bench: tension, cracks, machines, parts | `CampaignState.Bench.cs`, `CampaignToil.cs`, `CampaignHud.Toil.cs` | `CampaignRules.Bench.cs` |
+| Bench: repairs, machines, parts | `CampaignState.Bench.cs`, `CampaignMend*.cs`, `CampaignToil.cs`, `CampaignHud.Mend.cs` | `CampaignRules.Mend.cs`, `CampaignRules.Bench.cs` |
 | Acts of the night, repairs | `CampaignState.Siege.cs`, `.Hold.cs`, `.Base.cs` | `CampaignRules.Siege.cs` |
 | Which forests a first campaign gets | `CampaignLobby*.cs` | `CampaignRules.Woods.cs` |
 | Gone for tonight, the bunk | `CampaignState.Gone.cs`, `CampaignState.Bunk.cs` | there |
@@ -293,8 +324,8 @@ How the state works:
 
 - `CampaignState` is one networked object in many files. It keeps **levels** (a number under a name), **words** (a text under a name) and **timers**. All three go to every player and into the save by themselves. A new thing in the world is usually a name and a level, and needs no message of its own.
 - A new action is a `WorldDevice` with a kind and an id. The host decides, everybody shows the result.
-- What a mended piece is worth is one number (work done, polish, cracks), see `CampaignRules.Pack` and `Unpack`.
-- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 13) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
+- What a mended piece is worth is one number (work done, quality, cracks), see `CampaignRules.Pack` and `Unpack`.
+- Raise `CampaignRules.Edition` (now 3) when old saves can no longer go on and `WorldNetworkManager.Protocol` (now 14) when two versions can no longer play together. When the landscape or the small places move, raise `WorldRecipe.Version` and measure `FirstWoods` again.
 - Everything that swings or steps is worked out on each machine and is not sent. It must stand a frame that takes no time, because the pause of a solo game stops the clock.
 
 ## How to test
@@ -324,7 +355,7 @@ How to build and run everything together: [Tools/Campaign/README.md](../../Tools
 | `debt`, `income`, `riches` | visits, prices, what lies in the forest |
 | `backpack` | four and eight slots; needs the keys |
 | `transport` | strap, ruts, tree; needs the keys. `-dhwho shots` with `--window` takes pictures |
-| `goods`, `store`, `bench` | arms, cart, places in the cabin, tension, machines |
+| `goods`, `store`, `bench` | arms, cart, places in the cabin, repairs, machines |
 | `acts`, `hands`, `guard`, `sitting`, `rest` | the night and the bunk: acts, lamp and door, nobody's bite without a sound, waiting outside |
 | `nights`, `deck`, `raid`, `hunted`, `chase`, `stalk`, `brawl` | cards, the wolf |
 | `orders`, `legacy`, `finds`, `relics`, `safe` | slips, clauses and earlier runs, finds |

@@ -58,22 +58,18 @@ namespace DebtHunt.World
         internal static int PartsIn(string prefab) => Of(prefab).parts;
         // To mend it, or to bolt a machine to the bench.
         internal static int PartsFor(string prefab) => Of(prefab).need;
-        internal static float WorkFor(string prefab)
-        {
-            var good=Of(prefab);
-            return good.machine!=Craft.None ? 4 : prefab==Strongbox ? 40 : good.craft switch {Craft.Metal => 20, Craft.Electric => 30, Craft.Fine => 40, _ => 0};
-        }
+        // Seconds of a calm hand, see CampaignRules.Mend.cs.
+        internal static float WorkFor(string prefab) => Seconds(prefab,0);
 
         // Low 16 bits describe work on a piece. A fault tag may be present above them.
-        internal const int MostPolish=25,Whole=100;
-        // The strongbox is opened, not mended: there is nothing to polish.
-        internal static int PolishFor(string prefab) => prefab==Strongbox ? 0 : MostPolish;
-        internal static int Pack(int done,int polish,int cracks) => done+polish*128+cracks*8192;
-        internal static void Unpack(int mended,out int done,out int polish,out int cracks)
+        internal const int Whole=100;
+        // quality: how well it was done, see Quality. While the work goes on it counts the faults.
+        internal static int Pack(int done,int quality,int cracks) => done+quality*128+cracks*8192;
+        internal static void Unpack(int mended,out int done,out int quality,out int cracks)
         {
             mended=WorkState(mended);
             done=mended%128;
-            polish=mended/128%64;
+            quality=mended/128%64;
             cracks=mended/8192;
         }
 
@@ -81,11 +77,11 @@ namespace DebtHunt.World
         internal static int Worth(string prefab,int mended)
         {
             var good=Of(prefab);
-            if(prefab==RadioGoods && WorkState(mended)==Whole) return RadioPrice;
+            Unpack(mended,out int done,out int quality,out int cracks);
+            if(prefab==RadioGoods && done>=Whole) return (int)Math.Round(RadioPrice*Percent(prefab,quality)/100.0,MidpointRounding.AwayFromZero);
             if(good.craft==Craft.None) return good.raw;
-            Unpack(mended,out int done,out int polish,out int cracks);
             if(cracks>1) return 0;
-            double worth=done<Whole ? good.raw : good.full*(1+Math.Min(polish,PolishFor(prefab))/100.0);
+            double worth=done<Whole ? good.raw : good.full*Percent(prefab,quality)/100.0;
             return (int)Math.Round(cracks==1 ? worth*.7 : worth,MidpointRounding.AwayFromZero);
         }
 

@@ -25,43 +25,18 @@ namespace DebtHunt.World
             CampaignSound.At("no_such_cue",Feet,1,10);
             Drain("CampaignKit has no sound no_such_cue");
             Check("a cue without a clip is silence",!Sounds("no_such_cue"));
-            StandIn("bench_low",9.6f); StandIn("bench_hot",6); StandIn("hum_low",9); StandIn("surge",3); StandIn("carry_set",.5f); StandIn("carry_set_earth",.8f);
+            StandIn("hum_low",9); StandIn("surge",3); StandIn("carry_set",.5f); StandIn("carry_set_earth",.8f);
             Outfit();
-            State.TestLay(Set);
+            State.TestLay("Loot_ToolChest");
             yield return AtAnvil();
             CampaignKeys.Strike(KeyCode.E);
-            CampaignKeys.Hold(KeyCode.E);
-            // Up to just below the crack, then let go until it is slack, twice.
-            float lowLeast=9,lowMost=0,hotLeast=9,hotMost=0,early=0,late=0,jump=0,was=0;
-            int wrong=0,seen=0;
-            bool up=true;
-            int turns=0;
-            for(float t=0;t<14 && turns<4;t+=Time.deltaTime)
-            {
-                yield return null;
-                float now=CampaignToil.Tension;
-                if(up ? now>93 : now<8) { up=!up; turns++; CampaignKeys.Hold(KeyCode.E,up); if(up) CampaignKeys.Strike(KeyCode.E); }
-                var low=Source("bench low");
-                var hot=Source("bench hot");
-                if(!low || !low.isPlaying) continue;
-                seen++;
-                if(up && was>0 && now>was && low.pitch<lowMost-.35f) wrong++;
-                if(was>0 && Time.deltaTime<.04f) jump=Mathf.Max(jump,Mathf.Abs(low.pitch-was));
-                was=low.pitch;
-                lowLeast=Mathf.Min(lowLeast,low.pitch); lowMost=Mathf.Max(lowMost,low.pitch);
-                bool sings=hot && hot.isPlaying;
-                if(sings) { hotLeast=Mathf.Min(hotLeast,hot.pitch); hotMost=Mathf.Max(hotMost,hot.pitch); }
-                if(sings && now<60 && up) early=Mathf.Max(early,hot.volume);
-                if(sings && now>85) late=Mathf.Max(late,hot.volume);
-            }
-            CampaignKeys.Hold(KeyCode.E,false);
-            Check("the low voice climbs with the tension",seen>20 && lowMost-lowLeast>.25f,$"{lowLeast:0.00} to {lowMost:0.00}, {seen} frames");
-            Check("without a step",jump<.12f,$"{jump:0.000}");
-            Check("the hot one sings above 75 and climbs",late>.6f && hotMost-hotLeast>.15f,$"{hotLeast:0.00} to {hotMost:0.00}, volume {late:0.00}");
-            Check("and is silent below 60",early<.05f,$"{early:0.00}");
+            bool welds=false,ratchets=false;
+            Hands("careful");
+            for(float t=0;t<9 && !welds;t+=Time.deltaTime) { yield return null; welds|=Sounds("mend_weld"); ratchets|=Sounds("mend_"); }
+            Check("the torch is heard while it burns",welds,ratchets);
             yield return LetGo();
-            yield return Rest(1.5f);
-            Check("nobody at it, nothing is heard",!Sounds("bench_low") && !Sounds("bench_hot"));
+            yield return Rest(1.2f);
+            Check("nobody at it, nothing is heard",!Sounds("mend_weld"));
 
             State.TestLevel(CampaignState.GateId(0),1);
             yield return Rest(3);

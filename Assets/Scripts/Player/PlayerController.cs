@@ -201,7 +201,7 @@ public class PlayerController : NetworkBehaviour
 
     private void HandleMouseLook()
     {
-        if (Cursor.lockState != CursorLockMode.Locked)
+        if (Cursor.lockState != CursorLockMode.Locked || Eyes && Eyes.Work.HasValue)
             return;
 
         float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity * LookScale * LookSlow;

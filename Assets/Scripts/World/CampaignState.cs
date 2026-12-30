@@ -444,7 +444,7 @@ namespace DebtHunt.World
 
         public void Use(string id,GameObject actor)
         {
-            if(CampaignToil.On || Rises(actor)) return; // Both hands are busy.
+            if(CampaignToil.On || CampaignToil.Ended==Time.frameCount || Rises(actor)) return; // Both hands are busy.
             used=Time.frameCount;
             if(id!=null && devices.TryGetValue(id,out var device) && (Busy(actor,device) || UseLocally(device,actor))) return;
             if(gateLamp && id==gateLamp.id && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))) id=KeepLamp;

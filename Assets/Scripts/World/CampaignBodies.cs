@@ -1154,7 +1154,8 @@ namespace DebtHunt.World
                     if(Time.frameCount>posed+1) keepers[i].Fresh();
                     keepers[i].Keep(dt,loose);
                 }
-                if(!busy) Tooled();
+                if(!busy && !(mine && CampaignToil.Close)) Tooled();
+                else if(mine && CampaignToil.Close) prop?.Draw(Labor.None,default,Vector3.up,default,false);
                 posed=Time.frameCount;
                 Speak(dt);
                 if(sight!=null && near && !down && (all.eye.transform.position-last).sqrMagnitude<12*12) sight.Look(Interest(dt),rest,dt);

@@ -329,13 +329,6 @@ namespace DebtHunt.World
             if(halted!="") yield break;
             string was=OnTheBench;
             yield return Labours_(()=>OnTheBench.Length==0 || Whole_(OnTheBench) || !State.Powered || Spares_,60);
-            // The van takes only so many: what is dear is worth the polish, too.
-            if(self.name=="strong" && Whole_(OnTheBench) && CampaignRules.PolishFor(CampaignState.Loaded(OnTheBench,out _))>0 && Polished(OnTheBench)<20 && State.Powered && State.TestFuel>30 && Raid_==0 && !Threat() &&
-                CampaignRules.Full(CampaignState.Loaded(OnTheBench,out int all))>=200 && all<8192)
-            {
-                yield return Touch(Anvil,()=>FreeHand(),KeyCode.None);
-                if(halted=="") yield return Labours_(()=>OnTheBench.Length==0 || Polished(OnTheBench)>=CampaignRules.MostPolish-1 || !State.Powered || Spares_,45);
-            }
             CampaignState.Loaded(OnTheBench,out int m);
             CampaignRules.Unpack(m,out int done,out _,out int cracks);
             CampaignState.Loaded(was,out int before);
@@ -344,30 +337,17 @@ namespace DebtHunt.World
             if(OnTheBench==was && !Able("work"+was)) { yield return Pause(3,"cannot work"); }
         }
 
-        // The hands: E down and up by the eye on the ring, and a little too late.
-        float handDelay_;
         IEnumerator Labours_(Func<bool> until,float most)
         {
-            bool push=true;
-            float acts=-1,was=0,slope=1,t=0;
-            for(;t<most && !until() && !Body.IsDead && Bank.CurrentRunState==End.Playing;t+=Time.deltaTime)
+            Hands(self.name=="strong" ? "careful" : Average_ ? "mixed" : "hot");
+            for(float t=0;t<most && !until() && !Body.IsDead && Bank.CurrentRunState==End.Playing;t+=Time.deltaTime)
             {
                 if(Raid_>0 && !Without("defence") && t>.5f) break;
                 if(Threat()) break;
-                float now=CampaignToil.Tension;
-                if(push && now>was && Time.deltaTime>0) slope=Mathf.Lerp(slope,(now-was)/Time.deltaTime*CampaignRules.ClimbTime/100,.4f);
-                was=now;
-                var (up,low)=self.name=="strong" ? slope>1.15f ? (74f,62f) : (86f,74f) : Average_ ? (68f,45f) : (76f,35f);
-                handDelay_=self.name=="strong" ? .15f : Average_ ? .3f : .45f;
-                if(CampaignToil.Numb>0) { push=true; acts=-1; }
-                else if(acts<0 && (push ? now>=up : now<=low)) acts=t+handDelay_*UnityEngine.Random.Range(.7f,1.35f);
-                else if(acts>=0 && t>=acts) { push=!push; acts=-1; }
-                CampaignKeys.Hold(KeyCode.E,push);
-                if(push && !CampaignToil.On) CampaignKeys.Strike(KeyCode.E);
+                if(!CampaignToil.On) CampaignKeys.Strike(KeyCode.E);
                 yield return null;
             }
-            CampaignKeys.Hold(KeyCode.E,false);
-            for(float r=0;r<2.5f && CampaignToil.On;r+=Time.deltaTime) yield return null;
+            yield return LetGo();
         }
 
         IEnumerator SellsPiece()
@@ -434,22 +414,10 @@ namespace DebtHunt.World
                 yield return Fetch(glow,"it glows");
                 yield break;
             }
-            // Polish what lies on the bench until the buyer comes.
-            string lies=OnTheBench;
-            CampaignState.Loaded(lies,out int m);
-            CampaignRules.Unpack(m,out _,out int polish,out int cracks);
-            if(self.name=="strong" && lies.Length>0 && Whole_(lies) && CampaignRules.PolishFor(CampaignState.Loaded(lies,out _))>0 && cracks==0 && polish<CampaignRules.MostPolish-2 && State.Powered && State.TestFuel>30 && CampaignRules.CraftOf(CampaignState.Loaded(lies,out _))!=Craft.None && Able("polish"))
-            {
-                doing="mends: polishes";
-                yield return Touch(Anvil,()=>FreeHand(),KeyCode.None);
-                if(halted=="") yield return Labours_(()=>OnTheBench.Length==0 || Polished(OnTheBench)>=CampaignRules.MostPolish-1 || !State.Powered,40);
-                yield break;
-            }
             var door=Device(State.Home.Socket("door"));
             if(door && Flat(Feet,door.ClosedAt+door.Inward*2)>1.8f) { yield return March(door.ClosedAt+door.Inward*2,1.2f,()=>Raid_>0 ? "an act" : Body.IsDead ? "dead" : "",30); yield break; }
             yield return Pause(1.5f,"listens in the cabin");
         }
-        static int Polished(string word) { CampaignState.Loaded(word,out int m); CampaignRules.Unpack(m,out _,out int polish,out _); return polish; }
 
         float LampAfter => self.name=="strong" ? .5f : Average_ ? 1.8f : 3.5f;
         // An act: to its gate, the lamp in its eyes, the surge when that takes too long, the door when the gate is down.

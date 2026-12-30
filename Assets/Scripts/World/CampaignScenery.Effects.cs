@@ -571,7 +571,10 @@ namespace DebtHunt.World
         }
 
         ParticleSystem sparks;
-        internal void Sparks(Vector3 at,int count,float force)
+        internal void Sparks(Vector3 at,int count,float force) => Sparks(at,count,force,1);
+        // The same a hand's breadth before the eye.
+        internal void Glints(Vector3 at,int count,float force) => Sparks(at,count,force,.16f);
+        void Sparks(Vector3 at,int count,float force,float size)
         {
             if(!sparks)
             {
@@ -598,9 +601,9 @@ namespace DebtHunt.World
             var emit=new ParticleSystem.EmitParams {position=at};
             for(int i=0;i<count;i++)
             {
-                emit.velocity=Random.onUnitSphere*Random.Range(1.2f,4.2f)*Mathf.Max(.6f,force);
+                emit.velocity=Random.onUnitSphere*Random.Range(1.2f,4.2f)*(size<1 ? .32f*force : Mathf.Max(.6f,force));
                 emit.startLifetime=Random.Range(.12f,.42f);
-                emit.startSize=Random.Range(.018f,.045f);
+                emit.startSize=Random.Range(.018f,.045f)*size;
                 sparks.Emit(emit,1);
             }
         }

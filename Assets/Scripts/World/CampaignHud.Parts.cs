@@ -14,7 +14,7 @@ namespace DebtHunt.World
         static Sprite[] icons;
         static readonly TMP_FontAsset[] fonts=new TMP_FontAsset[3];
         static readonly Material[] letters=new Material[3];
-        internal static Sprite Ring,Band,Cap,CapLine,Soft,Corner,Glow,Edge,Wound,Slash;
+        internal static Sprite Ring,Cap,CapLine,Soft,Corner,Glow,Edge,Wound,Slash;
 
         internal static Sprite Icon(HudIcon icon) => icons[(int)icon];
 
@@ -56,7 +56,7 @@ namespace DebtHunt.World
 
         static readonly Dictionary<string,System.Func<byte[]>> shapes=new()
         {
-            {"HUD icons",HudShapes.Sheet}, {"HUD ring",()=>HudShapes.Ring(HudLook.RingShare)}, {"HUD band",()=>HudShapes.Ring(HudLook.BenchShare)},
+            {"HUD icons",HudShapes.Sheet}, {"HUD ring",()=>HudShapes.Ring(HudLook.RingShare)},
             {"HUD cap",()=>HudShapes.Cap(false)}, {"HUD cap line",()=>HudShapes.Cap(true)}, {"HUD cloud",HudShapes.Soft}, {"HUD corner",HudShapes.Corner},
             {"HUD glow",HudShapes.Glow}, {"HUD edge",HudShapes.Edge}, {"HUD wound",HudShapes.Wound}, {"HUD slash",HudShapes.Slash}
         };
@@ -83,7 +83,6 @@ namespace DebtHunt.World
             yield return null;
             Ring=Whole("HUD ring",HudShapes.RingSize,HudShapes.RingSize,true);
             yield return null;
-            Band=Whole("HUD band",HudShapes.RingSize,HudShapes.RingSize,true);
             yield return null;
             Cap=Whole("HUD cap",HudShapes.CapSize,HudShapes.CapSize,true,HudShapes.CapBorder);
             yield return null;

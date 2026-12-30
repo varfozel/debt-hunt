@@ -52,7 +52,8 @@ namespace DebtHunt.World
             State.TestLevel(CampaignState.PartsTin,0);
             yield return ServiceKey(false);
             Same("one module fitted",State.StockOf(Part.Supply),0);
-            Check("TV progress",Lies(out int done,out _,out _) && done==Rules.Fitted,State.Word(CampaignState.OnBench));
+            CampaignState.Loaded(State.Word(CampaignState.OnBench),out int fitted);
+            Check("the spare saves whole steps",Lies(out int done,out _,out _) && done==1 && Rules.HasSpare(fitted) && Rules.Recipe(Set,fitted).Length<Rules.Recipe(Set,broken).Length,State.Word(CampaignState.OnBench));
             yield return AtAnvil();
             yield return Mends("careful",100);
             Check("finished without generic parts",Lies(out done,out _,out _) && done==Rules.Whole && State.Parts==0);
@@ -63,14 +64,24 @@ namespace DebtHunt.World
             radio=Hold(Rules.RadioGoods);
             radio.mended=Rules.AsFound(Rules.RadioGoods,0);
             yield return ServiceKey(false);
-            Same("radio works",radio.Value,Rules.RadioPrice);
+            Check("the radio lies open on the bench",State.Word(CampaignState.OnBench).StartsWith(Rules.RadioGoods) && Count(Rules.RadioGoods)==0,State.Word(CampaignState.OnBench));
+            yield return AtAnvil();
+            CampaignKeys.Strike(KeyCode.E);
+            yield return Mends("careful",60);
+            Check("radio works",Lies(out done,out int tone,out _) && done==Rules.Whole,State.Word(CampaignState.OnBench));
+            yield return AtAnvil();
+            CampaignKeys.Strike(KeyCode.E);
+            yield return Frames(6);
+            CampaignKeys.On=false;
+            int worth=State.Price(Rules.RadioGoods,Rules.Pack(Rules.Whole,tone,0));
+            Check("he has it in his pocket again",Count(Rules.RadioGoods)==1 && worth>=Rules.RadioPrice*4/5,worth);
             Same("wire spent",State.StockOf(Part.Wire),0);
             yield return Again("working radio");
-            Check("radio still works",Pick(Rules.RadioGoods) && Bag.SelectedItem.Value==Rules.RadioPrice);
+            Check("radio still works",Pick(Rules.RadioGoods) && State.Worth(Bag.SelectedItem)==worth);
             int money=Bank.CurrentMoney;
             Use(Anvil.id);
             yield return Frames(3);
-            Same("radio sold at the repaired price",Bank.CurrentMoney-money,State.Price(Rules.RadioGoods,Rules.Whole));
+            Same("radio sold at the repaired price",Bank.CurrentMoney-money,worth);
             Same("radio gone",Count(Rules.RadioGoods),0);
             Outfit();
             EmptyPockets();
@@ -82,7 +93,7 @@ namespace DebtHunt.World
             Same("intact impeller salvaged",State.StockOf(Part.Impeller),1);
             State.TestLay("Loot_Pump|"+Rules.AsFound("Loot_Pump",0));
             yield return ServiceKey(false);
-            Check("impeller fitted",Lies(out done,out _,out _) && done==Rules.Fitted && State.StockOf(Part.Impeller)==0);
+            Check("impeller fitted",Lies(out done,out _,out _) && done==1 && State.StockOf(Part.Impeller)==0);
         }
 
         IEnumerator SharedSalvage(bool host)
@@ -105,7 +116,7 @@ namespace DebtHunt.World
                 yield return ServiceKey(false);
             }
             yield return Soon("guest fits host's module exactly once",15,()=>State.StockOf(Part.Supply)==0 &&
-                Lies(out int done,out _,out _) && done==Rules.Fitted,()=>State.Word(CampaignState.OnBench));
+                Lies(out int done,out _,out _) && done==1,()=>State.Word(CampaignState.OnBench));
             Same("ordinary parts untouched",State.Parts,30);
             if(host) { yield return Meet("fitted",30); State.TestLay(""); }
             else { Flag("fitted"); Yard(); }

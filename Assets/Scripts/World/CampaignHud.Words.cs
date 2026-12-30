@@ -13,8 +13,7 @@ namespace DebtHunt.World
         internal const string Paid="Debt paid",MyPack="Your backpack";
         internal const string Exposed="It can't see a thing. Strike now",Snare="The trap has your boot",Glass="E: put them down",
             Bunk="E: get up",Others="Waiting for the others. {0} of {1} lying down";
-        internal const string Sum="${0} of ${1}",Count="{0} of {1}",Cabin="Cabin",Hold="Hold",Ease="Let go",Mend="Hold to work",Polish="Hold to polish",Steady="Hold to steady it",Broken="Cracked",Shiny="+{0}%",
-            Half="x1/2",Once="x1",Twice="x2",Next="Next",Space="Space";
+        internal const string Sum="${0} of ${1}",Count="{0} of {1}",Cabin="Cabin",Hold="Hold",Steadies="You hold it still for him",Next="Next",Space="Space";
         internal const string RavenNight="You are a raven. Space: up. Shift: down. Left button: caw. Dawn in {0}:{1:00}.",
             RavenDay="You are a raven. Space: up. Shift: down. Left button: caw. You'll be back at dawn.",
             RavenLast="You are a raven. Space: up. Shift: down. Left button: caw. You're back in about a minute.";

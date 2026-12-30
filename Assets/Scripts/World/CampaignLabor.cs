@@ -53,8 +53,13 @@ namespace DebtHunt.World
                 var middle=CampaignToil.At;
                 if(!CampaignToil.Bench) Show(CampaignToil.Surges ? Labor.Surge : Labor.Mend,middle);
                 // The piece stands on the bench, his hands are on it even while he waits. Only then they are still.
-                else Show(CampaignToil.Steadies ? Labor.Steady : CampaignRules.CraftOf(CampaignToil.Piece)==CampaignRules.Craft.Metal ? Labor.Crank : Labor.Tool,
-                    middle+Vector3.up*.2f,CampaignToil.Pushes ? Mathf.Max(.03f,CampaignToil.Tension*.01f) : 0);
+                else
+                {
+                    var job=CampaignToil.Job;
+                    bool cranks=job!=null && job.step.chore is CampaignRules.Chore.Bolts or CampaignRules.Chore.Pull or CampaignRules.Chore.Dial;
+                    Show(CampaignToil.Steadies ? Labor.Steady : cranks ? Labor.Crank : Labor.Tool,middle+Vector3.up*.2f,CampaignToil.Pushes ? .35f : 0,
+                        job!=null ? CampaignToil.Stage.Board.TransformPoint(job.pointer) : default);
+                }
             }
             else if(state.Shoulders(out var spot)) Show(Labor.Door,spot,.5f);
             else if(state.Tailboard(kind==Labor.Push && frame>=Time.frameCount-2,out spot)) Show(Labor.Push,spot);

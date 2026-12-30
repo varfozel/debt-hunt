@@ -4,7 +4,7 @@ using Craft=DebtHunt.World.CampaignRules.Craft;
 namespace DebtHunt.World
 {
     // What is seen and heard at the workbench: the machines that were bolted on, the tin with the parts, and the piece somebody works on,
-    // at its true size and in front of everybody. It creaks and trembles before it cracks.
+    // at its true size and in front of everybody, opened as long as he does. See CampaignMend.
     public sealed partial class CampaignScenery
     {
         // Meters of the cabin, x to the bench, z to the back wall. The bench is .7 deep, and whoever works at it looks along +x.
@@ -27,7 +27,7 @@ namespace DebtHunt.World
         string pieceWord,pieceName="";
         Vector3 pieceAt;
         Quaternion pieceTurn;
-        float benchHit,benchCreak,benchGlint,felt;
+        float felt;
 
         void Benches()
         {
@@ -121,9 +121,7 @@ namespace DebtHunt.World
             }
             if(id==CampaignState.Wrecked) { if(rubble) rubble.gameObject.SetActive(value>.5f); return true; }
             if(!id.StartsWith("machine/",System.StringComparison.Ordinal)) return false;
-            for(int i=1;i<machines.Length;i++)
-                if(id==CampaignState.MachineId((Craft)i) && machines[i]) machines[i].gameObject.SetActive(value>.5f);
-            return true;
+            return true;     // Mends shows them
         }
 
         internal void BenchCracks()
@@ -175,6 +173,7 @@ namespace DebtHunt.World
                 return;
             }
             pieceName=name;
+            if(Mend!=null) { Mend.Destroy(); Mend=null; }
             if(piece) { piece.SetPositionAndRotation(pieceAt,pieceTurn); Goes(piece,old); }
             piece=null;
             pieceHigh=0;
@@ -196,39 +195,70 @@ namespace DebtHunt.World
         {
             string word=state.Word(CampaignState.OnBench);
             if(!ReferenceEquals(word,pieceWord)) Lie(word);
-            // His own hands are felt at once. What the others see of a friend's is a moment old.
-            bool mine=CampaignToil.Bench && !CampaignToil.Steadies,pushes=mine ? CampaignToil.Pushes : state.Worker!=0 && state.Level(CampaignState.Heat)>0;
-            float tension=mine ? CampaignToil.Tension : state.Level(CampaignState.Heat),dt=Time.deltaTime;
-            felt=Mathf.MoveTowards(felt,0,dt*3);
-            if(piece)
+            Mends();
+            felt=Mathf.MoveTowards(felt,0,Time.deltaTime*3);
+            if(!piece || felt<=0) return;
+            float shake=felt*.012f,t=Time.time;
+            piece.SetPositionAndRotation(pieceAt+new Vector3(Mathf.Sin(t*71),Mathf.Abs(Mathf.Sin(t*93))*.7f,Mathf.Sin(t*83))*shake,
+                pieceTurn*Quaternion.Euler(Mathf.Sin(t*77)*shake*160,0,Mathf.Sin(t*89)*shake*160));
+        }
+
+        // --- the opened piece ------------------------------------------------------------------------------------
+
+        internal MendStage Mend { get; private set; }
+        int mendSeed;
+
+        // The same on every machine: somebody works, so it is open, at the step the word on the bench stands at.
+        void Mends()
+        {
+            MendLoops.Run(Ears);
+            bool machine=state.Installs.Length>0;
+            string name=machine ? state.Installs : pieceName;
+            bool works=state.Worker!=0 && state.Challenge!=0 && name.Length>0 && (machine || piece);
+            var craft=(int)CampaignRules.MachineFor(name);
+            if(Mend!=null && (!works || Mend.prefab!=name)) Mend.Close();
+            if(Mend!=null && Mend.Closed) { Mend.Destroy(); Mend=null; }
+            for(int i=1;i<machines.Length;i++)
             {
-                float shake=Mathf.InverseLerp(CampaignRules.Taut,CampaignRules.Breaks,tension),t=Time.time;
-                shake=shake*shake*.0035f+(pushes ? .0004f : 0)+felt*.012f;
-                piece.SetPositionAndRotation(pieceAt+new Vector3(Mathf.Sin(t*71),Mathf.Abs(Mathf.Sin(t*93))*.7f,Mathf.Sin(t*83))*shake,
-                    pieceTurn*Quaternion.Euler(Mathf.Sin(t*77)*shake*160,0,Mathf.Sin(t*89)*shake*160));
+                bool stands=state.Machine((Craft)i) || works && machine && craft==i;
+                if(machines[i] && machines[i].gameObject.activeSelf!=stands) machines[i].gameObject.SetActive(stands);
             }
-            bool hot=tension>=CampaignRules.Taut;
-            var at=BenchTop;
-            bool low=CampaignKit.Clips("bench_low").Length>0,sings=CampaignKit.Clips("bench_hot").Length>0;
-            // Nobody at it: whatever was reported last is over.
-            if(low && sings) Ears.Bench(at,mine || state.Worker!=0 ? tension : 0,pushes);
-            if(!pushes) { benchHit=0; benchCreak=.05f; return; }
-            // Until the kit has these two: strokes of the hammer, quicker and quicker.
-            if((!low || !sings) && (benchHit-=dt)<=0)
+            if(works && Mend==null) { Mend=Opened(name,machine,craft); mendSeed=0; }
+            if(works && Mend.prefab==name)
             {
-                benchHit=Mathf.Lerp(.62f,.20f,tension/100);
-                CampaignSound.At("bench_hit",at,hot ? .9f : .55f,hot ? 45 : 18);
+                int mended=0;
+                if(!machine) CampaignState.Loaded(state.Word(CampaignState.OnBench),out mended);
+                CampaignRules.Unpack(mended,out int done,out _,out _);
+                var recipe=CampaignRules.Recipe(name,mended);
+                int now=machine ? state.MendOver ? 1 : 0 : CampaignRules.StepAt(done,recipe.Length);
+                bool other=mendSeed!=state.Challenge;
+                // What has just been finished stays for a breath before the next step comes.
+                if(now<recipe.Length && (other || now!=Mend.Index && (Mend.DoneFor>.65f || Mend.Job==null || !Mend.Job.Done && !Mend.Job.mine)))
+                {
+                    mendSeed=state.Challenge;
+                    var me=PlayerHealth.LocalPlayer;
+                    Mend.Begin(recipe[now],now,mendSeed,CampaignToil.Bench && me && state.Worker==CampaignState.Number(me));
+                }
             }
-            if(tension>=CampaignRules.Creaks && (benchCreak-=dt)<=0)
+            Mend?.Step(Time.deltaTime);
+        }
+
+        MendStage Opened(string name,bool machine,int craft)
+        {
+            var turn=state.Home.transform.rotation*Quaternion.Euler(0,90,0);
+            if(machine)
             {
-                benchCreak=Mathf.Lerp(.60f,.30f,Mathf.InverseLerp(CampaignRules.Creaks,CampaignRules.Breaks,tension)); // sooner and sooner
-                CampaignSound.At(CampaignState.Cue("bench_creak","pry"),at,.95f,20);
+                // Its foot, on the wood before it. One looks down on it.
+                var foot=machines[craft] ? machines[craft].position : BenchTop;
+                float before=machines[craft] ? LocalBounds(machines[craft]).min.z*machines[craft].lossyScale.z : 0;
+                return new MendStage(root,name,foot+turn*new Vector3(0,.014f,Mathf.Clamp(before-.075f,-.36f,-.10f)),turn*Quaternion.Euler(76,0,0),.92f,true);
             }
-            if(hot && (benchGlint-=dt)<=0)
-            {
-                benchGlint=Random.Range(.08f,.3f);
-                Sparks(at,Random.Range(1,4),.5f);
-            }
+            var b=LocalBounds(piece);
+            var scale=piece.lossyScale;
+            float wide=b.size.x*scale.x,tall=b.size.y*scale.y,size=Mathf.Clamp(wide/.45f,.74f,1);
+            float low=b.min.y*scale.y,high=Mathf.Max(low+.172f*size,low+tall*.52f);
+            var at=piece.position+piece.rotation*new Vector3(b.center.x*scale.x,high,b.min.z*scale.z-.056f*size);
+            return new MendStage(root,name,at,piece.rotation,size,false);
         }
     }
 }

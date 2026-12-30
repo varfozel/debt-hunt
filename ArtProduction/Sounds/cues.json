@@ -685,5 +685,163 @@
   "Assets/Audio/Campaign/shutter_1.wav",
   "Assets/Audio/Campaign/shutter_2.wav",
   "Assets/Audio/Campaign/shutter_3.wav"
+ ],
+ "mend_brush": [
+  "Assets/Audio/Campaign/mend_brush.wav"
+ ],
+ "mend_click": [
+  "Assets/Audio/Campaign/mend_click_1.wav",
+  "Assets/Audio/Campaign/mend_click_2.wav",
+  "Assets/Audio/Campaign/mend_click_3.wav"
+ ],
+ "mend_cord": [
+  "Assets/Audio/Campaign/mend_cord_1.wav",
+  "Assets/Audio/Campaign/mend_cord_2.wav",
+  "Assets/Audio/Campaign/mend_cord_3.wav"
+ ],
+ "mend_dial": [
+  "Assets/Audio/Campaign/mend_dial_1.wav",
+  "Assets/Audio/Campaign/mend_dial_2.wav",
+  "Assets/Audio/Campaign/mend_dial_3.wav"
+ ],
+ "mend_drawer": [
+  "Assets/Audio/Campaign/mend_drawer.wav"
+ ],
+ "mend_drill": [
+  "Assets/Audio/Campaign/mend_drill.wav"
+ ],
+ "mend_engine": [
+  "Assets/Audio/Campaign/mend_engine.wav"
+ ],
+ "mend_free": [
+  "Assets/Audio/Campaign/mend_free_1.wav",
+  "Assets/Audio/Campaign/mend_free_2.wav",
+  "Assets/Audio/Campaign/mend_free_3.wav"
+ ],
+ "mend_gear": [
+  "Assets/Audio/Campaign/mend_gear_1.wav",
+  "Assets/Audio/Campaign/mend_gear_2.wav",
+  "Assets/Audio/Campaign/mend_gear_3.wav"
+ ],
+ "mend_glass": [
+  "Assets/Audio/Campaign/mend_glass_1.wav",
+  "Assets/Audio/Campaign/mend_glass_2.wav",
+  "Assets/Audio/Campaign/mend_glass_3.wav"
+ ],
+ "mend_gleam": [
+  "Assets/Audio/Campaign/mend_gleam_1.wav",
+  "Assets/Audio/Campaign/mend_gleam_2.wav",
+  "Assets/Audio/Campaign/mend_gleam_3.wav"
+ ],
+ "mend_hum": [
+  "Assets/Audio/Campaign/mend_hum.wav"
+ ],
+ "mend_key": [
+  "Assets/Audio/Campaign/mend_key_1.wav",
+  "Assets/Audio/Campaign/mend_key_2.wav",
+  "Assets/Audio/Campaign/mend_key_3.wav"
+ ],
+ "mend_miss": [
+  "Assets/Audio/Campaign/mend_miss_1.wav",
+  "Assets/Audio/Campaign/mend_miss_2.wav",
+  "Assets/Audio/Campaign/mend_miss_3.wav"
+ ],
+ "mend_oil": [
+  "Assets/Audio/Campaign/mend_oil_1.wav",
+  "Assets/Audio/Campaign/mend_oil_2.wav",
+  "Assets/Audio/Campaign/mend_oil_3.wav"
+ ],
+ "mend_open": [
+  "Assets/Audio/Campaign/mend_open.wav"
+ ],
+ "mend_pick": [
+  "Assets/Audio/Campaign/mend_pick_1.wav",
+  "Assets/Audio/Campaign/mend_pick_2.wav",
+  "Assets/Audio/Campaign/mend_pick_3.wav"
+ ],
+ "mend_plug": [
+  "Assets/Audio/Campaign/mend_plug_1.wav",
+  "Assets/Audio/Campaign/mend_plug_2.wav",
+  "Assets/Audio/Campaign/mend_plug_3.wav"
+ ],
+ "mend_projector": [
+  "Assets/Audio/Campaign/mend_projector.wav"
+ ],
+ "mend_ratchet": [
+  "Assets/Audio/Campaign/mend_ratchet_1.wav",
+  "Assets/Audio/Campaign/mend_ratchet_2.wav",
+  "Assets/Audio/Campaign/mend_ratchet_3.wav"
+ ],
+ "mend_rub": [
+  "Assets/Audio/Campaign/mend_rub.wav"
+ ],
+ "mend_seat": [
+  "Assets/Audio/Campaign/mend_seat_1.wav",
+  "Assets/Audio/Campaign/mend_seat_2.wav",
+  "Assets/Audio/Campaign/mend_seat_3.wav"
+ ],
+ "mend_shut": [
+  "Assets/Audio/Campaign/mend_shut.wav"
+ ],
+ "mend_solder": [
+  "Assets/Audio/Campaign/mend_solder.wav"
+ ],
+ "mend_spring": [
+  "Assets/Audio/Campaign/mend_spring_1.wav",
+  "Assets/Audio/Campaign/mend_spring_2.wav",
+  "Assets/Audio/Campaign/mend_spring_3.wav"
+ ],
+ "mend_squeak": [
+  "Assets/Audio/Campaign/mend_squeak_1.wav",
+  "Assets/Audio/Campaign/mend_squeak_2.wav",
+  "Assets/Audio/Campaign/mend_squeak_3.wav"
+ ],
+ "mend_static": [
+  "Assets/Audio/Campaign/mend_static.wav"
+ ],
+ "mend_station": [
+  "Assets/Audio/Campaign/mend_station.wav"
+ ],
+ "mend_stone": [
+  "Assets/Audio/Campaign/mend_stone_1.wav",
+  "Assets/Audio/Campaign/mend_stone_2.wav",
+  "Assets/Audio/Campaign/mend_stone_3.wav"
+ ],
+ "mend_switch": [
+  "Assets/Audio/Campaign/mend_switch_1.wav",
+  "Assets/Audio/Campaign/mend_switch_2.wav",
+  "Assets/Audio/Campaign/mend_switch_3.wav"
+ ],
+ "mend_thread": [
+  "Assets/Audio/Campaign/mend_thread_1.wav",
+  "Assets/Audio/Campaign/mend_thread_2.wav",
+  "Assets/Audio/Campaign/mend_thread_3.wav"
+ ],
+ "mend_tick": [
+  "Assets/Audio/Campaign/mend_tick_1.wav",
+  "Assets/Audio/Campaign/mend_tick_2.wav"
+ ],
+ "mend_tock": [
+  "Assets/Audio/Campaign/mend_tock_1.wav",
+  "Assets/Audio/Campaign/mend_tock_2.wav"
+ ],
+ "mend_train": [
+  "Assets/Audio/Campaign/mend_train.wav"
+ ],
+ "mend_tube": [
+  "Assets/Audio/Campaign/mend_tube.wav"
+ ],
+ "mend_turn": [
+  "Assets/Audio/Campaign/mend_turn_1.wav",
+  "Assets/Audio/Campaign/mend_turn_2.wav",
+  "Assets/Audio/Campaign/mend_turn_3.wav"
+ ],
+ "mend_weld": [
+  "Assets/Audio/Campaign/mend_weld.wav"
+ ],
+ "mend_wheel": [
+  "Assets/Audio/Campaign/mend_wheel_1.wav",
+  "Assets/Audio/Campaign/mend_wheel_2.wav",
+  "Assets/Audio/Campaign/mend_wheel_3.wav"
  ]
 }

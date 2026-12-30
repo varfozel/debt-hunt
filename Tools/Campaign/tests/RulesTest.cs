@@ -69,7 +69,24 @@ static class RulesTest
         Is("the buyer",string.Join(",",CampaignRules.Paid(180,CampaignRules.Rate(0)),CampaignRules.Paid(180,CampaignRules.Rate(1)),CampaignRules.Paid(180,CampaignRules.Rate(2))),"180,207,234");
         Is("a can",string.Join(",",CampaignRules.CanPrice(70,Clause.None),CampaignRules.CanPrice(70,Clause.ShortFuel)),"70,90");
         Is("the van",string.Join(",",new[]{1,2,3,4}.Select(p=>CampaignRules.VanHolds(2,p)+"/"+CampaignRules.VanHolds(3,p))),"2/3,3/4,4/6,5/7");
-        Is("nobody polishes a strongbox",CampaignRules.Worth(CampaignRules.Strongbox,CampaignRules.Pack(100,20,0)),CampaignRules.Worth(CampaignRules.Strongbox,CampaignRules.Pack(100,0,0)));
+        Is("a strongbox is worth no more for fine work",CampaignRules.Worth(CampaignRules.Strongbox,CampaignRules.Pack(100,20,0)),CampaignRules.Worth(CampaignRules.Strongbox,CampaignRules.Pack(100,0,0)));
+        Is("grades of a television",string.Join(",",CampaignRules.Grades.Select(g=>CampaignRules.Worth("Loot_Television",CampaignRules.Pack(100,CampaignRules.Quality(g.price),0)))),"144,162,180,198,225");
+        Is("the grade is read back",string.Join(",",CampaignRules.Grades.Select(g=>CampaignRules.GradeName(CampaignRules.Quality(g.price)))),string.Join(",",CampaignRules.Grades.Select(g=>g.name)));
+        Is("nothing wrong, all wrong",CampaignRules.GradeOf(0).price+","+CampaignRules.GradeOf(CampaignRules.MostFaults).price,"125,80");
+        // What an older version has saved keeps its price: polish 0 to 25, half done, a radio that works.
+        for(int old=0;old<=25;old++) Is("old polish "+old,CampaignRules.Worth("Loot_Clock",CampaignRules.Pack(100,old,0)),(int)Math.Round(240*(1+old/100.0),MidpointRounding.AwayFromZero));
+        Is("an old radio",CampaignRules.Worth(CampaignRules.RadioGoods,100),55); Is("old and half done",CampaignRules.Worth("Loot_Stove",CampaignRules.Pack(60,0,0)),25);
+        foreach(string piece in CampaignRules.Metals.Concat(CampaignRules.Electrics).Concat(CampaignRules.Fines).Append(CampaignRules.Strongbox).Append(CampaignRules.RadioGoods).Append("Loot_DrillPress"))
+            for(int roll=0;roll<2;roll++)
+            {
+                int found=CampaignRules.AsFound(piece,roll); var all=CampaignRules.Recipe(piece,found); int spared=CampaignRules.WithSpare(found+1); var less=CampaignRules.Recipe(piece,spared);
+                Is("there is something to do at "+piece,all.Length>0 && all.All(s=>s.words.Length>0 && s.how.Length>0 && s.least>0 && s.most>=s.least && s.seconds>0),true);
+                Is("the spare stays known "+piece,(CampaignRules.HasSpare(spared),CampaignRules.Fault(spared),CampaignRules.WorkState(spared)),(true,CampaignRules.Fault(found),1));
+                if(CampaignRules.Fault(found)!=CampaignRules.Spare.None && piece!=CampaignRules.RadioGoods) Is("a spare saves steps "+piece,less.Length<all.Length && less.Length>0,true);
+                foreach(var steps in new[]{all,less}) for(int i=0;i<=steps.Length;i++) Is($"step {i} of {piece}",CampaignRules.StepAt(CampaignRules.DoneAfter(i,steps.Length),steps.Length),i);
+                int half=CampaignRules.Kept(CampaignRules.Pack(CampaignRules.DoneAfter(1,all.Length),63,1),spared); CampaignRules.Unpack(half,out int done,out int faults,out int cracks);
+                Is("half done and saved "+piece,(done==CampaignRules.DoneAfter(1,all.Length),faults,cracks,CampaignRules.HasSpare(half)),(true,63,1,true));
+            }
         Is("the strongbox fills a van of three",$"{CampaignRules.VanPlaces(CampaignRules.Strongbox)},{CampaignRules.VanPlaces("Loot_Clock")},{CampaignRules.VanHolds(2,1)<3},{CampaignRules.VanHolds(3,1)>=3}","3,1,True,True");
         var dice=new Random(3);
         for(int t=0;t<400;t++)
