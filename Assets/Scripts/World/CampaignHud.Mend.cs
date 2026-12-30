@@ -17,6 +17,8 @@ namespace DebtHunt.World
         int mendSteps=-1,mendAt=-1,mendWorth=-1;
         float mendBad,mendMistakes,mendSlip=-9,mendGood=-9;
         GameObject[] mendWheel;
+        RectTransform mendHand;
+        Image mendRing,mendTip;
         const float MendTop=40,MendLow=100;
 
         void BuildMend()
@@ -60,6 +62,15 @@ namespace DebtHunt.World
             }
             Move(mendKeys,-(x-26)*.5f,-62);
             mendWheel=new[]{mendKeys.GetChild(mendKeys.childCount-2).gameObject,mendKeys.GetChild(mendKeys.childCount-1).gameObject};
+
+            // His hand, over everything else: some work has no tool that would show where it is.
+            mendHand=Box(bench.rect,"Hand",middle,0,0,0,0);
+            Picture(Box(mendHand,"Shade",middle,0,0,96,96),HudArt.Glow,Of(HudLook.Shadow,1));
+            Picture(Box(mendHand,"Edge",middle,0,0,52,52),HudArt.Ring,Of(HudLook.Shadow,1));
+            mendRing=Picture(Box(mendHand,"Ring",middle,0,0,46,46),HudArt.Ring,Of(HudLook.Light));
+            Icon(mendHand,middle,0,0,20,HudIcon.Dot,Of(HudLook.Shadow));
+            mendTip=Icon(mendHand,middle,0,0,14,HudIcon.Dot,Of(HudLook.Light));
+            mendHand.gameObject.SetActive(false);
         }
 
         void Bench(bool on,float dt)
@@ -76,11 +87,27 @@ namespace DebtHunt.World
                 if(job.mine && job.v[0]>mendMistakes) { mendSlip=Time.time; mendFlash.color=Of(HudLook.Alarm); }
                 mendMistakes=job.v[0];
             }
+            Pointing(stage,dt);
             float bad=Time.time-mendSlip,good=Time.time-mendGood;
             Dim(mendFlash,bad<1 ? .16f*Mathf.Exp(-bad*5) : good<1 ? .10f*Mathf.Exp(-good*4) : 0);
             float aside=bad<.5f ? 7*Mathf.Exp(-bad*8)*Mathf.Sin(bad*70) : 0,big=1+(good<.6f ? .10f*Mathf.Exp(-good*8) : 0);
             mendGrade.rectTransform.anchoredPosition=new Vector2(-160+aside,-32);
             mendWords.rectTransform.localScale=new Vector3(big,big,1);
+        }
+
+        void Pointing(MendStage stage,float dt)
+        {
+            var job=CampaignToil.Job;
+            bool on=job!=null && CampaignToil.Close && eye;
+            if(mendHand.gameObject.activeSelf!=on) mendHand.gameObject.SetActive(on);
+            if(!on) return;
+            var hand=CampaignToil.Hand;
+            var v=eye.WorldToViewportPoint(stage.Board.TransformPoint(new Vector3(hand.x,hand.y,-.013f)));
+            mendHand.anchoredPosition=new Vector2((v.x-.5f)*size.x,(v.y-.5f)*size.y);
+            // It closes when it holds something.
+            float s=Mathf.Lerp(mendRing.rectTransform.localScale.x,job.pressed ? .72f : 1,1-Mathf.Exp(-22*dt));
+            mendRing.rectTransform.localScale=new Vector3(s,s,1);
+            mendRing.color=mendTip.color=Of(job.pressed ? HudLook.Amber : HudLook.Light);
         }
 
         void Mending(MendStage stage,MendJob job)

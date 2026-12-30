@@ -18,6 +18,7 @@ namespace DebtHunt.World
             yield return Do("no trace of it",30,NoTrace());
         }
 
+        readonly HashSet<string> seenWork=new();
         string[] savesBefore;
         int lastBefore;
         static string[] SavesNow() => Directory.GetFiles(WorldCampaign.Folder,"world-*").Select(f=>f+File.GetLastWriteTimeUtc(f).Ticks).OrderBy(f=>f).ToArray();
@@ -73,7 +74,11 @@ namespace DebtHunt.World
                 yield return Frames(3);
                 Use(Anvil.id);
                 Hands("careful");
-                for(float t=0;t<40 && Lies(out int now,out _,out _) && now<CampaignRules.Whole;t+=UnityEngine.Time.deltaTime) yield return null;
+                for(float t=0;t<40 && Lies(out int now,out _,out _) && now<CampaignRules.Whole;t+=UnityEngine.Time.deltaTime)
+                {
+                    if(!Blind && CampaignToil.Job is {Done: false, pressed: true} job && seenWork.Add(job.step.kind)) Snap("work_"+job.step.kind);
+                    yield return null;
+                }
                 Check(prefab+" is mended",Lies(out int done,out _,out _) && done==CampaignRules.Whole,State.Word(CampaignState.OnBench));
                 CampaignToil.Pilot=false;
                 for(float t=0;t<6 && CampaignToil.On;t+=UnityEngine.Time.deltaTime) yield return null;

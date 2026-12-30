@@ -223,7 +223,7 @@ namespace DebtHunt.World
                 bool stands=state.Machine((Craft)i) || works && machine && craft==i;
                 if(machines[i] && machines[i].gameObject.activeSelf!=stands) machines[i].gameObject.SetActive(stands);
             }
-            if(works && Mend==null) { Mend=Opened(name,machine,craft); mendSeed=0; }
+            if(works && Mend==null) { Settle_(); Mend=Opened(name,machine,craft); mendSeed=0; }
             if(works && Mend.prefab==name)
             {
                 int mended=0;

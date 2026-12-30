@@ -36,6 +36,7 @@ namespace DebtHunt.World
         static bool fresh,down,loud,acted,slipped;
         static Vector3 from;
         static Vector2 hand;
+        internal static Vector2 Hand => hand;               // on the board of the stage, also between two steps
 
         // With a thing from the pocket in his hand a short press at the bench sells it, and a long one is for the piece that lies there.
         const float Short=.25f;

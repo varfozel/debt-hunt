@@ -47,6 +47,9 @@ namespace DebtHunt.World
             return look ? look.transform.localRotation : Quaternion.identity;
         }
 
+        // Nobody waits for the last hand any more: what goes is gone, what comes is there.
+        void Settle_() { foreach(var p in passing) p.until=0; MovePassing(); }
+
         void MovePassing()
         {
             for(int i=passing.Count-1;i>=0;i--)
