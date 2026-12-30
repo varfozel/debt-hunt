@@ -38,6 +38,12 @@ The rules were rebuilt on 26 December. Descriptions of earlier passes are gone f
 - Tests: `bench` (all of it), `bench` with `-dhwho every` (every repair; with `--window` a picture of each step, `-dhpiece Clock` only one), `net` with `-dhonly salvage,bench,anvil,bye`.
 - Not known: how long people need. Sure test hands need 2 to 11 seconds; the nominal 10 to 24 seconds are an estimate. Nobody has judged the sounds by ear yet.
 
+## Repair sandbox
+
+- A button on the front page, lower right. The cabin of the forest that is already there, alone, with all 12 broken heavy pieces (both faults of pump and television), a broken radio, a coil, three machines, spares, parts and power. The day stands still, nothing runs out.
+- `F2` puts the next broken piece on the bench, `F3` lays everything out again, `F4` takes the machines off for bolting them on anew. `X` fits a spare as usual.
+- It neither reads nor writes a saved game, and earns no perk and no win. Code: `CampaignState.Sandbox.cs`. Test: `sandbox`.
+
 ## Hiking backpack
 
 - The radio sells it for $350 out of the shared cash box. Every player buys his own, once. It opens slots 5 to 8 (keys 5 to 8 or the wheel) and takes no slot itself. It cannot be dropped, sold or stolen. Death takes what lies in it and leaves the backpack. It lasts for the campaign and is not offered under the clause Fuel only.

@@ -210,6 +210,7 @@ namespace DebtHunt.World
             CampaignToil.Tick(this);
             TickHauling();
             MindTree();
+            TickSandbox();
             if(clock && game && scenery) { ShowGateLamp(); Listen(); TickGoals(); }
         }
 
@@ -711,7 +712,7 @@ namespace DebtHunt.World
 
         public void SaveNow()
         {
-            if(!ownsCampaign || closed || !game || !clock) return;
+            if(!ownsCampaign || closed || !game || !clock || Sandbox) return;
             data.balance=game.CurrentMoney;
             data.debt=game.TargetDebt;
             data.paid=game.IsDebtPaid;

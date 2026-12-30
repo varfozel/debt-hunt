@@ -5,6 +5,15 @@ namespace DebtHunt.World
         // Lobby, pause, journal, radio, map, settings and the page at the end.
         const string Menus=@"
 Language => Мова
+Repair sandbox => Пісочниця ремонту
+Repair sandbox. Nothing is saved here => Пісочниця ремонту. Тут нічого не зберігається
+Nothing is saved here. Your campaigns are untouched => Тут нічого не зберігається. Твої кампанії не зачеплено
+F2: next piece => F2: наступна річ
+F3: all broken again => F3: усе знову зламане
+F4: machines off => F4: зняти обладнання
+Everything lies there broken again => Усе знову лежить зламане
+Put down what you carry first => Спершу поклади те, що несеш
+The machines are off the bench. Bolt them on again => Обладнання знято з верстака. Пригвинти його знову
 Stop => Припинити
 Look up => Озирнутися
 Turn => Крутити

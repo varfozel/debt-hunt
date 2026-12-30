@@ -136,7 +136,7 @@ namespace DebtHunt.World
 
         internal static void Unlock(Perk perk)
         {
-            if(Has(perk)) return;
+            if(Has(perk) || CampaignState.Sandbox) return;
             perks|=1<<(int)perk;
             PlayerPrefs.SetInt(Edition+"Perks",perks);
             PlayerPrefs.Save();
@@ -178,7 +178,7 @@ namespace DebtHunt.World
 
         internal static void NoteRead(int note)
         {
-            if(note<0 || note>=CampaignNotes.All.Length) return;
+            if(note<0 || note>=CampaignNotes.All.Length || CampaignState.Sandbox) return;
             if(!Read(note))
             {
                 notes|=1<<note;

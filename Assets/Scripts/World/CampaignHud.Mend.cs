@@ -8,7 +8,7 @@ namespace DebtHunt.World
     // The work itself is on the bench and not on the screen.
     internal sealed partial class CampaignHud
     {
-        Block bench;
+        Block bench,practice;
         TextMeshProUGUI mendTitle,mendGrade,mendPrice,mendWords,mendHow;
         RectTransform mendTop,mendLow,mendKeys;
         readonly Image[] mendDots=new Image[6];
@@ -21,6 +21,14 @@ namespace DebtHunt.World
 
         void BuildMend()
         {
+            if(CampaignState.Sandbox)
+            {
+                practice=Make("Sandbox",living.transform);
+                Picture(Box(practice.rect,"Cloud",upperMiddle,0,44,900,120),HudArt.Glow,Of(HudLook.Shadow,.8f));
+                Text(Box(practice.rect,"Title",upperMiddle,0,72,800,30),22,Of(HudLook.Amber),TextAlignmentOptions.Capline,"Repair sandbox",HudFace.Strong);
+                Text(Box(practice.rect,"Keys",upperMiddle,0,102,900,28),HudLook.PromptSize,Of(HudLook.Light),TextAlignmentOptions.Capline,
+                    "F2: next piece  /  F3: all broken again  /  F4: machines off",HudFace.Strong);
+            }
             bench=Make("Bench",living.transform);
             mendFlash=Picture(Whole(bench.rect,"Flash"),HudArt.Glow,Color.white);
             mendFlash.canvasRenderer.SetAlpha(0);
@@ -57,6 +65,7 @@ namespace DebtHunt.World
         void Bench(bool on,float dt)
         {
             bench.Step(on ? 1 : 0,dt,.2f,.5f);
+            practice?.Step(on ? 0 : 1,dt,.3f,.2f);
             if(bench.Shown<=0) { mendPiece=mendStep=null; return; }
             var stage=CampaignToil.Stage;
             var job=stage?.Job;

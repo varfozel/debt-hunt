@@ -236,7 +236,7 @@ namespace DebtHunt.World
             };
             if(perk!=Perk.None) CampaignProfile.Unlock(perk);
             // A world that an older edition has saved can be played to its end, but it is no campaign of this one.
-            if(state.Birth==0) return;
+            if(state.Birth==0 || CampaignState.Sandbox) return;
             // Whoever drops out on the last page and comes back sees it a second time. That is still one campaign, and one win.
             bool again=state.Grid.seed==wonSeed && Time.realtimeSinceStartup-wonAt<=600 && state.Birth==wonBirth;
             if(!again) again=!CampaignProfile.Record(state.RunOf(player,run));

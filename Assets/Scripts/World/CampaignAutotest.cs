@@ -317,6 +317,7 @@ namespace DebtHunt.World
             "transport" => Transports(),
             "backpack" => Backpacks(),
             "words" => Words_(),
+            "sandbox" => Sandboxes(),
             "store" => Stores(),
             "acts" => Acts(),
             "hands" => Argument("-dhwho","")=="door" ? Doorway_() : Answers(),

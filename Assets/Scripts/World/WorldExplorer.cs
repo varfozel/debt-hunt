@@ -80,7 +80,7 @@ namespace DebtHunt.World
                 WorldCampaign campaign;
                 try
                 {
-                    campaign=System.IO.File.Exists(SavePath) ?
+                    campaign=!CampaignState.Sandbox && System.IO.File.Exists(SavePath) ?
                         WorldCampaign.ReadSlot(seed,Grid) :
                         WorldCampaign.Create(Grid.recipe,seed);
                 }
@@ -113,6 +113,12 @@ namespace DebtHunt.World
                     bool back=State.WhereHeStood("owner",out var stood);
                     if(back) player.transform.SetPositionAndRotation(stood.position,stood.rotation);
                     StepOut(back);
+                    if(CampaignState.Sandbox)
+                    {
+                        State.SandboxBegin();
+                        player.transform.SetPositionAndRotation(State.SandboxFoot.position,State.SandboxFoot.rotation);
+                        Physics.SyncTransforms();
+                    }
                     State.Enter("owner",player,CampaignProfile.Chosen,CampaignProfile.Name);
                     StartCoroutine(Play(player));
                     yield break;

@@ -90,7 +90,7 @@ namespace DebtHunt.World
             Write(new Rect(x-3,y,900,120),"PAUSED",Face.Title,92,Pale);
             y+=132;
             bool over=Over(state.Game.CurrentRunState);
-            Write(new Rect(x,y,760,34),over ? "This game is over." : !Networked ? "The forest stands still. The game saves itself." :
+            Write(new Rect(x,y,760,34),over ? "This game is over." : CampaignState.Sandbox ? "Repair sandbox. Nothing is saved here." : !Networked ? "The forest stands still. The game saves itself." :
                 guest ? "Your friend's world goes on while you are here." : "The world goes on: your friends are in it.",Face.Text,23,Muted);
             y+=84;
             if(leaving) Farewell(x,y,over);
@@ -114,7 +114,7 @@ namespace DebtHunt.World
             y+=8;
             Write(new Rect(x,y,700,40),"Quit to menu?",Face.Strong,28,Pale);
             y+=50;
-            y+=Para(x,y,600,!Networked ? "The game saves itself. Next time you start where you stand." :
+            y+=Para(x,y,600,CampaignState.Sandbox ? "Nothing is saved here. Your campaigns are untouched." : !Networked ? "The game saves itself. Next time you start where you stand." :
                 guest ? "Your friend's game goes on without you. Your things will wait until you come back." :
                 "The game saves itself, but it ends for your friends too. The world lives on your computer.",Face.Text,22,Muted)+34;
             if(Button(5,new Rect(x,y,250,62),"Quit",Look.Main)) Leave();

@@ -42,6 +42,7 @@ namespace DebtHunt.World
         public CampaignLobby(WorldGrid world)
         {
             grid=world;
+            CampaignState.Sandbox=false;
             welcome=PlayerPrefs.GetInt(WelcomeKey,0)!=0;
             port=PlayerPrefs.GetInt(PortKey,UsualPort).ToString();
             CampaignSkin.Prepare();
@@ -244,6 +245,7 @@ namespace DebtHunt.World
                 // Whoever cannot read the menu finds his language without it.
                 int now=(int)CampaignWords.Now,next=(now+1)%CampaignWords.Names.Length;
                 if(Button(12,new Rect(W-24-210,H-104,210,46),CampaignWords.Names[next],Look.Plain,size:20)) CampaignWords.Now=(Tongue)next;
+                if(Button(13,new Rect(W-24-270,H-166,270,46),"Repair sandbox",Look.Plain,size:20)) Practise(session);
                 return;
             }
             // The page comes from the right, where the list of the menu has just pointed.
@@ -343,6 +345,15 @@ namespace DebtHunt.World
             CampaignProfile.Save();
             CampaignMenu.Settings.Close();
             session.Launch(mode,seed,at,udp);
+        }
+
+        // The bench with everything that can be mended, in the forest that already stands. No trace of it stays: see CampaignState.Sandbox.
+        internal void Practise(WorldExplorer session)
+        {
+            int last=Last;
+            CampaignState.Sandbox=true;
+            Launch(session,"solo",grid.seed,"",UsualPort);
+            Last=last;
         }
 
         static void Quit()

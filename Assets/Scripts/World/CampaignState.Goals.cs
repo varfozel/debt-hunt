@@ -40,7 +40,7 @@ namespace DebtHunt.World
             shownCash=Mathf.Min(shownCash,game.CurrentMoney);
             var me=PlayerHealth.LocalPlayer;
             Follow_();
-            var next=me && !me.IsDead && Live && session.Playing && !Dozing ? Choose(me) : new Goal("","",HudIcon.Mark);
+            var next=me && !me.IsDead && Live && session.Playing && !Dozing && !Sandbox ? Choose(me) : new Goal("","",HudIcon.Mark);
             // Hands that are at work are not called away, and the same way to the cart does not get two names.
             if(aim.id=="bolt" && CampaignToil.On && ActNow<2 && next.id is not ("" or "thief")) return;
             if((aim.id=="fetch" && next.id=="fetch/cart" || aim.id=="fetch/cart" && next.id=="fetch") && aim.at is Vector3 shown && next.at is Vector3 new_ &&
